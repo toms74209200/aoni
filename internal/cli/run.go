@@ -11,7 +11,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), open func(string, string) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), open func(string, string, change.Creation) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -76,7 +76,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot find the git directory: %w", err)
 		}
-		return command(open(dir, h.Name))
+		created, err := creation(h.Name)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
+		}
+		return command(open(dir, h.Name, created))
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:

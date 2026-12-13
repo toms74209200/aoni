@@ -1,8 +1,10 @@
 package ledger
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,8 +17,8 @@ type Ledger struct {
 	Record func(change.Decisions) change.Recording
 }
 
-func Open(commonDir string, branch string) Ledger {
-	dir := filepath.Join(commonDir, "aoni", "changes", branch)
+func Open(commonDir string, branch string, creation change.Creation) Ledger {
+	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation))))
 	path := filepath.Join(dir, "decisions.json")
 	return Ledger{
 		Read: func() change.LedgerRead {
