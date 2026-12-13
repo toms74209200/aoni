@@ -117,7 +117,6 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:52b1ade0c13f
   Scenario: Agreeing on a branch created again under the name of an agreed change records its scope
     Given a git repository on the branch "add-greeting"
