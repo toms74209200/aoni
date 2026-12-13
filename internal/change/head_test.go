@@ -20,16 +20,17 @@ func TestParseHead(t *testing.T) {
 			remoteHeads := append(append(before, branch), after...)
 			return ParseHead(Branches{Current: branch, RemoteHeads: remoteHeads}) == DefaultBranch{Name: branch}
 		}},
-		{name: "when ParseHead with a branch no remote HEAD names then returns ChangeBranch", property: func(first rune, rest string, others []rune) bool {
+		{name: "when ParseHead with a branch no remote HEAD names then returns ChangeBranch naming it", property: func(first rune, rest string, others []rune) bool {
 			branch := string(first) + rest
 			remoteHeads := make([]string, 0, len(others))
 			for _, other := range others {
 				remoteHeads = append(remoteHeads, branch+string(other))
 			}
-			return ParseHead(Branches{Current: branch, RemoteHeads: remoteHeads}) == ChangeBranch{}
+			return ParseHead(Branches{Current: branch, RemoteHeads: remoteHeads}) == ChangeBranch{Name: branch}
 		}},
-		{name: "when ParseHead with a branch and no remote HEAD then returns ChangeBranch", property: func(first rune, rest string) bool {
-			return ParseHead(Branches{Current: string(first) + rest}) == ChangeBranch{}
+		{name: "when ParseHead with a branch and no remote HEAD then returns ChangeBranch naming it", property: func(first rune, rest string) bool {
+			branch := string(first) + rest
+			return ParseHead(Branches{Current: branch}) == ChangeBranch{Name: branch}
 		}},
 	}
 	for _, tt := range tests {

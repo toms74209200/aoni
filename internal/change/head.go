@@ -7,7 +7,9 @@ type Head interface {
 	head()
 }
 
-type ChangeBranch struct{}
+type ChangeBranch struct {
+	Name string
+}
 
 type DefaultBranch struct {
 	Name string
@@ -31,5 +33,5 @@ func ParseHead(branches Branches) Head {
 	case slices.Contains(branches.RemoteHeads, branches.Current):
 		return DefaultBranch{Name: branches.Current}
 	}
-	return ChangeBranch{}
+	return ChangeBranch{Name: branches.Current}
 }
