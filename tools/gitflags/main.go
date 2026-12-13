@@ -323,17 +323,23 @@ func Denied(words []string) []string {
 }
 
 func git(words []string, _ func([]string) []string) []string {
+	var settings config
 	i := 1
 	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
 		switch words[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
+		case "-c":
+			i++
+			if i < len(words) {
+				settings.set(words[i])
+			}
+		case "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
 			i++
 		}
 	}
 	if i >= len(words) {
-		return nil
+		return settings.found
 	}
-	return subcommand(words[i], words[i+1:])
+	return append(settings.found, subcommand(words[i], words[i+1:])...)
 }
 
 func subcommand(name string, args []string) []string {
