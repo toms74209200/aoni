@@ -63,3 +63,11 @@ Feature: Telling the agent the state of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario: The default branch is read from a remote whose name holds a slash
+    Given a clone of a repository whose default branch is "trunk", with the remote named "foo/bar"
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
