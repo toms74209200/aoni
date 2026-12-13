@@ -1,2 +1,2 @@
 review = true
-text = "A change does the task and nothing else: no refactoring or reformatting on the way."
+text = "A change does the task and nothing else: no refactoring or reformatting on the way. A chore that .shampoo/tasks.md folds into the task is part of it."

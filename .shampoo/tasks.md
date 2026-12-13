@@ -9,5 +9,6 @@ The goal is aoni as `docs/design.md` and `docs/requirements.md` describe it. Wor
 - A task too large for one PR is split into smaller task issues, each with its `Depends on #<n>` lines and its `## Done when`. Before the original issue is closed, every open task with a `Depends on #<n>` line naming it gets a `Depends on #<n>` line for each of the pieces, so that it is not taken before they are done. The original issue is then closed with a comment that links them.
 - Every step of a split adds what it introduces together with its reader, so that no step leaves dead code.
 - The PR of a task closes its issue: its body carries `Closes #<number>`.
-- An accepted `task` finding is opened as a task issue.
+- An accepted `task` finding is opened as a task issue, unless it is a chore.
+- A chore is a fix that changes no behavior of aoni and touches no production code, feature spec or acceptance test, such as an ignore rule, a tracked generated file or a line of `.shampoo/`. A chore found during a task, as a finding or on the way (such as a check that leaves the tree dirty), is folded into that task: it is made on the task's branch as a commit of its own, and the PR body names it. It is part of that task, so the PR stays one task. A chore found outside a task is opened as an issue labelled `chore` (`gh label create chore` makes the label if it is missing), not `task`, and is folded into the next task taken, whose PR closes it too.
 - No task remains when everything the two documents describe is built, and no task issue is open.
