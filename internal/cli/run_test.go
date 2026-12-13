@@ -93,10 +93,10 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
+			return "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD", nil
 		}, read: func(string, string, change.Creation) change.LedgerRead {
 			return change.Absent{}
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]change.Decisions{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]change.Decisions{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
 		{name: "when Run with agree on a change branch in Scoping with invalid decisions then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
