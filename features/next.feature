@@ -116,7 +116,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
 
-  @skip
   @sha:4808aae5110c
   Scenario: A branch created again under the name of an agreed change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -126,7 +125,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
 
-  @skip
   @sha:2f6b552b87a7
   Scenario: A change stays in Editing after a commit on its branch
     Given a git repository on the branch "add-greeting"

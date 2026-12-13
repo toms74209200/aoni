@@ -11,7 +11,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), open func(string, string) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), open func(string, string, change.Creation) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -45,10 +45,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 1, err
 				}
-				if err := changeLedger.Record(decisions); err != nil {
-					return 2, fmt.Errorf("cannot record the decisions: %w", err)
+				recording := changeLedger.Record(decisions)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.AlreadyAgreed:
+					return 1, errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)
 				}
-				return 0, nil
+				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
 			case change.Editing:
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			}
@@ -70,7 +76,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot find the git directory: %w", err)
 		}
-		return command(open(dir, h.Name))
+		created, err := creation(h.Name)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
+		}
+		return command(open(dir, h.Name, created))
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:
