@@ -1,0 +1,5 @@
+rule = "The git flag hook falls back to the last good build of the check when the working tree's does not build or crashes, and blocks when none exists (scripts/test-deny-git-flags.sh)."
+check = "deny-git-flags-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/deny-git-flags.sh", "scripts/test-deny-git-flags.sh", "tools/gitflags/**"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }

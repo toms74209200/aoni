@@ -1,0 +1,2 @@
+command = "scripts/brief.sh scripts/test-deny-git-flags.sh"
+size = "small"
