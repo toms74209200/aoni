@@ -21,7 +21,7 @@ func (Detached) head()      {}
 
 type Branches struct {
 	Current     string
-	RemoteHeads []string
+	RemoteHeads RemoteHeads
 }
 
 func ParseHead(branches Branches) Head {
