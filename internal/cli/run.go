@@ -11,7 +11,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), open func(string, string, change.Creation) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), open func(string, string, change.Known) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -80,7 +80,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
 		}
-		return command(open(dir, h.Name, created))
+		switch c := created.(type) {
+		case change.Known:
+			return command(open(dir, h.Name, c))
+		case change.Lost:
+			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
+		}
+		return 2, fmt.Errorf("the creation of the branch %q was not read: %v", h.Name, created)
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:

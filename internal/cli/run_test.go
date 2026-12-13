@@ -23,7 +23,7 @@ func TestRun(t *testing.T) {
 		head       func() (change.Branches, error)
 		commonDir  func() (string, error)
 		creation   func(string) (change.Creation, error)
-		read       func(string, string, change.Creation) change.LedgerRead
+		read       func(string, string, change.Known) change.LedgerRead
 		stdin      string
 		recording  change.Recording
 		want       int
@@ -36,8 +36,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
 		{name: "when Run with next on a change branch with its decisions in the ledger then returns 0 with the state Editing as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
@@ -45,33 +45,54 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(branch string) (change.Creation, error) {
-			return map[string]change.Creation{"add/greeting": "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}[branch], nil
-		}, read: func(dir string, branch string, creation change.Creation) change.LedgerRead {
-			return map[[3]string]change.LedgerRead{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}}[[3]string{dir, branch, string(creation)}]
+			return map[string]change.Creation{"add/greeting": change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}}[branch], nil
+		}, read: func(dir string, branch string, creation change.Known) change.LedgerRead {
+			return map[[3]string]change.LedgerRead{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}}[[3]string{dir, branch, creation.Entry}]
 		}, want: 0, wantStdout: "{\"state\":\"Editing\"}\n"},
 		{name: "when Run with next on a change branch whose ledger holds the decisions of an earlier branch of its name then returns 0 with the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700086400 +0000} branch: Created from HEAD", nil
-		}, read: func(dir string, branch string, creation change.Creation) change.LedgerRead {
-			return map[[3]string]change.LedgerRead{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, {"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700086400 +0000} branch: Created from HEAD"}: change.Absent{}}[[3]string{dir, branch, string(creation)}]
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700086400 +0000} branch: Created from HEAD"}, nil
+		}, read: func(dir string, branch string, creation change.Known) change.LedgerRead {
+			return map[[3]string]change.LedgerRead{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, {"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700086400 +0000} branch: Created from HEAD"}: change.Absent{}}[[3]string{dir, branch, creation.Entry}]
 		}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
 		{name: "when Run with next on a change branch whose reflog cannot be read then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "", errors.New("exit status 128")
+			return nil, errors.New("exit status 128")
 		}, want: 2, wantErr: errors.New("cannot read the creation of the branch from its reflog: exit status 128")},
+		{name: "when Run with next on a change branch whose reflog does not hold its creation then returns 1 reading no ledger", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Lost{}, nil
+		}, want: 1, wantErr: errors.New("the reflog of the branch \"add-greeting\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired")},
+		{name: "when Run with agree on a change branch whose reflog does not hold its creation then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add/greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Lost{}, nil
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("the reflog of the branch \"add/greeting\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired")},
+		{name: "when Run with next on a change branch whose creation has no outcome then returns 2 reading no ledger", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return nil, nil
+		}, want: 2, wantErr: errors.New("the creation of the branch \"add-greeting\" was not read: <nil>")},
 		{name: "when Run with next on a change branch whose ledger cannot be read then returns 2 with the read error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Unreadable{Err: &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}}
 		}, want: 2, wantErr: errors.New("cannot read the ledger: open decisions.json: permission denied")},
 		{name: "when Run with agree on a change branch whose ledger cannot be read then returns 2 with the read error", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -79,8 +100,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Unreadable{Err: &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 2, wantErr: errors.New("cannot read the ledger: open decisions.json: permission denied")},
 		{name: "when Run with next on a change branch whose git directory cannot be found then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
@@ -93,8 +114,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]change.Decisions{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
 		{name: "when Run with agree on a change branch in Scoping with invalid decisions then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -102,8 +123,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: `{"scope": "s"}`, want: 1, wantErr: errors.New("the decisions lack \"approach\"")},
 		{name: "when Run with agree on a change branch in Editing then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -111,8 +132,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 1, wantErr: errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")},
 		{name: "when Run with agree on a change branch whose ledger cannot be written then returns 2 with the write error", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -120,8 +141,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot record the decisions: permission denied")},
 		{name: "when Run with agree on a change branch whose decisions another agree recorded first then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -129,8 +150,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.AlreadyAgreed{}, want: 1, wantErr: errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")},
 		{name: "when Run with agree on a change branch whose recording has no outcome then returns 2 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -138,8 +159,8 @@ func TestRun(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: nil, want: 2, wantErr: errors.New("the decisions were not recorded: <nil>")},
 		{name: "when Run with agree on the default branch then returns 1 naming the default branch", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -171,14 +192,14 @@ func TestRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout bytes.Buffer
 			recorded := map[[3]string]change.Decisions{}
-			open := func(dir string, branch string, creation change.Creation) ledger.Ledger {
+			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
 					Read: func() change.LedgerRead {
 						return tt.read(dir, branch, creation)
 					},
 					Record: func(decisions change.Decisions) change.Recording {
 						if _, ok := tt.recording.(change.Recorded); ok {
-							recorded[[3]string{dir, branch, string(creation)}] = decisions
+							recorded[[3]string{dir, branch, creation.Entry}] = decisions
 						}
 						return tt.recording
 					},
@@ -201,7 +222,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 		head      func() (change.Branches, error)
 		commonDir func() (string, error)
 		creation  func(string) (change.Creation, error)
-		read      func(string, string, change.Creation) change.LedgerRead
+		read      func(string, string, change.Known) change.LedgerRead
 		stdin     io.Reader
 		stdout    io.Writer
 		want      int
@@ -212,8 +233,8 @@ func TestRunWithFailingStdio(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: strings.NewReader(""), stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the state: invalid argument")},
 		{name: "when Run with agree on a change branch and an invalid stdin then returns 2 with the read error", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -221,14 +242,14 @@ func TestRunWithFailingStdio(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", nil
-		}, read: func(string, string, change.Creation) change.LedgerRead {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the decisions: invalid argument")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			open := func(dir string, branch string, creation change.Creation) ledger.Ledger {
+			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
 					Read: func() change.LedgerRead {
 						return tt.read(dir, branch, creation)
