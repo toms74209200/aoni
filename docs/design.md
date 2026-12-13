@@ -1,0 +1,195 @@
+# aoni: A Software Factory with Humans in the Loop — Design Doc
+
+> よぐきたねし
+
+- Status: Draft
+- Created: 2026-12-13
+- Name: `aoni`
+
+## 1. Overview
+
+aoni is a CLI for running a development workflow with coding agents and humans together. Humans set the scope of the work, answer questions that come up during it, and review the code before it is committed. Every other step is carried out by the agent without waiting for a human.
+
+The target is business product development. What needs deciding is agreed with a human before and during the work, so that code review becomes the place to check that the code does what was agreed.
+
+## 2. Background and Scope
+
+### 2.1 Problem
+
+When coding agents are given implementation work, human involvement tends toward one of two extremes.
+
+- **A human directs every step.** Progress is visible only when the human goes to look. Check and review criteria live in the human's memory.
+- **Humans are taken out of the loop (Human out of the Loop, HOOTL).** Agents alone carry the work from implementation to merge. This works for subjects whose specification is clear and that need almost no human judgment.
+
+Business products have properties that rule out HOOTL as a premise.
+
+- Requirements are ambiguous, and humans decide what to build.
+- Development happens on an existing codebase.
+- Humans are accountable for the code that ships.
+
+A further problem is decisions drifting later (shift right). When design discussion starts only at the pull request, rework is large and discussions are slow to converge.
+
+### 2.2 Existing Alternatives
+
+- **HOOTL software factories** (e.g. [shampoo](https://github.com/toms74209200/shampoo)): determine the workflow's state, run checks through hooks, bound convergence with budgets, and have agents review each other. Questions to humans are asynchronous, and merges happen automatically without waiting for approval. aoni inherits these mechanisms and adds human gates.
+- **Human review on the pull request**: decisions drift back to the pull request. Large diffs written by an agent are read without knowing how they came about.
+
+### 2.3 Approach
+
+Shift left is the axis of the design. What needs deciding is agreed between humans and agents before and during the work. The idea of mobbing, where humans and agents share decisions continuously, is applied to the whole workflow. Code review becomes the place to confirm that what was agreed is implemented as agreed.
+
+## 3. Goals and Non-Goals
+
+### 3.1 Goals
+
+- Limit where humans decide to four places: agreeing on scope, questions during the work, decisions when a budget runs out, and code review. Everywhere else, the agent does not wait for a human.
+- The agent never makes a design decision alone that has not been agreed.
+- All committed code has been reviewed and approved by a human.
+- In code review, the agent does not simply give in to human comments; it argues with grounds.
+- Findings that only humans caught are tallied and fed back into checks and policies.
+
+### 3.2 Non-Goals
+
+- **An agent runner**: aoni does not start sessions, prepare worktrees or sandboxes, or move from task to task. The agent the project already uses calls aoni from its skills and hooks.
+- **Division of roles across multiple agents**: aoni does not line up agents by role.
+- **Task and pull request size, and the definition of done**: these belong to people and organizations. aoni takes no part in them.
+- **Pages left behind by each piece of work**: the review screen is shown when needed and then closed.
+- **Review that shows the meaning of a change in diagrams or images**: this depends on the subject, so it is not built into aoni. The focus is code review.
+
+## 4. Design
+
+### 4.1 Architecture
+
+aoni consists of a CLI that holds state and a screen for code review. The agent (Claude Code or similar) calls the CLI through skills and hooks.
+
+- **CLI**: determines the current state from the ledger and git, and tells the agent what to do next. It enforces human gates and checks through hooks.
+- **Review screen**: in the HumanReview state, shows the diff and the discussion threads.
+- **Ledger**: records kept under `.git`. It holds the state, decisions, review rounds and threads, and budget consumption.
+
+### 4.2 Terminology
+
+| Term | Meaning |
+| --- | --- |
+| Change | The unit that receives review. One branch = one pull request. The state machine runs once per change |
+| Authoring agent | The agent that wrote the code of the change |
+| Reviewer | The subagent that performs AgentReview. One that did not write the change's code is used |
+| Check | A rule that can be decided mechanically, such as lint or tests. Run by hooks |
+| Policy | A design principle that cannot be decided mechanically. The viewpoint of AgentReview |
+| Decision | What was agreed with a human in Scoping or Asking. Recorded in the ledger |
+| Budget | A limit, such as the number of check failures or of reviews that do not converge. Exceeding it enters Stuck. shampoo's budgets are inherited, except the budget for questions to humans (Asking stops until answered) |
+| Finding kinds | must (violates a criterion; work cannot proceed until fixed), task (work outside this change), imo (opinion), nit (small fix) |
+
+### 4.3 State Machine
+
+The state machine runs once per change. How many changes one task becomes is decided in Scoping. Humans stop work in Scoping, Asking, Stuck and HumanReview only.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Scoping: change started
+    Scoping --> Editing: scope agreed (G1)
+    Scoping --> Asking: question
+    Editing --> Asking: undecided design choice
+    Asking --> Scoping: answered
+    Asking --> Editing: answered
+    Editing --> Editing: edit checks
+    Editing --> AgentReview: done / task checks
+    AgentReview --> Editing: must findings
+    AgentReview --> HumanReview: no must findings
+    Editing --> Stuck: budget exceeded
+    AgentReview --> Stuck: must findings do not converge
+    Stuck --> Editing: human gives direction
+    Stuck --> Scoping: human rescopes
+    Stuck --> [*]: abandoned
+    HumanReview --> Editing: threads call for changes
+    HumanReview --> Committing: approved
+    HumanReview --> [*]: abandoned
+    Committing --> PR: commits pushed
+    PR --> Editing: CI fails / conflicts
+    PR --> Merged: auto-merge
+    Merged --> [*]
+```
+
+Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editing, checks run on every edit, and run again together when the agent declares the work done.
+
+| State | Who acts | What happens | Exit condition |
+| --- | --- | --- | --- |
+| Scoping | Agent → human | The agent investigates and proposes scope, done-when, approach and commit plan, then discusses them with a human until agreed. A small on-the-spot request takes one round trip | Human approval (G1). What was agreed is recorded as decisions |
+| Asking | Human | Answer a design question that was not agreed in Scoping. Work stops until it is answered | An answer, recorded as a decision; return to the previous state |
+| Editing | Agent | Implement. Hooks run checks on every edit, and again together when the agent declares the work done | The agent declares done and the checks pass |
+| AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled |
+| Stuck | Human | A budget ran out, so a human decides: give direction and return to Editing, rescope in Scoping, or abandon | The human's decision |
+| HumanReview | Human ⇄ authoring agent | Discuss the diff line by line (4.5) | The human resolves every thread. Editing if anything is to be fixed, otherwise approval and Committing. Can also be abandoned |
+| Committing | Agent | Commit the approved tree, split as in the commit plan | All commits made |
+| PR | CI | Push, open a pull request and wait for CI | Auto-merge when it passes. Editing if the code changes to fix a failure or a conflict |
+| Merged | ― | Done | ― |
+
+### 4.4 Invariants
+
+1. **The authoring agent does not decide what has not been agreed.** When a design decision not agreed in Scoping comes up during Editing, the agent enters Asking and stops. What counts as a decision is whatever the policies do not settle.
+2. **Decisions are recorded.** What is agreed in Scoping and Asking is kept in the ledger as decisions. The HumanReview screen shows them beside the diff.
+3. **Approval is bound to a tree hash.** On approval, the hash of the working tree's content (including untracked files) is recorded. A commit is allowed only while the current tree matches that hash. A PreToolUse hook stops `git commit` to enforce this.
+4. **Any change after approval voids the approval.** If the code changes to fix CI or resolve a conflict, the change goes back through AgentReview to HumanReview, showing only the interdiff from the last approved tree. A rebase that changes nothing does not need another review.
+5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview. Everywhere else, the agent goes on without waiting for a human.
+6. **Merging is automatic.** The code has already been reviewed in HumanReview, so the pull request is merged automatically once CI passes.
+7. **AgentReview always comes before HumanReview.** Code that no agent has reviewed is never shown to a human.
+
+### 4.5 HumanReview
+
+In HumanReview, a human and the authoring agent discuss the diff line by line. The human is not asked to write in any particular form; structuring is done on the agent's side.
+
+#### What the Screen Shows
+
+- A diff like a GitHub pull request (file tree, split and unified views).
+- AgentReview findings and how they were settled, shown as line comments from the start.
+- The decisions recorded in Scoping and Asking.
+- From the second round on, only the interdiff from the previous round.
+
+#### How a Thread Proceeds
+
+1. The human writes a comment on a line, in free form, without choosing a kind.
+2. The authoring agent replies. A reply takes exactly one stance, with grounds:
+    - Agree: what will be fixed and how.
+    - Push back: grounded in the recorded decisions, the policies, existing code, or trade-offs.
+    - Ask: when the comment's intent cannot be read.
+3. The CLI rejects a reply without a stance and grounds. A reply that only says "understood" is not possible.
+4. The human answers and the discussion continues in the thread. Only the human can resolve a thread.
+5. Once every thread is resolved, the change moves on. If any thread concluded that something is to be fixed, the change returns to Editing with all of them together. Otherwise the human approves and it moves to Committing.
+
+#### Classification and Measurement
+
+- The agent classifies each thread's conclusion as must, imo, nit or task and writes it to the ledger. The screen shows the classification ("read as must"), and the human can correct it.
+- Threads classified as task become issues.
+- must findings that AgentReview missed and only a human caught are tallied. They are candidates for new checks (lint, ast-grep) and policies.
+- A thread where a design discussion not covered by the recorded decisions started is marked as shift right. The count is material for improving how Scoping is run.
+
+### 4.6 Review Screen
+
+The review screen is pluggable; the project's settings choose which one to use. Whichever screen is used, its exchange with the CLI is the same.
+
+- **From the CLI to the screen**: the diff (the working tree, or the interdiff from the previous round), AgentReview findings, and decisions.
+- **From the screen to the CLI**: line comments and their position (file, old or new side, line range), replies in threads, and thread resolution.
+
+| Screen | Where it shows | Notes |
+| --- | --- | --- |
+| [difit](https://github.com/yoshiko-pg/difit) | Browser | An existing tool. Comments on lines and ranges, preloaded comments, replies, resolution and JSON export can all be driven from the CLI. Comments are stored in the browser, so the CLI fetches them and copies them to the ledger |
+| MCP App | Inside a Claude Desktop conversation | The CLI also runs as an MCP server and renders the screen in an iframe as a tool result |
+| Own localhost screen | Browser | Served by the CLI |
+
+When the screen has no approve button, approval is given in the conversation or through the CLI. Rejecting replies without a stance and grounds is done by the CLI, not the screen.
+
+No screen leaves a page behind for each piece of work. The code is served from the local machine, so it never has to be placed on an outside service.
+
+## 5. Alternatives Considered
+
+| Alternative | Adopted | Reason |
+| --- | --- | --- |
+| Build aoni as an agent runner | No | Conversation with humans already happens inside the agent's own session. Being called from the existing agent's skills and hooks is enough |
+| Make questions to humans asynchronous (open an issue and keep working) | No | Undecided choices enter the code and are argued over for the first time in review |
+| Have humans write comments as must / task / imo / nit | No | Too much burden on humans. The agent classifies, and the human can correct it |
+| Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
+| Have humans review on the pull request | No | Decisions drift to after the commit. With approval placed before the commit, merging can be automated |
+| Build a shared page (such as an Artifact) for each review | No | Pages keep piling up and are hard to manage. The code would be placed on an outside service |
+
+## 6. Open Questions
+
+- If the review screen is an MCP App, which Claude Desktop tabs render it: only the chat tab, or the Code tab too? Has the report that it does not render on Windows ([ext-apps #671](https://github.com/modelcontextprotocol/ext-apps/issues/671)) been resolved?
