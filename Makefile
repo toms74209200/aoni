@@ -1,4 +1,4 @@
-.PHONY: all setup build check lint check-exceptions check-dependencies check-small-test-coverage check-side-effects check-comments check-test-helpers check-test-names check-fixed-values check-functions check-side-effect-statements check-white-box check-scenarios check-merge-commits test-check-merge-commits check-no-edits-on-default-branch check-no-docs-staged fmt test-small test-medium test-acceptance test-tools help
+.PHONY: all setup build check lint check-exceptions check-dependencies check-small-test-coverage check-side-effects check-comments check-test-helpers check-test-names check-fixed-values check-functions check-side-effect-statements check-white-box check-scenarios check-merge-commits test-check-merge-commits test-deny-git-flags check-no-edits-on-default-branch check-no-docs-staged fmt test-small test-medium test-acceptance test-tools help
 
 all: check build
 
@@ -8,7 +8,7 @@ setup: ## Enable the git hooks in .githooks
 build: ## Build the binary
 	go build -o aoni .
 
-check: lint check-exceptions check-dependencies test-small check-small-test-coverage check-side-effects check-comments check-test-helpers check-test-names check-fixed-values check-functions check-side-effect-statements check-white-box check-scenarios check-merge-commits test-check-merge-commits test-tools ## Run all checks guarding a commit
+check: lint check-exceptions check-dependencies test-small check-small-test-coverage check-side-effects check-comments check-test-helpers check-test-names check-fixed-values check-functions check-side-effect-statements check-white-box check-scenarios check-merge-commits test-check-merge-commits test-deny-git-flags test-tools ## Run all checks guarding a commit
 
 lint: ## Run linters and format checks
 	scripts/lint.sh
@@ -54,6 +54,9 @@ check-merge-commits: ## Check that the branch holds no merge commit
 
 test-check-merge-commits: ## Run the cases of the merge-commit check
 	scripts/test-check-merge-commits.sh
+
+test-deny-git-flags: ## Run the cases of the git flag hook fallback
+	scripts/test-deny-git-flags.sh
 
 check-no-edits-on-default-branch: ## Check that the working tree does not change on master
 	scripts/check-no-edits-on-default-branch.sh
