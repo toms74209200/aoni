@@ -44,9 +44,27 @@ type lexer struct {
 	commands  [][]string
 	documents []document
 	end       func(l *lexer, w string)
+	frames    []frame
 }
 
 type state func(l *lexer, c rune) state
+
+type frame struct {
+	resume state
+	text   string
+	words  []string
+	end    func(l *lexer, w string)
+}
+
+func (l *lexer) open(resume state) state {
+	l.i++
+	l.frames = append(l.frames, frame{resume: resume, text: l.text.String(), words: l.words, end: l.end})
+	l.text.Reset()
+	l.inWord = false
+	l.words = nil
+	l.end = keep
+	return plain
+}
 
 func Commands(command string) [][]string {
 	l := &lexer{runes: []rune(command + "\n"), end: keep}
@@ -88,6 +106,8 @@ func double(l *lexer, c rune) state {
 	case c == '\\' && strings.ContainsRune("\"\\$`\n", l.runes[l.i+1]):
 		l.i++
 		l.text.WriteRune(l.runes[l.i])
+	case c == '$' && l.runes[l.i+1] == '(':
+		return l.open(double)
 	default:
 		l.text.WriteRune(c)
 	}
@@ -117,6 +137,13 @@ func plain(l *lexer, c rune) state {
 		for l.runes[l.i+1] != '\n' {
 			l.i++
 		}
+		return plain
+	case '$':
+		l.inWord = true
+		if l.runes[l.i+1] == '(' {
+			return l.open(plain)
+		}
+		l.text.WriteRune(c)
 		return plain
 	case ' ', '\t', '\n', ';', '&', '|', '(', ')', '`', '<', '>':
 	default:
@@ -154,6 +181,15 @@ func plain(l *lexer, c rune) state {
 			l.words = nil
 		}
 		l.end = keep
+		if c == ')' && len(l.frames) > 0 {
+			f := l.frames[len(l.frames)-1]
+			l.frames = l.frames[:len(l.frames)-1]
+			l.text.WriteString(f.text)
+			l.inWord = true
+			l.words = f.words
+			l.end = f.end
+			return f.resume
+		}
 	}
 	if c != '\n' {
 		return plain
