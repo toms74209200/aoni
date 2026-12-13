@@ -23,13 +23,13 @@ func TestRun(t *testing.T) {
 		wantErr    error
 	}{
 		{name: "when Run with next on a change branch then returns 0 with the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting", RemoteHead: "trunk"}, nil
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
 		{name: "when Run with next on the default branch then returns 1 naming the default branch", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "trunk", RemoteHead: "trunk"}, nil
+			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
 		}, want: 1, wantErr: errors.New("the default branch \"trunk\" holds no change; switch to the branch of a change")},
 		{name: "when Run with next on a detached HEAD then returns 1 naming the detached HEAD", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{RemoteHead: "trunk"}, nil
+			return change.Branches{RemoteHeads: []string{"trunk"}}, nil
 		}, want: 1, wantErr: errors.New("a detached HEAD holds no change; switch to the branch of a change")},
 		{name: "when Run with next outside a repository then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{}, errors.New("exit status 128")
