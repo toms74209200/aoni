@@ -47,6 +47,64 @@ def clone_on_default_branch(workspace, branch):
     return environment
 
 
+@given(parsers.parse('a git repository with no remote whose only branch is "{branch}"'), target_fixture="environment")
+def git_repository_without_remote(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", branch],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given(
+    parsers.parse('a clone of a repository whose default branch is "{branch}", with the remote named "{remote}"'),
+    target_fixture="environment",
+)
+def clone_with_named_remote(workspace, branch, remote):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    origin = workspace.parent / "origin"
+    origin.mkdir()
+    for directory, args in (
+        (origin, ["init", "-q", "-b", branch]),
+        (origin, ["commit", "-q", "--allow-empty", "-m", "Initial commit"]),
+        (workspace, ["clone", "-q", "-o", remote, str(origin), "."]),
+    ):
+        subprocess.run(["git", *args], cwd=directory, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given(parsers.parse('the agent has switched to a new branch "{branch}"'))
+def switch_to_new_branch(workspace, environment, branch):
+    subprocess.run(
+        ["git", "switch", "-q", "-c", branch], cwd=workspace, env=environment, check=True, capture_output=True
+    )
+
+
+@given("the clone has no ref to the remote HEAD")
+def clone_without_remote_head(workspace, environment):
+    subprocess.run(
+        ["git", "remote", "set-head", "origin", "--delete"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
 @given("a git repository on a detached HEAD", target_fixture="environment")
 def git_repository_on_detached_head(workspace):
     environment = {
