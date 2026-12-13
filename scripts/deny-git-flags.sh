@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 cat >"$work/input" || exit 2
 
 if go build -C "$root/tools" -o "$work/gitflags" ./gitflags 2>"$work/build.log"; then
-	GOTRACEBACK=crash "$work/gitflags" <"$work/input" 2>"$work/check.log"
+	(ulimit -c 0 && GOTRACEBACK=crash "$work/gitflags" <"$work/input" 2>"$work/check.log")
 	status=$?
 	case $status in
 	0 | 2)
