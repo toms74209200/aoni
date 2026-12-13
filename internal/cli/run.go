@@ -10,37 +10,32 @@ import (
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-type OffChangeBranchError struct {
-	Where string
-}
-
-func (e OffChangeBranchError) Error() string {
-	return e.Where + " holds no change; switch to the branch of a change"
-}
-
-func Run(args []string, head func() (change.Branches, error), stdout io.Writer) error {
+func Run(args []string, head func() (change.Branches, error), stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
-		return err
+		return 2, err
 	}
 	if flags.NArg() != 1 || flags.Arg(0) != "next" {
-		return errors.New("usage: aoni next")
+		return 2, errors.New("usage: aoni next")
 	}
 	branches, err := head()
 	if err != nil {
-		return fmt.Errorf("cannot read HEAD from git: %w", err)
+		return 2, fmt.Errorf("cannot read HEAD from git: %w", err)
 	}
 	var where string
 	switch h := change.ParseHead(branches).(type) {
 	case change.ChangeBranch:
-		return json.NewEncoder(stdout).Encode(struct {
+		if err := json.NewEncoder(stdout).Encode(struct {
 			State change.State `json:"state"`
-		}{change.Scoping{}})
+		}{change.Scoping{}}); err != nil {
+			return 2, fmt.Errorf("cannot write the state: %w", err)
+		}
+		return 0, nil
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:
 		where = "a detached HEAD"
 	}
-	return OffChangeBranchError{Where: where}
+	return 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
 }
