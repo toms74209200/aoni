@@ -39,7 +39,7 @@ func TestParseState(t *testing.T) {
 		wantErr error
 	}{
 		{name: "when ParseState with no ledger file then returns Scoping", err: fmt.Errorf("open decisions.json: %w", fs.ErrNotExist), want: Scoping{}},
-		{name: "when ParseState with recorded decisions then returns Editing holding them", ledger: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, want: Editing{Decisions: Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
+		{name: "when ParseState with recorded decisions then returns Editing", ledger: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, want: Editing{}},
 		{name: "when ParseState with a ledger that cannot be read then returns the error", err: errors.New("permission denied"), wantErr: errors.New("cannot read the ledger: permission denied")},
 		{name: "when ParseState with a ledger holding no valid decisions then returns an error", ledger: `{}`, wantErr: errors.New("the ledger is broken: the decisions lack \"approach\"")},
 	}

@@ -15,9 +15,7 @@ type State interface {
 
 type Scoping struct{}
 
-type Editing struct {
-	Decisions Decisions
-}
+type Editing struct{}
 
 func (Scoping) state() {}
 func (Editing) state() {}
@@ -37,9 +35,8 @@ func ParseState(ledger []byte, err error) (State, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the ledger: %w", err)
 	}
-	decisions, err := ParseDecisions(ledger)
-	if err != nil {
+	if _, err := ParseDecisions(ledger); err != nil {
 		return nil, fmt.Errorf("the ledger is broken: %w", err)
 	}
-	return Editing{Decisions: decisions}, nil
+	return Editing{}, nil
 }
