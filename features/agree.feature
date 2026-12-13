@@ -3,6 +3,7 @@ Feature: Recording the agreed scope of the change
   and records them in the ledger for the change on the current branch.
 
   @skip
+  @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni agree" with the agreed decisions
@@ -11,6 +12,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
 
   @skip
+  @sha:7dd6ba62af6a
   Scenario: On a detached HEAD there is no change whose scope to agree
     Given a git repository on a detached HEAD
     When the agent runs "aoni agree" with the agreed decisions
@@ -19,6 +21,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
 
   @skip
+  @sha:b2a706e23f86
   Scenario: Agreeing with no input leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with no input
@@ -28,6 +31,7 @@ Feature: Recording the agreed scope of the change
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:99d3ff362d5f
   Scenario Outline: Agreeing without one of the decisions leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but no <key>
@@ -44,6 +48,7 @@ Feature: Recording the agreed scope of the change
       | commit_plan |
 
   @skip
+  @sha:892878e6b7f9
   Scenario Outline: Agreeing with an empty decision leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but an empty <key>
