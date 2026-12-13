@@ -38,6 +38,15 @@ func TestRunnersAroundWords(t *testing.T) {
 		{name: "when runners with a bash command string then returns its commands", command: "bash", args: func(a, b string) []string { return []string{"-c", "git push -f " + a + " " + b} }, want: func(a, b string) []string {
 			return []string{"git", "push", "-f", a, b}
 		}},
+		{name: "when runners with a dash command string then returns its commands", command: "dash", args: func(a, b string) []string { return []string{"-c", "git push -f " + a + " " + b} }, want: func(a, b string) []string {
+			return []string{"git", "push", "-f", a, b}
+		}},
+		{name: "when runners with a ksh command string then returns its commands", command: "ksh", args: func(a, b string) []string { return []string{"-c", "git push -f " + a + " " + b} }, want: func(a, b string) []string {
+			return []string{"git", "push", "-f", a, b}
+		}},
+		{name: "when runners with a zsh command string then returns its commands", command: "zsh", args: func(a, b string) []string { return []string{"-c", "git push -f " + a + " " + b} }, want: func(a, b string) []string {
+			return []string{"git", "push", "-f", a, b}
+		}},
 		{name: "when runners with a shell command string after options then returns its commands", command: "bash", args: func(a, b string) []string {
 			return []string{"-o", a, "-lc", "git commit -n -m " + b, a}
 		}, want: func(_, b string) []string { return []string{"git", "commit", "-n", "-m", b} }},
