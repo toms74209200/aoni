@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -9,8 +10,13 @@ import (
 )
 
 func main() {
-	if err := cli.Run(os.Args[1:], git.Repository, os.Stdout); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
-		os.Exit(2)
+	err := cli.Run(os.Args[1:], git.Head, os.Stdout)
+	if err == nil {
+		return
 	}
+	fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+	if errors.As(err, new(cli.OffChangeBranchError)) {
+		os.Exit(1)
+	}
+	os.Exit(2)
 }

@@ -10,7 +10,15 @@ import (
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func Run(args []string, repository func() error, stdout io.Writer) error {
+type OffChangeBranchError struct {
+	Where string
+}
+
+func (e OffChangeBranchError) Error() string {
+	return e.Where + " holds no change; switch to the branch of a change"
+}
+
+func Run(args []string, head func() (string, string, error), stdout io.Writer) error {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -19,10 +27,20 @@ func Run(args []string, repository func() error, stdout io.Writer) error {
 	if flags.NArg() != 1 || flags.Arg(0) != "next" {
 		return errors.New("usage: aoni next")
 	}
-	if err := repository(); err != nil {
-		return fmt.Errorf("cannot find the git repository: %w", err)
+	current, remoteHead, err := head()
+	if err != nil {
+		return fmt.Errorf("cannot read HEAD from git: %w", err)
 	}
-	return json.NewEncoder(stdout).Encode(struct {
-		State change.State `json:"state"`
-	}{change.Scoping{}})
+	var where string
+	switch h := change.ParseHead(current, remoteHead).(type) {
+	case change.ChangeBranch:
+		return json.NewEncoder(stdout).Encode(struct {
+			State change.State `json:"state"`
+		}{change.Scoping{}})
+	case change.DefaultBranch:
+		where = fmt.Sprintf("the default branch %q", h.Name)
+	case change.Detached:
+		where = "a detached HEAD"
+	}
+	return OffChangeBranchError{Where: where}
 }
