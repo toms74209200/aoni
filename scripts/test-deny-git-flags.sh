@@ -37,5 +37,12 @@ sed 's/^func main() {$/&\
 	panic("broken")/' "$work/main.go" >"$main" || exit 2
 expect 0 "git status"
 expect 2 "git commit -n"
+state="a newer check that allows every command"
+sed 's/^func main() {$/&\
+	os.Exit(0)/' "$work/main.go" >"$main" || exit 2
+expect 0 "git commit -n"
+state="an unbuildable check after a newer good build"
+echo "func broken(" >>"$main" || exit 2
+expect 0 "git commit -n"
 [ $failures -eq 0 ] && echo "deny-git-flags: all cases pass"
 [ $failures -eq 0 ]
