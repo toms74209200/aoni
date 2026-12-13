@@ -98,3 +98,22 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
+
+  @skip
+  @sha:62feff79be12
+  Scenario: A change whose scope has been agreed is in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+
+  @skip
+  @sha:0e11879adfb2
+  Scenario: A scope agreed on one branch leaves another branch in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the agent has switched to a new branch "add-farewell"
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Scoping"
