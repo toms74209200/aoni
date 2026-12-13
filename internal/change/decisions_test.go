@@ -63,7 +63,7 @@ func TestParseDecisions(t *testing.T) {
 		{name: "when ParseDecisions with input that is not JSON then returns an error", input: `scope: s`, wantErr: `the decisions are not one JSON object: `},
 		{name: "when ParseDecisions with a JSON array then returns an error", input: `[{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}]`, wantErr: `the decisions are not one JSON object: `},
 		{name: "when ParseDecisions with two JSON objects then returns an error", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]} {}`, wantErr: `the decisions are not one JSON object: `},
-		{name: "when ParseDecisions with JSON null then returns an error naming the first lacking key", input: `null`, wantErr: `the decisions lack "approach"`},
+		{name: "when ParseDecisions with JSON null then returns an error", input: `null`, wantErr: `the decisions are not one JSON object: null`},
 		{name: "when ParseDecisions with no scope then returns an error naming it", input: `{"done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decisions lack "scope"`},
 		{name: "when ParseDecisions with no done_when then returns an error naming it", input: `{"scope": "s", "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decisions lack "done_when"`},
 		{name: "when ParseDecisions with no approach then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "commit_plan": ["c"]}`, wantErr: `the decisions lack "approach"`},

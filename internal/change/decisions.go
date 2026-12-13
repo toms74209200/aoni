@@ -19,6 +19,9 @@ func ParseDecisions(input []byte) (Decisions, error) {
 	if err := json.Unmarshal(input, &fields); err != nil {
 		return Decisions{}, fmt.Errorf("the decisions are not one JSON object: %w", err)
 	}
+	if fields == nil {
+		return Decisions{}, fmt.Errorf("the decisions are not one JSON object: %s", input)
+	}
 	var decisions Decisions
 	targets := map[string]any{
 		"scope":       &decisions.Scope,
