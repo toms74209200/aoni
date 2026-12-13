@@ -8,7 +8,20 @@
       "Bash(git checkout -b:*)",
       "Bash(git checkout -B:*)",
       "Bash(git checkout -q -b:*)",
-      "Bash(git checkout -q -B:*)"
+      "Bash(git checkout -q -B:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push -q --force:*)",
+      "Bash(git push -q --force-with-lease:*)",
+      "Bash(git push -q -f:*)",
+      "Bash(git push -u --force:*)",
+      "Bash(git push -u --force-with-lease:*)",
+      "Bash(git push -u -f:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git commit -n:*)",
+      "Bash(git commit -q --no-verify:*)",
+      "Bash(git commit -q -n:*)"
     ]
   },
   "hooks": {
