@@ -128,6 +128,7 @@ Feature: Recording the agreed scope of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:65ea83be114d
   Scenario: A branch with its reflog disabled has no change whose scope to agree
     Given a git repository with the reflog disabled on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions
