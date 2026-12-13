@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	if err := cli.Run(os.Args[1:], git.CurrentBranch, os.Stdout); err != nil {
+	if err := cli.Run(os.Args[1:], git.Repository, os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 		os.Exit(2)
 	}
