@@ -145,6 +145,26 @@ def branch_recreated(workspace, environment, branch):
         subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
 
 
+@given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit in the same second'))
+def branch_recreated_in_same_second(workspace, environment, branch):
+    reflog = subprocess.run(
+        ["git", "log", "--walk-reflogs", "--date=raw", "--format=%gd", f"refs/heads/{branch}", "--"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    created = reflog.splitlines()[-1].removeprefix(f"{branch}@{{").removesuffix("}")
+    same_second = {**environment, "GIT_COMMITTER_DATE": created}
+    for args, env in (
+        (["switch", "-q", "--detach", branch], environment),
+        (["branch", "-q", "-D", branch], environment),
+        (["switch", "-q", "-c", branch], same_second),
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
+
+
 @then(parsers.parse("the exit code is {code:d}"))
 def exit_code_is(result, code):
     assert result.returncode == code, result.stderr

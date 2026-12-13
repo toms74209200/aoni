@@ -152,3 +152,12 @@ Feature: Telling the agent the state of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario: A branch created again from the same commit in the same second is the same change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the branch "add-greeting" has been deleted and created again from the same commit in the same second
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
