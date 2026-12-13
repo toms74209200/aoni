@@ -124,3 +124,12 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
+
+  @skip
+  Scenario: A change stays in Editing after a commit on its branch
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the agent has committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
