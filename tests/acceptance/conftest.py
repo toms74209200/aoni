@@ -1,11 +1,20 @@
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
+from pytest_bdd import given, parsers, then
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _AONI_BIN_OPTION = "--aoni-bin"
+
+AGREED_DECISIONS = {
+    "scope": "Greet the user by name",
+    "done_when": ["aoni greets the user by the name given as its first argument"],
+    "approach": "Read the name from the first argument and print the greeting",
+    "commit_plan": [":sparkles: Add the greeting by name"],
+}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -33,3 +42,74 @@ def workspace(tmp_path):
     workspace_dir = tmp_path / "workspace"
     workspace_dir.mkdir()
     return workspace_dir
+
+
+@given(parsers.parse('a git repository on the branch "{branch}"'), target_fixture="environment")
+def git_repository_on_branch(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["switch", "-q", "-c", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given(parsers.parse('a clone of a repository whose default branch is "{branch}"'), target_fixture="environment")
+def clone_on_default_branch(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    origin = workspace.parent / "origin"
+    origin.mkdir()
+    for directory, args in (
+        (origin, ["init", "-q", "-b", branch]),
+        (origin, ["commit", "-q", "--allow-empty", "-m", "Initial commit"]),
+        (workspace, ["clone", "-q", str(origin), "."]),
+    ):
+        subprocess.run(["git", *args], cwd=directory, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given("a git repository on a detached HEAD", target_fixture="environment")
+def git_repository_on_detached_head(workspace):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["switch", "-q", "--detach"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@then(parsers.parse("the exit code is {code:d}"))
+def exit_code_is(result, code):
+    assert result.returncode == code, result.stderr
+
+
+@then("stdout is empty")
+def stdout_is_empty(result):
+    assert result.stdout == ""
+
+
+@then("stderr is not empty")
+def stderr_is_not_empty(result):
+    assert result.stderr != ""
