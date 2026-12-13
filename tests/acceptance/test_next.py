@@ -13,7 +13,6 @@ scenarios(str(REPO_ROOT / "features" / "next.feature"))
 def git_repository_on_branch(workspace, branch):
     environment = {
         **os.environ,
-        "GIT_CEILING_DIRECTORIES": str(workspace.parent),
         "GIT_AUTHOR_NAME": "aoni",
         "GIT_AUTHOR_EMAIL": "aoni@example.com",
         "GIT_COMMITTER_NAME": "aoni",
