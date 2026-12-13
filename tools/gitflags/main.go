@@ -6,7 +6,9 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 func main() {
@@ -158,6 +160,9 @@ func word(close func(*lexer) state) state {
 			}
 		case c == '$' && l.runes[l.i+1] == '(':
 			return l.open(word(close))
+		case c == '$' && l.runes[l.i+1] == '\'':
+			l.i++
+			return ansi(close)
 		case strings.ContainsRune(delimiters, c):
 			next := l.end(l, l.text.String(), close)
 			l.text.Reset()
@@ -176,6 +181,25 @@ func single(close func(*lexer) state) state {
 		}
 		l.text.WriteRune(c)
 		return single(close)
+	}
+}
+
+func ansi(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		switch c {
+		case '\'':
+			return word(close)
+		case '\\':
+			escape := string(l.runes[l.i:min(l.i+10, len(l.runes))])
+			value, _, tail, err := strconv.UnquoteChar(escape, '\'')
+			if err == nil {
+				l.text.WriteRune(value)
+				l.i += utf8.RuneCountInString(escape[:len(escape)-len(tail)]) - 1
+				return ansi(close)
+			}
+		}
+		l.text.WriteRune(c)
+		return ansi(close)
 	}
 }
 
