@@ -51,6 +51,13 @@ func TestRun(t *testing.T) {
 		}, read: func(string, string) change.LedgerRead {
 			return change.Unreadable{Err: &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}}
 		}, want: 2, wantErr: errors.New("cannot read the ledger: open decisions.json: permission denied")},
+		{name: "when Run with agree on a change branch whose ledger cannot be read then returns 2 with the read error", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, read: func(string, string) change.LedgerRead {
+			return change.Unreadable{Err: &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}}
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 2, wantErr: errors.New("cannot read the ledger: open decisions.json: permission denied")},
 		{name: "when Run with next on a change branch whose git directory cannot be found then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

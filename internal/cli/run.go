@@ -17,9 +17,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	var changeLedger ledger.Ledger
-	commands := map[string]func(change.State) (int, error){
-		"next": func(state change.State) (int, error) {
+	commands := map[string]func(ledger.Ledger) (int, error){
+		"next": func(changeLedger ledger.Ledger) (int, error) {
+			state, err := change.ParseState(changeLedger.Read())
+			if err != nil {
+				return 2, err
+			}
 			if err := json.NewEncoder(stdout).Encode(struct {
 				State change.State `json:"state"`
 			}{state}); err != nil {
@@ -27,7 +30,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree": func(state change.State) (int, error) {
+		"agree": func(changeLedger ledger.Ledger) (int, error) {
+			state, err := change.ParseState(changeLedger.Read())
+			if err != nil {
+				return 2, err
+			}
 			switch state.(type) {
 			case change.Scoping:
 				input, err := io.ReadAll(stdin)
@@ -63,12 +70,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot find the git directory: %w", err)
 		}
-		changeLedger = open(dir, h.Name)
-		state, err := change.ParseState(changeLedger.Read())
-		if err != nil {
-			return 2, err
-		}
-		return command(state)
+		return command(open(dir, h.Name))
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:
