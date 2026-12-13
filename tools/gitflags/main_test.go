@@ -79,6 +79,16 @@ func TestCommandsAroundWords(t *testing.T) {
 		{name: "when Commands with a negation then returns its command without the bang", command: func(a, b string) string { return "! " + a + " " + b }, want: func(a, b string) [][]string {
 			return [][]string{{a, b}}
 		}},
+		{name: "when Commands with a case in a quoted substitution then returns the command after it", command: func(a, b string) string {
+			return a + ` "$(case ` + b + ` in ` + a + `) ` + b + `;; (` + b + `) ` + a + `;; esac; git push -f)"`
+		}, want: func(a, b string) [][]string {
+			return [][]string{{b, "in", a}, {b}, {b}, {a}, {"git", "push", "-f"}, {a, ""}}
+		}},
+		{name: "when Commands with a nested case in a quoted substitution then returns the command after it", command: func(a, b string) string {
+			return a + ` "$(case ` + b + ` in ` + a + `) case ` + a + ` in ` + b + `) ` + b + `;; esac;; esac; git push -f)"`
+		}, want: func(a, b string) [][]string {
+			return [][]string{{b, "in", a}, {a, "in", b}, {b}, {"git", "push", "-f"}, {a, ""}}
+		}},
 		{name: "when Commands with a keyword as an argument then returns it", command: func(a, _ string) string { return a + " if then }" }, want: func(a, _ string) [][]string {
 			return [][]string{{a, "if", "then", "}"}}
 		}},

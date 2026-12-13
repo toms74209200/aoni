@@ -42,15 +42,18 @@ type lexer struct {
 	words     []string
 	commands  [][]string
 	documents []document
-	end       func(l *lexer, w string)
+	end       ending
+	esac      func(l *lexer, close func(*lexer) state) func(*lexer) state
 }
 
 type state func(l *lexer, c rune) state
 
+type ending func(l *lexer, w string, close func(*lexer) state) func(*lexer) state
+
 const delimiters = " \t\n;&|()`<>"
 
 func Commands(command string) [][]string {
-	l := &lexer{runes: []rune(command + "\n"), end: first}
+	l := &lexer{runes: []rune(command + "\n"), end: first, esac: uncased}
 	s := between(unopened)
 	for ; l.i < len(l.runes); l.i++ {
 		s = s(l, l.runes[l.i])
@@ -58,32 +61,46 @@ func Commands(command string) [][]string {
 	return l.commands
 }
 
-var keywords = map[string]struct{}{
-	"!": {}, "{": {}, "}": {}, "if": {}, "then": {}, "elif": {}, "else": {}, "fi": {}, "while": {}, "until": {}, "do": {}, "done": {},
+func uncased(_ *lexer, close func(*lexer) state) func(*lexer) state {
+	return close
 }
 
-func first(l *lexer, w string) {
-	if _, ok := keywords[w]; ok {
-		return
+func first(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
+	switch w {
+	case "!", "{", "}", "if", "then", "elif", "else", "fi", "while", "until", "do", "done":
+		return close
+	case "case":
+		esac := l.esac
+		l.esac = func(l *lexer, _ func(*lexer) state) func(*lexer) state {
+			l.esac = esac
+			return close
+		}
+		return unopened
+	case "esac":
+		return l.esac(l, close)
 	}
 	l.words = append(l.words, w)
 	l.end = keep
+	return close
 }
 
-func keep(l *lexer, w string) {
+func keep(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
 	l.words = append(l.words, w)
+	return close
 }
 
-func drop(next func(*lexer, string)) func(*lexer, string) {
-	return func(l *lexer, _ string) {
+func drop(next ending) ending {
+	return func(l *lexer, _ string, close func(*lexer) state) func(*lexer) state {
 		l.end = next
+		return close
 	}
 }
 
-func heredoc(normalize func(string) string, next func(*lexer, string)) func(*lexer, string) {
-	return func(l *lexer, w string) {
+func heredoc(normalize func(string) string, next ending) ending {
+	return func(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
 		l.documents = append(l.documents, document{delimiter: w, normalize: normalize})
 		l.end = next
+		return close
 	}
 }
 
@@ -142,9 +159,9 @@ func word(close func(*lexer) state) state {
 		case c == '$' && l.runes[l.i+1] == '(':
 			return l.open(word(close))
 		case strings.ContainsRune(delimiters, c):
-			l.end(l, l.text.String())
+			next := l.end(l, l.text.String(), close)
 			l.text.Reset()
-			return delimit(l, c, close)
+			return delimit(l, c, next)
 		default:
 			l.text.WriteRune(c)
 		}
