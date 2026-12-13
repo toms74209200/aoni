@@ -45,7 +45,7 @@ func TestCommandsAroundWords(t *testing.T) {
 		command func(a, b string) string
 		want    func(a, b string) [][]string
 	}{
-		{name: "when Commands with a substitution then returns its command", command: func(a, b string) string { return a + " $(git push -f) `git push -f`" }, want: func(a, b string) [][]string {
+		{name: "when Commands with a substitution then returns its command", command: func(a, _ string) string { return a + " $(git push -f) `git push -f`" }, want: func(a, _ string) [][]string {
 			return [][]string{{"git", "push", "-f"}, {a, ""}, {"git", "push", "-f"}}
 		}},
 		{name: "when Commands with a substitution in double quotes then returns its command", command: func(a, b string) string { return a + ` "` + b + ` $(git push -f "` + b + `") ` + b + `" ` + a }, want: func(a, b string) [][]string {
