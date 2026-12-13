@@ -1,0 +1,41 @@
+name: On Pull Request (Go)
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/job-build-go.yml
+  lint:
+    needs: [build]
+    uses: ./.github/workflows/job-lint-go.yml
+    permissions:
+      contents: write
+  small-test:
+    needs: [build]
+    uses: ./.github/workflows/job-test-small-go.yml
+  medium-test:
+    needs: [small-test]
+    uses: ./.github/workflows/job-test-medium-go.yml
+  acceptance-test:
+    needs: [small-test]
+    uses: ./.github/workflows/job-test-acceptance.yml
+  coverage:
+    needs: [small-test, medium-test, lint]
+    uses: ./.github/workflows/job-coverage-go.yml
+    permissions:
+      contents: write
