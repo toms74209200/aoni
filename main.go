@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, os.ReadFile, ledger.Record, os.Stdin, os.Stdout)
+	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, ledger.Open, os.Stdin, os.Stdout)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 	}
