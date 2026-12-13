@@ -133,3 +133,11 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
+
+  @skip
+  Scenario: A branch with its reflog disabled cannot be told from an earlier branch of its name
+    Given a git repository with the reflog disabled on the branch "add-greeting"
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty

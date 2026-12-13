@@ -64,6 +64,25 @@ def git_repository_on_branch(workspace, branch):
     return environment
 
 
+@given(parsers.parse('a git repository with the reflog disabled on the branch "{branch}"'), target_fixture="environment")
+def git_repository_with_reflog_disabled(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["config", "core.logAllRefUpdates", "false"],
+        ["switch", "-q", "-c", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
 @given(parsers.parse('a clone of a repository whose default branch is "{branch}"'), target_fixture="environment")
 def clone_on_default_branch(workspace, branch):
     environment = {
