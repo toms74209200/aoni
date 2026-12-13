@@ -309,17 +309,19 @@ var subcommands = map[string]options{
 }
 
 func Denied(words []string) []string {
-	for len(words) > 0 && assignment.MatchString(words[0]) {
-		words = words[1:]
+	i := 0
+	for i < len(words) && assignment.MatchString(words[i]) {
+		i++
 	}
-	if len(words) == 0 {
-		return nil
+	found := environment(words[:i])
+	if i == len(words) {
+		return found
 	}
-	run, ok := runners[path.Base(words[0])]
+	run, ok := runners[path.Base(words[i])]
 	if !ok {
-		return nil
+		return found
 	}
-	return run(words, Denied)
+	return append(found, run(words[i:], Denied)...)
 }
 
 func git(words []string, _ func([]string) []string) []string {

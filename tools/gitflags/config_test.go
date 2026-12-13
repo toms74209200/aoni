@@ -55,6 +55,20 @@ func TestDeniedConfigAroundWords(t *testing.T) {
 		{name: "when Denied with git running another command than its alias then returns nothing", words: func(a, b string) []string {
 			return []string{"git", "-c", "alias." + a + "=push -f", "push", b}
 		}, want: func(string, string) []string { return nil }},
+		{name: "when Denied with GIT_CONFIG_PARAMETERS of the hooks path then returns it", words: func(a, b string) []string {
+			return []string{"GIT_CONFIG_PARAMETERS='alias." + a + "'='" + b + "' 'core.hooksPath'='" + a + "'", "git", "commit", "-m", b}
+		}, want: func(a, b string) []string {
+			return []string{"GIT_CONFIG_PARAMETERS='alias." + a + "'='" + b + "' 'core.hooksPath'='" + a + "'"}
+		}},
+		{name: "when Denied with GIT_CONFIG_PARAMETERS of another setting then returns nothing", words: func(a, b string) []string {
+			return []string{"GIT_CONFIG_PARAMETERS='core." + a + "'='" + b + "'", "git", "commit", "-m", b}
+		}, want: func(string, string) []string { return nil }},
+		{name: "when Denied with GIT_CONFIG_COUNT of the hooks path then returns its key", words: func(a, b string) []string {
+			return []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_" + a + "=core.hooksPath", "GIT_CONFIG_VALUE_" + a + "=" + b, "git", "commit", "-m", b}
+		}, want: func(a, _ string) []string { return []string{"GIT_CONFIG_KEY_" + a + "=core.hooksPath"} }},
+		{name: "when Denied with a git config assignment of the hooks path alone then returns it", words: func(a, _ string) []string {
+			return []string{"GIT_CONFIG_KEY_" + a + "=core.hooksPath"}
+		}, want: func(a, _ string) []string { return []string{"GIT_CONFIG_KEY_" + a + "=core.hooksPath"} }},
 		{name: "when Denied with git running an empty alias then returns nothing", words: func(a, b string) []string {
 			return []string{"git", "-c", "alias." + a + "=", a, b}
 		}, want: func(string, string) []string { return nil }},
