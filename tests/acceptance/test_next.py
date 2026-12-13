@@ -96,13 +96,17 @@ def switch_to_new_branch(workspace, environment, branch):
 
 @given("the clone has no ref to the remote HEAD")
 def clone_without_remote_head(workspace, environment):
-    subprocess.run(
-        ["git", "remote", "set-head", "origin", "--delete"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-    )
+    remotes = subprocess.run(
+        ["git", "remote"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.split()
+    for remote in remotes:
+        subprocess.run(
+            ["git", "remote", "set-head", remote, "--delete"],
+            cwd=workspace,
+            env=environment,
+            check=True,
+            capture_output=True,
+        )
 
 
 @given("a git repository on a detached HEAD", target_fixture="environment")
