@@ -141,3 +141,14 @@ Feature: Telling the agent the state of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario: A change whose branch creation has expired from the reflog cannot be told
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And every reflog entry has expired
+    And the agent has committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
