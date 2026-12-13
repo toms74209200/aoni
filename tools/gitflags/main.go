@@ -284,13 +284,72 @@ var subcommands = map[string]options{
 	},
 }
 
+type launcher struct {
+	values     string
+	longValues []string
+	then       func(operands []string, denied func([]string) []string) []string
+}
+
+func wrapped(operands []string, denied func([]string) []string) []string {
+	return denied(operands)
+}
+
+func (c launcher) launch(words []string, denied func([]string) []string) []string {
+	i := 1
+options:
+	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
+		arg := words[i]
+		switch {
+		case arg == "--":
+			i++
+			break options
+		case strings.HasPrefix(arg, "--"):
+			long, _, assigned := strings.Cut(arg[2:], "=")
+			for _, v := range c.longValues {
+				if !assigned && strings.HasPrefix(v, long) {
+					i++
+					break
+				}
+			}
+		default:
+			for k, flag := range arg[1:] {
+				if strings.ContainsRune(c.values, flag) {
+					if k == len(arg)-2 {
+						i++
+					}
+					break
+				}
+			}
+		}
+	}
+	return c.then(words[min(i, len(words)):], denied)
+}
+
+var runners = map[string]func(words []string, denied func([]string) []string) []string{
+	"git":     git,
+	"command": launcher{then: wrapped}.launch,
+	"env":     launcher{values: "uC", longValues: []string{"unset", "chdir"}, then: wrapped}.launch,
+	"exec":    launcher{values: "a", then: wrapped}.launch,
+	"nohup":   launcher{then: wrapped}.launch,
+	"time":    launcher{then: wrapped}.launch,
+	"xargs":   launcher{values: "adEILnPs", longValues: []string{"arg-file", "delimiter", "max-args", "max-procs", "max-chars", "process-slot-var"}, then: wrapped}.launch,
+}
+
 func Denied(words []string) []string {
 	for len(words) > 0 && assignment.MatchString(words[0]) {
 		words = words[1:]
 	}
-	if len(words) == 0 || path.Base(words[0]) != "git" {
+	if len(words) == 0 {
 		return nil
 	}
+	run, ok := runners[path.Base(words[0])]
+	if !ok {
+		return nil
+	}
+	return run(words, Denied)
+}
+
+func git(words []string, _ func([]string) []string) []string {
 	i := 1
 	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
 		switch words[i] {

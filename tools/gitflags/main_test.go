@@ -159,6 +159,19 @@ func TestDeniedAroundWords(t *testing.T) {
 		{name: "when Denied with git global options then returns the flag after them", words: func(a, b string) []string {
 			return []string{"/usr/bin/git", "-C", a, "-c", b, "--no-pager", "push", "-f"}
 		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with env then returns the flag after its options", words: func(a, b string) []string {
+			return []string{"env", "-i", "-u", a, "--chdir", b, "A=" + a, "git", "push", "-f"}
+		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with command then returns the flag after it", words: func(a, _ string) []string { return []string{"command", "-p", "git", "commit", "-n", "-m", a} }, want: func(string, string) []string { return []string{"git commit -n"} }},
+		{name: "when Denied with exec then returns the flag after its options", words: func(a, _ string) []string { return []string{"exec", "-a", a, "git", "push", "-f"} }, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with nohup then returns the flag after it", words: func(a, b string) []string { return []string{"nohup", "git", "push", "-f", a, b} }, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with time then returns the flag after its options", words: func(a, b string) []string { return []string{"time", "-p", "git", "push", "-f", a, b} }, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with xargs then returns the flag after its options", words: func(a, b string) []string {
+			return []string{"xargs", "-0n", a, "--max-procs", b, "--null", "git", "push", "-f"}
+		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with a wrapper ending its options with -- then returns the flag after them", words: func(a, _ string) []string { return []string{"exec", "-a" + a, "--", "git", "push", "-f"} }, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with a wrapper of another command then returns nothing", words: func(a, _ string) []string { return []string{"env", a, "git", "push", "-f"} }, want: func(string, string) []string { return nil }},
+		{name: "when Denied with a wrapper alone then returns nothing", words: func(a, _ string) []string { return []string{"xargs", "-n", a} }, want: func(string, string) []string { return nil }},
 		{name: "when Denied with environment assignments then returns the flag after them", words: func(a, b string) []string { return []string{"A=" + a, "B=" + b, "git", "commit", "-n"} }, want: func(string, string) []string { return []string{"git commit -n"} }},
 	}
 	for _, tt := range tests {
