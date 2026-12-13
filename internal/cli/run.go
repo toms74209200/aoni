@@ -45,10 +45,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 1, err
 				}
-				if err := changeLedger.Record(decisions); err != nil {
-					return 2, fmt.Errorf("cannot record the decisions: %w", err)
+				recording := changeLedger.Record(decisions)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.AlreadyAgreed:
+					return 1, errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)
 				}
-				return 0, nil
+				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
 			case change.Editing:
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			}

@@ -24,7 +24,7 @@ func TestRun(t *testing.T) {
 		commonDir  func() (string, error)
 		read       func(string, string) change.LedgerRead
 		stdin      string
-		recordErr  error
+		recording  change.Recording
 		want       int
 		wantStdout string
 		wantErr    error
@@ -69,7 +69,7 @@ func TestRun(t *testing.T) {
 			return "/repo/.git", nil
 		}, read: func(string, string) change.LedgerRead {
 			return change.Absent{}
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 0, wantLedger: map[[2]string]change.Decisions{{"/repo/.git", "add/greeting"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.Recorded{}, want: 0, wantLedger: map[[2]string]change.Decisions{{"/repo/.git", "add/greeting"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
 		{name: "when Run with agree on a change branch in Scoping with invalid decisions then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -90,7 +90,21 @@ func TestRun(t *testing.T) {
 			return "/repo/.git", nil
 		}, read: func(string, string) change.LedgerRead {
 			return change.Absent{}
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recordErr: fs.ErrPermission, want: 2, wantErr: errors.New("cannot record the decisions: permission denied")},
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot record the decisions: permission denied")},
+		{name: "when Run with agree on a change branch whose decisions another agree recorded first then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: change.AlreadyAgreed{}, want: 1, wantErr: errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")},
+		{name: "when Run with agree on a change branch whose recording has no outcome then returns 2 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recording: nil, want: 2, wantErr: errors.New("the decisions were not recorded: <nil>")},
 		{name: "when Run with agree on the default branch then returns 1 naming the default branch", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 1, wantErr: errors.New("the default branch \"trunk\" holds no change; switch to the branch of a change")},
@@ -125,11 +139,11 @@ func TestRun(t *testing.T) {
 					Read: func() change.LedgerRead {
 						return tt.read(dir, branch)
 					},
-					Record: func(decisions change.Decisions) error {
-						if tt.recordErr == nil {
+					Record: func(decisions change.Decisions) change.Recording {
+						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[2]string{dir, branch}] = decisions
 						}
-						return tt.recordErr
+						return tt.recording
 					},
 				}
 			}
@@ -177,8 +191,8 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Read: func() change.LedgerRead {
 						return tt.read(dir, branch)
 					},
-					Record: func(change.Decisions) error {
-						return nil
+					Record: func(change.Decisions) change.Recording {
+						return change.Recorded{}
 					},
 				}
 			}
