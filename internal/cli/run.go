@@ -18,7 +18,7 @@ func (e OffChangeBranchError) Error() string {
 	return e.Where + " holds no change; switch to the branch of a change"
 }
 
-func Run(args []string, head func() (string, string, error), stdout io.Writer) error {
+func Run(args []string, head func() (change.Branches, error), stdout io.Writer) error {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -27,12 +27,12 @@ func Run(args []string, head func() (string, string, error), stdout io.Writer) e
 	if flags.NArg() != 1 || flags.Arg(0) != "next" {
 		return errors.New("usage: aoni next")
 	}
-	current, remoteHead, err := head()
+	branches, err := head()
 	if err != nil {
 		return fmt.Errorf("cannot read HEAD from git: %w", err)
 	}
 	var where string
-	switch h := change.ParseHead(current, remoteHead).(type) {
+	switch h := change.ParseHead(branches).(type) {
 	case change.ChangeBranch:
 		return json.NewEncoder(stdout).Encode(struct {
 			State change.State `json:"state"`

@@ -1,7 +1,5 @@
 package change
 
-import "strings"
-
 //sumtype:decl
 type Head interface {
 	head()
@@ -19,13 +17,17 @@ func (ChangeBranch) head()  {}
 func (DefaultBranch) head() {}
 func (Detached) head()      {}
 
-func ParseHead(current, remoteHead string) Head {
-	branch := strings.TrimSuffix(current, "\n")
-	switch branch {
+type Branches struct {
+	Current    string
+	RemoteHead string
+}
+
+func ParseHead(branches Branches) Head {
+	switch branches.Current {
 	case "":
 		return Detached{}
-	case strings.TrimSuffix(remoteHead, "\n"):
-		return DefaultBranch{Name: branch}
+	case branches.RemoteHead:
+		return DefaultBranch{Name: branches.Current}
 	}
 	return ChangeBranch{}
 }

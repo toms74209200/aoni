@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/quick"
+
+	"github.com/toms74209200/aoni/internal/change"
 )
 
 func TestOffChangeBranchError(t *testing.T) {
@@ -34,19 +36,21 @@ func TestRun(t *testing.T) {
 	tests := []struct {
 		name            string
 		args            []string
-		head            func() (string, string, error)
+		head            func() (change.Branches, error)
 		want            string
 		wantErr         bool
 		offChangeBranch bool
 	}{
-		{name: "when Run with next on a change branch then returns the state Scoping as JSON", args: []string{"next"}, head: func() (string, string, error) { return "add-greeting\n", "trunk\n", nil }, want: "{\"state\":\"Scoping\"}\n"},
-		{name: "when Run with next on the default branch then returns an error off a change branch", args: []string{"next"}, head: func() (string, string, error) { return "trunk\n", "trunk\n", nil }, wantErr: true, offChangeBranch: true},
-		{name: "when Run with next on a detached HEAD then returns an error off a change branch", args: []string{"next"}, head: func() (string, string, error) { return "", "trunk\n", nil }, wantErr: true, offChangeBranch: true},
-		{name: "when Run with next outside a repository then returns an error", args: []string{"next"}, head: func() (string, string, error) { return "", "", errors.New("exit status 128") }, wantErr: true},
-		{name: "when Run with no command then returns an error", args: []string{}, head: func() (string, string, error) { return "add-greeting\n", "", nil }, wantErr: true},
-		{name: "when Run with an unknown command then returns an error", args: []string{"status"}, head: func() (string, string, error) { return "add-greeting\n", "", nil }, wantErr: true},
-		{name: "when Run with next followed by more arguments then returns an error", args: []string{"next", "now"}, head: func() (string, string, error) { return "add-greeting\n", "", nil }, wantErr: true},
-		{name: "when Run with an undefined flag then returns an error", args: []string{"-x", "next"}, head: func() (string, string, error) { return "add-greeting\n", "", nil }, wantErr: true},
+		{name: "when Run with next on a change branch then returns the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHead: "trunk"}, nil
+		}, want: "{\"state\":\"Scoping\"}\n"},
+		{name: "when Run with next on the default branch then returns an error off a change branch", args: []string{"next"}, head: func() (change.Branches, error) { return change.Branches{Current: "trunk", RemoteHead: "trunk"}, nil }, wantErr: true, offChangeBranch: true},
+		{name: "when Run with next on a detached HEAD then returns an error off a change branch", args: []string{"next"}, head: func() (change.Branches, error) { return change.Branches{RemoteHead: "trunk"}, nil }, wantErr: true, offChangeBranch: true},
+		{name: "when Run with next outside a repository then returns an error", args: []string{"next"}, head: func() (change.Branches, error) { return change.Branches{}, errors.New("exit status 128") }, wantErr: true},
+		{name: "when Run with no command then returns an error", args: []string{}, head: func() (change.Branches, error) { return change.Branches{Current: "add-greeting"}, nil }, wantErr: true},
+		{name: "when Run with an unknown command then returns an error", args: []string{"status"}, head: func() (change.Branches, error) { return change.Branches{Current: "add-greeting"}, nil }, wantErr: true},
+		{name: "when Run with next followed by more arguments then returns an error", args: []string{"next", "now"}, head: func() (change.Branches, error) { return change.Branches{Current: "add-greeting"}, nil }, wantErr: true},
+		{name: "when Run with an undefined flag then returns an error", args: []string{"-x", "next"}, head: func() (change.Branches, error) { return change.Branches{Current: "add-greeting"}, nil }, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
