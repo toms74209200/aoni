@@ -6,11 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func Run(args []string, head func() (change.Branches, error), stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), readFile func(string) ([]byte, error), stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -26,9 +27,17 @@ func Run(args []string, head func() (change.Branches, error), stdout io.Writer) 
 	var where string
 	switch h := change.ParseHead(branches).(type) {
 	case change.ChangeBranch:
+		dir, err := commonDir()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the git directory: %w", err)
+		}
+		state, err := change.ParseState(readFile(filepath.Join(dir, "aoni", "changes", h.Name, "decisions.json")))
+		if err != nil {
+			return 2, err
+		}
 		if err := json.NewEncoder(stdout).Encode(struct {
 			State change.State `json:"state"`
-		}{change.Scoping{}}); err != nil {
+		}{state}); err != nil {
 			return 2, fmt.Errorf("cannot write the state: %w", err)
 		}
 		return 0, nil
