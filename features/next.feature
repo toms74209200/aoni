@@ -73,7 +73,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
-  Scenario: When remote HEADs disagree, the branch of the first remote is a default branch
+  Scenario: When remote HEADs disagree, the default branch of origin holds no change
     Given a clone of a repository whose default branch is "trunk"
     And a remote "upstream" whose default branch is "main"
     When the agent runs "aoni next"
@@ -82,7 +82,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
-  Scenario: When remote HEADs disagree, the branch of the second remote is a default branch
+  Scenario: When remote HEADs disagree, the default branch of upstream holds no change
     Given a clone of a repository whose default branch is "trunk"
     And a remote "upstream" whose default branch is "main"
     And the agent has switched to the branch "main" of the remote "upstream"
