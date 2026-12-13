@@ -27,6 +27,44 @@ def git_repository_on_branch(workspace, branch):
     return environment
 
 
+@given(parsers.parse('a clone of a repository whose default branch is "{branch}"'), target_fixture="environment")
+def clone_on_default_branch(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    origin = workspace.parent / "origin"
+    origin.mkdir()
+    for directory, args in (
+        (origin, ["init", "-q", "-b", branch]),
+        (origin, ["commit", "-q", "--allow-empty", "-m", "Initial commit"]),
+        (workspace, ["clone", "-q", str(origin), "."]),
+    ):
+        subprocess.run(["git", *args], cwd=directory, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given("a git repository on a detached HEAD", target_fixture="environment")
+def git_repository_on_detached_head(workspace):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["switch", "-q", "--detach"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
 @given("a directory that is not a git repository", target_fixture="environment")
 def directory_outside_git(workspace):
     return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
