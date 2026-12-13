@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -98,6 +99,19 @@ def git_repository_on_detached_head(workspace):
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
     return environment
+
+
+@given("the scope of the change has been agreed")
+def scope_agreed(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "agree"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(AGREED_DECISIONS),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @then(parsers.parse("the exit code is {code:d}"))
