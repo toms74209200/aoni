@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,17 @@ def scope_agreed(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
+def branch_recreated(workspace, environment, branch):
+    later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
+    for args, env in (
+        (["switch", "-q", "--detach", branch], environment),
+        (["branch", "-q", "-D", branch], environment),
+        (["switch", "-q", "-c", branch], later),
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
 
 
 @then(parsers.parse("the exit code is {code:d}"))

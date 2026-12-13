@@ -81,6 +81,17 @@ def switch_to_remote_branch(workspace, environment, branch, remote):
     )
 
 
+@given("the agent has committed on the branch")
+def commit_on_branch(workspace, environment):
+    subprocess.run(
+        ["git", "commit", "-q", "--allow-empty", "-m", "Greet the user"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
 @given("the clone has no ref to the remote HEAD")
 def clone_without_remote_head(workspace, environment):
     remotes = subprocess.run(

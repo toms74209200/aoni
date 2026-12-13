@@ -116,3 +116,14 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:52b1ade0c13f
+  Scenario: Agreeing on a branch created again under the name of an agreed change records its scope
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the branch "add-greeting" has been deleted and created again from the same commit a day later
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
