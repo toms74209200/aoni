@@ -135,3 +135,16 @@ def next_still_reports(aoni_binary, workspace, environment, state):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["state"] == state
+
+
+@then(parsers.parse('"aoni next" reports the state "{state}"'))
+def next_reports(aoni_binary, workspace, environment, state):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == state
