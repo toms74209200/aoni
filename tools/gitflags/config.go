@@ -57,12 +57,12 @@ func environment(assignments []string) []string {
 func keys(name, value string) []string {
 	switch {
 	case name == "GIT_CONFIG_PARAMETERS":
-		var keys []string
+		var parsed []string
 		for _, entry := range slices.Concat(Commands(value)...) {
 			key, _, _ := strings.Cut(entry, "=")
-			keys = append(keys, key)
+			parsed = append(parsed, key)
 		}
-		return keys
+		return parsed
 	case configKey.MatchString(name):
 		return []string{value}
 	}
