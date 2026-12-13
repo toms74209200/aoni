@@ -309,40 +309,51 @@ var subcommands = map[string]options{
 }
 
 func Denied(words []string) []string {
-	for len(words) > 0 && assignment.MatchString(words[0]) {
-		words = words[1:]
+	i := 0
+	for i < len(words) && assignment.MatchString(words[i]) {
+		i++
 	}
-	if len(words) == 0 {
-		return nil
+	found := environment(words[:i])
+	if i == len(words) {
+		return found
 	}
-	run, ok := runners[path.Base(words[0])]
+	run, ok := runners[path.Base(words[i])]
 	if !ok {
-		return nil
+		return found
 	}
-	return run(words, Denied)
+	return append(found, run(words[i:], Denied)...)
 }
 
 func git(words []string, _ func([]string) []string) []string {
+	settings := config{aliases: aliases{}}
 	i := 1
 	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
 		switch words[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
+		case "-c":
+			i++
+			if i < len(words) {
+				settings.set(words[i])
+			}
+		case "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
 			i++
 		}
 	}
 	if i >= len(words) {
-		return nil
+		return settings.found
 	}
-	name := words[i]
+	return append(settings.found, settings.aliases.expand(subcommand)(words[i], words[i+1:])...)
+}
+
+func subcommand(name string, args []string) []string {
 	opts, ok := subcommands[name]
 	if !ok {
 		return nil
 	}
 	var found []string
-	j := i + 1
+	j := 0
 arguments:
-	for ; j < len(words); j++ {
-		arg := words[j]
+	for ; j < len(args); j++ {
+		arg := args[j]
 		switch {
 		case arg == "--":
 			j++
@@ -376,7 +387,7 @@ arguments:
 			}
 		}
 	}
-	for _, arg := range words[min(j, len(words)):] {
+	for _, arg := range args[min(j, len(args)):] {
 		found = append(found, opts.positional(name, arg)...)
 	}
 	return found
