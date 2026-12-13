@@ -63,3 +63,66 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | approach    |
       | commit_plan |
+
+  @skip
+  @sha:9ef9652f5f6d
+  Scenario: Agreeing with input that is not JSON leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with input that is not JSON
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  @sha:d4a5fb790b5c
+  Scenario: Agreeing with JSON that is not an object leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions inside a JSON array
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  @sha:09ca6657ba5b
+  Scenario Outline: Agreeing with a decision of the wrong type leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions but <key> of the wrong type
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key         |
+      | scope       |
+      | done_when   |
+      | approach    |
+      | commit_plan |
+
+  @skip
+  @sha:e50296a02619
+  Scenario Outline: Agreeing with an empty item in a list leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions but <key> holding an empty item
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key         |
+      | done_when   |
+      | commit_plan |
+
+  @skip
+  @sha:24a687eb6f0f
+  Scenario: Agreeing again on a change already in Editing leaves it in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"

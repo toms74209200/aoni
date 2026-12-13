@@ -4,7 +4,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import AGREED_DECISIONS, REPO_ROOT
+from conftest import REPO_ROOT
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -110,19 +110,6 @@ def run_aoni(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
-
-
-@given("the scope of the change has been agreed")
-def scope_agreed(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "agree"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps(AGREED_DECISIONS),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))

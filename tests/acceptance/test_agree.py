@@ -64,6 +64,66 @@ def run_aoni_with_empty_decision(aoni_binary, workspace, environment, arguments,
     )
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with input that is not JSON'), target_fixture="result")
+def run_aoni_with_non_json(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input="\n".join(f"{name}: {value}" for name, value in AGREED_DECISIONS.items()),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions inside a JSON array'),
+    target_fixture="result",
+)
+def run_aoni_with_json_array(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps([AGREED_DECISIONS]),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but {key} of the wrong type'),
+    target_fixture="result",
+)
+def run_aoni_with_decision_of_wrong_type(aoni_binary, workspace, environment, arguments, key):
+    value = AGREED_DECISIONS[key]
+    decisions = {**AGREED_DECISIONS, key: value[0] if isinstance(value, list) else [value]}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(decisions),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but {key} holding an empty item'),
+    target_fixture="result",
+)
+def run_aoni_with_empty_item(aoni_binary, workspace, environment, arguments, key):
+    decisions = {**AGREED_DECISIONS, key: [*AGREED_DECISIONS[key], ""]}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(decisions),
+        capture_output=True,
+        text=True,
+    )
+
+
 @then(parsers.parse('"aoni next" still reports the state "{state}"'))
 def next_still_reports(aoni_binary, workspace, environment, state):
     result = subprocess.run(
