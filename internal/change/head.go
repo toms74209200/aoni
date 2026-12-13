@@ -1,5 +1,7 @@
 package change
 
+import "slices"
+
 //sumtype:decl
 type Head interface {
 	head()
@@ -18,15 +20,15 @@ func (DefaultBranch) head() {}
 func (Detached) head()      {}
 
 type Branches struct {
-	Current    string
-	RemoteHead string
+	Current     string
+	RemoteHeads []string
 }
 
 func ParseHead(branches Branches) Head {
-	switch branches.Current {
-	case "":
+	switch {
+	case branches.Current == "":
 		return Detached{}
-	case branches.RemoteHead:
+	case slices.Contains(branches.RemoteHeads, branches.Current):
 		return DefaultBranch{Name: branches.Current}
 	}
 	return ChangeBranch{}

@@ -33,7 +33,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:936c2b9570f5
   Scenario: Without a remote every branch is a change branch
     Given a git repository with no remote whose only branch is "master"
@@ -41,7 +40,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
 
-  @skip
   @sha:c2528315a425
   Scenario: The default branch comes from the remote, not from its name
     Given a clone of a repository whose default branch is "trunk"
@@ -50,7 +48,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
 
-  @skip
   @sha:95d8386344c8
   Scenario: A clone with no ref to the remote HEAD has no default branch
     Given a clone of a repository whose default branch is "trunk"
@@ -59,7 +56,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Scoping"
 
-  @skip
   @sha:8f3476e14633
   Scenario: The default branch is read from a remote not named origin
     Given a clone of a repository whose default branch is "trunk", with the remote named "upstream"
