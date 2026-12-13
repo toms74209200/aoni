@@ -22,7 +22,7 @@ func TestRun(t *testing.T) {
 		args       []string
 		head       func() (change.Branches, error)
 		commonDir  func() (string, error)
-		read       func(string, string) ([]byte, error)
+		read       func(string, string) change.LedgerRead
 		stdin      string
 		recordErr  error
 		want       int
@@ -34,22 +34,22 @@ func TestRun(t *testing.T) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
 		{name: "when Run with next on a change branch with its decisions in the ledger then returns 0 with the state Editing as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(dir string, branch string) ([]byte, error) {
-			return map[[2]string][]byte{{"/repo/.git", "add/greeting"}: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}[[2]string{dir, branch}], nil
+		}, read: func(dir string, branch string) change.LedgerRead {
+			return map[[2]string]change.LedgerRead{{"/repo/.git", "add/greeting"}: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}}[[2]string{dir, branch}]
 		}, want: 0, wantStdout: "{\"state\":\"Editing\"}\n"},
 		{name: "when Run with next on a change branch whose ledger cannot be read then returns 2 with the read error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Unreadable{Err: &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrPermission}}
 		}, want: 2, wantErr: errors.New("cannot read the ledger: open decisions.json: permission denied")},
 		{name: "when Run with next on a change branch whose git directory cannot be found then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -60,29 +60,29 @@ func TestRun(t *testing.T) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 0, wantLedger: map[[2]string]change.Decisions{{"/repo/.git", "add/greeting"}: {Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}}}},
 		{name: "when Run with agree on a change branch in Scoping with invalid decisions then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, stdin: `{"scope": "s"}`, want: 1, wantErr: errors.New("the decisions lack \"approach\"")},
 		{name: "when Run with agree on a change branch in Editing then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`), nil
+		}, read: func(string, string) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, want: 1, wantErr: errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")},
 		{name: "when Run with agree on a change branch whose ledger cannot be written then returns 2 with the write error", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, recordErr: fs.ErrPermission, want: 2, wantErr: errors.New("cannot record the decisions: permission denied")},
 		{name: "when Run with agree on the default branch then returns 1 naming the default branch", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
@@ -115,7 +115,7 @@ func TestRun(t *testing.T) {
 			recorded := map[[2]string]change.Decisions{}
 			open := func(dir string, branch string) ledger.Ledger {
 				return ledger.Ledger{
-					Read: func() ([]byte, error) {
+					Read: func() change.LedgerRead {
 						return tt.read(dir, branch)
 					},
 					Record: func(decisions change.Decisions) error {
@@ -142,7 +142,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 		args      []string
 		head      func() (change.Branches, error)
 		commonDir func() (string, error)
-		read      func(string, string) ([]byte, error)
+		read      func(string, string) change.LedgerRead
 		stdin     io.Reader
 		stdout    io.Writer
 		want      int
@@ -152,22 +152,22 @@ func TestRunWithFailingStdio(t *testing.T) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, stdin: strings.NewReader(""), stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the state: invalid argument")},
 		{name: "when Run with agree on a change branch and an invalid stdin then returns 2 with the read error", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, read: func(string, string) ([]byte, error) {
-			return nil, &fs.PathError{Op: "open", Path: "decisions.json", Err: fs.ErrNotExist}
+		}, read: func(string, string) change.LedgerRead {
+			return change.Absent{}
 		}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the decisions: invalid argument")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			open := func(dir string, branch string) ledger.Ledger {
 				return ledger.Ledger{
-					Read: func() ([]byte, error) {
+					Read: func() change.LedgerRead {
 						return tt.read(dir, branch)
 					},
 					Record: func(change.Decisions) error {

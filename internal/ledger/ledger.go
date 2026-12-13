@@ -3,6 +3,7 @@ package ledger
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -10,7 +11,7 @@ import (
 )
 
 type Ledger struct {
-	Read   func() ([]byte, error)
+	Read   func() change.LedgerRead
 	Record func(change.Decisions) error
 }
 
@@ -18,8 +19,15 @@ func Open(commonDir string, branch string) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch)
 	path := filepath.Join(dir, "decisions.json")
 	return Ledger{
-		Read: func() ([]byte, error) {
-			return os.ReadFile(path)
+		Read: func() change.LedgerRead {
+			content, err := os.ReadFile(path)
+			if errors.Is(err, fs.ErrNotExist) {
+				return change.Absent{}
+			}
+			if err != nil {
+				return change.Unreadable{Err: err}
+			}
+			return change.Present{Content: content}
 		},
 		Record: func(decisions change.Decisions) error {
 			data, err := json.Marshal(decisions)

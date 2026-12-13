@@ -2,9 +2,7 @@ package change
 
 import (
 	"encoding"
-	"errors"
 	"fmt"
-	"io/fs"
 )
 
 //sumtype:decl
@@ -28,15 +26,17 @@ func (Editing) MarshalText() ([]byte, error) {
 	return []byte("Editing"), nil
 }
 
-func ParseState(ledger []byte, err error) (State, error) {
-	if errors.Is(err, fs.ErrNotExist) {
+func ParseState(read LedgerRead) (State, error) {
+	switch r := read.(type) {
+	case Absent:
 		return Scoping{}, nil
+	case Unreadable:
+		return nil, fmt.Errorf("cannot read the ledger: %w", r.Err)
+	case Present:
+		if _, err := ParseDecisions(r.Content); err != nil {
+			return nil, fmt.Errorf("the ledger is broken: %w", err)
+		}
+		return Editing{}, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("cannot read the ledger: %w", err)
-	}
-	if _, err := ParseDecisions(ledger); err != nil {
-		return nil, fmt.Errorf("the ledger is broken: %w", err)
-	}
-	return Editing{}, nil
+	return nil, fmt.Errorf("the ledger was not read: %v", read)
 }
