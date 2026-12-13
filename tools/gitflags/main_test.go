@@ -3,8 +3,10 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
+	"testing/quick"
 )
 
 func TestCommands(t *testing.T) {
@@ -42,39 +44,52 @@ func TestCommands(t *testing.T) {
 func TestDenied(t *testing.T) {
 	tests := []struct {
 		name  string
-		words []string
-		want  []string
+		words func(a, b string) []string
+		want  func(a, b string) []string
 	}{
-		{name: "when Denied with git push of a new branch then returns nothing", words: []string{"git", "push", "-u", "origin", "task"}, want: nil},
-		{name: "when Denied with a bare git push then returns nothing", words: []string{"git", "push"}, want: nil},
-		{name: "when Denied with git commit of a message then returns nothing", words: []string{"git", "commit", "-m", "msg"}, want: nil},
-		{name: "when Denied with git commit of a message from stdin then returns nothing", words: []string{"git", "commit", "-F", "-"}, want: nil},
-		{name: "when Denied with git commit of a message that reads as a flag then returns nothing", words: []string{"git", "commit", "-m", "-n", "--message", "--no-verify", "-mn"}, want: nil},
-		{name: "when Denied with git push dry run then returns nothing", words: []string{"git", "push", "-n", "--force-if-includes", "--no-force-with-lease"}, want: nil},
-		{name: "when Denied with another command then returns nothing", words: []string{"echo", "git", "push", "-f"}, want: nil},
-		{name: "when Denied with another git subcommand then returns nothing", words: []string{"git", "log", "-n", "1"}, want: nil},
-		{name: "when Denied with git alone then returns nothing", words: []string{"git", "-C", "dir"}, want: nil},
-		{name: "when Denied with git commit --no-verify after a message then returns it", words: []string{"git", "commit", "-m", "msg", "--no-verify"}, want: []string{"git commit --no-verify"}},
-		{name: "when Denied with an abbreviated --no-verify then returns it", words: []string{"git", "commit", "--no-verif"}, want: []string{"git commit --no-verif"}},
-		{name: "when Denied with git commit -n after a cluster taking a message then returns it", words: []string{"git", "commit", "-am", "msg", "-n"}, want: []string{"git commit -n"}},
-		{name: "when Denied with git commit -nm then returns -n", words: []string{"git", "commit", "-nm", "msg"}, want: []string{"git commit -n"}},
-		{name: "when Denied with git commit -qn then returns -n", words: []string{"git", "commit", "-qn"}, want: []string{"git commit -n"}},
-		{name: "when Denied with git push --force after a refspec then returns it", words: []string{"git", "push", "origin", "main", "--force"}, want: []string{"git push --force"}},
-		{name: "when Denied with git push --force-with-lease of a value then returns it", words: []string{"git", "push", "--force-with-lease=main:abc"}, want: []string{"git push --force-with-lease=main:abc"}},
-		{name: "when Denied with git push -fu then returns -f", words: []string{"git", "push", "-fu", "origin", "task"}, want: []string{"git push -f"}},
-		{name: "when Denied with git push of a + refspec then returns it", words: []string{"git", "push", "origin", "+main"}, want: []string{"git push +main"}},
-		{name: "when Denied with git push of a + refspec after -- then returns it", words: []string{"git", "push", "--", "origin", "+main"}, want: []string{"git push +main"}},
-		{name: "when Denied with git push --no-verify then returns it", words: []string{"git", "push", "--no-verify"}, want: []string{"git push --no-verify"}},
-		{name: "when Denied with git push of a push option then returns nothing for its value", words: []string{"git", "push", "-o", "-f", "--push-option", "+x", "origin"}, want: nil},
-		{name: "when Denied with git global options then returns the flag after them", words: []string{"/usr/bin/git", "-C", "dir", "-c", "a=b", "--no-pager", "push", "-f"}, want: []string{"git push -f"}},
-		{name: "when Denied with environment assignments then returns the flag after them", words: []string{"A=1", "B=2", "git", "commit", "-n"}, want: []string{"git commit -n"}},
+		{name: "when Denied with git push of a new branch then returns nothing", words: func(a, b string) []string { return []string{"git", "push", "-u", a, b} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with a bare git push then returns nothing", words: func(a, b string) []string { return []string{"git", "push"} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git commit of a message then returns nothing", words: func(a, b string) []string { return []string{"git", "commit", "-m", a} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git commit of a message from stdin then returns nothing", words: func(a, b string) []string { return []string{"git", "commit", "-F", "-"} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git commit of a message that reads as a flag then returns nothing", words: func(a, b string) []string {
+			return []string{"git", "commit", "-m", "-n", "--message", "--no-verify", "-mn"}
+		}, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git push dry run then returns nothing", words: func(a, b string) []string {
+			return []string{"git", "push", "-n", "--force-if-includes", "--no-force-with-lease"}
+		}, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with another command then returns nothing", words: func(a, b string) []string { return []string{a, "git", "push", "-f"} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with another git subcommand then returns nothing", words: func(a, b string) []string { return []string{"git", "log", "-n", a} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git alone then returns nothing", words: func(a, b string) []string { return []string{"git", "-C", a} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git commit --no-verify after a message then returns it", words: func(a, b string) []string { return []string{"git", "commit", "-m", a, "--no-verify"} }, want: func(a, b string) []string { return []string{"git commit --no-verify"} }},
+		{name: "when Denied with an abbreviated --no-verify then returns it", words: func(a, b string) []string { return []string{"git", "commit", "--no-verif"} }, want: func(a, b string) []string { return []string{"git commit --no-verif"} }},
+		{name: "when Denied with git commit -n after a cluster taking a message then returns it", words: func(a, b string) []string { return []string{"git", "commit", "-am", a, "-n"} }, want: func(a, b string) []string { return []string{"git commit -n"} }},
+		{name: "when Denied with git commit -nm then returns -n", words: func(a, b string) []string { return []string{"git", "commit", "-nm", a} }, want: func(a, b string) []string { return []string{"git commit -n"} }},
+		{name: "when Denied with git commit -qn then returns -n", words: func(a, b string) []string { return []string{"git", "commit", "-qn"} }, want: func(a, b string) []string { return []string{"git commit -n"} }},
+		{name: "when Denied with git push --force after a refspec then returns it", words: func(a, b string) []string { return []string{"git", "push", a, b, "--force"} }, want: func(a, b string) []string { return []string{"git push --force"} }},
+		{name: "when Denied with git push --force-with-lease of a value then returns it", words: func(a, b string) []string { return []string{"git", "push", "--force-with-lease=" + a} }, want: func(a, b string) []string { return []string{"git push --force-with-lease=" + a} }},
+		{name: "when Denied with git push -fu then returns -f", words: func(a, b string) []string { return []string{"git", "push", "-fu", a, b} }, want: func(a, b string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with git push of a + refspec then returns it", words: func(a, b string) []string { return []string{"git", "push", a, "+" + b} }, want: func(a, b string) []string { return []string{"git push +" + b} }},
+		{name: "when Denied with git push of a + refspec after -- then returns it", words: func(a, b string) []string { return []string{"git", "push", "--", a, "+" + b} }, want: func(a, b string) []string { return []string{"git push +" + b} }},
+		{name: "when Denied with git commit of a flag after -- then returns nothing", words: func(a, b string) []string { return []string{"git", "commit", "--", "-n"} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git push --no-verify then returns it", words: func(a, b string) []string { return []string{"git", "push", "--no-verify"} }, want: func(a, b string) []string { return []string{"git push --no-verify"} }},
+		{name: "when Denied with git push of a push option then returns nothing for its value", words: func(a, b string) []string { return []string{"git", "push", "-o", "-f", "--push-option", "+" + a, b} }, want: func(a, b string) []string { return nil }},
+		{name: "when Denied with git global options then returns the flag after them", words: func(a, b string) []string {
+			return []string{"/usr/bin/git", "-C", a, "-c", b, "--no-pager", "push", "-f"}
+		}, want: func(a, b string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with environment assignments then returns the flag after them", words: func(a, b string) []string { return []string{"A=" + a, "B=" + b, "git", "commit", "-n"} }, want: func(a, b string) []string { return []string{"git commit -n"} }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Denied(tt.words)
+			denied := func(x, y uint64) bool {
+				a, b := fmt.Sprint(x), fmt.Sprint(y)
 
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("got %q, want %q", got, tt.want)
+				got := Denied(tt.words(a, b))
+
+				return reflect.DeepEqual(got, tt.want(a, b))
+			}
+
+			if err := quick.Check(denied, nil); err != nil {
+				t.Error(err)
 			}
 		})
 	}
