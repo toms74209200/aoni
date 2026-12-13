@@ -333,16 +333,19 @@ func git(words []string, _ func([]string) []string) []string {
 	if i >= len(words) {
 		return nil
 	}
-	name := words[i]
+	return subcommand(words[i], words[i+1:])
+}
+
+func subcommand(name string, args []string) []string {
 	opts, ok := subcommands[name]
 	if !ok {
 		return nil
 	}
 	var found []string
-	j := i + 1
+	j := 0
 arguments:
-	for ; j < len(words); j++ {
-		arg := words[j]
+	for ; j < len(args); j++ {
+		arg := args[j]
 		switch {
 		case arg == "--":
 			j++
@@ -376,7 +379,7 @@ arguments:
 			}
 		}
 	}
-	for _, arg := range words[min(j, len(words)):] {
+	for _, arg := range args[min(j, len(args)):] {
 		found = append(found, opts.positional(name, arg)...)
 	}
 	return found
