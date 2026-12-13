@@ -1,0 +1,5 @@
+rule = "Every scenario with a matching @sha and no @skip passes (docs/development.md §6)."
+check = "acceptance"
+transitions = ["task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "tests/acceptance/**"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }

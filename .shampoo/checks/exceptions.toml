@@ -1,0 +1,2 @@
+command = "scripts/check-exceptions.sh"
+size = "small"
