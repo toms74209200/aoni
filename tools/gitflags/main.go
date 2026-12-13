@@ -47,6 +47,8 @@ type lexer struct {
 
 type state func(l *lexer, c rune) state
 
+const delimiters = " \t\n;&|()`<>"
+
 func Commands(command string) [][]string {
 	l := &lexer{runes: []rune(command + "\n"), end: keep}
 	s := between(unopened)
@@ -101,7 +103,7 @@ func between(close func(*lexer) state) state {
 		case c == '\\' && l.runes[l.i+1] == '\n':
 			l.i++
 			return between(close)
-		case strings.ContainsRune(" \t\n;&|()`<>", c):
+		case strings.ContainsRune(delimiters, c):
 			return delimit(l, c, close)
 		}
 		return word(close)(l, c)
@@ -122,7 +124,7 @@ func word(close func(*lexer) state) state {
 			}
 		case c == '$' && l.runes[l.i+1] == '(':
 			return l.open(word(close))
-		case strings.ContainsRune(" \t\n;&|()`<>", c):
+		case strings.ContainsRune(delimiters, c):
 			l.end(l, l.text.String())
 			l.text.Reset()
 			l.end = keep
