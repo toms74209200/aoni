@@ -111,3 +111,13 @@ Feature: Recording the agreed scope of the change
       | key         |
       | done_when   |
       | commit_plan |
+
+  @skip
+  Scenario: Agreeing again on a change already in Editing leaves it in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
