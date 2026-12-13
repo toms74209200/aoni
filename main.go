@@ -9,8 +9,9 @@ import (
 )
 
 func main() {
-	if err := cli.Run(os.Args[1:], git.Repository, os.Stdout); err != nil {
+	code, err := cli.Run(os.Args[1:], git.Head, os.Stdout)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
-		os.Exit(2)
 	}
+	os.Exit(code)
 }
