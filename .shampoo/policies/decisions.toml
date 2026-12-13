@@ -1,0 +1,27 @@
+text = '''
+A design choice is settled by the first of these that answers it, and the
+change follows it without asking:
+- The task issue, its body and its comments: whoever cut the task decided
+  what it says
+- docs/requirements.md, for how aoni runs: exit codes (1 when the agent's
+  work or the place it works in is wrong, anything else when aoni itself
+  fails), JSON for the agent on stdout and explanations on stderr,
+  dependencies, where state is kept
+- docs/design.md, for what aoni does: its states and transitions (§4.3),
+  its terms (§4.2: a change is one branch) and its invariants (§4.4).
+  aoni inherits shampoo's mechanisms (§2.2), so a command or output that
+  shampoo already has keeps shampoo's name and shape, such as `next`
+- Earlier answers: the issues `shampoo ask` opened, with their comments,
+  and the scenarios in features/. A new case of an earlier decision
+  follows it: a decision to hard-code no branch name hard-codes no remote
+  name either
+- The policies: of two readings, the one that hard-codes no value for a
+  case (overfitting)
+
+The PR body states each choice made this way with the line it rests on.
+
+Ask only for a choice that none of these settles and that changes what a
+human sees or does with aoni: a command, flag or state a human meets, a
+human gate, or what the review screen shows. Any other open choice is the
+agent's: it takes the simplest alternative the policies allow and states
+it, with the alternatives, in the PR body.'''
