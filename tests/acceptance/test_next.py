@@ -1,0 +1,63 @@
+import json
+import os
+import subprocess
+
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from conftest import REPO_ROOT
+
+scenarios(str(REPO_ROOT / "features" / "next.feature"))
+
+
+@given(parsers.parse('a git repository on the branch "{branch}"'), target_fixture="environment")
+def git_repository_on_branch(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["switch", "-q", "-c", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given("a directory that is not a git repository", target_fixture="environment")
+def directory_outside_git(workspace):
+    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
+def run_aoni(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+
+@then(parsers.parse("the exit code is {code:d}"))
+def exit_code_is(result, code):
+    assert result.returncode == code, result.stderr
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
+def stdout_json_field_is(result, key, value):
+    assert json.loads(result.stdout)[key] == value
+
+
+@then("stdout is empty")
+def stdout_is_empty(result):
+    assert result.stdout == ""
+
+
+@then("stderr is not empty")
+def stderr_is_not_empty(result):
+    assert result.stderr != ""
