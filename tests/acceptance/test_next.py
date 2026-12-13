@@ -126,3 +126,14 @@ def run_aoni(aoni_binary, workspace, environment, arguments):
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
 def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
+
+
+@given("every reflog entry has expired")
+def reflog_expired(workspace, environment):
+    subprocess.run(
+        ["git", "reflog", "expire", "--expire=now", "--all"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )

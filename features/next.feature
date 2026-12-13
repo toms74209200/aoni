@@ -133,3 +133,34 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
+
+  @skip
+  @sha:8b5034952068
+  Scenario: A branch with its reflog disabled cannot be told from an earlier branch of its name
+    Given a git repository with the reflog disabled on the branch "add-greeting"
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:4257181dfb86
+  Scenario: A change whose branch creation has expired from the reflog cannot be told
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And every reflog entry has expired
+    And the agent has committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:d01107277ab7
+  Scenario: A branch created again from the same commit in the same second is the same change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the branch "add-greeting" has been deleted and created again from the same commit in the same second
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"

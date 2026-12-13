@@ -64,6 +64,25 @@ def git_repository_on_branch(workspace, branch):
     return environment
 
 
+@given(parsers.parse('a git repository with the reflog disabled on the branch "{branch}"'), target_fixture="environment")
+def git_repository_with_reflog_disabled(workspace, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for args in (
+        ["init", "-q", "-b", "master"],
+        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["config", "core.logAllRefUpdates", "false"],
+        ["switch", "-q", "-c", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
 @given(parsers.parse('a clone of a repository whose default branch is "{branch}"'), target_fixture="environment")
 def clone_on_default_branch(workspace, branch):
     environment = {
@@ -122,6 +141,26 @@ def branch_recreated(workspace, environment, branch):
         (["switch", "-q", "--detach", branch], environment),
         (["branch", "-q", "-D", branch], environment),
         (["switch", "-q", "-c", branch], later),
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
+
+
+@given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit in the same second'))
+def branch_recreated_in_same_second(workspace, environment, branch):
+    reflog = subprocess.run(
+        ["git", "log", "--walk-reflogs", "--date=raw", "--format=%gd", f"refs/heads/{branch}", "--"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    created = reflog.splitlines()[-1].removeprefix(f"{branch}@{{").removesuffix("}")
+    same_second = {**environment, "GIT_COMMITTER_DATE": created}
+    for args, env in (
+        (["switch", "-q", "--detach", branch], environment),
+        (["branch", "-q", "-D", branch], environment),
+        (["switch", "-q", "-c", branch], same_second),
     ):
         subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
 
