@@ -2,7 +2,7 @@ review = true
 text = '''
 - `main.go` only runs the program and exits with its error
 - Code lives in `internal/<context>/`, one package per bounded context
-- Side effects live in packages of their own, one per part of the outside world they reach: an HTTP client and a terminal UI are two packages
+- Side effects live in packages of their own, one per part of the outside world they reach: an HTTP client and a terminal UI are two packages. That package alone knows how its part is reached, such as a file's path, and does both the reads and the writes there
 - One responsibility per file, named after it in snake_case
 - White-box tests sit next to their code as `_test.go`
 - Feature specs live in `features/`, acceptance tests in `tests/acceptance/`'''

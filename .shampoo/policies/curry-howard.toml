@@ -10,4 +10,9 @@ conjunction (product-of-applications) and disjunction (sum-types).
 
 Review for the proposition, not the syntax: "Recognize it by" and the examples
 are diagnostic cues, not mechanical bans. Code satisfies these policies whenever
-its types accurately state what holds and make illegal states unrepresentable.'''
+its types accurately state what holds and make illegal states unrepresentable.
+
+Cues in Go: a function that takes a value and an error together, such as the
+outcome of a read, accepts combinations the read never gives; a variable
+declared before what it holds exists, such as a handle a closure captures and
+that is assigned once opened, can be used while it is still its zero value.'''
