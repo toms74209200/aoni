@@ -180,7 +180,18 @@ type options struct {
 	longValues []string
 	denied     string
 	longDenied []string
-	plus       bool
+	positional func(name, arg string) []string
+}
+
+func anyPositional(string, string) []string {
+	return nil
+}
+
+func plusRefspec(name, arg string) []string {
+	if strings.HasPrefix(arg, "+") {
+		return []string{fmt.Sprintf("git %s %s", name, arg)}
+	}
+	return nil
 }
 
 var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
@@ -191,13 +202,14 @@ var subcommands = map[string]options{
 		longValues: []string{"message", "file", "reuse-message", "reedit-message", "fixup", "squash", "author", "date", "template", "cleanup", "trailer", "pathspec-from-file"},
 		denied:     "n",
 		longDenied: []string{"no-verify"},
+		positional: anyPositional,
 	},
 	"push": {
 		values:     "o",
 		longValues: []string{"repo", "receive-pack", "exec", "push-option", "recurse-submodules"},
 		denied:     "f",
 		longDenied: []string{"force-with-lease", "no-verify"},
-		plus:       true,
+		positional: plusRefspec,
 	},
 }
 
@@ -224,16 +236,16 @@ func Denied(words []string) []string {
 		return nil
 	}
 	var found []string
-	positional := false
-	for j := i + 1; j < len(words); j++ {
+	j := i + 1
+arguments:
+	for ; j < len(words); j++ {
 		arg := words[j]
 		switch {
-		case positional || arg == "-" || !strings.HasPrefix(arg, "-"):
-			if opts.plus && strings.HasPrefix(arg, "+") {
-				found = append(found, fmt.Sprintf("git %s %s", name, arg))
-			}
 		case arg == "--":
-			positional = true
+			j++
+			break arguments
+		case arg == "-" || !strings.HasPrefix(arg, "-"):
+			found = append(found, opts.positional(name, arg)...)
 		case strings.HasPrefix(arg, "--"):
 			long, _, assigned := strings.Cut(arg[2:], "=")
 			for _, d := range opts.longDenied {
@@ -260,6 +272,9 @@ func Denied(words []string) []string {
 				}
 			}
 		}
+	}
+	for _, arg := range words[min(j, len(words)):] {
+		found = append(found, opts.positional(name, arg)...)
 	}
 	return found
 }
