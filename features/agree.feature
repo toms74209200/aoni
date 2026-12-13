@@ -2,7 +2,6 @@ Feature: Recording the agreed scope of the change
   aoni agree reads the decisions agreed with a human in Scoping from stdin,
   and records them in the ledger for the change on the current branch.
 
-  @skip
   @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
@@ -11,7 +10,6 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:7dd6ba62af6a
   Scenario: On a detached HEAD there is no change whose scope to agree
     Given a git repository on a detached HEAD
@@ -20,7 +18,6 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:b2a706e23f86
   Scenario: Agreeing with no input leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -30,7 +27,6 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:99d3ff362d5f
   Scenario Outline: Agreeing without one of the decisions leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -47,7 +43,6 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @skip
   @sha:892878e6b7f9
   Scenario Outline: Agreeing with an empty decision leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -64,7 +59,6 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @skip
   @sha:9ef9652f5f6d
   Scenario: Agreeing with input that is not JSON leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -74,7 +68,6 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:d4a5fb790b5c
   Scenario: Agreeing with JSON that is not an object leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -84,7 +77,6 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:09ca6657ba5b
   Scenario Outline: Agreeing with a decision of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -101,7 +93,6 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @skip
   @sha:e50296a02619
   Scenario Outline: Agreeing with an empty item in a list leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -116,7 +107,6 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | commit_plan |
 
-  @skip
   @sha:24a687eb6f0f
   Scenario: Agreeing again on a change already in Editing leaves it in Editing
     Given a git repository on the branch "add-greeting"
