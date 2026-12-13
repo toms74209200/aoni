@@ -94,6 +94,31 @@ def switch_to_new_branch(workspace, environment, branch):
     )
 
 
+@given(parsers.parse('a remote "{remote}" whose default branch is "{branch}"'))
+def add_remote_with_default_branch(workspace, environment, remote, branch):
+    repository = workspace.parent / remote
+    repository.mkdir()
+    for directory, args in (
+        (repository, ["init", "-q", "-b", branch]),
+        (repository, ["commit", "-q", "--allow-empty", "-m", "Initial commit"]),
+        (workspace, ["remote", "add", remote, str(repository)]),
+        (workspace, ["fetch", "-q", remote]),
+        (workspace, ["remote", "set-head", remote, "--auto"]),
+    ):
+        subprocess.run(["git", *args], cwd=directory, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('the agent has switched to the branch "{branch}" of the remote "{remote}"'))
+def switch_to_remote_branch(workspace, environment, branch, remote):
+    subprocess.run(
+        ["git", "switch", "-q", "-c", branch, "--track", f"{remote}/{branch}"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
 @given("the clone has no ref to the remote HEAD")
 def clone_without_remote_head(workspace, environment):
     remotes = subprocess.run(

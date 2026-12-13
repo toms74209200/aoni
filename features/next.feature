@@ -71,3 +71,33 @@ Feature: Telling the agent the state of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  @sha:e8c933b2e5bb
+  Scenario: When remote HEADs disagree, the default branch of origin holds no change
+    Given a clone of a repository whose default branch is "trunk"
+    And a remote "upstream" whose default branch is "main"
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:a7b6506a412b
+  Scenario: When remote HEADs disagree, the default branch of upstream holds no change
+    Given a clone of a repository whose default branch is "trunk"
+    And a remote "upstream" whose default branch is "main"
+    And the agent has switched to the branch "main" of the remote "upstream"
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:7dcf110398e7
+  Scenario: A clone whose only remote is not origin and has no remote HEAD has no default branch
+    Given a clone of a repository whose default branch is "trunk", with the remote named "upstream"
+    And the clone has no ref to the remote HEAD
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Scoping"
