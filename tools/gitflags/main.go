@@ -39,36 +39,17 @@ type lexer struct {
 	runes     []rune
 	i         int
 	text      strings.Builder
-	inWord    bool
 	words     []string
 	commands  [][]string
 	documents []document
 	end       func(l *lexer, w string)
-	frames    []frame
 }
 
 type state func(l *lexer, c rune) state
 
-type frame struct {
-	resume state
-	text   string
-	words  []string
-	end    func(l *lexer, w string)
-}
-
-func (l *lexer) open(resume state) state {
-	l.i++
-	l.frames = append(l.frames, frame{resume: resume, text: l.text.String(), words: l.words, end: l.end})
-	l.text.Reset()
-	l.inWord = false
-	l.words = nil
-	l.end = keep
-	return plain
-}
-
 func Commands(command string) [][]string {
 	l := &lexer{runes: []rune(command + "\n"), end: keep}
-	s := state(plain)
+	s := between(unopened)
 	for ; l.i < len(l.runes); l.i++ {
 		s = s(l, l.runes[l.i])
 	}
@@ -91,72 +72,96 @@ func trimTabs(line string) string {
 	return strings.TrimLeft(line, "\t")
 }
 
-func single(l *lexer, c rune) state {
-	if c == '\'' {
-		return plain
-	}
-	l.text.WriteRune(c)
-	return single
+func unopened(*lexer) state {
+	return between(unopened)
 }
 
-func double(l *lexer, c rune) state {
-	switch {
-	case c == '"':
-		return plain
-	case c == '\\' && strings.ContainsRune("\"\\$`\n", l.runes[l.i+1]):
-		l.i++
-		l.text.WriteRune(l.runes[l.i])
-	case c == '$' && l.runes[l.i+1] == '(':
-		return l.open(double)
-	default:
-		l.text.WriteRune(c)
-	}
-	return double
+func (l *lexer) open(resume state) state {
+	l.i++
+	text, words, end := l.text.String(), l.words, l.end
+	l.text.Reset()
+	l.words = nil
+	l.end = keep
+	return between(func(l *lexer) state {
+		l.text.WriteString(text)
+		l.words = words
+		l.end = end
+		return resume
+	})
 }
 
-func plain(l *lexer, c rune) state {
-	switch c {
-	case '\'':
-		l.inWord = true
-		return single
-	case '"':
-		l.inWord = true
-		return double
-	case '\\':
-		l.i++
-		if l.runes[l.i] != '\n' {
-			l.text.WriteRune(l.runes[l.i])
-			l.inWord = true
-		}
-		return plain
-	case '#':
-		if l.inWord {
-			l.text.WriteRune(c)
-			return plain
-		}
-		for l.runes[l.i+1] != '\n' {
+func between(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		switch {
+		case c == '#':
+			for l.runes[l.i+1] != '\n' {
+				l.i++
+			}
+			return between(close)
+		case c == '\\' && l.runes[l.i+1] == '\n':
 			l.i++
+			return between(close)
+		case strings.ContainsRune(" \t\n;&|()`<>", c):
+			return delimit(l, c, close)
 		}
-		return plain
-	case '$':
-		l.inWord = true
-		if l.runes[l.i+1] == '(' {
-			return l.open(plain)
+		return word(close)(l, c)
+	}
+}
+
+func word(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		switch {
+		case c == '\'':
+			return single(close)
+		case c == '"':
+			return double(close)
+		case c == '\\':
+			l.i++
+			if l.runes[l.i] != '\n' {
+				l.text.WriteRune(l.runes[l.i])
+			}
+		case c == '$' && l.runes[l.i+1] == '(':
+			return l.open(word(close))
+		case strings.ContainsRune(" \t\n;&|()`<>", c):
+			l.end(l, l.text.String())
+			l.text.Reset()
+			l.end = keep
+			return delimit(l, c, close)
+		default:
+			l.text.WriteRune(c)
+		}
+		return word(close)
+	}
+}
+
+func single(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		if c == '\'' {
+			return word(close)
 		}
 		l.text.WriteRune(c)
-		return plain
-	case ' ', '\t', '\n', ';', '&', '|', '(', ')', '`', '<', '>':
-	default:
-		l.text.WriteRune(c)
-		l.inWord = true
-		return plain
+		return single(close)
 	}
-	if l.inWord {
-		l.end(l, l.text.String())
-		l.text.Reset()
-		l.inWord = false
-		l.end = keep
+}
+
+func double(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		switch {
+		case c == '"':
+			return word(close)
+		case c == '\\' && strings.ContainsRune("\"\\$`\n", l.runes[l.i+1]):
+			l.i++
+			l.text.WriteRune(l.runes[l.i])
+		case c == '$' && l.runes[l.i+1] == '(':
+			return l.open(double(close))
+		default:
+			l.text.WriteRune(c)
+		}
+		return double(close)
 	}
+}
+
+func delimit(l *lexer, c rune, close func(*lexer) state) state {
 	switch {
 	case c == ' ' || c == '\t':
 	case c == '<' && l.runes[l.i+1] == '<' && l.runes[l.i+2] == '-':
@@ -181,34 +186,29 @@ func plain(l *lexer, c rune) state {
 			l.words = nil
 		}
 		l.end = keep
-		if c == ')' && len(l.frames) > 0 {
-			f := l.frames[len(l.frames)-1]
-			l.frames = l.frames[:len(l.frames)-1]
-			l.text.WriteString(f.text)
-			l.inWord = true
-			l.words = f.words
-			l.end = f.end
-			return f.resume
-		}
 	}
-	if c != '\n' {
-		return plain
-	}
-	for _, doc := range l.documents {
-		for l.i+1 < len(l.runes) {
-			end := l.i + 1
-			for l.runes[end] != '\n' {
-				end++
-			}
-			line := string(l.runes[l.i+1 : end])
-			l.i = end
-			if doc.normalize(line) == doc.delimiter {
-				break
+	switch c {
+	case ')':
+		return close(l)
+	case '(':
+		return between(func(*lexer) state { return between(close) })
+	case '\n':
+		for _, doc := range l.documents {
+			for l.i+1 < len(l.runes) {
+				end := l.i + 1
+				for l.runes[end] != '\n' {
+					end++
+				}
+				line := string(l.runes[l.i+1 : end])
+				l.i = end
+				if doc.normalize(line) == doc.delimiter {
+					break
+				}
 			}
 		}
+		l.documents = nil
 	}
-	l.documents = nil
-	return plain
+	return between(close)
 }
 
 type options struct {

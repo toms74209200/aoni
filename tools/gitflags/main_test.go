@@ -26,6 +26,7 @@ func TestCommands(t *testing.T) {
 		{name: "when Commands with a heredoc then returns the words without its body", command: "git commit -F - <<'EOF'\ngit push -f\nEOF\ngit push", want: [][]string{{"git", "commit", "-F", "-"}, {"git", "push"}}},
 		{name: "when Commands with a heredoc stripping tabs then returns the words without its body", command: "cat <<-EOF\n\tgit push -f\n\tEOF\ngit push", want: [][]string{{"cat"}, {"git", "push"}}},
 		{name: "when Commands with a comment then returns the words before it", command: "git push # -f\ngit commit a#b", want: [][]string{{"git", "push"}, {"git", "commit", "a#b"}}},
+		{name: "when Commands with a line continuation between words then returns one command", command: "git push \\\n-f", want: [][]string{{"git", "push", "-f"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,6 +55,12 @@ func TestCommandsAroundWords(t *testing.T) {
 			return a + " " + b + " \"$(" + a + " <<'EOF'\n" + b + " \"git push -f\"\ngit push -f\nEOF\n)\"\ngit push"
 		}, want: func(a, b string) [][]string {
 			return [][]string{{a}, {a, b, ""}, {"git", "push"}}
+		}},
+		{name: "when Commands with a subshell in a quoted substitution then returns the command after it", command: func(a, b string) string { return a + ` "$( (` + b + `); git push -f )"` }, want: func(a, b string) [][]string {
+			return [][]string{{b}, {"git", "push", "-f"}, {a, ""}}
+		}},
+		{name: "when Commands with a subshell in a substitution then returns the command after it", command: func(a, b string) string { return "$( (" + a + " " + b + ") && git push -f ) " + a }, want: func(a, b string) [][]string {
+			return [][]string{{a, b}, {"git", "push", "-f"}, {"", a}}
 		}},
 	}
 	for _, tt := range tests {
