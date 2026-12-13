@@ -43,8 +43,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				return 0, nil
 			case change.Editing:
+				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			}
-			return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
+			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
 	command, known := commands[flags.Arg(0)]
