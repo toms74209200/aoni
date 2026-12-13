@@ -40,6 +40,24 @@ func TestDeniedConfigAroundWords(t *testing.T) {
 		{name: "when Denied with git -c of the hooks path in other letter cases then returns it", words: func(a, b string) []string {
 			return []string{"git", "-c", "CORE.HOOKSPATH=" + a, "commit", "-m", b}
 		}, want: func(a, _ string) []string { return []string{"git -c CORE.HOOKSPATH=" + a} }},
+		{name: "when Denied with git running an alias of git commit -n then returns -n", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=commit -n", a, "-m", b}
+		}, want: func(string, string) []string { return []string{"git commit -n"} }},
+		{name: "when Denied with git running an alias of git push -f then returns -f", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=push -f", a, b}
+		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with git running an alias of another alias then returns the flag of the last", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=" + b, "-c", "alias." + b + "='push' '-f'", a}
+		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with git running an alias of itself then returns nothing", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=" + a + " " + b, a}
+		}, want: func(string, string) []string { return nil }},
+		{name: "when Denied with git running another command than its alias then returns nothing", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=push -f", "push", b}
+		}, want: func(string, string) []string { return nil }},
+		{name: "when Denied with git running an empty alias then returns nothing", words: func(a, b string) []string {
+			return []string{"git", "-c", "alias." + a + "=", a, b}
+		}, want: func(string, string) []string { return nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -323,7 +323,7 @@ func Denied(words []string) []string {
 }
 
 func git(words []string, _ func([]string) []string) []string {
-	var settings config
+	settings := config{aliases: aliases{}}
 	i := 1
 	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
 		switch words[i] {
@@ -339,7 +339,7 @@ func git(words []string, _ func([]string) []string) []string {
 	if i >= len(words) {
 		return settings.found
 	}
-	return append(settings.found, subcommand(words[i], words[i+1:])...)
+	return append(settings.found, settings.aliases.expand(subcommand)(words[i], words[i+1:])...)
 }
 
 func subcommand(name string, args []string) []string {
