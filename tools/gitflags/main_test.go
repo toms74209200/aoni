@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"testing/quick"
 )
@@ -25,6 +26,7 @@ func TestCommands(t *testing.T) {
 		{name: "when Commands with a herestring then returns the words without it", command: "git commit -F - <<< '-n'", want: [][]string{{"git", "commit", "-F", "-"}}},
 		{name: "when Commands with a heredoc then returns the words without its body", command: "git commit -F - <<'EOF'\ngit push -f\nEOF\ngit push", want: [][]string{{"git", "commit", "-F", "-"}, {"git", "push"}}},
 		{name: "when Commands with a heredoc stripping tabs then returns the words without its body", command: "cat <<-EOF\n\tgit push -f\n\tEOF\ngit push", want: [][]string{{"cat"}, {"git", "push"}}},
+		{name: "when Commands with ANSI-C quoted words then returns them unescaped", command: `git push $'-f' $'\x2d\146' $'\'a\\b' $'\q'`, want: [][]string{{"git", "push", "-f", "-f", `'a\b`, `\q`}}},
 		{name: "when Commands with a comment then returns the words before it", command: "git push # -f\ngit commit a#b", want: [][]string{{"git", "push"}, {"git", "commit", "a#b"}}},
 		{name: "when Commands with a line continuation between words then returns one command", command: "git push \\\n-f", want: [][]string{{"git", "push", "-f"}}},
 	}
@@ -62,6 +64,29 @@ func TestCommandsAroundWords(t *testing.T) {
 		{name: "when Commands with a subshell in a substitution then returns the command after it", command: func(a, b string) string { return "$( (" + a + " " + b + ") && git push -f ) " + a }, want: func(a, b string) [][]string {
 			return [][]string{{a, b}, {"git", "push", "-f"}, {"", a}}
 		}},
+		{name: "when Commands with an ANSI-C quoted word then returns it unquoted", command: func(a, b string) string { return a + "$'" + b + " " + a + "'" + b }, want: func(a, b string) [][]string {
+			return [][]string{{a + b + " " + a + b}}
+		}},
+		{name: "when Commands with a group then returns its command without the braces", command: func(a, b string) string { return "{ " + a + " " + b + "; }" }, want: func(a, b string) [][]string {
+			return [][]string{{a, b}}
+		}},
+		{name: "when Commands with an if then returns its commands without the keywords", command: func(a, b string) string {
+			return "if " + a + "; then " + b + "; elif " + b + "; then " + a + "; else " + b + "; fi"
+		}, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}, {b}, {a}, {b}}
+		}},
+		{name: "when Commands with a while loop then returns its commands without the keywords", command: func(a, b string) string { return "while " + a + "; do " + b + "; done" }, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}}
+		}},
+		{name: "when Commands with an until loop then returns its commands without the keywords", command: func(a, b string) string { return "until " + a + "; do " + b + "; done" }, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}}
+		}},
+		{name: "when Commands with a negation then returns its command without the bang", command: func(a, b string) string { return "! " + a + " " + b }, want: func(a, b string) [][]string {
+			return [][]string{{a, b}}
+		}},
+		{name: "when Commands with a keyword as an argument then returns it", command: func(a, _ string) string { return a + " if then }" }, want: func(a, _ string) [][]string {
+			return [][]string{{a, "if", "then", "}"}}
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -71,6 +96,42 @@ func TestCommandsAroundWords(t *testing.T) {
 				got := Commands(tt.command(a, b))
 
 				return reflect.DeepEqual(got, tt.want(a, b))
+			}
+
+			if err := quick.Check(commands, nil); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestCommandsAmongOthers(t *testing.T) {
+	tests := []struct {
+		name    string
+		command func(a, b string) string
+		want    func(a, b string) [][]string
+	}{
+		{name: "when Commands with a case in a quoted substitution then returns its arms with the command after it", command: func(a, b string) string {
+			return a + ` "$(case ` + b + ` in ` + a + `) ` + a + ` ` + b + `;; (` + b + `) ` + b + ` ` + a + `;; esac; git push -f)"`
+		}, want: func(a, b string) [][]string {
+			return [][]string{{a, b}, {b, a}, {"git", "push", "-f"}, {a, ""}}
+		}},
+		{name: "when Commands with a nested case in a quoted substitution then returns its arm with the command after it", command: func(a, b string) string {
+			return a + ` "$(case ` + b + ` in ` + a + `) case ` + a + ` in ` + b + `) ` + b + ` ` + a + `;; esac;; esac; git push -f)"`
+		}, want: func(a, b string) [][]string {
+			return [][]string{{b, a}, {"git", "push", "-f"}, {a, ""}}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			commands := func(x, y uint64) bool {
+				a, b := fmt.Sprint(x), fmt.Sprint(y)
+
+				got := Commands(tt.command(a, b))
+
+				return !slices.ContainsFunc(tt.want(a, b), func(want []string) bool {
+					return !slices.ContainsFunc(got, func(command []string) bool { return slices.Equal(command, want) })
+				})
 			}
 
 			if err := quick.Check(commands, nil); err != nil {
@@ -129,6 +190,7 @@ func TestDeniedAroundWords(t *testing.T) {
 		{name: "when Denied with git global options then returns the flag after them", words: func(a, b string) []string {
 			return []string{"/usr/bin/git", "-C", a, "-c", b, "--no-pager", "push", "-f"}
 		}, want: func(string, string) []string { return []string{"git push -f"} }},
+		{name: "when Denied with nested shells then returns the flag in the innermost", words: func(a, _ string) []string { return []string{"env", "sh", "-c", "eval '" + a + "; git push -f'"} }, want: func(string, string) []string { return []string{"git push -f"} }},
 		{name: "when Denied with environment assignments then returns the flag after them", words: func(a, b string) []string { return []string{"A=" + a, "B=" + b, "git", "commit", "-n"} }, want: func(string, string) []string { return []string{"git commit -n"} }},
 	}
 	for _, tt := range tests {

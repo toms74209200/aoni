@@ -6,7 +6,9 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 func main() {
@@ -42,15 +44,18 @@ type lexer struct {
 	words     []string
 	commands  [][]string
 	documents []document
-	end       func(l *lexer, w string)
+	end       ending
+	esac      func(l *lexer, close func(*lexer) state) func(*lexer) state
 }
 
 type state func(l *lexer, c rune) state
 
+type ending func(l *lexer, w string, close func(*lexer) state) func(*lexer) state
+
 const delimiters = " \t\n;&|()`<>"
 
 func Commands(command string) [][]string {
-	l := &lexer{runes: []rune(command + "\n"), end: keep}
+	l := &lexer{runes: []rune(command + "\n"), end: first, esac: uncased}
 	s := between(unopened)
 	for ; l.i < len(l.runes); l.i++ {
 		s = s(l, l.runes[l.i])
@@ -58,15 +63,46 @@ func Commands(command string) [][]string {
 	return l.commands
 }
 
-func keep(l *lexer, w string) {
-	l.words = append(l.words, w)
+func uncased(_ *lexer, close func(*lexer) state) func(*lexer) state {
+	return close
 }
 
-func drop(*lexer, string) {}
+func first(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
+	switch w {
+	case "!", "{", "}", "if", "then", "elif", "else", "fi", "while", "until", "do", "done":
+		return close
+	case "case":
+		esac := l.esac
+		l.esac = func(l *lexer, _ func(*lexer) state) func(*lexer) state {
+			l.esac = esac
+			return close
+		}
+		return unopened
+	case "esac":
+		return l.esac(l, close)
+	}
+	l.words = append(l.words, w)
+	l.end = keep
+	return close
+}
 
-func heredoc(normalize func(string) string) func(*lexer, string) {
-	return func(l *lexer, w string) {
+func keep(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
+	l.words = append(l.words, w)
+	return close
+}
+
+func drop(next ending) ending {
+	return func(l *lexer, _ string, close func(*lexer) state) func(*lexer) state {
+		l.end = next
+		return close
+	}
+}
+
+func heredoc(normalize func(string) string, next ending) ending {
+	return func(l *lexer, w string, close func(*lexer) state) func(*lexer) state {
 		l.documents = append(l.documents, document{delimiter: w, normalize: normalize})
+		l.end = next
+		return close
 	}
 }
 
@@ -83,7 +119,7 @@ func (l *lexer) open(resume state) state {
 	text, words, end := l.text.String(), l.words, l.end
 	l.text.Reset()
 	l.words = nil
-	l.end = keep
+	l.end = first
 	return between(func(l *lexer) state {
 		l.text.WriteString(text)
 		l.words = words
@@ -124,11 +160,13 @@ func word(close func(*lexer) state) state {
 			}
 		case c == '$' && l.runes[l.i+1] == '(':
 			return l.open(word(close))
+		case c == '$' && l.runes[l.i+1] == '\'':
+			l.i++
+			return ansi(close)
 		case strings.ContainsRune(delimiters, c):
-			l.end(l, l.text.String())
+			next := l.end(l, l.text.String(), close)
 			l.text.Reset()
-			l.end = keep
-			return delimit(l, c, close)
+			return delimit(l, c, next)
 		default:
 			l.text.WriteRune(c)
 		}
@@ -143,6 +181,25 @@ func single(close func(*lexer) state) state {
 		}
 		l.text.WriteRune(c)
 		return single(close)
+	}
+}
+
+func ansi(close func(*lexer) state) state {
+	return func(l *lexer, c rune) state {
+		switch c {
+		case '\'':
+			return word(close)
+		case '\\':
+			escape := string(l.runes[l.i:min(l.i+10, len(l.runes))])
+			value, _, tail, err := strconv.UnquoteChar(escape, '\'')
+			if err == nil {
+				l.text.WriteRune(value)
+				l.i += utf8.RuneCountInString(escape[:len(escape)-len(tail)]) - 1
+				return ansi(close)
+			}
+		}
+		l.text.WriteRune(c)
+		return ansi(close)
 	}
 }
 
@@ -168,26 +225,26 @@ func delimit(l *lexer, c rune, close func(*lexer) state) state {
 	case c == ' ' || c == '\t':
 	case c == '<' && l.runes[l.i+1] == '<' && l.runes[l.i+2] == '-':
 		l.i += 2
-		l.end = heredoc(trimTabs)
+		l.end = heredoc(trimTabs, l.end)
 	case c == '<' && l.runes[l.i+1] == '<' && l.runes[l.i+2] != '<':
 		l.i++
-		l.end = heredoc(strings.Clone)
+		l.end = heredoc(strings.Clone, l.end)
 	case c == '<' || c == '>':
 		for strings.ContainsRune("<>&|", l.runes[l.i+1]) {
 			l.i++
 		}
-		l.end = drop
+		l.end = drop(l.end)
 	case c == '&' && l.runes[l.i+1] == '>':
 		for l.runes[l.i+1] == '>' {
 			l.i++
 		}
-		l.end = drop
+		l.end = drop(l.end)
 	default:
 		if len(l.words) > 0 {
 			l.commands = append(l.commands, l.words)
 			l.words = nil
 		}
-		l.end = keep
+		l.end = first
 	}
 	switch c {
 	case ')':
@@ -255,9 +312,17 @@ func Denied(words []string) []string {
 	for len(words) > 0 && assignment.MatchString(words[0]) {
 		words = words[1:]
 	}
-	if len(words) == 0 || path.Base(words[0]) != "git" {
+	if len(words) == 0 {
 		return nil
 	}
+	run, ok := runners[path.Base(words[0])]
+	if !ok {
+		return nil
+	}
+	return run(words, Denied)
+}
+
+func git(words []string, _ func([]string) []string) []string {
 	i := 1
 	for ; i < len(words) && strings.HasPrefix(words[i], "-"); i++ {
 		switch words[i] {
