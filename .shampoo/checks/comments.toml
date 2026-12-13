@@ -1,0 +1,2 @@
+command = "scripts/check-comments.sh"
+size = "small"

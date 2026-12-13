@@ -1,0 +1,10 @@
+text = '''
+Dependencies are kept to the minimum (docs/requirements.md). git and GitHub
+are reached through the `git` and `gh` commands, with no library for them;
+command-line arguments are parsed with the standard library's `flag`
+package. A module is added only where the standard library has nothing for
+the job, such as a TOML parser, and is listed in scripts/allowed-modules.txt
+with its reason. Tools such as golangci-lint are not dependencies: they are
+pinned in the scripts that run them, such as `scripts/golangci-lint.sh`.
+Dependencies used only by acceptance tests live in the acceptance tests'
+own module.'''

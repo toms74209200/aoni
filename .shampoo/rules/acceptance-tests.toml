@@ -1,0 +1,4 @@
+rule = "A commit that changes scenario content changes no production code (docs/development.md §6)."
+check = "scenario-commit"
+transitions = ["pr"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
