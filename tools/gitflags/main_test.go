@@ -62,6 +62,26 @@ func TestCommandsAroundWords(t *testing.T) {
 		{name: "when Commands with a subshell in a substitution then returns the command after it", command: func(a, b string) string { return "$( (" + a + " " + b + ") && git push -f ) " + a }, want: func(a, b string) [][]string {
 			return [][]string{{a, b}, {"git", "push", "-f"}, {"", a}}
 		}},
+		{name: "when Commands with a group then returns its command without the braces", command: func(a, b string) string { return "{ " + a + " " + b + "; }" }, want: func(a, b string) [][]string {
+			return [][]string{{a, b}}
+		}},
+		{name: "when Commands with an if then returns its commands without the keywords", command: func(a, b string) string {
+			return "if " + a + "; then " + b + "; elif " + b + "; then " + a + "; else " + b + "; fi"
+		}, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}, {b}, {a}, {b}}
+		}},
+		{name: "when Commands with a while loop then returns its commands without the keywords", command: func(a, b string) string { return "while " + a + "; do " + b + "; done" }, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}}
+		}},
+		{name: "when Commands with an until loop then returns its commands without the keywords", command: func(a, b string) string { return "until " + a + "; do " + b + "; done" }, want: func(a, b string) [][]string {
+			return [][]string{{a}, {b}}
+		}},
+		{name: "when Commands with a negation then returns its command without the bang", command: func(a, b string) string { return "! " + a + " " + b }, want: func(a, b string) [][]string {
+			return [][]string{{a, b}}
+		}},
+		{name: "when Commands with a keyword as an argument then returns it", command: func(a, _ string) string { return a + " if then }" }, want: func(a, _ string) [][]string {
+			return [][]string{{a, "if", "then", "}"}}
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

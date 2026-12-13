@@ -50,7 +50,7 @@ type state func(l *lexer, c rune) state
 const delimiters = " \t\n;&|()`<>"
 
 func Commands(command string) [][]string {
-	l := &lexer{runes: []rune(command + "\n"), end: keep}
+	l := &lexer{runes: []rune(command + "\n"), end: first}
 	s := between(unopened)
 	for ; l.i < len(l.runes); l.i++ {
 		s = s(l, l.runes[l.i])
@@ -58,15 +58,32 @@ func Commands(command string) [][]string {
 	return l.commands
 }
 
+var keywords = map[string]struct{}{
+	"!": {}, "{": {}, "}": {}, "if": {}, "then": {}, "elif": {}, "else": {}, "fi": {}, "while": {}, "until": {}, "do": {}, "done": {},
+}
+
+func first(l *lexer, w string) {
+	if _, ok := keywords[w]; ok {
+		return
+	}
+	l.words = append(l.words, w)
+	l.end = keep
+}
+
 func keep(l *lexer, w string) {
 	l.words = append(l.words, w)
 }
 
-func drop(*lexer, string) {}
+func drop(next func(*lexer, string)) func(*lexer, string) {
+	return func(l *lexer, _ string) {
+		l.end = next
+	}
+}
 
-func heredoc(normalize func(string) string) func(*lexer, string) {
+func heredoc(normalize func(string) string, next func(*lexer, string)) func(*lexer, string) {
 	return func(l *lexer, w string) {
 		l.documents = append(l.documents, document{delimiter: w, normalize: normalize})
+		l.end = next
 	}
 }
 
@@ -83,7 +100,7 @@ func (l *lexer) open(resume state) state {
 	text, words, end := l.text.String(), l.words, l.end
 	l.text.Reset()
 	l.words = nil
-	l.end = keep
+	l.end = first
 	return between(func(l *lexer) state {
 		l.text.WriteString(text)
 		l.words = words
@@ -127,7 +144,6 @@ func word(close func(*lexer) state) state {
 		case strings.ContainsRune(delimiters, c):
 			l.end(l, l.text.String())
 			l.text.Reset()
-			l.end = keep
 			return delimit(l, c, close)
 		default:
 			l.text.WriteRune(c)
@@ -168,26 +184,26 @@ func delimit(l *lexer, c rune, close func(*lexer) state) state {
 	case c == ' ' || c == '\t':
 	case c == '<' && l.runes[l.i+1] == '<' && l.runes[l.i+2] == '-':
 		l.i += 2
-		l.end = heredoc(trimTabs)
+		l.end = heredoc(trimTabs, l.end)
 	case c == '<' && l.runes[l.i+1] == '<' && l.runes[l.i+2] != '<':
 		l.i++
-		l.end = heredoc(strings.Clone)
+		l.end = heredoc(strings.Clone, l.end)
 	case c == '<' || c == '>':
 		for strings.ContainsRune("<>&|", l.runes[l.i+1]) {
 			l.i++
 		}
-		l.end = drop
+		l.end = drop(l.end)
 	case c == '&' && l.runes[l.i+1] == '>':
 		for l.runes[l.i+1] == '>' {
 			l.i++
 		}
-		l.end = drop
+		l.end = drop(l.end)
 	default:
 		if len(l.words) > 0 {
 			l.commands = append(l.commands, l.words)
 			l.words = nil
 		}
-		l.end = keep
+		l.end = first
 	}
 	switch c {
 	case ')':
