@@ -17,7 +17,7 @@ func main() {
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&input); err != nil {
 		fmt.Fprintln(os.Stderr, "gitflags: cannot read the hook input:", err)
-		os.Exit(1)
+		os.Exit(2)
 	}
 	var found []string
 	for _, words := range Commands(input.ToolInput.Command) {
