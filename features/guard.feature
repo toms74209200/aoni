@@ -415,6 +415,7 @@ Feature: Declaring the work of the change done
     Then the exit code is 2
     And stdout is empty
     And stderr contains "coverage"
+    And stderr contains "cannot measure"
     And "aoni next" still reports the state "Editing"
 
     Examples:
