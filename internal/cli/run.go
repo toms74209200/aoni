@@ -17,12 +17,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	commands := map[string]func(ledger.Ledger) (int, error){
-		"next": func(changeLedger ledger.Ledger) (int, error) {
-			state, err := change.ParseState(changeLedger.Read())
-			if err != nil {
-				return 2, err
-			}
+	commands := map[string]func(change.State, ledger.Ledger) (int, error){
+		"next": func(state change.State, _ ledger.Ledger) (int, error) {
 			if err := json.NewEncoder(stdout).Encode(struct {
 				State change.State `json:"state"`
 			}{state}); err != nil {
@@ -30,12 +26,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree": func(changeLedger ledger.Ledger) (int, error) {
-			state, err := change.ParseState(changeLedger.Read())
-			if err != nil {
-				return 2, err
-			}
-			switch state.(type) {
+		"agree": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
 			case change.Scoping:
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -49,7 +41,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
-				case change.AlreadyAgreed:
+				case change.Preempted:
 					return 1, errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)
@@ -57,13 +49,72 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
 			case change.Editing:
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni agree waits for aoni answer", s.From)
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
+		"ask": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			ask := func(next change.NextQuestion) (int, error) {
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the question: %w", err)
+				}
+				question, err := change.ParseQuestion(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := changeLedger.Ask(next, question)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni ask recorded a question for this change first; its question stays open")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the question: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the question was not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Scoping:
+				return ask(s.Next)
+			case change.Editing:
+				return ask(s.Next)
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is already open; aoni ask waits for aoni answer", s.From)
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
+		"answer": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
+			case change.Asking:
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the answer: %w", err)
+				}
+				answer, err := change.ParseAnswer(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := changeLedger.Answer(s.Question, answer)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni answer recorded the answer to this question first; its answer stays in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the answer: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
+			case change.Scoping, change.Editing:
+				return 1, errors.New("no question is open; aoni answer leaves Asking only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
 	command, known := commands[flags.Arg(0)]
 	if flags.NArg() != 1 || !known {
-		return 2, errors.New("usage: aoni next|agree")
+		return 2, errors.New("usage: aoni next|agree|ask|answer")
 	}
 	branches, err := head()
 	if err != nil {
@@ -82,7 +133,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		switch c := created.(type) {
 		case change.Known:
-			return command(open(dir, h.Name, c))
+			changeLedger := open(dir, h.Name, c)
+			state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+			if err != nil {
+				return 2, err
+			}
+			return command(state, changeLedger)
 		case change.Lost:
 			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
 		}

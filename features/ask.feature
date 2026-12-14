@@ -3,7 +3,6 @@ Feature: Asking a human a question the agent cannot settle
   current branch to Asking. aoni answer reads the human's answer from stdin
   and returns the change to the state the question was asked from.
 
-  @skip
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
@@ -12,7 +11,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:18568b3ccf31
   Scenario: On a detached HEAD there is no change to ask about
     Given a git repository on a detached HEAD
@@ -21,7 +19,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:b630cec9d8b3
   Scenario: On the default branch there is no question to answer
     Given a clone of a repository whose default branch is "trunk"
@@ -30,7 +27,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:8fa4902dd5e5
   Scenario: On a detached HEAD there is no question to answer
     Given a git repository on a detached HEAD
@@ -39,7 +35,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:3d715954e7f1
   Scenario: Asking a question in Scoping moves the change to Asking
     Given a git repository on the branch "add-greeting"
@@ -48,7 +43,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Asking"
 
-  @skip
   @sha:03e78100d4c3
   Scenario: Asking a question in Editing moves the change to Asking
     Given a git repository on the branch "add-greeting"
@@ -58,7 +52,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Asking"
 
-  @skip
   @sha:acc18ce301c3
   Scenario: Answering a question asked in Scoping returns the change to Scoping
     Given a git repository on the branch "add-greeting"
@@ -68,7 +61,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Scoping"
 
-  @skip
   @sha:c3289fd7564f
   Scenario: Answering a question asked in Editing returns the change to Editing
     Given a git repository on the branch "add-greeting"
@@ -79,7 +71,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:ff339cc72a39
   Scenario: Asking with no input leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -89,7 +80,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:abfb22741812
   Scenario Outline: Asking without one part of the question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -105,7 +95,6 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
-  @skip
   @sha:1137007bc010
   Scenario: Answering with no input leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -116,7 +105,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:5cffb679c8e1
   Scenario: Answering with no open question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -126,7 +114,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:4bc7dc1d23ef
   Scenario: Asking again while a question is open leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -137,7 +124,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:8ebae0adefd6
   Scenario Outline: Asking with an empty part of the question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -153,7 +139,6 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
-  @skip
   @sha:73f243e4282c
   Scenario: Answering with an empty answer leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -164,7 +149,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:d7ce3af5a4e9
   Scenario: Answering with an empty JSON object leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -175,7 +159,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:317eb29e9dbf
   Scenario: Answering in Editing with no open question leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -186,7 +169,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:1d6aae099c59
   Scenario: Asking with input that is not JSON leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -196,7 +178,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:6dfec6317ef6
   Scenario: Answering with input that is not JSON leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -207,7 +188,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:c42ec4dd816a
   Scenario: Asking with JSON that is not an object leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -217,7 +197,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:ea8564e80d20
   Scenario: Answering with JSON that is not an object leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -228,7 +207,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:e791f9449f13
   Scenario Outline: Asking with a part of the question of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -244,7 +222,6 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
-  @skip
   @sha:7d924d9bf919
   Scenario: Answering with an answer of the wrong type leaves the change in Asking
     Given a git repository on the branch "add-greeting"
