@@ -49,6 +49,17 @@ Feature: Recording the approval of the change
     And "notes.txt" is still untracked
     And the branch "add-greeting" still points at the commit it was created from
 
+  @skip
+  Scenario: A tracked file matching .gitignore stays in the approval
+    Given a git repository on the branch "add-greeting"
+    And a file "vendor.lock" matching .gitignore committed with "git add -f" and then changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And the approval holds "vendor.lock" as it is in the working tree
+
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
