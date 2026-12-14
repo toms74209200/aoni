@@ -11,6 +11,16 @@ Feature: Declaring the work of the change done
   "not-applies", sends nothing back, nor does one that exits 0 when the
   rule applies, mapped to "applies"; one that exits with any other code,
   mapped to "workflow-failure", misbehaved and is told to the human.
+  It reads the rules in shampoo's shapes, as shampoo's guard does: a rule
+  with transitions is judged only when they include task and, with paths,
+  only when one of them covers what changed since the branch left the
+  default branch; a check that only rules not judged point to does not
+  run; a check runs once, after the checks it needs, however many rules
+  point to it; "task-failure" sends the work back; a judge command run
+  after the check decides in place of the check's exit; a rule without a
+  check, as unchecked, runs nothing. aoni does not count budgets yet: a
+  judgment of "budget" sends nothing back, and a rule's budget, stop and
+  exceptions, like a check's size, are read and ignored.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -220,6 +230,199 @@ Feature: Declaring the work of the change done
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:92438b2d490a
+  Scenario: A rule guarding task whose check fails keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:309e93afd68b
+  Scenario: A rule guarding another transition is not checked when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "commit-message" that exits 1
+    And a rule "commit-message" guarding pr with check "commit-message"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:b6a69bc0be28
+  Scenario: A rule whose paths miss the change is not checked when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that exits 1
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And "README.md" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:0bd21bd94590
+  Scenario Outline: A rule whose paths cover the change is checked when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And "<file>" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | file                    |
+      | main.go                 |
+      | internal/change/rule.go |
+
+  @skip
+  @sha:7d55a25de9bf
+  Scenario: A judge command deciding a task failure keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "too low" and exits 1
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "too low"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:bec39cfe339a
+  Scenario: A judge command deciding a pass moves the change to AgentReview whatever its check exits
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 1
+    And a rule "coverage" guarding task with check "test" whose judge prints "high enough" and exits 0
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:92a9f10dd5a7
+  Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 3
+    And a rule "coverage" guarding task with check "test" judging exit 3 as a charge to its budget
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:cd9d85c5137e
+  Scenario Outline: A rule's budget, stop and exceptions, which aoni does not count yet, leave its check to its judge
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and <counts>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | counts                                                       |
+      | budget = { violations = 0, runs = 1 }                        |
+      | budget = { task = { violations = 0, runs = 1 } }             |
+      | stop = { violations = 1, runs = 1 }                          |
+      | stop = { task = { violations = 1, runs = 1 } }               |
+      | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  @sha:9e08805ceedc
+  Scenario: A rule without a check runs nothing when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a rule "black-box" without a check
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:42757a4b9d27
+  Scenario: A check runs after the checks it needs
+    Given a git repository on the branch "add-greeting"
+    And a check "build" that records that it ran
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding task with check "acceptance"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And the checks ran in the order "build", "acceptance"
+
+  @skip
+  @sha:a98a602fb9e3
+  Scenario: Rules pointing to the same check share one run
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task with check "lint"
+    And a rule "mocks" guarding task with check "lint"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And the check "lint" has run once
+
+  @skip
+  @sha:919d05190b54
+  Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1 with size "<size>"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | size   |
+      | small  |
+      | medium |
+      | large  |
+
+  @skip
+  @sha:e6def872f2bd
+  Scenario: Declaring done reads rules and checks in the shapes of aoni's own .shampoo/
+    Given a git repository on the branch "add-greeting"
+    And rules and checks in the shapes of aoni's own .shampoo/ whose checks and judges pass
+    And "main.go" changed in the working tree
     And the scope of the change has been agreed
     When the agent runs "aoni guard task"
     Then the exit code is 0
