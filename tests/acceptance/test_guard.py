@@ -127,3 +127,19 @@ def rule_guarding_task_for_paths(workspace, rule, paths, check):
         f"paths = [{json.dumps(paths)}]\n"
         f"judge = {TASK_FAILURE_JUDGE}\n"
     )
+
+
+@given(
+    parsers.parse(
+        'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" and exits {code:d}'
+    )
+)
+def rule_with_judge_command(workspace, rule, check, output, code):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f'echo {output}; exit {code}')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )

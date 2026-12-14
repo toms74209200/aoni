@@ -281,3 +281,29 @@ Feature: Declaring the work of the change done
       | file                    |
       | main.go                 |
       | internal/change/rule.go |
+
+  @skip
+  Scenario: A judge command deciding a task failure keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "too low" and exits 1
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "too low"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: A judge command deciding a pass moves the change to AgentReview whatever its check exits
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 1
+    And a rule "coverage" guarding task with check "test" whose judge prints "high enough" and exits 0
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
