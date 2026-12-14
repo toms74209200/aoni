@@ -4,7 +4,8 @@ Feature: Recording the approval of the change
   and moves it to Committing. The approval is the hash of the tree of the
   working tree, untracked files included and .gitignore followed, which
   aoni computes in an index of its own, touching neither the index nor
-  the history. In Committing, aoni next reports it under "approval".
+  the history. Files already tracked stay in the approval even when they
+  match .gitignore. In Committing, aoni next reports it under "approval".
 
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
