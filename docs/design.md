@@ -94,7 +94,8 @@ stateDiagram-v2
     Editing --> Editing: edit checks
     Editing --> AgentReview: done / task checks
     AgentReview --> Editing: must findings
-    AgentReview --> HumanReview: no must findings
+    AgentReview --> HumanReview: no must findings, human review required
+    AgentReview --> Committing: no must findings, human review not required
     Editing --> Stuck: budget exceeded
     AgentReview --> Stuck: must findings do not converge
     Stuck --> Editing: human gives direction
@@ -116,7 +117,7 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 | Scoping | Agent → human | The agent investigates and proposes scope, done-when, approach and commit plan, then discusses them with a human until agreed. A small on-the-spot request takes one round trip | Human approval (G1). What was agreed is recorded as decisions |
 | Asking | Human | Answer a design question that was not agreed in Scoping. Work stops until it is answered | An answer, recorded as a decision; return to the previous state |
 | Editing | Agent | Implement. Hooks run checks on every edit, and again together when the agent declares the work done | The agent declares done and the checks pass |
-| AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled |
+| AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled. HumanReview if the change requires human review (4.7), otherwise Committing with the approval recorded as in HumanReview |
 | Stuck | Human | A budget ran out, so a human decides: give direction and return to Editing, rescope in Scoping, or abandon | The human's decision |
 | HumanReview | Human ⇄ authoring agent | Discuss the diff line by line (4.5) | The human resolves every thread. Editing if anything is to be fixed, otherwise approval and Committing. Can also be abandoned |
 | Committing | Agent | Commit the approved tree, split as in the commit plan | All commits made |
@@ -127,11 +128,12 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 
 1. **The authoring agent does not decide what has not been agreed.** When a design decision not agreed in Scoping comes up during Editing, the agent enters Asking and stops. What counts as a decision is whatever the policies do not settle.
 2. **Decisions are recorded.** What is agreed in Scoping and Asking is kept in the ledger as decisions. The HumanReview screen shows them beside the diff.
-3. **Approval is bound to a tree hash.** On approval, the hash of the working tree's content (including untracked files) is recorded. A commit is allowed only while the current tree matches that hash. A PreToolUse hook stops `git commit` to enforce this.
-4. **Any change after approval voids the approval.** If the code changes to fix CI or resolve a conflict, the change goes back through AgentReview to HumanReview, showing only the interdiff from the last approved tree. A rebase that changes nothing does not need another review.
-5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview. Everywhere else, the agent goes on without waiting for a human.
-6. **Merging is automatic.** The code has already been reviewed in HumanReview, so the pull request is merged automatically once CI passes.
+3. **Approval is bound to a tree hash.** On approval, the hash of the working tree's content (including untracked files) is recorded. Approval comes from HumanReview, or from AgentReview when the change does not require human review (4.7). A commit is allowed only while the current tree matches that hash. A PreToolUse hook stops `git commit` to enforce this.
+4. **Any change after approval voids the approval.** If the code changes to fix CI or resolve a conflict, the change goes back through AgentReview, where whether it requires human review is decided again from its new diff; in HumanReview only the interdiff from the last approved tree is shown. A rebase that changes nothing does not need another review.
+5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview, which a change enters only when it requires human review (4.7). Everywhere else, the agent goes on without waiting for a human.
+6. **Merging is automatic.** The code has already been reviewed in HumanReview, or needs no human review by the rules (4.7), so the pull request is merged automatically once CI passes.
 7. **AgentReview always comes before HumanReview.** Code that no agent has reviewed is never shown to a human.
+8. **Whether a change requires human review is decided by aoni from its diff and the rules, never by the agent.** The agent takes part only through a decision agreed at G1, which can lower only what the rules allow.
 
 ### 4.5 HumanReview
 
@@ -179,6 +181,33 @@ When the screen has no approve button, approval is given in the conversation or 
 
 No screen leaves a page behind for each piece of work. The code is served from the local machine, so it never has to be placed on an outside service.
 
+### 4.7 Review Requirement
+
+A team states in its rules (`.shampoo/rules/<rule>.toml`) which changes a human must review. A rule's `paths` are the files the rule concerns: its check runs when one of them changes, and its `human_review` applies to them while its check finds the rule applies.
+
+| human_review | Meaning |
+| --- | --- |
+| always | A human reviews the file. No agreement skips it |
+| agreed | A human reviews the file, unless skipping was agreed at G1 |
+| never | No human review |
+
+```toml
+# .shampoo/rules/dependency-updates.toml
+rule = "Patch and minor dependency updates need no human review."
+check = "dependency-bump"
+paths = ["go.mod", "go.sum"]
+human_review = "never"
+judge = { exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }
+```
+
+The check `dependency-bump` reads the lock file's diff and exits 1 on a major bump, so a rule can tell apart what paths alone cannot.
+
+- **Decided from the diff.** When the change leaves AgentReview, aoni decides, as a pure function of the diff and the checks' outcomes. A file's requirement is the strictest `human_review` among the applying rules that concern it; a file no applying rule concerns counts as `always`. The change's requirement is the strictest among its files.
+- **Decided again on every pass.** The requirement is not kept as state. A dependency update that needs no review becomes one that does the moment the agent edits source code to adapt to it, even after approval, since invariant 4 sends the change back through AgentReview.
+- **Agreement at G1.** `aoni agree` may record that human review is skipped. It lowers `agreed` to `never` and never lowers `always`; at the end of AgentReview, the diff decides whatever was agreed.
+- **Rules guard themselves.** Changes to the rules, the checks and CI (`.shampoo/**`, `.github/**`) are `always`, so nothing loosens what is checked without a human.
+- **Measured.** aoni makes the commits in Committing. When a change skipped HumanReview, its commits carry a trailer such as `Aoni-Human-Review: skipped (dependency-updates)`, so the ratio of skipped changes counts from `git log` in any clone, and reverts (`This reverts commit <sha>`) and follow-up fixes trace back to them.
+
 ## 5. Alternatives Considered
 
 | Alternative | Adopted | Reason |
@@ -186,10 +215,12 @@ No screen leaves a page behind for each piece of work. The code is served from t
 | Build aoni as an agent runner | No | Conversation with humans already happens inside the agent's own session. Being called from the existing agent's skills and hooks is enough |
 | Make questions to humans asynchronous (open an issue and keep working) | No | Undecided choices enter the code and are argued over for the first time in review |
 | Have humans write comments as must / task / imo / nit | No | Too much burden on humans. The agent classifies, and the human can correct it |
+| Have the agent decide which changes skip human review | No | The agent that wrote the change would judge its own risk. The rules and the diff decide instead (4.7) |
 | Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
 | Have humans review on the pull request | No | Decisions drift to after the commit. With approval placed before the commit, merging can be automated |
 | Build a shared page (such as an Artifact) for each review | No | Pages keep piling up and are hard to manage. The code would be placed on an outside service |
 
 ## 6. Open Questions
 
+- When HumanReview is skipped, where are the decisions and the diff shown for a later audit?
 - If the review screen is an MCP App, which Claude Desktop tabs render it: only the chat tab, or the Code tab too? Has the report that it does not render on Windows ([ext-apps #671](https://github.com/modelcontextprotocol/ext-apps/issues/671)) been resolved?
