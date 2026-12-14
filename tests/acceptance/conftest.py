@@ -155,6 +155,18 @@ def question_asked(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given("the work of the change has been declared done")
+def work_declared_done(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "task"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
 def branch_recreated(workspace, environment, branch):
     later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
