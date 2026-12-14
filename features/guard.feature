@@ -243,7 +243,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:92438b2d490a
   Scenario: A rule guarding task whose check fails keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -292,7 +291,6 @@ Feature: Declaring the work of the change done
     And the check "spelling" has run once
     And the check "lint" has not run
 
-  @skip
   @sha:0bd21bd94590
   Scenario Outline: A rule whose paths cover the change is checked when the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -377,7 +375,6 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "AgentReview"
     And the check "test" has not run
 
-  @skip
   @sha:7d55a25de9bf
   Scenario: A judge command deciding a task failure keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -392,7 +389,6 @@ Feature: Declaring the work of the change done
     And stderr contains "too low"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:bec39cfe339a
   Scenario: A judge command deciding a pass moves the change to AgentReview whatever its check exits
     Given a git repository on the branch "add-greeting"
@@ -488,7 +484,6 @@ Feature: Declaring the work of the change done
     And stderr contains "cannot measure"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:92a9f10dd5a7
   Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -501,7 +496,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:cd9d85c5137e
   Scenario Outline: A rule's budget, stop and exceptions, which aoni does not count yet, leave its check to its judge
     Given a git repository on the branch "add-greeting"
@@ -524,7 +518,6 @@ Feature: Declaring the work of the change done
       | stop = { task = { violations = 1, runs = 1 } }               |
       | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
-  @skip
   @sha:9e08805ceedc
   Scenario: A rule without a check runs nothing when the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -536,7 +529,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:42757a4b9d27
   Scenario: A check runs after the checks it needs
     Given a git repository on the branch "add-greeting"
@@ -549,7 +541,6 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And the checks ran in the order "build", "acceptance"
 
-  @skip
   @sha:a98a602fb9e3
   Scenario: Rules pointing to the same check share one run
     Given a git repository on the branch "add-greeting"
@@ -562,7 +553,6 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And the check "lint" has run once
 
-  @skip
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
@@ -581,7 +571,6 @@ Feature: Declaring the work of the change done
       | medium |
       | large  |
 
-  @skip
   @sha:e6def872f2bd
   Scenario: Declaring done reads rules and checks in the shapes of aoni's own .shampoo/
     Given a git repository on the branch "add-greeting"

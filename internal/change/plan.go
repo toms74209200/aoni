@@ -1,0 +1,79 @@
+package change
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+type Step struct {
+	Check  Check
+	Judges []Judge
+}
+
+func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string) ([]Step, error) {
+	changed := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
+	judges := map[string][]Judge{}
+	pointed := map[string]bool{}
+	for _, r := range rules {
+		switch rule := r.(type) {
+		case Checked:
+			pointed[rule.Check] = true
+			covered := len(rule.Paths) == 0 && len(changed) > 0 || slices.ContainsFunc(changed, func(path string) bool {
+				return slices.ContainsFunc(rule.Paths, func(pattern *regexp.Regexp) bool { return pattern.MatchString(path) })
+			})
+			if covered && slices.Contains(rule.Transitions, transition) {
+				judges[rule.Check] = append(judges[rule.Check], rule.Judge)
+			}
+		case Unchecked:
+		}
+	}
+	named := map[string]Check{}
+	wanted := []string{}
+	for _, check := range checks {
+		named[check.Name] = check
+		if !pointed[check.Name] {
+			judges[check.Name] = []Judge{ByDefault{}}
+		}
+		if len(judges[check.Name]) > 0 {
+			wanted = append(wanted, check.Name)
+		}
+	}
+	running := map[string]bool{}
+	for len(wanted) > 0 {
+		name := wanted[0]
+		wanted = wanted[1:]
+		if running[name] {
+			continue
+		}
+		running[name] = true
+		for _, need := range named[name].Needs {
+			if _, configured := named[need]; !configured {
+				return nil, fmt.Errorf("the check %q needs the check %q, which is not configured", name, need)
+			}
+			wanted = append(wanted, need)
+		}
+	}
+	steps := []Step{}
+	placed := map[string]bool{}
+	for len(placed) < len(running) {
+		before := len(placed)
+		for _, check := range checks {
+			if running[check.Name] && !placed[check.Name] && !slices.ContainsFunc(check.Needs, func(need string) bool { return !placed[need] }) {
+				steps = append(steps, Step{Check: check, Judges: judges[check.Name]})
+				placed[check.Name] = true
+			}
+		}
+		if len(placed) == before {
+			waiting := []string{}
+			for _, check := range checks {
+				if running[check.Name] && !placed[check.Name] {
+					waiting = append(waiting, fmt.Sprintf("%q", check.Name))
+				}
+			}
+			return nil, fmt.Errorf("the checks %s need each other in a cycle", strings.Join(waiting, ", "))
+		}
+	}
+	return steps, nil
+}

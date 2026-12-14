@@ -11,8 +11,11 @@ type Creation interface {
 	creation()
 }
 
+type Hash string
+
 type Known struct {
 	Entry string
+	Start Hash
 }
 
 type Lost struct{}
@@ -42,5 +45,5 @@ func ParseCreation(reflog string, valueBefore func(string) (string, error)) (Cre
 	if strings.TrimSuffix(value, "\n") != hash {
 		return Lost{}, nil
 	}
-	return Known{Entry: entry}, nil
+	return Known{Entry: entry, Start: Hash(hash)}, nil
 }

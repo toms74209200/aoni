@@ -22,13 +22,15 @@ type Command string
 type Check struct {
 	Name    string
 	Command Command
+	Needs   []string
 }
 
 func ParseChecks(files []CheckFile) ([]Check, error) {
 	checks := make([]Check, 0, len(files))
 	for _, file := range files {
 		var fields struct {
-			Command string `toml:"command"`
+			Command string   `toml:"command"`
+			Needs   []string `toml:"needs"`
 		}
 		if _, err := toml.Decode(string(file.Content), &fields); err != nil {
 			return nil, fmt.Errorf("the configuration of the check %q is not TOML in the shape of a check: %w", file.Name, err)
@@ -36,7 +38,7 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 		if fields.Command == "" {
 			return nil, fmt.Errorf("the configuration of the check %q has no command, or an empty one", file.Name)
 		}
-		checks = append(checks, Check{Name: file.Name, Command: Command(fields.Command)})
+		checks = append(checks, Check{Name: file.Name, Command: Command(fields.Command), Needs: fields.Needs})
 	}
 	return checks, nil
 }
