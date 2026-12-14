@@ -2,6 +2,7 @@ package git
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,11 +14,20 @@ func WorkingTree() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	index := append(os.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
-	readTree := exec.Command("git", "read-tree", "HEAD")
-	readTree.Env = index
-	readTree.Stderr = os.Stderr
-	err = readTree.Run()
+	file := filepath.Join(dir, "index")
+	index := append(os.Environ(), "GIT_INDEX_FILE="+file)
+	gitPath := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-path", "index")
+	gitPath.Stderr = os.Stderr
+	own, err := gitPath.Output()
+	if err == nil {
+		var content []byte
+		content, err = os.ReadFile(strings.TrimSuffix(string(own), "\n"))
+		if err == nil {
+			err = os.WriteFile(file, content, 0o600)
+		} else if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+	}
 	if err == nil {
 		add := exec.Command("git", "add", "--all")
 		add.Env = index
