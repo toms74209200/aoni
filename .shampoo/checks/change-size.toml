@@ -1,0 +1,2 @@
+command = "scripts/brief.sh scripts/check-change-size.sh"
+size = "small"

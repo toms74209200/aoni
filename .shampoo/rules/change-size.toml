@@ -1,0 +1,5 @@
+rule = "A task changes at most 300 lines of production Go code since its merge-base with master, counting added and removed lines and new files; a larger change is split into tasks."
+check = "change-size"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "scripts/check-change-size.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
