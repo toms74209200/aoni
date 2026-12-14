@@ -1,7 +1,7 @@
 import json
 import subprocess
 
-from pytest_bdd import parsers, scenarios, then, when
+from pytest_bdd import parsers, scenarios, when
 
 from conftest import AGREED_DECISIONS, REPO_ROOT
 
@@ -15,18 +15,6 @@ def run_aoni_with_decisions(aoni_binary, workspace, environment, arguments):
         cwd=workspace,
         env=environment,
         input=json.dumps(AGREED_DECISIONS),
-        capture_output=True,
-        text=True,
-    )
-
-
-@when(parsers.parse('the agent runs "aoni {arguments}" with no input'), target_fixture="result")
-def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input="",
         capture_output=True,
         text=True,
     )
@@ -122,29 +110,3 @@ def run_aoni_with_empty_item(aoni_binary, workspace, environment, arguments, key
         capture_output=True,
         text=True,
     )
-
-
-@then(parsers.parse('"aoni next" still reports the state "{state}"'))
-def next_still_reports(aoni_binary, workspace, environment, state):
-    result = subprocess.run(
-        [str(aoni_binary), "next"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["state"] == state
-
-
-@then(parsers.parse('"aoni next" reports the state "{state}"'))
-def next_reports(aoni_binary, workspace, environment, state):
-    result = subprocess.run(
-        [str(aoni_binary), "next"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["state"] == state

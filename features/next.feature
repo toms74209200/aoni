@@ -161,3 +161,43 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
+
+  @skip
+  @sha:e2ab9fc3df46
+  Scenario: A change with a question open from Scoping is in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Asking"
+
+  @skip
+  @sha:e64f66a5c357
+  Scenario: A change with a question open from Editing is in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Asking"
+
+  @skip
+  @sha:e2f8290c5bf1
+  Scenario: A change whose question asked in Scoping has been answered is in Scoping
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    And the question has been answered
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Scoping"
+
+  @skip
+  @sha:47a627cf673f
+  Scenario: A change whose question asked in Editing has been answered is in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"

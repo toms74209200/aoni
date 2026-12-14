@@ -117,6 +117,17 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  @sha:e1e977efec21
+  Scenario: Agreeing on a change in Asking leaves it in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
   @sha:52b1ade0c13f
   Scenario: Agreeing on a branch created again under the name of an agreed change records its scope
     Given a git repository on the branch "add-greeting"
