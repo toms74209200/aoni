@@ -252,10 +252,12 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
-  @sha:309e93afd68b
-  Scenario: A rule guarding another transition is not checked when the work is declared done
+  @sha:d6f0960a7edc
+  Scenario: The check of a rule guarding another transition does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
-    And a check "commit-message" that exits 1
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task with check "lint"
+    And a check "commit-message" that records that it ran
     And a rule "commit-message" guarding pr with check "commit-message"
     And "main.go" changed in the working tree
     And the scope of the change has been agreed
@@ -263,19 +265,25 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+    And the check "lint" has run once
+    And the check "commit-message" has not run
 
   @skip
-  @sha:b6a69bc0be28
-  Scenario: A rule whose paths miss the change is not checked when the work is declared done
+  @sha:33631d2153dd
+  Scenario: The check of a rule whose paths miss the change does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
-    And a check "lint" that exits 1
+    And a check "lint" that records that it ran
     And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And a check "spelling" that records that it ran
+    And a rule "spelling" guarding task for paths "**.md" with check "spelling"
     And "README.md" changed in the working tree
     And the scope of the change has been agreed
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+    And the check "spelling" has run once
+    And the check "lint" has not run
 
   @skip
   @sha:0bd21bd94590
