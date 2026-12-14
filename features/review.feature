@@ -403,6 +403,7 @@ Feature: Recording the findings of AgentReview
       | nit      |
 
   @skip
+  @sha:ef417d9f7618
   Scenario: aoni next lists the findings of the review with their ids
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -415,6 +416,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the nit finding with id 3 unsettled
 
   @skip
+  @sha:303c510ff033
   Scenario Outline: Settling the only finding moves the change to HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -435,6 +437,7 @@ Feature: Recording the findings of AgentReview
       | nit      | declined   |
 
   @skip
+  @sha:a57f02508164
   Scenario Outline: Settling one of two findings keeps the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -453,6 +456,7 @@ Feature: Recording the findings of AgentReview
       | declined   |
 
   @skip
+  @sha:80f1b552ec5e
   Scenario: Settling the last finding moves the change to HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -465,6 +469,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:ffe2c702fdb3
   Scenario: Settling a settled finding again records the new settlement
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -479,6 +484,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the nit finding with id 2 unsettled
 
   @skip
+  @sha:e930460cf477
   Scenario Outline: Settling an id that names no finding leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -498,6 +504,7 @@ Feature: Recording the findings of AgentReview
       | 0  | accepted   |
 
   @skip
+  @sha:b0f23f0dd7fe
   Scenario: Settling a must finding leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -510,6 +517,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:fc3e1efba6af
   Scenario: Settling a finding in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni review --resolve 1 accepted"
@@ -519,6 +527,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:cb964d77cc27
   Scenario: Settling a finding in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -529,6 +538,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:9a66118a6d54
   Scenario: Settling a finding sent back with a must finding leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -541,6 +551,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:5c7029385615
   Scenario: Settling a finding in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -552,6 +563,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:4fbc35fc8326
   Scenario: Settling a finding again in HumanReview leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
