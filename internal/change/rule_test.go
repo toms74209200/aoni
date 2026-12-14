@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/quick"
@@ -77,12 +78,11 @@ func TestParseRules(t *testing.T) {
 		wantErr string
 	}{
 		{name: "when ParseRules with no configuration then returns no rules", files: nil, want: []Rule{}, wantErr: `<nil>`},
-		{name: "when ParseRules with the judge of a review requirement rule then returns each exit mapped", files: []RuleFile{{Name: "dependency-updates", Content: []byte("rule = \"Patch and minor dependency updates need no human review.\"\ncheck = \"dependency-bump\"\npaths = [\"go.mod\", \"go.sum\"]\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", 1 = \"not-applies\", other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "dependency-bump", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`), regexp.MustCompile(`^go\.sum$`)}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
+		{name: "when ParseRules with the judge of a review requirement rule then returns each exit mapped", files: []RuleFile{{Name: "dependency-updates", Content: []byte("rule = \"Patch and minor dependency updates need no human review.\"\ncheck = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", 1 = \"not-applies\", other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "dependency-bump", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with a negative exit code then returns it mapped", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\njudge = { exit = { -1 = \"workflow-failure\", other = \"applies\" } }\n")}}, want: []Rule{Checked{Check: "c", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByExit{Rule: "r", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, -1: WorkflowFailure{}}, Other: Applies{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with the task-failure and budget of shampoo then returns them mapped with 0 passing", files: []RuleFile{{Name: "coverage", Content: []byte("check = \"test\"\ntransitions = [\"task\"]\njudge = { exit = { 1 = \"task-failure\", 3 = \"budget\", other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "test", Transitions: []Transition{"task"}, Judge: ByExit{Rule: "coverage", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}, 3: Charges{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with transitions then returns the rule guarding them only", files: []RuleFile{{Name: "lint", Content: []byte("check = \"lint\"\ntransitions = [\"edit\", \"pr\", \"milestone\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "lint", Transitions: []Transition{"edit", "pr", "milestone"}, Judge: ByExit{Rule: "lint", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with empty transitions then returns the rule guarding none", files: []RuleFile{{Name: "lint", Content: []byte("check = \"lint\"\ntransitions = []\njudge = { exit = { other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "lint", Transitions: []Transition{}, Judge: ByExit{Rule: "lint", Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
-		{name: "when ParseRules with globs in its paths then returns them as expressions where a single star does not cross a slash", files: []RuleFile{{Name: "lint", Content: []byte("check = \"lint\"\npaths = [\"**.go\", \"*.md\", \"tools/?/x\"]\njudge = { exit = { other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "lint", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Paths: []*regexp.Regexp{regexp.MustCompile(`^.*\.go$`), regexp.MustCompile(`^[^/]*\.md$`), regexp.MustCompile(`^tools/[^/]?/x$`)}, Judge: ByExit{Rule: "lint", Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with a judge command then returns a judge by the command with its exits", files: []RuleFile{{Name: "coverage", Content: []byte("check = \"test\"\njudge = { command = \"scripts/judge-coverage.sh out/small.cover\", exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, want: []Rule{Checked{Check: "test", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh out/small.cover", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with a budget, a stop and exceptions then returns the rule without them", files: []RuleFile{{Name: "lint", Content: []byte("check = \"lint\"\njudge = { exit = { other = \"workflow-failure\" } }\nbudget = { task = { violations = 0, runs = 1 } }\nstop = { violations = 1, runs = 1 }\nexceptions = { file = \"out/exceptions/lint.txt\", limit = 0 }\n")}}, want: []Rule{Checked{Check: "lint", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByExit{Rule: "lint", Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: WorkflowFailure{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with an unchecked rule then returns it without a check", files: []RuleFile{{Name: "black-box", Content: []byte("rule = \"A black-box test uses the product only as its users do.\"\nunchecked = \"Intent, which no check reads.\"\n")}}, want: []Rule{Unchecked{}}, wantErr: `<nil>`},
@@ -105,6 +105,45 @@ func TestParseRules(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseRulesPaths(t *testing.T) {
+	tests := []struct {
+		name    string
+		glob    string
+		path    string
+		covered bool
+	}{
+		{name: "when ParseRules with a double star glob then returns paths covering a file at the root", glob: "**.go", path: "main.go", covered: true},
+		{name: "when ParseRules with a double star glob then returns paths covering a file in a directory", glob: "**.go", path: "internal/change/rule.go", covered: true},
+		{name: "when ParseRules with a double star glob then returns paths not covering another extension", glob: "**.go", path: "README.md", covered: false},
+		{name: "when ParseRules with a double star directory glob then returns paths covering a file below it", glob: "tools/**", path: "tools/functions/main.go", covered: true},
+		{name: "when ParseRules with a double star directory glob then returns paths not covering the same name elsewhere", glob: "tools/**", path: "internal/tools/x.go", covered: false},
+		{name: "when ParseRules with a single star glob then returns paths covering a file at the root", glob: "*.md", path: "README.md", covered: true},
+		{name: "when ParseRules with a single star glob then returns paths not covering a file in a directory", glob: "*.md", path: "docs/design.md", covered: false},
+		{name: "when ParseRules with a question mark glob then returns paths covering one character", glob: "tools/?/x", path: "tools/a/x", covered: true},
+		{name: "when ParseRules with a question mark glob then returns paths covering no character", glob: "tools/?/x", path: "tools//x", covered: true},
+		{name: "when ParseRules with a question mark glob then returns paths not covering two characters", glob: "tools/?/x", path: "tools/ab/x", covered: false},
+		{name: "when ParseRules with a question mark glob then returns paths not covering a slash", glob: "a?b", path: "a/b", covered: false},
+		{name: "when ParseRules with a literal path then returns paths covering it exactly", glob: "go.sum", path: "go.sum", covered: true},
+		{name: "when ParseRules with a literal path then returns paths taking its dot literally", glob: "go.sum", path: "goxsum", covered: false},
+		{name: "when ParseRules with a literal path then returns paths not covering a longer name", glob: "go.sum", path: "go.sum.orig", covered: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rules, err := ParseRules([]RuleFile{{Name: "r", Content: []byte(fmt.Sprintf("check = \"c\"\npaths = [%q]\njudge = { exit = { other = \"workflow-failure\" } }\n", tt.glob))}})
+
+			var covered []bool
+			for _, rule := range rules {
+				if checked, ok := rule.(Checked); ok {
+					covered = append(covered, slices.ContainsFunc(checked.Paths, func(pattern *regexp.Regexp) bool { return pattern.MatchString(tt.path) }))
+				}
+			}
+			if err != nil || !reflect.DeepEqual(covered, []bool{tt.covered}) {
+				t.Errorf("got %#v, %v, want paths covering %q %v", rules, err, tt.path, tt.covered)
 			}
 		})
 	}
