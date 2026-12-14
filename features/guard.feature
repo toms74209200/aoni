@@ -364,3 +364,15 @@ Feature: Declaring the work of the change done
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And the checks ran in the order "build", "acceptance"
+
+  @skip
+  Scenario: Rules pointing to the same check share one run
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task with check "lint"
+    And a rule "mocks" guarding task with check "lint"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And the check "lint" has run once

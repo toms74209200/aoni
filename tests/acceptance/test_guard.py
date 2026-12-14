@@ -202,3 +202,8 @@ def check_that_needs_and_records(workspace, name, need):
 @then(parsers.parse("the checks ran in the order {names}"))
 def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
+
+
+@then(parsers.parse('the check "{name}" has run once'))
+def check_ran_once(workspace, name):
+    assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
