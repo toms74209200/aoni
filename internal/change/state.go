@@ -35,13 +35,16 @@ type Asking struct {
 	Question OpenQuestion
 }
 
+type AgentReview struct{}
+
 type FromScoping struct{}
 
 type FromEditing struct{}
 
-func (Scoping) state() {}
-func (Editing) state() {}
-func (Asking) state()  {}
+func (Scoping) state()     {}
+func (Editing) state()     {}
+func (Asking) state()      {}
+func (AgentReview) state() {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -56,6 +59,10 @@ func (Editing) MarshalText() ([]byte, error) {
 
 func (Asking) MarshalText() ([]byte, error) {
 	return []byte("Asking"), nil
+}
+
+func (AgentReview) MarshalText() ([]byte, error) {
+	return []byte("AgentReview"), nil
 }
 
 func (FromScoping) String() string {
@@ -74,7 +81,7 @@ func (FromEditing) Settle(next NextQuestion) State {
 	return Editing{Next: next}
 }
 
-func ParseState(decisions LedgerRead, asked Count, answered Count) (State, error) {
+func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered Count) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -87,13 +94,24 @@ func ParseState(decisions LedgerRead, asked Count, answered Count) (State, error
 	if err != nil {
 		return nil, err
 	}
-	switch questions - answers {
-	case 0:
-		return from.Settle(NextQuestion(answers)), nil
-	case 1:
-		return Asking{From: from, Question: OpenQuestion(answers)}, nil
+	switch r := declared.(type) {
+	case Absent:
+		switch questions - answers {
+		case 0:
+			return from.Settle(NextQuestion(answers)), nil
+		case 1:
+			return Asking{From: from, Question: OpenQuestion(answers)}, nil
+		}
+		return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
+	case Present:
+		if _, editing := from.(FromEditing); !editing || questions != answers {
+			return nil, fmt.Errorf("the ledger is broken: it records the work done outside Editing, with %d questions and %d answers", questions, answers)
+		}
+		return AgentReview{}, nil
+	case Unreadable:
+		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	}
-	return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
+	return nil, fmt.Errorf("the done record in the ledger was not read: %v", declared)
 }
 
 func agreed(decisions LedgerRead) (AskedFrom, error) {

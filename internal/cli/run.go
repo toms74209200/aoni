@@ -51,6 +51,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			case change.Asking:
 				return 1, fmt.Errorf("a question asked in %s is open; aoni agree waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -82,6 +84,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return ask(s.Next)
 			case change.Asking:
 				return 1, fmt.Errorf("a question asked in %s is already open; aoni ask waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -108,6 +112,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
 			case change.Scoping, change.Editing:
 				return 1, errors.New("no question is open; aoni answer leaves Asking only")
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -137,7 +143,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.Declared(), changeLedger.Asked(), changeLedger.Answered())
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
