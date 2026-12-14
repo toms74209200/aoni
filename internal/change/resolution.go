@@ -51,12 +51,12 @@ func (Declined) String() string {
 	return "declined"
 }
 
-func (Accepted) MarshalText() ([]byte, error) {
-	return []byte("accepted"), nil
+func (a Accepted) MarshalText() ([]byte, error) {
+	return []byte(a.String()), nil
 }
 
-func (Declined) MarshalText() ([]byte, error) {
-	return []byte("declined"), nil
+func (d Declined) MarshalText() ([]byte, error) {
+	return []byte(d.String()), nil
 }
 
 func ParseResolution(input []byte) (Resolution, error) {
@@ -74,7 +74,7 @@ func resolution(id int, name string) (Resolution, error) {
 	if id < 1 {
 		return Resolution{}, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
 	}
-	settlement, known := map[string]Settlement{"accepted": Accepted{}, "declined": Declined{}}[name]
+	settlement, known := map[string]Settlement{Accepted{}.String(): Accepted{}, Declined{}.String(): Declined{}}[name]
 	if !known {
 		return Resolution{}, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
 	}
