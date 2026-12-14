@@ -170,3 +170,30 @@ def review_with_must_finding_at(aoni_binary, workspace, environment, place):
 def review_with_finding_caused_by(aoni_binary, workspace, environment, severity, cause):
     finding = {**FINDINGS[severity], "caused_by": CAUSES[cause](head(workspace, environment))}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    'the agent runs "aoni review" with a task finding, an imo finding and a nit finding',
+    target_fixture="result",
+)
+def review_with_task_imo_and_nit_findings(aoni_binary, workspace, environment):
+    review = {"findings": [FINDINGS["task"], FINDINGS["imo"], FINDINGS["nit"]]}
+    return run_review(aoni_binary, workspace, environment, json.dumps(review))
+
+
+def listed_findings(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout).get("findings")
+
+
+@then(parsers.re(rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) unsettled'))
+def next_lists_unsettled_finding(aoni_binary, workspace, environment, severity, finding_id):
+    findings = listed_findings(aoni_binary, workspace, environment)
+    assert {"id": int(finding_id), **FINDINGS[severity]} in findings, findings

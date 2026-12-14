@@ -11,7 +11,11 @@ Feature: Recording the findings of AgentReview
   An error in at or caused_by names its path, such as findings[0].at. A
   must finding sends the change back to Editing. With no
   must finding, the change moves to HumanReview once no task, imo or nit
-  finding is left to settle.
+  finding is left to settle. In AgentReview, aoni next lists the findings
+  of the latest review under "findings", each with its "id", its
+  position in the review counted from 1, and with its "resolution" once
+  settled. The agent that did the work settles a task, imo or nit finding
+  with aoni review --resolve <id> accepted|declined.
 
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
@@ -397,3 +401,15 @@ Feature: Recording the findings of AgentReview
       | task     |
       | imo      |
       | nit      |
+
+  @skip
+  Scenario: aoni next lists the findings of the review with their ids
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a task finding, an imo finding and a nit finding
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists the task finding with id 1 unsettled
+    And "aoni next" lists the imo finding with id 2 unsettled
+    And "aoni next" lists the nit finding with id 3 unsettled
