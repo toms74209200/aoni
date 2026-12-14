@@ -212,3 +212,15 @@ Feature: Declaring the work of the change done
       | code |
       | 2    |
       | 3    |
+
+  @skip
+  Scenario: A check exiting 0 for a review requirement rule that applies moves the change to AgentReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
