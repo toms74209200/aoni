@@ -4,6 +4,7 @@ Feature: Asking a human a question the agent cannot settle
   and returns the change to the state the question was asked from.
 
   @skip
+  @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni ask" with a question
@@ -12,6 +13,7 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
 
   @skip
+  @sha:18568b3ccf31
   Scenario: On a detached HEAD there is no change to ask about
     Given a git repository on a detached HEAD
     When the agent runs "aoni ask" with a question
@@ -20,6 +22,7 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
 
   @skip
+  @sha:b630cec9d8b3
   Scenario: On the default branch there is no question to answer
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni answer" with an answer
@@ -28,6 +31,7 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
 
   @skip
+  @sha:8fa4902dd5e5
   Scenario: On a detached HEAD there is no question to answer
     Given a git repository on a detached HEAD
     When the agent runs "aoni answer" with an answer
@@ -36,6 +40,7 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
 
   @skip
+  @sha:3d715954e7f1
   Scenario: Asking a question in Scoping moves the change to Asking
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question
@@ -44,6 +49,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Asking"
 
   @skip
+  @sha:03e78100d4c3
   Scenario: Asking a question in Editing moves the change to Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -53,6 +59,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Asking"
 
   @skip
+  @sha:acc18ce301c3
   Scenario: Answering a question asked in Scoping returns the change to Scoping
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -62,6 +69,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Scoping"
 
   @skip
+  @sha:c3289fd7564f
   Scenario: Answering a question asked in Editing returns the change to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -72,6 +80,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:ff339cc72a39
   Scenario: Asking with no input leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with no input
@@ -81,6 +90,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:abfb22741812
   Scenario Outline: Asking without one part of the question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question but no <key>
@@ -96,6 +106,7 @@ Feature: Asking a human a question the agent cannot settle
       | tradeoffs    |
 
   @skip
+  @sha:1137007bc010
   Scenario: Answering with no input leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -106,6 +117,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:5cffb679c8e1
   Scenario: Answering with no open question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni answer" with an answer
@@ -115,6 +127,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:4bc7dc1d23ef
   Scenario: Asking again while a question is open leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
