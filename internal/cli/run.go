@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -144,6 +144,36 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
+		"approve": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
+			case change.HumanReview:
+				tree, err := workingTree()
+				if err != nil {
+					return 2, fmt.Errorf("cannot compute the approval hash of the working tree: %w", err)
+				}
+				recording := changeLedger.Approve(change.Approval{Tree: tree})
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni approve recorded the approval of this change first; it is in Committing")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+			case change.Scoping:
+				return 1, errors.New("the scope of this change is not agreed; aoni approve leaves HumanReview only")
+			case change.Editing:
+				return 1, errors.New("the work of this change is not declared done; aoni approve leaves HumanReview only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni approve waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni approve leaves HumanReview only")
+			case change.Committing:
+				return 1, errors.New("the change is already approved and in Committing; aoni approve leaves HumanReview only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 		"guard": func(state change.State, changeLedger ledger.Ledger) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
@@ -272,7 +302,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	parsesItsArguments := map[string]bool{"review": true}
 	command, known := commands[flags.Arg(0)]
 	if !known || !parsesItsArguments[flags.Arg(0)] && !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")
 	}
 	branches, err := head()
 	if err != nil {
