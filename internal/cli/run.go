@@ -20,9 +20,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	commands := map[string]func(change.State, ledger.Ledger) (int, error){
 		"next": func(state change.State, _ ledger.Ledger) (int, error) {
-			if err := json.NewEncoder(stdout).Encode(struct {
+			report := any(struct {
 				State change.State `json:"state"`
-			}{state}); err != nil {
+			}{state})
+			switch s := state.(type) {
+			case change.AgentReview:
+				report = struct {
+					State    change.State    `json:"state"`
+					Findings []change.Listed `json:"findings"`
+				}{state, s.Awaiting.Findings()}
+			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
+			}
+			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
 			}
 			return 0, nil

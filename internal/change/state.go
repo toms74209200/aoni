@@ -43,7 +43,8 @@ type Asking struct {
 }
 
 type AgentReview struct {
-	Review ReviewIndex
+	Review   ReviewIndex
+	Awaiting Awaiting
 }
 
 type HumanReview struct{}
@@ -104,9 +105,11 @@ func (FromScoping) Review(Verdict, ReviewIndex) (State, error) {
 }
 
 func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
-	switch last.(type) {
-	case Unreviewed, SentBack, Unsettled:
-		return AgentReview{Review: next}, nil
+	switch l := last.(type) {
+	case Unreviewed, SentBack:
+		return AgentReview{Review: next, Awaiting: Unreviewed{}}, nil
+	case Unsettled:
+		return AgentReview{Review: next, Awaiting: l}, nil
 	case Clean:
 		return HumanReview{}, nil
 	}
@@ -183,23 +186,28 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead) (Round, Verdic
 		if err != nil {
 			return 0, nil, 0, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
+		listed := make([]Listed, 0, len(recorded.Findings))
 		last = Clean{}
-		for _, finding := range recorded.Findings {
-			switch finding.(type) {
+		for i, finding := range recorded.Findings {
+			switch f := finding.(type) {
 			case Must:
 				last = SentBack{}
-			case Task, Imo, Nit:
-				switch last.(type) {
-				case Clean:
-					last = Unsettled{}
-				case Unreviewed, SentBack, Unsettled:
-				}
+			case Task:
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
+			case Imo:
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
+			case Nit:
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
 			}
 		}
 		switch last.(type) {
 		case SentBack:
 			round++
-		case Unreviewed, Unsettled, Clean:
+		case Clean:
+			if len(listed) > 0 {
+				last = Unsettled{Listed: listed}
+			}
+		case Unreviewed, Unsettled:
 		}
 	}
 	return round, last, ReviewIndex(count), nil
