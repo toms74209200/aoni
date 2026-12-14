@@ -590,7 +590,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "HumanReview"
 
   @skip
-  Scenario: A new review with findings supersedes the unsettled findings of the latest review
+  Scenario: A new review with findings supersedes the findings of the latest review and their settlements
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
