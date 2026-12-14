@@ -212,7 +212,7 @@ def rule_whose_judge_shell_is_killed(workspace, rule, check, output):
         f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
         f"check = {json.dumps(check)}\n"
         'transitions = ["task"]\n'
-        f"judge = {{ command = {json.dumps(f'echo {output}; kill -9 $$')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+        f"judge = {{ command = {json.dumps(f"echo '{output}'; kill -9 $$")}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
     )
 
 
