@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -45,6 +46,11 @@ FINDINGS = {
         "tradeoff": "An argument is seen in the command; a variable is set once for every run",
     },
     "nit": {"severity": "nit", "fix": "Spell greeting in the help"},
+}
+
+RULE_JUDGES = {
+    "applies": '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }',
+    "does not apply": '{ exit = { 0 = "not-applies", 1 = "applies", other = "workflow-failure" } }',
 }
 
 
@@ -253,6 +259,69 @@ def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
+
+
+@given(
+    parsers.re(r'a git repository with (?P<files>"[^"]+"(?: and "[^"]+")*) committed on the branch "(?P<branch>[^"]+)"'),
+    target_fixture="environment",
+)
+def git_repository_with_files(workspace, files, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    for name in re.findall(r'"([^"]+)"', files):
+        (workspace / name).parent.mkdir(parents=True, exist_ok=True)
+        (workspace / name).write_text("first\n")
+    for args in (
+        ["init", "-q", "-b", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", "Initial commit"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" with human review "(?P<human_review>[^"]+)" on "(?P<path>[^"]+)" '
+        r'that (?P<outcome>applies|does not apply) committed on the branch "(?P<branch>[^"]+)"'
+    )
+)
+def rule_committed(workspace, environment, rule, human_review, path, outcome, branch):
+    check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    check.write_text('command = "exit 0"\n')
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'Changes to {path} need no human review.')}\n"
+        f"check = {json.dumps(rule)}\n"
+        f"paths = [{json.dumps(path)}]\n"
+        f"human_review = {json.dumps(human_review)}\n"
+        f"judge = {RULE_JUDGES[outcome]}\n"
+    )
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('the branch "{branch}" created from "{base}"'))
+def branch_created(workspace, environment, branch, base):
+    subprocess.run(
+        ["git", "switch", "-q", "-c", branch, base], cwd=workspace, env=environment, check=True, capture_output=True
+    )
+
+
+@given(parsers.parse('"{name}" changed in the working tree'))
+def file_changed(workspace, name):
+    (workspace / name).write_text("second\n")
 
 
 @then(parsers.parse("the exit code is {code:d}"))
