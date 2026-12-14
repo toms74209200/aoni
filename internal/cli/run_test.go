@@ -4,6 +4,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -1876,6 +1877,436 @@ func TestRunGuardTaskChecks(t *testing.T) {
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, released, run only while held", got, err, runs, declared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared)
+			}
+		})
+	}
+}
+
+func TestRunReviewDecidingHumanReview(t *testing.T) {
+	tests := []struct {
+		name         string
+		args         []string
+		head         func() (change.Branches, error)
+		commonDir    func() (string, error)
+		creation     func(string) (change.Creation, error)
+		decisions    change.LedgerRead
+		rounds       change.Count
+		reviews      [][]byte
+		stdin        string
+		topLevel     func() (string, error)
+		readChecks   func(string) ([]change.CheckFile, error)
+		readRules    func(string) ([]change.RuleFile, error)
+		workingTree  func() (string, error)
+		changed      func(change.Known, change.Tree) (string, error)
+		runCheck     func(string, change.Command) (change.Exited, error)
+		garbling     []byte
+		approving    change.Recording
+		want         int
+		wantErr      error
+		wantRuns     []string
+		wantApproval []change.Approval
+	}{
+		{name: "when Run with review with no findings of a change only to the files of an applying never rule then returns 0 approving the working tree", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", Start: "1111111111111111111111111111111111111111"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(root string) ([]change.CheckFile, error) {
+			return map[string][]change.CheckFile{"/repo": {{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}}[root], nil
+		}, readRules: func(root string) ([]change.RuleFile, error) {
+			return map[string][]change.RuleFile{"/repo": {{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", 1 = \"not-applies\", other = \"workflow-failure\" } }\n")}}}[root], nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(created change.Known, tree change.Tree) (string, error) {
+			return map[[2]string]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "go.sum\x00"}[[2]string{string(created.Start), string(tree)}], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		{name: "when Run with review settling the last finding of a change only to the files of an applying never rule then returns 0 approving the working tree", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: [][]byte{[]byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}, stdin: ``, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview running nothing", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00greeting.go\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with a finding to settle then returns 0 reading no configuration", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, fs.ErrPermission
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, fs.ErrPermission
+		}, workingTree: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "", errors.New("exit status 128")
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{}, errors.New("exit status 128")
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose repository root cannot be found then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose check configuration cannot be read then returns 2 with the read error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, &fs.PathError{Op: "open", Path: "dependency-bump.toml", Err: fs.ErrPermission}
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: open dependency-bump.toml: permission denied"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings and a malformed check configuration then returns 2 naming it", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("needs = []\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("the configuration of the check \"dependency-bump\" has no command, or an empty one"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose rule configuration cannot be read then returns 2 with the read error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, &fs.PathError{Op: "open", Path: "dependency-updates.toml", Err: fs.ErrPermission}
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the configuration of the rules: open dependency-updates.toml: permission denied"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings and a malformed rule configuration then returns 2 naming it", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"sometimes\"\njudge = { exit = { other = \"applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("the rule \"dependency-updates\" has the human_review \"sometimes\", which is none of always, agreed and never"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose working tree cannot be hashed then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot compute the hash of the working tree: exit status 128"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose working tree hash is no object id then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("git gave no hash of the working tree: \"\" is not a hex object id of 40 or 64 digits"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose changes cannot be read then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "", errors.New("exit status 128")
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot read what changed since the branch was created: exit status 128"), wantRuns: nil, wantApproval: nil},
+		{name: "when Run with review with no findings whose never rule check cannot run then returns 2 naming the check", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{}, errors.New("exec: \"sh\": executable file not found in $PATH")
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot run the check \"dependency-bump\": exec: \"sh\": executable file not found in $PATH"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
+		{name: "when Run with review with no findings under an applying never rule whose approval another run recorded first then returns 1", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Preempted{}, want: 1, wantErr: errors.New("another aoni approve recorded the approval of this change first; it is in Committing"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
+		{name: "when Run with review with no findings under an applying never rule whose approval cannot be recorded then returns 2 with the write error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot record the approval: permission denied"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
+		{name: "when Run with review with no findings under an applying never rule whose approval is recorded in no known way then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", other = \"not-applies\" } }\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: nil, want: 2, wantErr: errors.New("the approval was not recorded: <nil>"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
+		{name: "when Run with review with no findings whose ledger breaks once the review is recorded then returns 2 with the ledger's error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": []}`, garbling: []byte("x"), topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "go.sum\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: the review 0: the review is not one JSON object: invalid character 'x' after top-level value"), wantRuns: nil, wantApproval: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var runs []string
+			var approvals []change.Approval
+			reviews := tt.reviews
+			resolutions := map[change.ReviewIndex][][]byte{}
+			held, unheld := false, false
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Hold: func() change.Holding {
+						held = true
+						return change.Held{Release: func() error {
+							held = false
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return tt.decisions
+					},
+					LegacyDone: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked: func() change.Count {
+						return change.Counted{}
+					},
+					Answered: func() change.Count {
+						return change.Counted{}
+					},
+					Rounds: func() change.Count {
+						return tt.rounds
+					},
+					Reviewed: func() change.Count {
+						return change.Counted{Entries: len(reviews)}
+					},
+					Findings: func(index change.ReviewIndex) change.LedgerRead {
+						return change.Present{Content: reviews[index]}
+					},
+					Resolved: func(index change.ReviewIndex) change.Count {
+						return change.Counted{Entries: len(resolutions[index])}
+					},
+					Settled: func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
+						return change.Present{Content: resolutions[index][at]}
+					},
+					Approval: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					Review: func(_ change.ReviewIndex, review change.Review) change.Recording {
+						unheld = unheld || !held
+						content, err := json.Marshal(review)
+						reviews = append(reviews, append(content, tt.garbling...))
+						return change.ParseRecording(err, nil)
+					},
+					Resolve: func(index change.ReviewIndex, _ change.ResolutionIndex, resolution change.Resolution) change.Recording {
+						unheld = unheld || !held
+						content, err := json.Marshal(resolution)
+						resolutions[index] = append(resolutions[index], content)
+						return change.ParseRecording(err, nil)
+					},
+					Approve: func(approval change.Approval) change.Recording {
+						unheld = unheld || !held
+						if _, recorded := tt.approving.(change.Recorded); recorded {
+							approvals = append(approvals, approval)
+						}
+						return tt.approving
+					},
+				}
+			}
+			runCheck := func(root string, command change.Command) (change.Exited, error) {
+				unheld = unheld || !held
+				runs = append(runs, root, string(command))
+				return tt.runCheck(root, command)
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, open, tt.readChecks, tt.readRules, tt.changed, runCheck, strings.NewReader(tt.stdin), io.Discard)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || held || unheld {
+				t.Errorf("got %d, %v, runs %q, approvals %v, held after the run %v, recorded while not held %v, want %d, %v, runs %q, approvals %v, released, recorded only while held", got, err, runs, approvals, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantApproval)
 			}
 		})
 	}
