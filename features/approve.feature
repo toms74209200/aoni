@@ -4,7 +4,8 @@ Feature: Recording the approval of the change
   and moves it to Committing. The approval is the hash of the tree of the
   working tree, untracked files included and .gitignore followed, which
   aoni computes in an index of its own, touching neither the index nor
-  the history. In Committing, aoni next reports it under "approval".
+  the history. Files already tracked stay in the approval even when they
+  match .gitignore. In Committing, aoni next reports it under "approval".
 
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
@@ -48,6 +49,18 @@ Feature: Recording the approval of the change
     And the index still stages "greeting.txt" as it was staged
     And "notes.txt" is still untracked
     And the branch "add-greeting" still points at the commit it was created from
+
+  @skip
+  @sha:0c48cf90ddcc
+  Scenario: A tracked file matching .gitignore stays in the approval
+    Given a git repository on the branch "add-greeting"
+    And a file "vendor.lock" matching .gitignore committed with "git add -f" and then changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And the approval holds "vendor.lock" as it is in the working tree
 
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping

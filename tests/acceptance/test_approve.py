@@ -29,6 +29,18 @@ def ignored_file(workspace, name):
     (workspace / name).write_text("built\n")
 
 
+@given(parsers.parse('a file "{name}" matching .gitignore committed with "git add -f" and then changed in the working tree'))
+def force_added_ignored_file(workspace, environment, name):
+    (workspace / ".gitignore").write_text(f"{name}\n")
+    (workspace / name).write_text(STAGED_CONTENT)
+    for args in (
+        ["add", "-f", name],
+        ["commit", "-q", "-m", f"Add {name}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / name).write_text(CHANGED_CONTENT)
+
+
 @given("the change has been approved")
 def change_approved(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -62,6 +74,28 @@ def next_reports_approval(aoni_binary, workspace, environment):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["approval"] == tree
+
+
+@then(parsers.parse('the approval holds "{name}" as it is in the working tree'))
+def approval_holds(aoni_binary, workspace, environment, name):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    approval = json.loads(result.stdout)["approval"]
+    content = subprocess.run(
+        ["git", "show", f"{approval}:{name}"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert content.returncode == 0, content.stderr
+    assert content.stdout == (workspace / name).read_text()
 
 
 @then(parsers.parse('the index still stages "{name}" as it was staged'))
