@@ -21,7 +21,8 @@ Feature: Recording the findings of AgentReview
   applies when the judge of the rule maps the exit code of its check,
   .shampoo/checks/<check>.toml, to "applies". Files under .shampoo/ or
   .github/ always move the change to HumanReview, whatever rule
-  concerns them.
+  concerns them. aoni reads the rules in the order of their names, as
+  shampoo does, and the order does not change the requirement.
   In AgentReview, aoni next lists the findings
   of the latest review under "findings", each with its "id", its
   position in the review counted from 1, and with its "resolution" once
@@ -717,3 +718,34 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:a45a2f0d17ac
+  Scenario: A review with no findings of a change to a file of an applying always rule named before an applying never rule moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "all-lock-files" with human review "always" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:7d2bc58ec2c5
+  Scenario: A review with no findings of a change to a file of an applying never rule and an always rule that does not apply moves it to Committing
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "lock-files" with human review "always" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Committing"
+    And "aoni next" reports as "approval" the tree of the working tree
