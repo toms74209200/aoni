@@ -172,3 +172,13 @@ def rule_with_counts(workspace, rule, check, counts):
         f"judge = {TASK_FAILURE_JUDGE}\n"
         f"{counts}\n"
     )
+
+
+@given(parsers.parse('a rule "{rule}" without a check'))
+def rule_without_check(workspace, rule):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        'rule = "A black-box test uses the product only as its users do."\n'
+        'unchecked = "Whether a test uses the product as its users do is intent, which no check reads."\n'
+    )

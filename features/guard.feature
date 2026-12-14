@@ -341,3 +341,14 @@ Feature: Declaring the work of the change done
       | stop = { violations = 1, runs = 1 }                          |
       | stop = { task = { violations = 1, runs = 1 } }               |
       | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  Scenario: A rule without a check runs nothing when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a rule "black-box" without a check
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
