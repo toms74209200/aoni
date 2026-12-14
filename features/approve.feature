@@ -1,0 +1,104 @@
+Feature: Recording the approval of the change
+  Once the human approves the change in HumanReview in the conversation,
+  aoni approve records the approval for the change on the current branch
+  and moves it to Committing. The approval is the hash of the tree of the
+  working tree, untracked files included and .gitignore followed, which
+  aoni computes in an index of its own, touching neither the index nor
+  the history. In Committing, aoni next reports it under "approval".
+
+  @skip
+  Scenario: On the default branch there is no change to approve
+    Given a clone of a repository whose default branch is "trunk"
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: On a detached HEAD there is no change to approve
+    Given a git repository on a detached HEAD
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: Approving in HumanReview moves the change to Committing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Committing"
+
+  @skip
+  Scenario: The approval is the tree of the working tree with its untracked files
+    Given a git repository on the branch "add-greeting"
+    And a file "greeting.txt" staged and then changed in the working tree
+    And an untracked file "notes.txt"
+    And a file "build.log" ignored by .gitignore
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And "aoni next" reports as "approval" the tree of the working tree
+    And the index still stages "greeting.txt" as it was staged
+    And "notes.txt" is still untracked
+    And the branch "add-greeting" still points at the commit it was created from
+
+  @skip
+  Scenario: Approving in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  Scenario: Approving in Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: Approving in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Approving in AgentReview leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Approving again in Committing leaves the change in Committing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Committing"
