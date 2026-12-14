@@ -625,6 +625,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:c25908b27556
   Scenario: A review with no findings of a change only to the files of an applying never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -639,6 +640,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports as "approval" the tree of the working tree
 
   @skip
+  @sha:fff95c45be4b
   Scenario: Settling the last finding of a change only to the files of an applying never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -654,6 +656,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports as "approval" the tree of the working tree
 
   @skip
+  @sha:12b2e8c43350
   Scenario: A review with no findings of a change to a file no applying rule concerns moves it to HumanReview
     Given a git repository with "go.sum" and "greeting.go" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -668,6 +671,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:00f6de06d7fe
   Scenario Outline: A review with no findings of a change to the rules or CI moves it to HumanReview under an applying never rule
     Given a git repository with "<path>" committed on the branch "master"
     And a rule "configuration" with human review "never" on "<path>" that applies committed on the branch "master"
@@ -686,6 +690,7 @@ Feature: Recording the findings of AgentReview
       | .github/workflows/ci.yml   |
 
   @skip
+  @sha:70c9934e5075
   Scenario: A review with no findings of a change to the files of a never rule that does not apply moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
