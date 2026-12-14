@@ -1,7 +1,7 @@
 import json
 import subprocess
 
-from pytest_bdd import parsers, scenarios, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import FINDINGS, REPO_ROOT
 
