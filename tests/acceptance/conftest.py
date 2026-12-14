@@ -186,6 +186,17 @@ def branch_recreated_in_same_second(workspace, environment, branch):
         subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
+def run_aoni(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+
 @when(parsers.parse('the agent runs "aoni {arguments}" with no input'), target_fixture="result")
 def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
     return subprocess.run(
