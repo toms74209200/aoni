@@ -95,3 +95,22 @@ def run_aoni_from_subdirectory(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
+
+
+TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task|pr|milestone) with check "(?P<check>[^"]+)"'
+    )
+)
+def rule_guarding_transition(workspace, rule, transition, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )
