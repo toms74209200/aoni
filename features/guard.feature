@@ -414,7 +414,6 @@ Feature: Declaring the work of the change done
       | 2    |
       | 3    |
 
-  @skip
   @sha:bc6bb4512c70
   Scenario: A judge command printing to stderr and exiting with a code that falls to a workflow failure is told to the human with what it printed
     Given a git repository on the branch "add-greeting"
