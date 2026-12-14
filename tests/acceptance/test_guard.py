@@ -207,3 +207,10 @@ def checks_ran_in_order(workspace, names):
 @then(parsers.parse('the check "{name}" has run once'))
 def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
+
+
+@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d} with size "{size}"'))
+def check_of_size(workspace, name, size, output, code):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f"command = {json.dumps(f'echo {output}; exit {code}')}\nsize = {json.dumps(size)}\n")

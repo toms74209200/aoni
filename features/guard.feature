@@ -376,3 +376,21 @@ Feature: Declaring the work of the change done
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And the check "lint" has run once
+
+  @skip
+  Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1 with size "<size>"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | size   |
+      | small  |
+      | medium |
+      | large  |
