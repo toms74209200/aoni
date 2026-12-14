@@ -196,7 +196,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:6ffe0f307ffe
   Scenario Outline: A misbehaving check of a review requirement rule is told to the human and keeps the change in Editing
     Given a git repository with "go.sum" committed on the branch "master"
@@ -215,7 +214,6 @@ Feature: Declaring the work of the change done
       | 2    |
       | 3    |
 
-  @skip
   @sha:6e23b8fc7e92
   Scenario: A check exiting 0 for a review requirement rule that applies moves the change to AgentReview
     Given a git repository with "go.sum" committed on the branch "master"
