@@ -18,6 +18,14 @@ AGREED_DECISIONS = {
     "commit_plan": [":sparkles: Add the greeting by name"],
 }
 
+QUESTION = {
+    "decision": "Greet the user in English",
+    "alternatives": "Greet the user in the language of the locale",
+    "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
+}
+
+ANSWER = {"answer": "Greet the user in English"}
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(_AONI_BIN_OPTION, action="store", default=None)
@@ -128,6 +136,19 @@ def scope_agreed(aoni_binary, workspace, environment):
         cwd=workspace,
         env=environment,
         input=json.dumps(AGREED_DECISIONS),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given("a question has been asked")
+def question_asked(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "ask"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(QUESTION),
         capture_output=True,
         text=True,
     )
