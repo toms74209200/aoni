@@ -18,6 +18,7 @@ type Ledger struct {
 	Answered func() change.Count
 	Record   func(change.Decisions) change.Recording
 	Ask      func(int, change.Question) change.Recording
+	Answer   func(int, change.Answer) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
@@ -72,6 +73,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Ask: func(answered int, question change.Question) change.Recording {
 			return write(filepath.Join(dir, "questions", fmt.Sprintf("%d.json", answered)), question)
+		},
+		Answer: func(answered int, answer change.Answer) change.Recording {
+			return write(filepath.Join(dir, "answers", fmt.Sprintf("%d.json", answered)), answer)
 		},
 	}
 }
