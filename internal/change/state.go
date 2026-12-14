@@ -207,9 +207,10 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 			return 0, nil, 0, err
 		}
 		for at := range ResolutionIndex(settled) {
+			var record []byte
 			switch r := resolutions(index, at).(type) {
 			case Present:
-				content = r.Content
+				record = r.Content
 			case Absent:
 				return 0, nil, 0, fmt.Errorf("the ledger is broken: it counts %d resolutions of the review %d but holds no resolution %d", settled, index, at)
 			case Unreadable:
@@ -217,7 +218,7 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 			default:
 				return 0, nil, 0, fmt.Errorf("the resolution %d of the review %d in the ledger was not read: %v", at, index, r)
 			}
-			resolution, err := ParseResolution(content)
+			resolution, err := ParseResolution(record)
 			if err != nil {
 				return 0, nil, 0, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
 			}
