@@ -3,17 +3,11 @@ package change
 import (
 	"errors"
 	"fmt"
-	"maps"
 )
 
 type Exited struct {
 	Code   int
 	Output []byte
-}
-
-type CheckRun struct {
-	Check  Check
-	Exited Exited
 }
 
 //sumtype:decl
@@ -61,35 +55,41 @@ func (m Misbehaved) Misbehave(err error) Outcome {
 	return Misbehaved{Err: errors.Join(m.Err, err)}
 }
 
-type judging struct {
-	judge  Judge
-	reason string
+type Judged struct {
+	Check  string
+	Judge  Judge
+	Exited Exited
 }
 
-func ParseRuns(runs []CheckRun, rules []Rule) Outcome {
-	judges := map[string][]judging{}
-	for _, run := range runs {
-		judges[run.Check.Name] = []judging{{judge: Judge{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}, reason: "which is neither 0 nor 1"}}
-	}
-	ruled := map[string][]judging{}
-	for _, rule := range rules {
-		ruled[rule.Check] = append(ruled[rule.Check], judging{judge: rule.Judge, reason: fmt.Sprintf("which the judge of the rule %q maps to workflow-failure", rule.Name)})
-	}
-	maps.Copy(judges, ruled)
+func ParseRuns(judged []Judged) Outcome {
 	outcome := Outcome(Passed{})
-	for _, run := range runs {
-		for _, j := range judges[run.Check.Name] {
-			judgment, mapped := j.judge.Codes[run.Exited.Code]
-			if !mapped {
-				judgment = j.judge.Other
-			}
-			switch judgment.(type) {
-			case Passes, Applies, NotApplies:
-			case TaskFailure:
-				outcome = outcome.Fail(fmt.Errorf("the check %q failed:\n%s", run.Check.Name, run.Exited.Output))
-			case WorkflowFailure:
-				outcome = outcome.Misbehave(fmt.Errorf("the check %q exited %d, %s, so it misbehaved:\n%s", run.Check.Name, run.Exited.Code, j.reason, run.Exited.Output))
-			}
+	for _, j := range judged {
+		var exit Exit
+		var failed, misbehaved error
+		switch judge := j.Judge.(type) {
+		case ByDefault:
+			exit = Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}
+			failed = fmt.Errorf("the check %q failed:\n%s", j.Check, j.Exited.Output)
+			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Exited.Output)
+		case ByExit:
+			exit = judge.Exit
+			failed = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to task-failure, so it failed:\n%s", j.Check, j.Exited.Code, judge.Rule, j.Exited.Output)
+			misbehaved = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", j.Check, j.Exited.Code, judge.Rule, j.Exited.Output)
+		case ByCommand:
+			exit = judge.Exit
+			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", judge.Rule, j.Exited.Code, j.Check, j.Exited.Output)
+			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", judge.Rule, j.Exited.Code, j.Check, j.Exited.Output)
+		}
+		judgment, mapped := exit.Codes[j.Exited.Code]
+		if !mapped {
+			judgment = exit.Other
+		}
+		switch judgment.(type) {
+		case Passes, Applies, NotApplies, Charges:
+		case TaskFailure:
+			outcome = outcome.Fail(failed)
+		case WorkflowFailure:
+			outcome = outcome.Misbehave(misbehaved)
 		}
 	}
 	return outcome

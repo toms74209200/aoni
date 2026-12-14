@@ -3,8 +3,10 @@ package change
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -27,59 +29,146 @@ type TaskFailure struct{}
 
 type WorkflowFailure struct{}
 
+type Charges struct{}
+
 func (Passes) judgment()          {}
 func (Applies) judgment()         {}
 func (NotApplies) judgment()      {}
 func (TaskFailure) judgment()     {}
 func (WorkflowFailure) judgment() {}
+func (Charges) judgment()         {}
 
-type Judge struct {
+type Exit struct {
 	Codes map[int]Judgment
 	Other Judgment
 }
 
-type Rule struct {
-	Name  string
-	Check string
-	Judge Judge
+//sumtype:decl
+type Judge interface{ judge() }
+
+type ByDefault struct{}
+
+type ByExit struct {
+	Rule string
+	Exit Exit
 }
 
+type ByCommand struct {
+	Rule    string
+	Command Command
+	Exit    Exit
+}
+
+func (ByDefault) judge() {}
+func (ByExit) judge()    {}
+func (ByCommand) judge() {}
+
+type Transition string
+
+const (
+	OnEdit      Transition = "edit"
+	OnTask      Transition = "task"
+	OnPR        Transition = "pr"
+	OnMilestone Transition = "milestone"
+)
+
+//sumtype:decl
+type Rule interface{ rule() }
+
+type Checked struct {
+	Check       string
+	Transitions []Transition
+	Paths       []*regexp.Regexp
+	Judge       Judge
+}
+
+type Unchecked struct{}
+
+func (Checked) rule()   {}
+func (Unchecked) rule() {}
+
 func ParseRules(files []RuleFile) ([]Rule, error) {
-	judgments := map[string]Judgment{"applies": Applies{}, "not-applies": NotApplies{}, "workflow-failure": WorkflowFailure{}}
+	judgments := map[string]Judgment{"applies": Applies{}, "not-applies": NotApplies{}, "task-failure": TaskFailure{}, "workflow-failure": WorkflowFailure{}, "budget": Charges{}}
+	transitions := []Transition{OnEdit, OnTask, OnPR, OnMilestone}
 	rules := make([]Rule, 0, len(files))
 	for _, file := range files {
 		var fields struct {
-			Check string `toml:"check"`
-			Judge struct {
-				Exit map[string]string `toml:"exit"`
+			Check       string   `toml:"check"`
+			Transitions []string `toml:"transitions"`
+			Paths       []string `toml:"paths"`
+			Judge       struct {
+				Command string            `toml:"command"`
+				Exit    map[string]string `toml:"exit"`
 			} `toml:"judge"`
 		}
-		if _, err := toml.Decode(string(file.Content), &fields); err != nil {
+		meta, err := toml.Decode(string(file.Content), &fields)
+		if err != nil {
 			return nil, fmt.Errorf("the configuration of the rule %q is not TOML in the shape of a rule: %w", file.Name, err)
+		}
+		if meta.IsDefined("unchecked") {
+			rules = append(rules, Unchecked{})
+			continue
 		}
 		if fields.Check == "" {
 			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
 		}
-		judge := Judge{Codes: map[int]Judgment{}}
+		rule := Checked{Check: fields.Check, Transitions: transitions}
+		if meta.IsDefined("transitions") {
+			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
+		}
+		for _, name := range fields.Transitions {
+			if !slices.Contains(transitions, Transition(name)) {
+				return nil, fmt.Errorf("the rule %q guards %q, which is none of edit, task, pr and milestone", file.Name, name)
+			}
+			rule.Transitions = append(rule.Transitions, Transition(name))
+		}
+		for _, glob := range fields.Paths {
+			if glob == "" || strings.ContainsAny(glob, "[]!+") {
+				return nil, fmt.Errorf("the rule %q has the path %q, which is empty or holds one of [, ], ! and +", file.Name, glob)
+			}
+			var expression strings.Builder
+			for i := 0; i < len(glob); i++ {
+				switch {
+				case strings.HasPrefix(glob[i:], "**"):
+					expression.WriteString(".*")
+					i++
+				case glob[i] == '*':
+					expression.WriteString("[^/]*")
+				case glob[i] == '?':
+					expression.WriteString("[^/]?")
+				default:
+					expression.WriteString(regexp.QuoteMeta(glob[i : i+1]))
+				}
+			}
+			rule.Paths = append(rule.Paths, regexp.MustCompile("^"+expression.String()+"$"))
+		}
+		exit := Exit{Codes: map[int]Judgment{0: Passes{}}}
 		for _, key := range slices.Sorted(maps.Keys(fields.Judge.Exit)) {
 			judgment, known := judgments[fields.Judge.Exit[key]]
 			if !known {
-				return nil, fmt.Errorf("the judge of the rule %q maps the exit %s to %q, which is none of applies, not-applies and workflow-failure", file.Name, key, fields.Judge.Exit[key])
+				return nil, fmt.Errorf("the judge of the rule %q maps the exit %s to %q, which is none of applies, not-applies, task-failure, workflow-failure and budget", file.Name, key, fields.Judge.Exit[key])
 			}
 			if key == "other" {
-				judge.Other = judgment
+				exit.Other = judgment
 				continue
 			}
 			code, err := strconv.Atoi(key)
 			if err != nil {
 				return nil, fmt.Errorf("the judge of the rule %q maps %q, which is neither an exit code nor other", file.Name, key)
 			}
-			judge.Codes[code] = judgment
+			exit.Codes[code] = judgment
 		}
-		if judge.Other == nil {
+		if exit.Other == nil {
 			return nil, fmt.Errorf("the judge of the rule %q maps no other exit", file.Name)
 		}
-		rules = append(rules, Rule{Name: file.Name, Check: fields.Check, Judge: judge})
+		rule.Judge = ByExit{Rule: file.Name, Exit: exit}
+		if meta.IsDefined("judge", "command") {
+			if fields.Judge.Command == "" {
+				return nil, fmt.Errorf("the judge of the rule %q has an empty command", file.Name)
+			}
+			rule.Judge = ByCommand{Rule: file.Name, Command: Command(fields.Judge.Command), Exit: exit}
+		}
+		rules = append(rules, rule)
 	}
 	return rules, nil
 }

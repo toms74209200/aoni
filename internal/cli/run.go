@@ -12,14 +12,14 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	commands := map[string]func(change.State, ledger.Ledger) (int, error){
-		"next": func(state change.State, _ ledger.Ledger) (int, error) {
+	commands := map[string]func(change.State, ledger.Ledger, change.Known) (int, error){
+		"next": func(state change.State, _ ledger.Ledger, _ change.Known) (int, error) {
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
@@ -41,7 +41,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.Scoping:
 				input, err := io.ReadAll(stdin)
@@ -75,7 +75,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"ask": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			ask := func(next change.NextQuestion) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -112,7 +112,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"answer": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.Asking:
 				input, err := io.ReadAll(stdin)
@@ -144,7 +144,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				id, err := workingTree()
@@ -178,7 +178,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"guard": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"guard": func(state change.State, changeLedger ledger.Ledger, created change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
 				root, err := topLevel()
@@ -201,15 +201,42 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				runs := make([]change.CheckRun, 0, len(checks))
-				for _, check := range checks {
-					exited, err := runCheck(root, check.Command)
-					if err != nil {
-						return 2, fmt.Errorf("cannot run the check %q: %w", check.Name, err)
-					}
-					runs = append(runs, change.CheckRun{Check: check, Exited: exited})
+				id, err := workingTree()
+				if err != nil {
+					return 2, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
 				}
-				switch o := change.ParseRuns(runs, rules).(type) {
+				tree, err := change.ParseTree(id)
+				if err != nil {
+					return 2, fmt.Errorf("git gave no hash of the working tree: %w", err)
+				}
+				diff, err := changed(created, tree)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
+				}
+				steps, err := change.ParsePlan(checks, rules, change.OnTask, diff)
+				if err != nil {
+					return 2, err
+				}
+				judged := []change.Judged{}
+				for _, step := range steps {
+					exited, err := runCheck(root, step.Check.Command)
+					if err != nil {
+						return 2, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
+					}
+					for _, judge := range step.Judges {
+						switch j := judge.(type) {
+						case change.ByCommand:
+							verdict, err := runCheck(root, j.Command)
+							if err != nil {
+								return 2, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
+							}
+							judged = append(judged, change.Judged{Check: step.Check.Name, Judge: j, Exited: verdict})
+						case change.ByDefault, change.ByExit:
+							judged = append(judged, change.Judged{Check: step.Check.Name, Judge: j, Exited: exited})
+						}
+					}
+				}
+				switch o := change.ParseRuns(judged).(type) {
 				case change.Failed:
 					return 1, o.Err
 				case change.Misbehaved:
@@ -239,7 +266,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"review": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+		"review": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
 			if err != nil {
 				return 1, err
@@ -344,7 +371,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, err
 				}
-				code, err := command(state, changeLedger)
+				code, err := command(state, changeLedger, c)
 				if releaseErr := held.Release(); releaseErr != nil {
 					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}
