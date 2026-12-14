@@ -31,7 +31,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:62378aa1cf51
   Scenario: Declaring done with every check passing moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -43,7 +42,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:27778a4925ba
   Scenario: A failing check keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -56,7 +54,6 @@ Feature: Declaring the work of the change done
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:d2a14600ba47
   Scenario: A failing check among passing ones keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -70,7 +67,6 @@ Feature: Declaring the work of the change done
     And stderr contains "1 failed"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:bc946c51b1f3
   Scenario Outline: A misbehaving check is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -118,7 +114,6 @@ Feature: Declaring the work of the change done
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:a3495fab47df
   Scenario Outline: A malformed check configuration is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -137,7 +132,6 @@ Feature: Declaring the work of the change done
       | has an empty command            |
       | has a command of the wrong type |
 
-  @skip
   @sha:9d3882f39df6
   Scenario Outline: A check command runs through a shell with its arguments
     Given a git repository on the branch "add-greeting"
@@ -156,7 +150,6 @@ Feature: Declaring the work of the change done
       | echo 'found TODO' && false   |
       | echo found TODO >&2; exit 1  |
 
-  @skip
   @sha:5b7112bfba57
   Scenario Outline: A check whose command cannot be run is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -173,7 +166,6 @@ Feature: Declaring the work of the change done
       | does not exist    |
       | is not executable |
 
-  @skip
   @sha:a84c281199c9
   Scenario: Declaring done from a subdirectory runs the checks from the root of the repository
     Given a git repository on the branch "add-greeting"

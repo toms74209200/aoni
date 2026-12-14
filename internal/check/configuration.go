@@ -10,7 +10,7 @@ import (
 )
 
 func Read(root string) ([]change.CheckFile, error) {
-	dir := filepath.Join(root, ".aoni", "checks")
+	dir := filepath.Join(root, ".shampoo", "checks")
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
