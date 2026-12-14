@@ -113,6 +113,17 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Asking"
 
   @skip
+  Scenario: Declaring done again in AgentReview leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
   @sha:a3495fab47df
   Scenario Outline: A malformed check configuration is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
