@@ -136,3 +136,18 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario Outline: Asking with an empty part of the question leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni ask" with a question but an empty <key>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key          |
+      | decision     |
+      | alternatives |
+      | tradeoffs    |

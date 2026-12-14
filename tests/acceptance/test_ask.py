@@ -43,3 +43,19 @@ def run_aoni_with_answer(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a question but an empty {key}'),
+    target_fixture="result",
+)
+def run_aoni_with_question_with_empty_part(aoni_binary, workspace, environment, arguments, key):
+    question = {**QUESTION, key: ""}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(question),
+        capture_output=True,
+        text=True,
+    )
