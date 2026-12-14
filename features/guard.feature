@@ -270,16 +270,20 @@ Feature: Declaring the work of the change done
 
   @skip
   @sha:b6a69bc0be28
-  Scenario: A rule whose paths miss the change is not checked when the work is declared done
+  Scenario: The check of a rule whose paths miss the change does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
-    And a check "lint" that exits 1
+    And a check "lint" that records that it ran
     And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And a check "spelling" that records that it ran
+    And a rule "spelling" guarding task for paths "**.md" with check "spelling"
     And "README.md" changed in the working tree
     And the scope of the change has been agreed
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+    And the check "spelling" has run once
+    And the check "lint" has not run
 
   @skip
   @sha:0bd21bd94590
