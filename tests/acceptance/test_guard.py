@@ -1,7 +1,8 @@
 import json
+import re
 import subprocess
 
-from pytest_bdd import given, parsers, scenarios, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import REPO_ROOT
 
@@ -182,3 +183,22 @@ def rule_without_check(workspace, rule):
         'rule = "A black-box test uses the product only as its users do."\n'
         'unchecked = "Whether a test uses the product as its users do is intent, which no check reads."\n'
     )
+
+
+@given(parsers.parse('a check "{name}" that records that it ran'))
+def check_that_records(workspace, name):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
+
+
+@given(parsers.parse('a check "{name}" that needs "{need}" and records that it ran'))
+def check_that_needs_and_records(workspace, name, need):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\nneeds = [{json.dumps(need)}]\n')
+
+
+@then(parsers.parse("the checks ran in the order {names}"))
+def checks_ran_in_order(workspace, names):
+    assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)

@@ -352,3 +352,15 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: A check runs after the checks it needs
+    Given a git repository on the branch "add-greeting"
+    And a check "build" that records that it ran
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding task with check "acceptance"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And the checks ran in the order "build", "acceptance"
