@@ -9,6 +9,7 @@ Feature: Recording the findings of AgentReview
   finding is left to settle.
 
   @skip
+  @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni review" with no findings
@@ -17,6 +18,7 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
 
   @skip
+  @sha:cb96dfb7ab07
   Scenario: On a detached HEAD there is no change to review
     Given a git repository on a detached HEAD
     When the agent runs "aoni review" with no findings
@@ -25,6 +27,7 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
 
   @skip
+  @sha:aab5ebdb1a8e
   Scenario: A review with no findings moves the change to HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -35,6 +38,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:82352175d2c0
   Scenario: A review with a must finding sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -45,6 +49,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:0a82dc92f045
   Scenario: A review with a must finding among other findings sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -55,6 +60,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:9fd3afae6f0d
   Scenario Outline: A review with only a finding to settle keeps the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -71,6 +77,7 @@ Feature: Recording the findings of AgentReview
       | nit      |
 
   @skip
+  @sha:688bb9fd97e0
   Scenario: Reviewing in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni review" with no findings
@@ -80,6 +87,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:4da5f3744e9b
   Scenario: Reviewing in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -90,6 +98,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:e1ddf827cda4
   Scenario: Reviewing in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -101,6 +110,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:932b3491df36
   Scenario: Reviewing again in HumanReview leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -113,6 +123,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "HumanReview"
 
   @skip
+  @sha:14de7d57e2b4
   Scenario: Reviewing with no input leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -124,6 +135,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:23602223894e
   Scenario: Reviewing with input that is not JSON leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -135,6 +147,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:73cbabbf0039
   Scenario: Reviewing with JSON that is not an object leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -146,6 +159,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:4c43474aa697
   Scenario: Reviewing without the list of findings leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -157,6 +171,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:b1ef8d0b3b06
   Scenario: Reviewing with a finding of an unknown severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -168,6 +183,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -179,6 +195,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:29691b8fe5b1
   Scenario Outline: Reviewing with a finding without a field of its severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -202,6 +219,7 @@ Feature: Recording the findings of AgentReview
       | nit      | fix         |
 
   @skip
+  @sha:e42243a81968
   Scenario Outline: Reviewing with a finding with an empty field leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -225,6 +243,7 @@ Feature: Recording the findings of AgentReview
       | nit      | fix         |
 
   @skip
+  @sha:0a5bd08cfcc9
   Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -248,6 +267,7 @@ Feature: Recording the findings of AgentReview
       | nit      | fix         |
 
   @skip
+  @sha:564019796621
   Scenario Outline: Reviewing with a finding with a field not of its severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
