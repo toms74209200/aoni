@@ -1,7 +1,7 @@
 import json
 import subprocess
 
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, when
 
 from conftest import REPO_ROOT
 
@@ -95,8 +95,3 @@ def run_aoni_from_subdirectory(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
-
-
-@then(parsers.parse('stderr contains "{text}"'))
-def stderr_contains(result, text):
-    assert text in result.stderr

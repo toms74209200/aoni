@@ -26,6 +26,27 @@ QUESTION = {
 
 ANSWER = {"answer": "Greet the user in English"}
 
+FINDINGS = {
+    "must": {
+        "severity": "must",
+        "policy": "functions",
+        "at": [{"file": "greeting.go", "line": 1}],
+        "evidence": "greet wraps fmt.Println and is called once",
+        "fix": "Call fmt.Println where greet is called",
+    },
+    "task": {
+        "severity": "task",
+        "title": "Greet the user when no name is given",
+        "cases": ["aoni greets the user with no argument"],
+    },
+    "imo": {
+        "severity": "imo",
+        "alternative": "Read the name from an environment variable",
+        "tradeoff": "An argument is seen in the command; a variable is set once for every run",
+    },
+    "nit": {"severity": "nit", "fix": "Spell greeting in the help"},
+}
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(_AONI_BIN_OPTION, action="store", default=None)
@@ -167,6 +188,19 @@ def work_declared_done(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given("the review has found no findings")
+def review_found_no_findings(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "review"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({"findings": []}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
 def branch_recreated(workspace, environment, branch):
     later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
@@ -234,6 +268,11 @@ def stdout_is_empty(result):
 @then("stderr is not empty")
 def stderr_is_not_empty(result):
     assert result.stderr != ""
+
+
+@then(parsers.parse('stderr contains "{text}"'))
+def stderr_contains(result, text):
+    assert text in result.stderr
 
 
 @then(parsers.parse('"aoni next" still reports the state "{state}"'))
