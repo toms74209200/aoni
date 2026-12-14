@@ -62,6 +62,7 @@ Feature: Recording the approval of the change
     And the approval holds "vendor.lock" as it is in the working tree
 
   @skip
+  @sha:338e754dcdcb
   Scenario: A staged file matching .gitignore is in the approval
     Given a git repository on the branch "add-greeting"
     And a file "vendor.lock" matching .gitignore staged with "git add -f" and then changed in the working tree
@@ -73,6 +74,7 @@ Feature: Recording the approval of the change
     And the approval holds "vendor.lock" as it is in the working tree
 
   @skip
+  @sha:e0e2a17f7de8
   Scenario: A file matching .gitignore untracked with "git rm --cached" is not in the approval
     Given a git repository on the branch "add-greeting"
     And a file "vendor.lock" matching .gitignore committed with "git add -f" and then untracked with "git rm --cached"
