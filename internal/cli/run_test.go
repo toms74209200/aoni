@@ -273,7 +273,7 @@ func TestRun(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, asked: change.Counted{Entries: 2}, answered: change.Counted{Entries: 1}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.OpenQuestion(1), change.Answer{Answer: "go with d"}}}},
-		{name: "when Run with answer on a change branch in Scoping then returns 1 naming the state", args: []string{"answer"}, head: func() (change.Branches, error) {
+		{name: "when Run with answer on a change branch in Scoping then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -281,8 +281,8 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
-		}, asked: change.Counted{}, answered: change.Counted{}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("no question is open in Scoping; aoni answer leaves Asking only")},
-		{name: "when Run with answer on a change branch in Editing then returns 1 naming the state", args: []string{"answer"}, head: func() (change.Branches, error) {
+		}, asked: change.Counted{}, answered: change.Counted{}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("no question is open; aoni answer leaves Asking only")},
+		{name: "when Run with answer on a change branch in Editing then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -290,7 +290,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("no question is open in Editing; aoni answer leaves Asking only")},
+		}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("no question is open; aoni answer leaves Asking only")},
 		{name: "when Run with answer on a change branch in Asking with an invalid answer then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

@@ -107,7 +107,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
 			case change.Scoping, change.Editing:
-				return 1, fmt.Errorf("no question is open in %s; aoni answer leaves Asking only", s)
+				return 1, errors.New("no question is open; aoni answer leaves Asking only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},

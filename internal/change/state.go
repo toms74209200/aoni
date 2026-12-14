@@ -8,8 +8,14 @@ import (
 //sumtype:decl
 type State interface {
 	encoding.TextMarshaler
-	fmt.Stringer
 	state()
+}
+
+//sumtype:decl
+type AskedFrom interface {
+	fmt.Stringer
+	Settle(NextQuestion) State
+	askedFrom()
 }
 
 type NextQuestion int
@@ -25,36 +31,47 @@ type Editing struct {
 }
 
 type Asking struct {
-	From     State
+	From     AskedFrom
 	Question OpenQuestion
 }
+
+type FromScoping struct{}
+
+type FromEditing struct{}
 
 func (Scoping) state() {}
 func (Editing) state() {}
 func (Asking) state()  {}
 
-func (s Scoping) MarshalText() ([]byte, error) {
-	return []byte(s.String()), nil
+func (FromScoping) askedFrom() {}
+func (FromEditing) askedFrom() {}
+
+func (Scoping) MarshalText() ([]byte, error) {
+	return []byte(FromScoping{}.String()), nil
 }
 
-func (s Editing) MarshalText() ([]byte, error) {
-	return []byte(s.String()), nil
+func (Editing) MarshalText() ([]byte, error) {
+	return []byte(FromEditing{}.String()), nil
 }
 
-func (s Asking) MarshalText() ([]byte, error) {
-	return []byte(s.String()), nil
+func (Asking) MarshalText() ([]byte, error) {
+	return []byte("Asking"), nil
 }
 
-func (Scoping) String() string {
+func (FromScoping) String() string {
 	return "Scoping"
 }
 
-func (Editing) String() string {
+func (FromEditing) String() string {
 	return "Editing"
 }
 
-func (Asking) String() string {
-	return "Asking"
+func (FromScoping) Settle(next NextQuestion) State {
+	return Scoping{Next: next}
+}
+
+func (FromEditing) Settle(next NextQuestion) State {
+	return Editing{Next: next}
 }
 
 func ParseState(decisions LedgerRead, asked Count, answered Count) (State, error) {
@@ -66,30 +83,30 @@ func ParseState(decisions LedgerRead, asked Count, answered Count) (State, error
 	if err != nil {
 		return nil, err
 	}
-	from, err := agreed(decisions, NextQuestion(answers))
+	from, err := agreed(decisions)
 	if err != nil {
 		return nil, err
 	}
 	switch questions - answers {
 	case 0:
-		return from, nil
+		return from.Settle(NextQuestion(answers)), nil
 	case 1:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	}
 	return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
 }
 
-func agreed(decisions LedgerRead, next NextQuestion) (State, error) {
+func agreed(decisions LedgerRead) (AskedFrom, error) {
 	switch r := decisions.(type) {
 	case Absent:
-		return Scoping{Next: next}, nil
+		return FromScoping{}, nil
 	case Unreadable:
 		return nil, fmt.Errorf("cannot read the ledger: %w", r.Err)
 	case Present:
 		if _, err := ParseDecisions(r.Content); err != nil {
 			return nil, fmt.Errorf("the ledger is broken: %w", err)
 		}
-		return Editing{Next: next}, nil
+		return FromEditing{}, nil
 	}
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }

@@ -18,7 +18,7 @@ func TestMarshalText(t *testing.T) {
 	}{
 		{name: "when MarshalText with Scoping then returns its name", state: Scoping{}, want: "Scoping"},
 		{name: "when MarshalText with Editing then returns its name", state: Editing{}, want: "Editing"},
-		{name: "when MarshalText with Asking from Editing then returns its own name", state: Asking{From: Editing{}}, want: "Asking"},
+		{name: "when MarshalText with Asking from Editing then returns its own name", state: Asking{From: FromEditing{}}, want: "Asking"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -33,20 +33,40 @@ func TestMarshalText(t *testing.T) {
 
 func TestString(t *testing.T) {
 	tests := []struct {
-		name  string
-		state State
-		want  string
+		name string
+		from AskedFrom
+		want string
 	}{
-		{name: "when String with Scoping then returns its name", state: Scoping{}, want: "Scoping"},
-		{name: "when String with Editing then returns its name", state: Editing{}, want: "Editing"},
-		{name: "when String with Asking from Scoping then returns its own name", state: Asking{From: Scoping{}}, want: "Asking"},
+		{name: "when String with FromScoping then returns the name of Scoping", from: FromScoping{}, want: "Scoping"},
+		{name: "when String with FromEditing then returns the name of Editing", from: FromEditing{}, want: "Editing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.state.String()
+			got := tt.from.String()
 
 			if got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSettleProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when Settle with FromScoping then returns Scoping with the next question", property: func(next uint16) bool {
+			return FromScoping{}.Settle(NextQuestion(next)) == Scoping{Next: NextQuestion(next)}
+		}},
+		{name: "when Settle with FromEditing then returns Editing with the next question", property: func(next uint16) bool {
+			return FromEditing{}.Settle(NextQuestion(next)) == Editing{Next: NextQuestion(next)}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := quick.Check(tt.property, nil); err != nil {
+				t.Error(err)
 			}
 		})
 	}
@@ -63,7 +83,7 @@ func TestParseStateProperties(t *testing.T) {
 		}},
 		{name: "when ParseState with one question more than answers then returns Asking with the open question after the answers", property: func(answers uint16) bool {
 			got, err := ParseState(Absent{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)})
-			return err == nil && reflect.DeepEqual(got, Asking{From: Scoping{Next: NextQuestion(answers)}, Question: OpenQuestion(answers)})
+			return err == nil && reflect.DeepEqual(got, Asking{From: FromScoping{}, Question: OpenQuestion(answers)})
 		}},
 	}
 	for _, tt := range tests {
@@ -86,8 +106,8 @@ func TestParseState(t *testing.T) {
 	}{
 		{name: "when ParseState with no ledger then returns Scoping", decisions: Absent{}, asked: Counted{}, answered: Counted{}, want: Scoping{}},
 		{name: "when ParseState with recorded decisions then returns Editing", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, asked: Counted{}, answered: Counted{}, want: Editing{}},
-		{name: "when ParseState with recorded decisions and an open question then returns Asking from Editing with the open question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, asked: Counted{Entries: 3}, answered: Counted{Entries: 2}, want: Asking{From: Editing{Next: 2}, Question: 2}},
-		{name: "when ParseState with no decisions and an open question then returns Asking from Scoping", decisions: Absent{}, asked: Counted{Entries: 1}, answered: Counted{}, want: Asking{From: Scoping{}}},
+		{name: "when ParseState with recorded decisions and an open question then returns Asking from Editing with the open question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, asked: Counted{Entries: 3}, answered: Counted{Entries: 2}, want: Asking{From: FromEditing{}, Question: 2}},
+		{name: "when ParseState with no decisions and an open question then returns Asking from Scoping", decisions: Absent{}, asked: Counted{Entries: 1}, answered: Counted{}, want: Asking{From: FromScoping{}}},
 		{name: "when ParseState with two questions more than answers then returns an error", decisions: Absent{}, asked: Counted{Entries: 2}, answered: Counted{}, wantErr: errors.New("the ledger is broken: it holds 2 questions but 0 answers")},
 		{name: "when ParseState with more answers than questions then returns an error", decisions: Absent{}, asked: Counted{Entries: 1}, answered: Counted{Entries: 2}, wantErr: errors.New("the ledger is broken: it holds 1 questions but 2 answers")},
 		{name: "when ParseState with a ledger that cannot be read then returns the error", decisions: Unreadable{Err: errors.New("permission denied")}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("cannot read the ledger: permission denied")},
