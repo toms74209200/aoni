@@ -15,7 +15,10 @@ Feature: Recording the findings of AgentReview
   of the latest review under "findings", each with its "id", its
   position in the review counted from 1, and with its "resolution" once
   settled. The agent that did the work settles a task, imo or nit finding
-  with aoni review --resolve <id> accepted|declined.
+  with aoni review --resolve <id> accepted|declined. A new review in
+  AgentReview supersedes the latest one, as in shampoo: its findings take
+  the place of the findings of the latest review and their settlements,
+  whether they were settled or not.
 
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
@@ -585,3 +588,29 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  @sha:414a0ca483e8
+  Scenario: A new review with findings supersedes the findings of the latest review and their settlements
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni review" with a task finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists only the task finding with id 1 unsettled
+
+  @skip
+  @sha:f3fe3b9a8930
+  Scenario: A new review with no findings moves the change past the unsettled findings of the latest review to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"

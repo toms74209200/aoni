@@ -232,3 +232,9 @@ def finding_settled(aoni_binary, workspace, environment, finding_id, resolution)
 def next_lists_settled_finding(aoni_binary, workspace, environment, severity, finding_id, resolution):
     findings = listed_findings(aoni_binary, workspace, environment)
     assert {"id": int(finding_id), **FINDINGS[severity], "resolution": resolution} in findings, findings
+
+
+@then(parsers.re(rf'"aoni next" lists only the {SEVERITY} finding with id (?P<finding_id>\d+) unsettled'))
+def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, severity, finding_id):
+    findings = listed_findings(aoni_binary, workspace, environment)
+    assert findings == [{"id": int(finding_id), **FINDINGS[severity]}], findings
