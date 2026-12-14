@@ -22,11 +22,13 @@ type Ledger struct {
 	Record   func(change.Decisions) change.Recording
 	Ask      func(change.NextQuestion, change.Question) change.Recording
 	Answer   func(change.OpenQuestion, change.Answer) change.Recording
+	Declare  func() change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
+	done := filepath.Join(dir, "done.json")
 	read := func(record string) func() change.LedgerRead {
 		return func() change.LedgerRead {
 			content, err := os.ReadFile(record)
@@ -82,7 +84,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return change.Held{Release: lock.Close}
 		},
 		Read:     read(path),
-		Declared: read(filepath.Join(dir, "done.json")),
+		Declared: read(done),
 		Asked:    count("questions"),
 		Answered: count("answers"),
 		Record: func(decisions change.Decisions) change.Recording {
@@ -93,6 +95,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Answer: func(open change.OpenQuestion, answer change.Answer) change.Recording {
 			return write(filepath.Join(dir, "answers", fmt.Sprintf("%d.json", open)), answer)
+		},
+		Declare: func() change.Recording {
+			return write(done, struct{}{})
 		},
 	}
 }

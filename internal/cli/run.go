@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/toms74209200/aoni/internal/change"
 	"github.com/toms74209200/aoni/internal/ledger"
@@ -117,10 +118,33 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
+		"guard": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
+			case change.Editing:
+				recording := changeLedger.Declare()
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni guard task declared the work of this change done first; it is in AgentReview")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the work done: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the work done was not recorded: %v", recording)
+			case change.Scoping:
+				return 1, errors.New("the scope of this change is not agreed; aoni guard task leaves Editing only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni guard task waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is already declared done and it is in AgentReview; aoni guard task leaves Editing only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 	}
+	subcommands := map[string][]string{"guard": {"task"}}
 	command, known := commands[flags.Arg(0)]
-	if flags.NArg() != 1 || !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer")
+	if !known || !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task")
 	}
 	branches, err := head()
 	if err != nil {
