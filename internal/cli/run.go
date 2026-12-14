@@ -17,25 +17,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	commands := map[string]func(ledger.Ledger) (int, error){
-		"next": func(changeLedger ledger.Ledger) (int, error) {
-			state, err := change.ParseState(changeLedger.Read())
-			if err != nil {
-				return 2, err
-			}
+	commands := map[string]func(change.Change, ledger.Ledger) (int, error){
+		"next": func(current change.Change, _ ledger.Ledger) (int, error) {
 			if err := json.NewEncoder(stdout).Encode(struct {
 				State change.State `json:"state"`
-			}{state}); err != nil {
+			}{current.State}); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
 			}
 			return 0, nil
 		},
-		"agree": func(changeLedger ledger.Ledger) (int, error) {
-			state, err := change.ParseState(changeLedger.Read())
-			if err != nil {
-				return 2, err
-			}
-			switch state.(type) {
+		"agree": func(current change.Change, changeLedger ledger.Ledger) (int, error) {
+			switch s := current.State.(type) {
 			case change.Scoping:
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -57,8 +49,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
 			case change.Editing:
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni agree waits for aoni answer", s.From)
 			}
-			return 2, fmt.Errorf("the change is in no state: %v", state)
+			return 2, fmt.Errorf("the change is in no state: %v", current.State)
 		},
 	}
 	command, known := commands[flags.Arg(0)]
@@ -82,7 +76,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		switch c := created.(type) {
 		case change.Known:
-			return command(open(dir, h.Name, c))
+			changeLedger := open(dir, h.Name, c)
+			current, err := change.ParseChange(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+			if err != nil {
+				return 2, err
+			}
+			return command(current, changeLedger)
 		case change.Lost:
 			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
 		}

@@ -13,13 +13,27 @@ import (
 )
 
 type Ledger struct {
-	Read   func() change.LedgerRead
-	Record func(change.Decisions) change.Recording
+	Read     func() change.LedgerRead
+	Asked    func() change.Count
+	Answered func() change.Count
+	Record   func(change.Decisions) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
+	count := func(records string) func() change.Count {
+		return func() change.Count {
+			entries, err := os.ReadDir(filepath.Join(dir, records))
+			if errors.Is(err, fs.ErrNotExist) {
+				return change.Counted{}
+			}
+			if err != nil {
+				return change.Uncountable{Err: err}
+			}
+			return change.Counted{Entries: len(entries)}
+		}
+	}
 	return Ledger{
 		Read: func() change.LedgerRead {
 			content, err := os.ReadFile(path)
@@ -31,6 +45,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			}
 			return change.Present{Content: content}
 		},
+		Asked:    count("questions"),
+		Answered: count("answers"),
 		Record: func(decisions change.Decisions) change.Recording {
 			data, err := json.Marshal(decisions)
 			if err != nil {
