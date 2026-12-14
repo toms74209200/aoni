@@ -3,29 +3,64 @@
 package change
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"testing/quick"
 )
 
-func TestParseExitProperties(t *testing.T) {
+func TestParseRunsProperties(t *testing.T) {
 	tests := []struct {
 		name     string
 		property any
 	}{
-		{name: "when ParseExit with the code 0 then returns Passed", property: func(output []byte) bool {
-			return reflect.DeepEqual(ParseExit(Exited{Code: 0, Output: output}), Passed{})
+		{name: "when ParseRuns with every check exiting 0 then returns Passed", property: func(names []string, output []byte) bool {
+			runs := make([]CheckRun, 0, len(names))
+			for _, name := range names {
+				runs = append(runs, CheckRun{Check: Check{Name: name}, Exited: Exited{Code: 0, Output: output}})
+			}
+			return reflect.DeepEqual(ParseRuns(runs), Passed{})
 		}},
-		{name: "when ParseExit with the code 1 then returns Failed with the output", property: func(output []byte) bool {
-			return reflect.DeepEqual(ParseExit(Exited{Code: 1, Output: output}), Failed{Output: output})
+		{name: "when ParseRuns with checks exiting 0 or 1 and one exiting 1 then returns Failed naming each check that exited 1 in order", property: func(before []bool, name string, output []byte, after []bool) bool {
+			runs := make([]CheckRun, 0, len(before)+len(after)+1)
+			var want []string
+			for i, failed := range append(append(before, true), after...) {
+				run := CheckRun{Check: Check{Name: fmt.Sprint(name, i)}, Exited: Exited{Code: 0, Output: output}}
+				if failed {
+					run.Exited.Code = 1
+					want = append(want, fmt.Sprintf("the check %q failed:\n%s", run.Check.Name, output))
+				}
+				runs = append(runs, run)
+			}
+			got, ok := ParseRuns(runs).(Failed)
+			return ok && got.Err.Error() == strings.Join(want, "\n")
 		}},
-		{name: "when ParseExit with a code above 1 then returns Misbehaved with the code and the output", property: func(above uint16, output []byte) bool {
+		{name: "when ParseRuns with a check exiting neither 0 nor 1 among checks exiting 0 or 1 then returns Misbehaved naming every check that did not exit 0 in order", property: func(before []bool, above uint16, output []byte, after []bool) bool {
 			code := 2 + int(above)
-			return reflect.DeepEqual(ParseExit(Exited{Code: code, Output: output}), Misbehaved{Code: code, Output: output})
-		}},
-		{name: "when ParseExit with a code below 0 then returns Misbehaved with the code and the output", property: func(below uint16, output []byte) bool {
-			code := -1 - int(below)
-			return reflect.DeepEqual(ParseExit(Exited{Code: code, Output: output}), Misbehaved{Code: code, Output: output})
+			runs := make([]CheckRun, 0, len(before)+len(after)+1)
+			var want []string
+			for i, failed := range before {
+				run := CheckRun{Check: Check{Name: fmt.Sprint(i)}, Exited: Exited{Code: 0, Output: output}}
+				if failed {
+					run.Exited.Code = 1
+					want = append(want, fmt.Sprintf("the check %q failed:\n%s", run.Check.Name, output))
+				}
+				runs = append(runs, run)
+			}
+			runs = append(runs, CheckRun{Check: Check{Name: "misbehaving"}, Exited: Exited{Code: code, Output: output}})
+			want = append(want, fmt.Sprintf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", "misbehaving", code, output))
+			for i, failed := range after {
+				run := CheckRun{Check: Check{Name: fmt.Sprint(len(before) + i)}, Exited: Exited{Code: 0, Output: output}}
+				if failed {
+					run.Exited.Code = 1
+					want = append(want, fmt.Sprintf("the check %q failed:\n%s", run.Check.Name, output))
+				}
+				runs = append(runs, run)
+			}
+			got, ok := ParseRuns(runs).(Misbehaved)
+			return ok && got.Err.Error() == strings.Join(want, "\n")
 		}},
 	}
 	for _, tt := range tests {
@@ -39,23 +74,26 @@ func TestParseExitProperties(t *testing.T) {
 	}
 }
 
-func TestParseExit(t *testing.T) {
+func TestParseRuns(t *testing.T) {
 	tests := []struct {
-		name   string
-		exited Exited
-		want   Outcome
+		name string
+		runs []CheckRun
+		want Outcome
 	}{
-		{name: "when ParseExit with the code 0 then returns Passed", exited: Exited{Code: 0, Output: []byte("ok\n")}, want: Passed{}},
-		{name: "when ParseExit with the code 1 then returns Failed with the output", exited: Exited{Code: 1, Output: []byte("found TODO\n")}, want: Failed{Output: []byte("found TODO\n")}},
-		{name: "when ParseExit with the code 2 then returns Misbehaved with the code and the output", exited: Exited{Code: 2, Output: []byte("usage\n")}, want: Misbehaved{Code: 2, Output: []byte("usage\n")}},
-		{name: "when ParseExit with the code 127 of a missing command then returns Misbehaved with the code and the output", exited: Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, want: Misbehaved{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}},
-		{name: "when ParseExit with the code -1 of a signal then returns Misbehaved with the code and the output", exited: Exited{Code: -1, Output: nil}, want: Misbehaved{Code: -1, Output: nil}},
+		{name: "when ParseRuns with no runs then returns Passed", runs: nil, want: Passed{}},
+		{name: "when ParseRuns with a check exiting 0 then returns Passed", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 0, Output: []byte("ok\n")}}}, want: Passed{}},
+		{name: "when ParseRuns with a check exiting 1 then returns Failed naming it with its output", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 1, Output: []byte("found TODO\n")}}}, want: Failed{Err: errors.New("the check \"lint\" failed:\nfound TODO\n")}},
+		{name: "when ParseRuns with a check exiting 2 then returns Misbehaved naming it with its code", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 2, Output: []byte("usage\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\nusage\n")}},
+		{name: "when ParseRuns with a check exiting 127 of a missing command then returns Misbehaved naming it with its code", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 127, which is neither 0 nor 1, so it misbehaved:\nsh: 1: scripts/lint.sh: not found\n")}},
+		{name: "when ParseRuns with a check exiting -1 of a signal then returns Misbehaved naming it with its code", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: -1}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited -1, which is neither 0 nor 1, so it misbehaved:\n")}},
+		{name: "when ParseRuns with a misbehaving check before a failing one then returns Misbehaved naming both", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 3, Output: []byte("crashed\n")}}, {Check: Check{Name: "test"}, Exited: Exited{Code: 1, Output: []byte("1 failed\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 3, which is neither 0 nor 1, so it misbehaved:\ncrashed\n\nthe check \"test\" failed:\n1 failed\n")}},
+		{name: "when ParseRuns with two misbehaving checks then returns Misbehaved naming both", runs: []CheckRun{{Check: Check{Name: "lint"}, Exited: Exited{Code: 2}}, {Check: Check{Name: "test"}, Exited: Exited{Code: 3}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\n\nthe check \"test\" exited 3, which is neither 0 nor 1, so it misbehaved:\n")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseExit(tt.exited)
+			got := ParseRuns(tt.runs)
 
-			if !reflect.DeepEqual(got, tt.want) {
+			if reflect.TypeOf(got) != reflect.TypeOf(tt.want) || fmt.Sprint(got) != fmt.Sprint(tt.want) {
 				t.Errorf("got %#v, want %#v", got, tt.want)
 			}
 		})

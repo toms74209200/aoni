@@ -133,24 +133,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				code, failures := 0, []error{}
+				runs := make([]change.CheckRun, 0, len(checks))
 				for _, check := range checks {
 					exited, err := runCheck(root, check.Command)
 					if err != nil {
 						return 2, fmt.Errorf("cannot run the check %q: %w", check.Name, err)
 					}
-					switch o := change.ParseExit(exited).(type) {
-					case change.Passed:
-					case change.Failed:
-						code = max(code, 1)
-						failures = append(failures, fmt.Errorf("the check %q failed:\n%s", check.Name, o.Output))
-					case change.Misbehaved:
-						code = 2
-						failures = append(failures, fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", check.Name, o.Code, o.Output))
-					}
+					runs = append(runs, change.CheckRun{Check: check, Exited: exited})
 				}
-				if code != 0 {
-					return code, errors.Join(failures...)
+				switch o := change.ParseRuns(runs).(type) {
+				case change.Failed:
+					return 1, o.Err
+				case change.Misbehaved:
+					return 2, o.Err
+				case change.Passed:
 				}
 				recording := changeLedger.Declare()
 				switch r := recording.(type) {
