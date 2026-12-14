@@ -234,7 +234,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err != nil {
 								return 2, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
 							}
-							judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Judged: verdict})
+							judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Verdict: verdict})
 						}
 					}
 				}

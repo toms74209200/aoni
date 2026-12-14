@@ -70,9 +70,9 @@ type ExitJudged struct {
 }
 
 type CommandJudged struct {
-	Check  string
-	Judge  ByCommand
-	Judged Exited
+	Check   string
+	Judge   ByCommand
+	Verdict Exited
 }
 
 func (DefaultJudged) judged() {}
@@ -98,9 +98,9 @@ func ParseRuns(judged []Judged) Outcome {
 			misbehaved = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Judge.Rule, j.Exited.Output)
 		case CommandJudged:
 			exit = j.Judge.Exit
-			code = j.Judged.Code
-			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", j.Judge.Rule, j.Judged.Code, j.Check, j.Judged.Output)
-			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", j.Judge.Rule, j.Judged.Code, j.Check, j.Judged.Output)
+			code = j.Verdict.Code
+			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
+			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
 		}
 		judgment, mapped := exit.Codes[code]
 		if !mapped {
