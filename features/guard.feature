@@ -23,7 +23,8 @@ Feature: Declaring the work of the change done
   unchecked, runs nothing. A judge command's own exit is judged by its
   rule's exit table, a command the shell cannot find or run included. A
   code mapped to "workflow-failure", directly or through "other", means
-  the judge misbehaved and is told to the human. aoni does not count
+  the judge misbehaved and is told to the human, with what the judge
+  printed. aoni does not count
   budgets yet: a judgment of "budget" sends nothing back, and a rule's
   budget, stop and exceptions, like a check's size, are read and ignored.
 
