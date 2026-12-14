@@ -155,6 +155,18 @@ def question_asked(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given("the work of the change has been declared done")
+def work_declared_done(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "task"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
 def branch_recreated(workspace, environment, branch):
     later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
@@ -184,6 +196,17 @@ def branch_recreated_in_same_second(workspace, environment, branch):
         (["switch", "-q", "-c", branch], same_second),
     ):
         subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
+def run_aoni(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
 
 
 @when(parsers.parse('the agent runs "aoni {arguments}" with no input'), target_fixture="result")

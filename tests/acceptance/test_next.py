@@ -2,7 +2,7 @@ import json
 import os
 import subprocess
 
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, then
 
 from conftest import ANSWER, REPO_ROOT
 
@@ -110,17 +110,6 @@ def clone_without_remote_head(workspace, environment):
 @given("a directory that is not a git repository", target_fixture="environment")
 def directory_outside_git(workspace):
     return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
-
-
-@when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
-def run_aoni(aoni_binary, workspace, environment, arguments):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
