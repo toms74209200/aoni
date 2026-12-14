@@ -291,6 +291,7 @@ Feature: Recording the findings of AgentReview
       | nit      | title    |
 
   @skip
+  @sha:cb4ddc098cc5
   Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -302,6 +303,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:90405f5f7bb4
   Scenario: Reviewing with a finding that is not an object leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -313,6 +315,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:240038be7cc4
   Scenario: Reviewing with a severity of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -324,6 +327,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:55cf0b83e167
   Scenario Outline: A review with a must finding at any kind of place sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -341,6 +345,7 @@ Feature: Recording the findings of AgentReview
       | a line of a commit message |
 
   @skip
+  @sha:8a7080c8cb74
   Scenario Outline: Reviewing with a must finding at a place of the wrong shape leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -364,6 +369,7 @@ Feature: Recording the findings of AgentReview
       | a string                                        |
 
   @skip
+  @sha:2f2934df3d4a
   Scenario Outline: A review with a must finding caused by any kind of place sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -381,6 +387,7 @@ Feature: Recording the findings of AgentReview
       | a line of a commit message |
 
   @skip
+  @sha:68f9b0781744
   Scenario Outline: Reviewing with a must finding with caused_by of the wrong shape leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -402,6 +409,7 @@ Feature: Recording the findings of AgentReview
       | a string                  |
 
   @skip
+  @sha:722548b97663
   Scenario Outline: Reviewing with caused_by on a finding other than must leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
