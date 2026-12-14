@@ -8,7 +8,9 @@ Feature: Declaring the work of the change done
   A check that a rule of .shampoo/rules/<rule>.toml points to is judged
   by the judge of that rule, as in shampoo: a review requirement rule's
   check that exits 1 when the rule does not apply, mapped to
-  "not-applies", sends nothing back.
+  "not-applies", sends nothing back, nor does one that exits 0 when the
+  rule applies, mapped to "applies"; one that exits with any other code,
+  mapped to "workflow-failure", misbehaved and is told to the human.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
