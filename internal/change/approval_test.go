@@ -3,6 +3,7 @@
 package change
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -16,9 +17,9 @@ func TestParseApprovalProperties(t *testing.T) {
 		name     string
 		property any
 	}{
-		{name: "when ParseApproval with a tree given then returns it", property: func(tree string, first rune) bool {
-			want := Approval{Tree: string(first) + tree}
-			input, err := json.Marshal(map[string]string{"tree": want.Tree})
+		{name: "when ParseApproval with a SHA-1 tree given then returns it", property: func(id [20]byte) bool {
+			want := Approval{Tree: Tree(hex.EncodeToString(id[:]))}
+			input, err := json.Marshal(map[string]string{"tree": string(want.Tree)})
 			if err != nil {
 				return false
 			}
@@ -27,7 +28,7 @@ func TestParseApprovalProperties(t *testing.T) {
 		}},
 		{name: "when ParseApproval with a key besides the tree then returns an error naming it", property: func(first rune, rest string) bool {
 			key := "x" + string(first) + rest
-			input, err := json.Marshal(map[string]string{"tree": "t", key: "v"})
+			input, err := json.Marshal(map[string]string{"tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904", key: "v"})
 			if err != nil {
 				return false
 			}
@@ -53,7 +54,8 @@ func TestParseApproval(t *testing.T) {
 		want    Approval
 		wantErr string
 	}{
-		{name: "when ParseApproval with a tree given then returns it", input: `{"tree": "t"}`, want: Approval{Tree: "t"}, wantErr: `<nil>`},
+		{name: "when ParseApproval with a tree given then returns it", input: `{"tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, want: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, wantErr: `<nil>`},
+		{name: "when ParseApproval with a tree that is not an object id then returns an error", input: `{"tree": "t"}`, wantErr: `the "tree" of the approval: "t" is not a hex object id of 40 or 64 digits`},
 		{name: "when ParseApproval with input that is not JSON then returns an error", input: `tree: t`, wantErr: `the approval is not one JSON object: `},
 		{name: "when ParseApproval with an empty JSON object then returns an error naming the tree", input: `{}`, wantErr: `the approval lacks "tree"`},
 		{name: "when ParseApproval with an empty tree then returns an error", input: `{"tree": ""}`, wantErr: `the "tree" of the approval is empty or null`},

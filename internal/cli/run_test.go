@@ -865,6 +865,17 @@ func TestRun(t *testing.T) {
 		}, workingTree: func() (string, error) {
 			return "", errors.New("exit status 128")
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot compute the approval hash of the working tree: exit status 128"), wantLedger: nil},
+		{name: "when Run with approve in HumanReview whose working tree hash is not an object id then returns 2 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, workingTree: func() (string, error) {
+			return "fatal: not a git repository", nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 2, wantErr: errors.New("git gave no approval hash of the working tree: \"fatal: not a git repository\" is not a hex object id of 40 or 64 digits"), wantLedger: nil},
 		{name: "when Run with approve in HumanReview preempted by another approve then returns 1", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

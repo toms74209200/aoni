@@ -1,5 +1,7 @@
 package change
 
+import "fmt"
+
 //sumtype:decl
 type Approved interface {
 	approved()
@@ -8,16 +10,20 @@ type Approved interface {
 type Unapproved struct{}
 
 type Approval struct {
-	Tree string `json:"tree"`
+	Tree Tree `json:"tree"`
 }
 
 func (Unapproved) approved() {}
 func (Approval) approved()   {}
 
 func ParseApproval(input []byte) (Approval, error) {
-	var approval Approval
-	if err := parseStrings("approval", input, map[string]*string{"tree": &approval.Tree}); err != nil {
+	var id string
+	if err := parseStrings("approval", input, map[string]*string{"tree": &id}); err != nil {
 		return Approval{}, err
 	}
-	return approval, nil
+	tree, err := ParseTree(id)
+	if err != nil {
+		return Approval{}, fmt.Errorf("the \"tree\" of the approval: %w", err)
+	}
+	return Approval{Tree: tree}, nil
 }

@@ -32,7 +32,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Committing:
 				report = struct {
 					State    change.State `json:"state"`
-					Approval string       `json:"approval"`
+					Approval change.Tree  `json:"approval"`
 				}{state, s.Approval.Tree}
 			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
 			}
@@ -147,9 +147,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"approve": func(state change.State, changeLedger ledger.Ledger) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
-				tree, err := workingTree()
+				id, err := workingTree()
 				if err != nil {
 					return 2, fmt.Errorf("cannot compute the approval hash of the working tree: %w", err)
+				}
+				tree, err := change.ParseTree(id)
+				if err != nil {
+					return 2, fmt.Errorf("git gave no approval hash of the working tree: %w", err)
 				}
 				recording := changeLedger.Approve(change.Approval{Tree: tree})
 				switch r := recording.(type) {
