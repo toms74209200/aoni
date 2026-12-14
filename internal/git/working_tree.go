@@ -14,10 +14,16 @@ func WorkingTree() (string, error) {
 		return "", err
 	}
 	index := append(os.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
-	add := exec.Command("git", "add", "--all")
-	add.Env = index
-	add.Stderr = os.Stderr
-	err = add.Run()
+	readTree := exec.Command("git", "read-tree", "HEAD")
+	readTree.Env = index
+	readTree.Stderr = os.Stderr
+	err = readTree.Run()
+	if err == nil {
+		add := exec.Command("git", "add", "--all")
+		add.Env = index
+		add.Stderr = os.Stderr
+		err = add.Run()
+	}
 	var tree []byte
 	if err == nil {
 		writeTree := exec.Command("git", "write-tree")
