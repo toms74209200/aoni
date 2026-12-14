@@ -207,7 +207,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "AgentReview"
 
-  @skip
   @sha:bc29ca640810
   Scenario: A change whose review found no findings is in HumanReview
     Given a git repository on the branch "add-greeting"

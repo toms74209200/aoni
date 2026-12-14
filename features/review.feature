@@ -13,7 +13,6 @@ Feature: Recording the findings of AgentReview
   must finding, the change moves to HumanReview once no task, imo or nit
   finding is left to settle.
 
-  @skip
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
@@ -22,7 +21,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:cb96dfb7ab07
   Scenario: On a detached HEAD there is no change to review
     Given a git repository on a detached HEAD
@@ -31,7 +29,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:aab5ebdb1a8e
   Scenario: A review with no findings moves the change to HumanReview
     Given a git repository on the branch "add-greeting"
@@ -42,7 +39,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:82352175d2c0
   Scenario: A review with a must finding sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -53,7 +49,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:0a82dc92f045
   Scenario: A review with a must finding among other findings sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -64,7 +59,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:9fd3afae6f0d
   Scenario Outline: A review with only a finding to settle keeps the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -81,7 +75,6 @@ Feature: Recording the findings of AgentReview
       | imo      |
       | nit      |
 
-  @skip
   @sha:688bb9fd97e0
   Scenario: Reviewing in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -91,7 +84,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:4da5f3744e9b
   Scenario: Reviewing in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -102,7 +94,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:e1ddf827cda4
   Scenario: Reviewing in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -114,7 +105,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:932b3491df36
   Scenario: Reviewing again in HumanReview leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
@@ -127,7 +117,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:14de7d57e2b4
   Scenario: Reviewing with no input leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -139,7 +128,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:23602223894e
   Scenario: Reviewing with input that is not JSON leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -151,7 +139,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:73cbabbf0039
   Scenario: Reviewing with JSON that is not an object leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -163,7 +150,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:4c43474aa697
   Scenario: Reviewing without the list of findings leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -175,7 +161,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:b1ef8d0b3b06
   Scenario: Reviewing with a finding of an unknown severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -187,7 +172,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "should"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -199,7 +183,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "severity"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:29691b8fe5b1
   Scenario Outline: Reviewing with a finding without a field of its severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -223,7 +206,6 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
-  @skip
   @sha:e42243a81968
   Scenario Outline: Reviewing with a finding with an empty field leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -247,7 +229,6 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
-  @skip
   @sha:0a5bd08cfcc9
   Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -271,7 +252,6 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
-  @skip
   @sha:564019796621
   Scenario Outline: Reviewing with a finding with a field not of its severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -290,7 +270,6 @@ Feature: Recording the findings of AgentReview
       | imo      | evidence |
       | nit      | title    |
 
-  @skip
   @sha:cb4ddc098cc5
   Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -302,7 +281,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:90405f5f7bb4
   Scenario: Reviewing with a finding that is not an object leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -314,7 +292,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:240038be7cc4
   Scenario: Reviewing with a severity of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -326,7 +303,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "severity"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:55cf0b83e167
   Scenario Outline: A review with a must finding at any kind of place sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -344,7 +320,6 @@ Feature: Recording the findings of AgentReview
       | a commit                   |
       | a line of a commit message |
 
-  @skip
   @sha:8a7080c8cb74
   Scenario Outline: Reviewing with a must finding at a place of the wrong shape leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -368,7 +343,6 @@ Feature: Recording the findings of AgentReview
       | a line of a commit message that is not a number |
       | a string                                        |
 
-  @skip
   @sha:2f2934df3d4a
   Scenario Outline: A review with a must finding caused by any kind of place sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -386,7 +360,6 @@ Feature: Recording the findings of AgentReview
       | a commit                   |
       | a line of a commit message |
 
-  @skip
   @sha:68f9b0781744
   Scenario Outline: Reviewing with a must finding with caused_by of the wrong shape leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -408,7 +381,6 @@ Feature: Recording the findings of AgentReview
       | a line with a commit      |
       | a string                  |
 
-  @skip
   @sha:722548b97663
   Scenario Outline: Reviewing with caused_by on a finding other than must leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
