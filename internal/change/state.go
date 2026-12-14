@@ -192,12 +192,8 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 			switch f := finding.(type) {
 			case Must:
 				last = SentBack{}
-			case Task:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
-			case Imo:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
-			case Nit:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
+			case Task, Imo, Nit:
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f.(Settleable), Standing: Unresolved{}})
 			}
 		}
 		switch last.(type) {

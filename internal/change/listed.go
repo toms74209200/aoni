@@ -2,6 +2,7 @@ package change
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -9,6 +10,7 @@ type FindingID int
 
 //sumtype:decl
 type Settleable interface {
+	Severity() string
 	settleable()
 }
 
@@ -22,29 +24,28 @@ func (Task) settleable() {}
 func (Imo) settleable()  {}
 func (Nit) settleable()  {}
 
+func (Task) Severity() string {
+	return "task"
+}
+
+func (Imo) Severity() string {
+	return "imo"
+}
+
+func (Nit) Severity() string {
+	return "nit"
+}
+
 func (l Listed) MarshalJSON() ([]byte, error) {
-	switch f := l.Finding.(type) {
-	case Task:
-		return json.Marshal(struct {
-			ID       FindingID `json:"id"`
-			Severity string    `json:"severity"`
-			Task
-			Resolution string `json:"resolution,omitempty"`
-		}{ID: l.ID, Severity: "task", Task: f, Resolution: l.Standing.String()})
-	case Imo:
-		return json.Marshal(struct {
-			ID       FindingID `json:"id"`
-			Severity string    `json:"severity"`
-			Imo
-			Resolution string `json:"resolution,omitempty"`
-		}{ID: l.ID, Severity: "imo", Imo: f, Resolution: l.Standing.String()})
-	case Nit:
-		return json.Marshal(struct {
-			ID       FindingID `json:"id"`
-			Severity string    `json:"severity"`
-			Nit
-			Resolution string `json:"resolution,omitempty"`
-		}{ID: l.ID, Severity: "nit", Nit: f, Resolution: l.Standing.String()})
+	finding, findingErr := json.Marshal(l.Finding)
+	listing, listingErr := json.Marshal(struct {
+		ID         FindingID `json:"id"`
+		Severity   string    `json:"severity"`
+		Resolution string    `json:"resolution,omitempty"`
+	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String()})
+	fields := map[string]json.RawMessage{}
+	if err := errors.Join(findingErr, listingErr, json.Unmarshal(finding, &fields), json.Unmarshal(listing, &fields)); err != nil {
+		return nil, fmt.Errorf("the finding %d cannot be listed: %w", l.ID, err)
 	}
-	return nil, fmt.Errorf("the finding %d has no severity to settle: %v", l.ID, l.Finding)
+	return json.Marshal(fields)
 }
