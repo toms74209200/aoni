@@ -263,4 +263,4 @@ Feature: Recording the findings of AgentReview
       | must     | title    |
       | task     | fix      |
       | imo      | evidence |
-      | nit      | comment  |
+      | nit      | title    |

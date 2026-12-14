@@ -13,7 +13,6 @@ FIELDS_OF_OTHER_SEVERITIES = {
     "title": "Greet the user when no name is given",
     "fix": "Spell greeting in the help",
     "evidence": "greet wraps fmt.Println and is called once",
-    "comment": "The greeting reads well",
 }
 
 
