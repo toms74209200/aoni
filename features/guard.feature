@@ -113,6 +113,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:ce3ae15e3090
   Scenario: Declaring done again in AgentReview leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -143,6 +144,7 @@ Feature: Declaring the work of the change done
       | has a command of the wrong type |
 
   @skip
+  @sha:9d3882f39df6
   Scenario Outline: A check command runs through a shell with its arguments
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -161,6 +163,7 @@ Feature: Declaring the work of the change done
       | echo found TODO >&2; exit 1  |
 
   @skip
+  @sha:5b7112bfba57
   Scenario Outline: A check whose command cannot be run is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -177,6 +180,7 @@ Feature: Declaring the work of the change done
       | is not executable |
 
   @skip
+  @sha:a84c281199c9
   Scenario: Declaring done from a subdirectory runs the checks from the root of the repository
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
