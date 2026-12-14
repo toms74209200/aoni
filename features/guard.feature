@@ -183,6 +183,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:3a3f31806929
   Scenario: A check exiting 1 for a review requirement rule that does not apply moves the change to AgentReview
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
