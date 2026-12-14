@@ -205,9 +205,9 @@ def review_found_finding(aoni_binary, workspace, environment, severity):
     assert result.returncode == 0, result.stderr
 
 
-@given("the review has found an imo finding and a nit finding")
-def review_found_imo_and_nit_findings(aoni_binary, workspace, environment):
-    review = {"findings": [FINDINGS["imo"], FINDINGS["nit"]]}
+@given(parsers.re(r"the review has found an? (?P<first>must|imo) finding and a nit finding"))
+def review_found_finding_and_nit_finding(aoni_binary, workspace, environment, first):
+    review = {"findings": [FINDINGS[first], FINDINGS["nit"]]}
     result = run_review(aoni_binary, workspace, environment, json.dumps(review))
     assert result.returncode == 0, result.stderr
 
