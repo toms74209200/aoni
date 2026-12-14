@@ -54,10 +54,36 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", current.State)
 		},
+		"ask": func(current change.Change, changeLedger ledger.Ledger) (int, error) {
+			switch s := current.State.(type) {
+			case change.Scoping, change.Editing:
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the question: %w", err)
+				}
+				question, err := change.ParseQuestion(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := changeLedger.Ask(current.Answered, question)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni ask recorded a question for this change first; its question stays open")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the question: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the question was not recorded: %v", recording)
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is already open; aoni ask waits for aoni answer", s.From)
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", current.State)
+		},
 	}
 	command, known := commands[flags.Arg(0)]
 	if flags.NArg() != 1 || !known {
-		return 2, errors.New("usage: aoni next|agree")
+		return 2, errors.New("usage: aoni next|agree|ask")
 	}
 	branches, err := head()
 	if err != nil {
