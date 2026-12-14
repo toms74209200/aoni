@@ -21,10 +21,11 @@ Feature: Declaring the work of the change done
   "task-failure" sends the work back; a judge command run after the check
   decides in place of the check's exit; a rule without a check, as
   unchecked, runs nothing. A judge command's own exit is judged by its
-  rule's exit table, a command the shell cannot find or run included. A
-  code mapped to "workflow-failure", directly or through "other", means
-  the judge misbehaved and is told to the human, with what the judge
-  printed. aoni does not count
+  rule's exit table, a command the shell cannot find or run included; a
+  judge whose shell is killed by a signal has no exit code and falls to
+  "other". A code mapped to "workflow-failure", directly or through
+  "other", means the judge misbehaved and is told to the human, with what
+  the judge printed. aoni does not count
   budgets yet: a judgment of "budget" sends nothing back, and a rule's
   budget, stop and exceptions, like a check's size, are read and ignored.
 
@@ -456,6 +457,21 @@ Feature: Declaring the work of the change done
       | problem           |
       | does not exist    |
       | is not executable |
+
+  @skip
+  @sha:e838b1bcaeb7
+  Scenario: A judge command killed by a signal is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and is killed by a signal
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "cannot measure"
+    And "aoni next" still reports the state "Editing"
 
   @skip
   @sha:92a9f10dd5a7
