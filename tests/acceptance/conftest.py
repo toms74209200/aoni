@@ -287,14 +287,40 @@ def git_repository_with_files(workspace, files, branch):
 @given(
     parsers.re(
         r'a rule "(?P<rule>[^"]+)" with human review "(?P<human_review>[^"]+)" on "(?P<path>[^"]+)" '
-        r'(?:that (?P<outcome>applies|does not apply)|whose check exits (?P<code>\d+)) '
-        r'committed on the branch "(?P<branch>[^"]+)"'
+        r'that (?P<outcome>applies|does not apply) committed on the branch "(?P<branch>[^"]+)"'
     )
 )
-def rule_committed(workspace, environment, rule, human_review, path, outcome, code, branch):
+def rule_committed(workspace, environment, rule, human_review, path, outcome, branch):
     check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
     check.parent.mkdir(parents=True, exist_ok=True)
-    check.write_text(f'command = "exit {RULE_CHECK_EXITS[outcome] if outcome else code}"\n')
+    check.write_text(f'command = "exit {RULE_CHECK_EXITS[outcome]}"\n')
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'Changes to {path} need no human review.')}\n"
+        f"check = {json.dumps(rule)}\n"
+        f"paths = [{json.dumps(path)}]\n"
+        f"human_review = {json.dumps(human_review)}\n"
+        f"judge = {RULE_JUDGE}\n"
+    )
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(
+    parsers.parse(
+        'a rule "{rule}" with human review "{human_review}" on "{path}" '
+        'whose check exits {code:d} committed on the branch "{branch}"'
+    )
+)
+def rule_with_check_exit_committed(workspace, environment, rule, human_review, path, code, branch):
+    check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    check.write_text(f'command = "exit {code}"\n')
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
