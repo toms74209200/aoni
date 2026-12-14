@@ -743,6 +743,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports as "approval" the tree of the working tree
 
   @skip
+  @sha:49879a1ec896
   Scenario: A review with no findings of a change only to the files of a never rule that applies once the check its check needs has run moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a check "build" that records that it ran
