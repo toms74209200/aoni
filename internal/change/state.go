@@ -116,7 +116,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	default:
 		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
-	round, last, next, err := reviews(reviewed, review)
+	round, last, next, err := reviews(reviewed, review, resolved, resolutions)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func reviews(reviewed Count, review func(ReviewIndex) LedgerRead) (Round, Verdict, ReviewIndex, error) {
+func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) (Round, Verdict, ReviewIndex, error) {
 	count, err := entries("reviews", reviewed)
 	if err != nil {
 		return 0, nil, 0, err
@@ -193,21 +193,49 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead) (Round, Verdic
 			case Must:
 				last = SentBack{}
 			case Task:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
 			case Imo:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
 			case Nit:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f})
+				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f, Standing: Unresolved{}})
 			}
 		}
 		switch last.(type) {
 		case SentBack:
 			round++
-		case Clean:
-			if len(listed) > 0 {
-				last = Unsettled{Listed: listed}
+			continue
+		case Unreviewed, Unsettled, Clean:
+		}
+		settled, err := entries(fmt.Sprintf("resolutions of the review %d", index), resolved(index))
+		if err != nil {
+			return 0, nil, 0, err
+		}
+		for at := range ResolutionIndex(settled) {
+			switch r := resolutions(index, at).(type) {
+			case Present:
+				content = r.Content
+			case Absent:
+				return 0, nil, 0, fmt.Errorf("the ledger is broken: it counts %d resolutions of the review %d but holds no resolution %d", settled, index, at)
+			case Unreadable:
+				return 0, nil, 0, fmt.Errorf("cannot read the resolution %d of the review %d in the ledger: %w", at, index, r.Err)
+			default:
+				return 0, nil, 0, fmt.Errorf("the resolution %d of the review %d in the ledger was not read: %v", at, index, r)
 			}
-		case Unreviewed, Unsettled:
+			resolution, err := ParseResolution(content)
+			if err != nil {
+				return 0, nil, 0, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
+			}
+			if int(resolution.ID) > len(listed) {
+				return 0, nil, 0, fmt.Errorf("the ledger is broken: the resolution %d of the review %d settles the finding %d, but the review holds %d findings to settle", at, index, resolution.ID, len(listed))
+			}
+			listed[resolution.ID-1].Standing = resolution.Settlement
+		}
+		for _, l := range listed {
+			switch l.Standing.(type) {
+			case Unresolved:
+				last = Unsettled{Listed: listed}
+			case Accepted, Declined:
+			}
 		}
 	}
 	return round, last, ReviewIndex(count), nil

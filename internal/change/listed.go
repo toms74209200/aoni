@@ -13,8 +13,9 @@ type Settleable interface {
 }
 
 type Listed struct {
-	ID      FindingID
-	Finding Settleable
+	ID       FindingID
+	Finding  Settleable
+	Standing Standing
 }
 
 func (Task) settleable() {}
@@ -28,19 +29,22 @@ func (l Listed) MarshalJSON() ([]byte, error) {
 			ID       FindingID `json:"id"`
 			Severity string    `json:"severity"`
 			Task
-		}{ID: l.ID, Severity: "task", Task: f})
+			Resolution string `json:"resolution,omitempty"`
+		}{ID: l.ID, Severity: "task", Task: f, Resolution: l.Standing.String()})
 	case Imo:
 		return json.Marshal(struct {
 			ID       FindingID `json:"id"`
 			Severity string    `json:"severity"`
 			Imo
-		}{ID: l.ID, Severity: "imo", Imo: f})
+			Resolution string `json:"resolution,omitempty"`
+		}{ID: l.ID, Severity: "imo", Imo: f, Resolution: l.Standing.String()})
 	case Nit:
 		return json.Marshal(struct {
 			ID       FindingID `json:"id"`
 			Severity string    `json:"severity"`
 			Nit
-		}{ID: l.ID, Severity: "nit", Nit: f})
+			Resolution string `json:"resolution,omitempty"`
+		}{ID: l.ID, Severity: "nit", Nit: f, Resolution: l.Standing.String()})
 	}
 	return nil, fmt.Errorf("the finding %d has no severity to settle: %v", l.ID, l.Finding)
 }

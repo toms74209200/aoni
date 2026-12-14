@@ -15,7 +15,7 @@ func TestListedMarshalJSONProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when MarshalJSON with a listed nit finding then returns its id beside its severity and fix", property: func(id uint16, fix string) bool {
-			got, err := Listed{ID: FindingID(id), Finding: Nit{Fix: fix}}.MarshalJSON()
+			got, err := Listed{ID: FindingID(id), Finding: Nit{Fix: fix}, Standing: Unresolved{}}.MarshalJSON()
 			want, wantErr := json.Marshal(map[string]any{"id": id, "severity": "nit", "fix": fix})
 			var gotFields, wantFields map[string]any
 			return err == nil && wantErr == nil && json.Unmarshal(got, &gotFields) == nil && json.Unmarshal(want, &wantFields) == nil && fmt.Sprint(gotFields) == fmt.Sprint(wantFields)
@@ -39,9 +39,12 @@ func TestListedMarshalJSON(t *testing.T) {
 		want    string
 		wantErr string
 	}{
-		{name: "when MarshalJSON with a listed task finding then returns its id, severity, title and cases", listed: Listed{ID: 1, Finding: Task{Title: "t", Cases: []string{"c"}}}, want: `{"id":1,"severity":"task","title":"t","cases":["c"]}`, wantErr: `<nil>`},
-		{name: "when MarshalJSON with a listed imo finding then returns its id, severity, alternative and tradeoff", listed: Listed{ID: 2, Finding: Imo{Alternative: "a", Tradeoff: "t"}}, want: `{"id":2,"severity":"imo","alternative":"a","tradeoff":"t"}`, wantErr: `<nil>`},
-		{name: "when MarshalJSON with a listed nit finding then returns its id, severity and fix", listed: Listed{ID: 3, Finding: Nit{Fix: "f"}}, want: `{"id":3,"severity":"nit","fix":"f"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an unresolved task finding then returns its id, severity, title and cases", listed: Listed{ID: 1, Finding: Task{Title: "t", Cases: []string{"c"}}, Standing: Unresolved{}}, want: `{"id":1,"severity":"task","title":"t","cases":["c"]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an unresolved imo finding then returns its id, severity, alternative and tradeoff", listed: Listed{ID: 2, Finding: Imo{Alternative: "a", Tradeoff: "t"}, Standing: Unresolved{}}, want: `{"id":2,"severity":"imo","alternative":"a","tradeoff":"t"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an unresolved nit finding then returns its id, severity and fix", listed: Listed{ID: 3, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}, want: `{"id":3,"severity":"nit","fix":"f"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an accepted task finding then returns its resolution after its fields", listed: Listed{ID: 1, Finding: Task{Title: "t", Cases: []string{"c"}}, Standing: Accepted{}}, want: `{"id":1,"severity":"task","title":"t","cases":["c"],"resolution":"accepted"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a declined imo finding then returns its resolution after its fields", listed: Listed{ID: 2, Finding: Imo{Alternative: "a", Tradeoff: "t"}, Standing: Declined{}}, want: `{"id":2,"severity":"imo","alternative":"a","tradeoff":"t","resolution":"declined"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an accepted nit finding then returns its resolution after its fix", listed: Listed{ID: 3, Finding: Nit{Fix: "f"}, Standing: Accepted{}}, want: `{"id":3,"severity":"nit","fix":"f","resolution":"accepted"}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with no finding then returns an error", listed: Listed{ID: 4}, want: ``, wantErr: `the finding 4 has no severity to settle: <nil>`},
 	}
 	for _, tt := range tests {

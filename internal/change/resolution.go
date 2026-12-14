@@ -1,0 +1,72 @@
+package change
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+type ResolutionIndex int
+
+//sumtype:decl
+type Standing interface {
+	fmt.Stringer
+	standing()
+}
+
+//sumtype:decl
+type Settlement interface {
+	Standing
+	settlement()
+}
+
+type Unresolved struct{}
+
+type Accepted struct{}
+
+type Declined struct{}
+
+type Resolution struct {
+	ID         FindingID
+	Settlement Settlement
+}
+
+func (Unresolved) standing() {}
+func (Accepted) standing()   {}
+func (Declined) standing()   {}
+
+func (Accepted) settlement() {}
+func (Declined) settlement() {}
+
+func (Unresolved) String() string {
+	return ""
+}
+
+func (Accepted) String() string {
+	return "accepted"
+}
+
+func (Declined) String() string {
+	return "declined"
+}
+
+func ParseResolution(input []byte) (Resolution, error) {
+	var fields struct {
+		ID         int    `json:"id"`
+		Resolution string `json:"resolution"`
+	}
+	if err := json.Unmarshal(input, &fields); err != nil {
+		return Resolution{}, fmt.Errorf("the resolution is not one JSON object of an id and a resolution: %w", err)
+	}
+	return resolution(fields.ID, fields.Resolution)
+}
+
+func resolution(id int, name string) (Resolution, error) {
+	if id < 1 {
+		return Resolution{}, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
+	}
+	settlement, known := map[string]Settlement{"accepted": Accepted{}, "declined": Declined{}}[name]
+	if !known {
+		return Resolution{}, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
+	}
+	return Resolution{ID: FindingID(id), Settlement: settlement}, nil
+}
