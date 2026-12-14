@@ -17,14 +17,20 @@ type RuleFile struct {
 //sumtype:decl
 type Judgment interface{ judgment() }
 
+type Passes struct{}
+
 type Applies struct{}
 
 type NotApplies struct{}
 
+type TaskFailure struct{}
+
 type WorkflowFailure struct{}
 
+func (Passes) judgment()          {}
 func (Applies) judgment()         {}
 func (NotApplies) judgment()      {}
+func (TaskFailure) judgment()     {}
 func (WorkflowFailure) judgment() {}
 
 type Judge struct {

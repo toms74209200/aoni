@@ -3,6 +3,7 @@ package change
 import (
 	"errors"
 	"fmt"
+	"maps"
 )
 
 type Exited struct {
@@ -60,33 +61,35 @@ func (m Misbehaved) Misbehave(err error) Outcome {
 	return Misbehaved{Err: errors.Join(m.Err, err)}
 }
 
+type judging struct {
+	judge  Judge
+	reason string
+}
+
 func ParseRuns(runs []CheckRun, rules []Rule) Outcome {
-	judging := map[string][]Rule{}
-	for _, rule := range rules {
-		judging[rule.Check] = append(judging[rule.Check], rule)
+	judges := map[string][]judging{}
+	for _, run := range runs {
+		judges[run.Check.Name] = []judging{{judge: Judge{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}, reason: "which is neither 0 nor 1"}}
 	}
+	ruled := map[string][]judging{}
+	for _, rule := range rules {
+		ruled[rule.Check] = append(ruled[rule.Check], judging{judge: rule.Judge, reason: fmt.Sprintf("which the judge of the rule %q maps to workflow-failure", rule.Name)})
+	}
+	maps.Copy(judges, ruled)
 	outcome := Outcome(Passed{})
 	for _, run := range runs {
-		for _, rule := range judging[run.Check.Name] {
-			judgment, mapped := rule.Judge.Codes[run.Exited.Code]
+		for _, j := range judges[run.Check.Name] {
+			judgment, mapped := j.judge.Codes[run.Exited.Code]
 			if !mapped {
-				judgment = rule.Judge.Other
+				judgment = j.judge.Other
 			}
 			switch judgment.(type) {
-			case Applies, NotApplies:
+			case Passes, Applies, NotApplies:
+			case TaskFailure:
+				outcome = outcome.Fail(fmt.Errorf("the check %q failed:\n%s", run.Check.Name, run.Exited.Output))
 			case WorkflowFailure:
-				outcome = outcome.Misbehave(fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", run.Check.Name, run.Exited.Code, rule.Name, run.Exited.Output))
+				outcome = outcome.Misbehave(fmt.Errorf("the check %q exited %d, %s, so it misbehaved:\n%s", run.Check.Name, run.Exited.Code, j.reason, run.Exited.Output))
 			}
-		}
-		if len(judging[run.Check.Name]) > 0 {
-			continue
-		}
-		switch run.Exited.Code {
-		case 0:
-		case 1:
-			outcome = outcome.Fail(fmt.Errorf("the check %q failed:\n%s", run.Check.Name, run.Exited.Output))
-		default:
-			outcome = outcome.Misbehave(fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", run.Check.Name, run.Exited.Code, run.Exited.Output))
 		}
 	}
 	return outcome
