@@ -251,3 +251,33 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: A rule whose paths miss the change is not checked when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that exits 1
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And "README.md" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A rule whose paths cover the change is checked when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And "<file>" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | file                    |
+      | main.go                 |
+      | internal/change/rule.go |

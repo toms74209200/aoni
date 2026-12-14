@@ -114,3 +114,16 @@ def rule_guarding_transition(workspace, rule, transition, check):
         f"transitions = [{json.dumps(transition)}]\n"
         f"judge = {TASK_FAILURE_JUDGE}\n"
     )
+
+
+@given(parsers.parse('a rule "{rule}" guarding task for paths "{paths}" with check "{check}"'))
+def rule_guarding_task_for_paths(workspace, rule, paths, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"paths = [{json.dumps(paths)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )

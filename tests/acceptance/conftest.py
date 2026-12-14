@@ -347,6 +347,7 @@ def branch_created(workspace, environment, branch, base):
 
 @given(parsers.parse('"{name}" changed in the working tree'))
 def file_changed(workspace, name):
+    (workspace / name).parent.mkdir(parents=True, exist_ok=True)
     (workspace / name).write_text("second\n")
 
 
