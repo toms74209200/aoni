@@ -2,9 +2,15 @@ package change
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
+
+type CheckEntry struct {
+	File string
+	Name string
+}
 
 type CheckFile struct {
 	Name    string
@@ -33,4 +39,14 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 		checks = append(checks, Check{Name: file.Name, Command: Command(fields.Command)})
 	}
 	return checks, nil
+}
+
+func ParseCheckEntries(names []string) []CheckEntry {
+	entries := make([]CheckEntry, 0, len(names))
+	for _, file := range names {
+		if name, ok := strings.CutSuffix(file, ".toml"); ok {
+			entries = append(entries, CheckEntry{File: file, Name: name})
+		}
+	}
+	return entries
 }

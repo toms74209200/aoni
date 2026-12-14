@@ -86,3 +86,58 @@ func TestParseChecks(t *testing.T) {
 		})
 	}
 }
+
+func TestParseCheckEntriesProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when ParseCheckEntries with names ending in .toml then returns each with its check name in order", property: func(names []string) bool {
+			files := make([]string, 0, len(names))
+			want := make([]CheckEntry, 0, len(names))
+			for _, name := range names {
+				files = append(files, name+".toml")
+				want = append(want, CheckEntry{File: name + ".toml", Name: name})
+			}
+			return reflect.DeepEqual(ParseCheckEntries(files), want)
+		}},
+		{name: "when ParseCheckEntries with names not ending in .toml then returns none of them", property: func(names []string) bool {
+			files := make([]string, 0, len(names))
+			for _, name := range names {
+				files = append(files, name+".toml.bak")
+			}
+			return reflect.DeepEqual(ParseCheckEntries(files), []CheckEntry{})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestParseCheckEntries(t *testing.T) {
+	tests := []struct {
+		name  string
+		names []string
+		want  []CheckEntry
+	}{
+		{name: "when ParseCheckEntries with no names then returns no entries", names: nil, want: []CheckEntry{}},
+		{name: "when ParseCheckEntries with TOML among other files then returns only the TOML", names: []string{"README.md", "lint.toml", "test.toml~", "test.toml"}, want: []CheckEntry{{File: "lint.toml", Name: "lint"}, {File: "test.toml", Name: "test"}}},
+		{name: "when ParseCheckEntries with a file named .toml then returns it with an empty check name", names: []string{".toml"}, want: []CheckEntry{{File: ".toml", Name: ""}}},
+		{name: "when ParseCheckEntries with a suffix differing in case then returns nothing", names: []string{"lint.TOML"}, want: []CheckEntry{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ParseCheckEntries(tt.names)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
