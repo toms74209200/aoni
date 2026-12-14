@@ -51,6 +51,7 @@ Feature: Recording the approval of the change
     And the branch "add-greeting" still points at the commit it was created from
 
   @skip
+  @sha:0c48cf90ddcc
   Scenario: A tracked file matching .gitignore stays in the approval
     Given a git repository on the branch "add-greeting"
     And a file "vendor.lock" matching .gitignore committed with "git add -f" and then changed in the working tree
