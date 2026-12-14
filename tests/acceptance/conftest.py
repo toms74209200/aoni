@@ -338,6 +338,13 @@ def rule_with_check_exit_committed(workspace, environment, rule, human_review, p
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.parse('a check "{name}" that records that it ran'))
+def check_that_records(workspace, name):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
+
+
 @given(parsers.parse('the branch "{branch}" created from "{base}"'))
 def branch_created(workspace, environment, branch, base):
     subprocess.run(
@@ -349,6 +356,11 @@ def branch_created(workspace, environment, branch, base):
 def file_changed(workspace, name):
     (workspace / name).parent.mkdir(parents=True, exist_ok=True)
     (workspace / name).write_text("second\n")
+
+
+@then(parsers.parse('the check "{name}" has run once'))
+def check_ran_once(workspace, name):
+    assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
 
 
 @then(parsers.parse("the exit code is {code:d}"))

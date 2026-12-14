@@ -19,9 +19,9 @@ Feature: Recording the findings of AgentReview
   otherwise it moves to HumanReview. A file no applying rule concerns
   counts as "always". A rule concerns the files of its paths, and
   applies when the judge of the rule maps the exit code of its check,
-  .shampoo/checks/<check>.toml, to "applies". Files under .shampoo/ or
-  .github/ always move the change to HumanReview, whatever rule
-  concerns them. aoni reads the rules in the order of their names, as
+  .shampoo/checks/<check>.toml, run once after the checks it needs, to
+  "applies". Files under .shampoo/ or .github/ always move the change
+  to HumanReview, whatever rule concerns them. aoni reads the rules in the order of their names, as
   shampoo does, and the order does not change the requirement.
   In AgentReview, aoni next lists the findings
   of the latest review under "findings", each with its "id", its
@@ -741,3 +741,21 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
+
+  @skip
+  @sha:49879a1ec896
+  Scenario: A review with no findings of a change only to the files of a never rule that applies once the check its check needs has run moves it to Committing
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a check "build" that records that it ran
+    And a rule "dependency-updates" with human review "never" on "go.sum" whose check needs "build" and applies once it has run committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the record of the checks that ran has been removed
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Committing"
+    And "aoni next" reports as "approval" the tree of the working tree
+    And the check "build" has run once
