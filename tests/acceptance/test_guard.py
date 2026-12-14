@@ -214,3 +214,141 @@ def check_of_size(workspace, name, size, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f"command = {json.dumps(f'echo {output}; exit {code}')}\nsize = {json.dumps(size)}\n")
+
+
+SHAMPOO_RULES = {
+    "acceptance-tests": """\
+rule = "A commit that changes scenario content changes no production code."
+check = "scenario-commit"
+transitions = ["pr"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "black-box-dependencies": """\
+rule = "A black-box test uses the product only as its users do, through its public interfaces."
+unchecked = "Whether a test uses the product as its users do is intent, which no check reads from the test's code."
+""",
+    "comments": """\
+rule = "Comments are prohibited in all code, test code included."
+check = "comments"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "scripts/check-comments.sh", "tools/**", "scripts/list-files.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "commit-message": """\
+rule = "Every commit message follows docs/development.md §3.2."
+check = "commit-message"
+transitions = ["pr"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "coverage": """\
+rule = "The share of pure code does not drop more than one standard deviation below the base's."
+check = "small-tests"
+transitions = ["pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/judge-coverage.sh", "scripts/coverage-baseline.txt"]
+judge = { command = "scripts/judge-coverage.sh <base> out/small.cover", exit = { 3 = "budget", other = "workflow-failure" } }
+budget = { violations = 2, runs = 20 }
+""",
+    "lint": """\
+rule = "The code passes golangci-lint with .golangci.yml."
+check = "lint"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/lint.sh", "scripts/golangci-lint.sh", ".golangci.yml"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+exceptions = { file = "out/exceptions/lint.txt" }
+""",
+    "mocks": """\
+rule = "Mocks are prohibited. Fakes stand in for what has side effects."
+check = "lint"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/lint.sh", "scripts/golangci-lint.sh", ".golangci.yml"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "no-edits-on-default-branch": """\
+rule = "No edit happens on the default branch."
+check = "no-edits-on-default-branch"
+transitions = ["edit", "task"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "prohibited-functions": """\
+rule = '''
+Each of these is prohibited as a function, and is written inline where it is used:
+- A bundle of statements wrapped for readability'''
+check = "functions"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "scripts/check-functions.sh", "tools/**", "scripts/list-files.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "regressions": """\
+rule = "Every scenario with a matching @sha and no @skip passes."
+check = "acceptance"
+transitions = ["task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "tests/acceptance/**"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "side-effects": """\
+rule = "Side effects, as defined by test sizes, are statements in the packages designated for them."
+check = "small-tests"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/trace-exec.sh", "scripts/judge-side-effects.sh"]
+judge = { command = "scripts/judge-side-effects.sh out/traces", exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "small-test-coverage": """\
+rule = "Small-test coverage of the code outside the side-effect packages is at least 95%."
+check = "small-tests"
+transitions = ["task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/judge-small-test-coverage.sh", "scripts/side-effect-packages.txt"]
+judge = { command = "scripts/judge-small-test-coverage.sh out/small.cover", exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+    "small-tests": """\
+rule = "Every small test passes."
+check = "small-tests"
+transitions = ["edit", "task", "pr"]
+paths = ["**.go", "go.mod", "go.sum", "scripts/test-small.sh", "scripts/trace-exec.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
+""",
+}
+
+SHAMPOO_CHECKS = {
+    "acceptance": 'command = "scripts/test-acceptance.sh"\nsize = "medium"\n',
+    "comments": 'command = "scripts/check-comments.sh"\nsize = "small"\n',
+    "commit-message": 'command = "scripts/check-commit.sh --rev <commit>"\nsize = "small"\n',
+    "functions": 'command = "scripts/check-functions.sh"\nsize = "small"\n',
+    "lint": 'command = "scripts/lint.sh"\nsize = "small"\n',
+    "no-edits-on-default-branch": (
+        'command = "scripts/brief.sh scripts/check-no-edits-on-default-branch.sh"\nsize = "small"\n'
+    ),
+    "scenario-commit": 'command = "scripts/check-scenario-commit.sh --rev <commit>"\nsize = "small"\n',
+    "small-tests": 'command = "scripts/test-small.sh"\nsize = "small"\n',
+}
+
+SHAMPOO_SCRIPTS = (
+    "brief.sh",
+    "check-comments.sh",
+    "check-commit.sh",
+    "check-functions.sh",
+    "check-no-edits-on-default-branch.sh",
+    "check-scenario-commit.sh",
+    "judge-coverage.sh",
+    "judge-side-effects.sh",
+    "judge-small-test-coverage.sh",
+    "lint.sh",
+    "test-acceptance.sh",
+    "test-small.sh",
+)
+
+
+@given("rules and checks in the shapes of aoni's own .shampoo/ whose checks and judges pass")
+def shampoo_shapes(workspace):
+    for name, text in SHAMPOO_RULES.items():
+        configuration = workspace / ".shampoo" / "rules" / f"{name}.toml"
+        configuration.parent.mkdir(parents=True, exist_ok=True)
+        configuration.write_text(text)
+    for name, text in SHAMPOO_CHECKS.items():
+        configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+        configuration.parent.mkdir(parents=True, exist_ok=True)
+        configuration.write_text(text)
+    for name in SHAMPOO_SCRIPTS:
+        script = workspace / "scripts" / name
+        script.parent.mkdir(exist_ok=True)
+        script.write_text("#!/bin/sh\nexit 0\n")
+        script.chmod(0o755)

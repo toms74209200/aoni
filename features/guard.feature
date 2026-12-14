@@ -394,3 +394,14 @@ Feature: Declaring the work of the change done
       | small  |
       | medium |
       | large  |
+
+  @skip
+  Scenario: Declaring done reads rules and checks in the shapes of aoni's own .shampoo/
+    Given a git repository on the branch "add-greeting"
+    And rules and checks in the shapes of aoni's own .shampoo/ whose checks and judges pass
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
