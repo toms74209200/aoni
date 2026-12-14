@@ -190,7 +190,7 @@ def listed_findings(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout).get("findings")
+    return json.loads(result.stdout)["findings"]
 
 
 @then(parsers.re(rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) unsettled'))
