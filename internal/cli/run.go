@@ -134,11 +134,24 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		switch c := created.(type) {
 		case change.Known:
 			changeLedger := open(dir, h.Name, c)
-			state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
-			if err != nil {
-				return 2, err
+			holding := changeLedger.Hold()
+			switch held := holding.(type) {
+			case change.Held:
+				code, err := func() (int, error) {
+					state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+					if err != nil {
+						return 2, err
+					}
+					return command(state, changeLedger)
+				}()
+				if releaseErr := held.Release(); releaseErr != nil {
+					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+				}
+				return code, err
+			case change.Unheld:
+				return 2, fmt.Errorf("cannot hold the ledger: %w", held.Err)
 			}
-			return command(state, changeLedger)
+			return 2, fmt.Errorf("the ledger was not held: %v", holding)
 		case change.Lost:
 			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
 		}
