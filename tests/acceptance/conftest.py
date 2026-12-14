@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-from pytest_bdd import given, parsers, then
+from pytest_bdd import given, parsers, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -165,6 +165,18 @@ def branch_recreated_in_same_second(workspace, environment, branch):
         subprocess.run(["git", *args], cwd=workspace, env=env, check=True, capture_output=True)
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with no input'), target_fixture="result")
+def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input="",
+        capture_output=True,
+        text=True,
+    )
+
+
 @then(parsers.parse("the exit code is {code:d}"))
 def exit_code_is(result, code):
     assert result.returncode == code, result.stderr
@@ -178,3 +190,29 @@ def stdout_is_empty(result):
 @then("stderr is not empty")
 def stderr_is_not_empty(result):
     assert result.stderr != ""
+
+
+@then(parsers.parse('"aoni next" still reports the state "{state}"'))
+def next_still_reports(aoni_binary, workspace, environment, state):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == state
+
+
+@then(parsers.parse('"aoni next" reports the state "{state}"'))
+def next_reports(aoni_binary, workspace, environment, state):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == state
