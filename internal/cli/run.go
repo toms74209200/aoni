@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -193,6 +193,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
+				ruleFiles, err := readRules(root)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+				}
+				rules, err := change.ParseRules(ruleFiles)
+				if err != nil {
+					return 2, err
+				}
 				runs := make([]change.CheckRun, 0, len(checks))
 				for _, check := range checks {
 					exited, err := runCheck(root, check.Command)
@@ -201,7 +209,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					runs = append(runs, change.CheckRun{Check: check, Exited: exited})
 				}
-				switch o := change.ParseRuns(runs).(type) {
+				switch o := change.ParseRuns(runs, rules).(type) {
 				case change.Failed:
 					return 1, o.Err
 				case change.Misbehaved:

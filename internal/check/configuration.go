@@ -19,7 +19,7 @@ func Read(root string) ([]change.CheckFile, error) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 	}
-	checks := change.ParseCheckEntries(names)
+	checks := change.ParseTOMLEntries(names)
 	files := make([]change.CheckFile, 0, len(checks))
 	for _, check := range checks {
 		content, err := os.ReadFile(filepath.Join(dir, check.File))
