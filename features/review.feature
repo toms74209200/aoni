@@ -601,3 +601,14 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
     And "aoni next" lists only the task finding with id 1 unsettled
+
+  @skip
+  Scenario: A new review with no findings moves the change past the unsettled findings of the latest review to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
