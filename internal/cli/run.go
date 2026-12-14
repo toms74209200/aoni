@@ -175,11 +175,43 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
+		"review": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
+			case change.AgentReview:
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the review: %w", err)
+				}
+				review, err := change.ParseReview(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := changeLedger.Review(s.Review, review)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the review: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the review was not recorded: %v", recording)
+			case change.Scoping:
+				return 1, errors.New("the scope of this change is not agreed; aoni review leaves AgentReview only")
+			case change.Editing:
+				return 1, errors.New("the work of this change is not declared done; aoni review leaves AgentReview only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
+			case change.HumanReview:
+				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 	}
 	subcommands := map[string][]string{"guard": {"task"}}
 	command, known := commands[flags.Arg(0)]
 	if !known || !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review")
 	}
 	branches, err := head()
 	if err != nil {

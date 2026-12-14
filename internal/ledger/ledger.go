@@ -26,6 +26,7 @@ type Ledger struct {
 	Ask      func(change.NextQuestion, change.Question) change.Recording
 	Answer   func(change.OpenQuestion, change.Answer) change.Recording
 	Declare  func(change.Round) change.Recording
+	Review   func(change.ReviewIndex, change.Review) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
@@ -118,6 +119,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Declare: func(round change.Round) change.Recording {
 			return link(filepath.Join(dir, "declarations", fmt.Sprintf("%d", round)), nil)
+		},
+		Review: func(index change.ReviewIndex, review change.Review) change.Recording {
+			return write(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)), review)
 		},
 	}
 }
