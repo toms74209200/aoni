@@ -413,3 +413,67 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the task finding with id 1 unsettled
     And "aoni next" lists the imo finding with id 2 unsettled
     And "aoni next" lists the nit finding with id 3 unsettled
+
+  @skip
+  Scenario Outline: Settling the only finding moves the change to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a <severity> finding
+    When the agent runs "aoni review --resolve 1 <resolution>"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+    Examples:
+      | severity | resolution |
+      | task     | accepted   |
+      | task     | declined   |
+      | imo      | accepted   |
+      | imo      | declined   |
+      | nit      | accepted   |
+      | nit      | declined   |
+
+  @skip
+  Scenario Outline: Settling one of two findings keeps the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    When the agent runs "aoni review --resolve 1 <resolution>"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists the imo finding with id 1 settled as <resolution>
+    And "aoni next" lists the nit finding with id 2 unsettled
+
+    Examples:
+      | resolution |
+      | accepted   |
+      | declined   |
+
+  @skip
+  Scenario: Settling the last finding moves the change to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni review --resolve 2 declined"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: Settling a settled finding again records the new settlement
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni review --resolve 1 declined"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists the imo finding with id 1 settled as declined
+    And "aoni next" lists the nit finding with id 2 unsettled

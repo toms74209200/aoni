@@ -197,3 +197,38 @@ def listed_findings(aoni_binary, workspace, environment):
 def next_lists_unsettled_finding(aoni_binary, workspace, environment, severity, finding_id):
     findings = listed_findings(aoni_binary, workspace, environment)
     assert {"id": int(finding_id), **FINDINGS[severity]} in findings, findings
+
+
+@given(parsers.re(rf"the review has found an? {SEVERITY} finding"))
+def review_found_finding(aoni_binary, workspace, environment, severity):
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [FINDINGS[severity]]}))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the review has found an imo finding and a nit finding")
+def review_found_imo_and_nit_findings(aoni_binary, workspace, environment):
+    review = {"findings": [FINDINGS["imo"], FINDINGS["nit"]]}
+    result = run_review(aoni_binary, workspace, environment, json.dumps(review))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.re(r"the finding (?P<finding_id>\d+) has been settled as (?P<resolution>accepted|declined)"))
+def finding_settled(aoni_binary, workspace, environment, finding_id, resolution):
+    result = subprocess.run(
+        [str(aoni_binary), "review", "--resolve", finding_id, resolution],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@then(
+    parsers.re(
+        rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) settled as (?P<resolution>accepted|declined)'
+    )
+)
+def next_lists_settled_finding(aoni_binary, workspace, environment, severity, finding_id, resolution):
+    findings = listed_findings(aoni_binary, workspace, environment)
+    assert {"id": int(finding_id), **FINDINGS[severity], "resolution": resolution} in findings, findings
