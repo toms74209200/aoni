@@ -504,6 +504,28 @@ Feature: Recording the findings of AgentReview
       | 0  | accepted   |
 
   @skip
+  Scenario Outline: Settling with malformed arguments leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    When the agent runs "aoni review --resolve <arguments>"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" lists the imo finding with id 1 unsettled
+    And "aoni next" lists the nit finding with id 2 unsettled
+
+    Examples:
+      | arguments    |
+      | one accepted |
+      | -1 accepted  |
+      | 1 rejected   |
+      | 1            |
+      | accepted     |
+
+  @skip
   @sha:b0f23f0dd7fe
   Scenario: Settling a must finding leaves the change in Editing
     Given a git repository on the branch "add-greeting"
