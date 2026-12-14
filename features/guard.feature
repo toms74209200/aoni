@@ -460,7 +460,6 @@ Feature: Declaring the work of the change done
       | does not exist    |
       | is not executable |
 
-  @skip
   @sha:e838b1bcaeb7
   Scenario: A judge command killed by a signal is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
