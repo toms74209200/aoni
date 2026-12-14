@@ -171,3 +171,13 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Answering in Editing with no open question leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni answer" with an answer
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
