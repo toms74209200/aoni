@@ -61,7 +61,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And the approval holds "vendor.lock" as it is in the working tree
 
-  @skip
   @sha:338e754dcdcb
   Scenario: A staged file matching .gitignore is in the approval
     Given a git repository on the branch "add-greeting"
@@ -73,7 +72,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And the approval holds "vendor.lock" as it is in the working tree
 
-  @skip
   @sha:e0e2a17f7de8
   Scenario: A file matching .gitignore untracked with "git rm --cached" is not in the approval
     Given a git repository on the branch "add-greeting"
