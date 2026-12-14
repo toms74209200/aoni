@@ -209,6 +209,12 @@ def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
 
 
+@then(parsers.parse('the check "{name}" has not run'))
+def check_has_not_run(workspace, name):
+    record = workspace / ".git" / "checks-ran"
+    assert name not in (record.read_text().split() if record.exists() else [])
+
+
 @given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d} with size "{size}"'))
 def check_of_size(workspace, name, size, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
