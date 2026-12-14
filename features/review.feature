@@ -704,6 +704,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:9da305ababc0
   Scenario: A review with no findings of a change to a file of an applying never rule and an applying always rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
