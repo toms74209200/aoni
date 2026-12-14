@@ -200,7 +200,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
-		}, asked: change.Counted{}, answered: change.Counted{}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{0, change.Question{Decision: "d", Alternatives: "a", Tradeoffs: "t"}}}},
+		}, asked: change.Counted{}, answered: change.Counted{}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextQuestion(0), change.Question{Decision: "d", Alternatives: "a", Tradeoffs: "t"}}}},
 		{name: "when Run with ask on a change branch in Editing with two questions answered then returns 0 recording the third question", args: []string{"ask"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -209,7 +209,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, asked: change.Counted{Entries: 2}, answered: change.Counted{Entries: 2}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{2, change.Question{Decision: "d", Alternatives: "a", Tradeoffs: "t"}}}},
+		}, asked: change.Counted{Entries: 2}, answered: change.Counted{Entries: 2}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextQuestion(2), change.Question{Decision: "d", Alternatives: "a", Tradeoffs: "t"}}}},
 		{name: "when Run with ask on a change branch in Asking then returns 1 naming the state the open question was asked in", args: []string{"ask"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -263,7 +263,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
-		}, asked: change.Counted{Entries: 1}, answered: change.Counted{}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{0, change.Answer{Answer: "go with d"}}}},
+		}, asked: change.Counted{Entries: 1}, answered: change.Counted{}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.OpenQuestion(0), change.Answer{Answer: "go with d"}}}},
 		{name: "when Run with answer on a change branch in Asking from Editing with one question answered then returns 0 recording the answer to the second question", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -272,7 +272,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, asked: change.Counted{Entries: 2}, answered: change.Counted{Entries: 1}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{1, change.Answer{Answer: "go with d"}}}},
+		}, asked: change.Counted{Entries: 2}, answered: change.Counted{Entries: 1}, stdin: `{"answer": "go with d"}`, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.OpenQuestion(1), change.Answer{Answer: "go with d"}}}},
 		{name: "when Run with answer on a change branch in Scoping then returns 1 naming the state", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -373,15 +373,15 @@ func TestRun(t *testing.T) {
 						}
 						return tt.recording
 					},
-					Ask: func(answered int, question change.Question) change.Recording {
+					Ask: func(next change.NextQuestion, question change.Question) change.Recording {
 						if _, ok := tt.recording.(change.Recorded); ok {
-							recorded[[3]string{dir, branch, creation.Entry}] = []any{answered, question}
+							recorded[[3]string{dir, branch, creation.Entry}] = []any{next, question}
 						}
 						return tt.recording
 					},
-					Answer: func(answered int, answer change.Answer) change.Recording {
+					Answer: func(open change.OpenQuestion, answer change.Answer) change.Recording {
 						if _, ok := tt.recording.(change.Recorded); ok {
-							recorded[[3]string{dir, branch, creation.Entry}] = []any{answered, answer}
+							recorded[[3]string{dir, branch, creation.Entry}] = []any{open, answer}
 						}
 						return tt.recording
 					},
@@ -465,10 +465,10 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Record: func(change.Decisions) change.Recording {
 						return change.Recorded{}
 					},
-					Ask: func(int, change.Question) change.Recording {
+					Ask: func(change.NextQuestion, change.Question) change.Recording {
 						return change.Recorded{}
 					},
-					Answer: func(int, change.Answer) change.Recording {
+					Answer: func(change.OpenQuestion, change.Answer) change.Recording {
 						return change.Recorded{}
 					},
 				}
