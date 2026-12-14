@@ -138,6 +138,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:8ebae0adefd6
   Scenario Outline: Asking with an empty part of the question leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question but an empty <key>
@@ -153,6 +154,7 @@ Feature: Asking a human a question the agent cannot settle
       | tradeoffs    |
 
   @skip
+  @sha:73f243e4282c
   Scenario: Answering with an empty answer leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -163,6 +165,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:d7ce3af5a4e9
   Scenario: Answering with an empty JSON object leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -173,6 +176,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:317eb29e9dbf
   Scenario: Answering in Editing with no open question leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -183,6 +187,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:1d6aae099c59
   Scenario: Asking with input that is not JSON leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question that is not JSON
@@ -192,6 +197,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:6dfec6317ef6
   Scenario: Answering with input that is not JSON leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -202,6 +208,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:c42ec4dd816a
   Scenario: Asking with JSON that is not an object leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question inside a JSON array
@@ -211,6 +218,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:ea8564e80d20
   Scenario: Answering with JSON that is not an object leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -221,6 +229,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:e791f9449f13
   Scenario Outline: Asking with a part of the question of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question but <key> of the wrong type
@@ -236,6 +245,7 @@ Feature: Asking a human a question the agent cannot settle
       | tradeoffs    |
 
   @skip
+  @sha:7d924d9bf919
   Scenario: Answering with an answer of the wrong type leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
