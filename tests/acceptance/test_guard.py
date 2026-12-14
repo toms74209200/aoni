@@ -158,6 +158,22 @@ def rule_with_judge_command(workspace, rule, check, output, code):
 
 @given(
     parsers.parse(
+        'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" to stderr and exits {code:d}'
+    )
+)
+def rule_with_judge_command_printing_to_stderr(workspace, rule, check, output, code):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f"echo '{output}' >&2; exit {code}")}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )
+
+
+@given(
+    parsers.parse(
         'a rule "{rule}" guarding task with check "{check}" whose judge exits {code:d} mapped to "{outcome}" while other codes are "{other}"'
     )
 )

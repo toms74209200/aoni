@@ -426,6 +426,20 @@ Feature: Declaring the work of the change done
       | 3    |
 
   @skip
+  Scenario: A judge command printing to stderr and exiting with a code that falls to a workflow failure is told to the human with what it printed
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" to stderr and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "cannot measure"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
   @sha:9aa309d4e0de
   Scenario: A judge command exiting with a code mapped to a workflow failure is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
