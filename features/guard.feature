@@ -14,13 +14,15 @@ Feature: Declaring the work of the change done
   It reads the rules in shampoo's shapes, as shampoo's guard does: a rule
   with transitions is judged only when they include task and, with paths,
   only when one of them covers what changed since the branch left the
-  default branch; a check that only rules not judged point to does not
-  run; a check runs once, after the checks it needs, however many rules
-  point to it; "task-failure" sends the work back; a judge command run
-  after the check decides in place of the check's exit; a rule without a
-  check, as unchecked, runs nothing. aoni does not count budgets yet: a
-  judgment of "budget" sends nothing back, and a rule's budget, stop and
-  exceptions, like a check's size, are read and ignored.
+  default branch, committed or in the working tree, where a "*" does not
+  cross "/"; a rule without paths is judged only when something changed; a
+  check that only rules not judged point to does not run; a check runs
+  once, after the checks it needs, however many rules point to it;
+  "task-failure" sends the work back; a judge command run after the check
+  decides in place of the check's exit; a rule without a check, as
+  unchecked, runs nothing. aoni does not count budgets yet: a judgment of
+  "budget" sends nothing back, and a rule's budget, stop and exceptions,
+  like a check's size, are read and ignored.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -303,6 +305,72 @@ Feature: Declaring the work of the change done
       | file                    |
       | main.go                 |
       | internal/change/rule.go |
+
+  @skip
+  @sha:963f7a2c68d2
+  Scenario: The check of a rule whose paths cover a change committed on the branch runs when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And a check "spelling" that records that it ran
+    And a rule "spelling" guarding task for paths "**.md" with check "spelling"
+    And "main.go" changed in the working tree
+    And the working tree committed on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "lint" has run once
+    And the check "spelling" has not run
+
+  @skip
+  @sha:94259a699bd1
+  Scenario: The check of a rule whose single star path misses a change in a directory does not run when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task for paths "*.go" with check "lint"
+    And a check "vet" that records that it ran
+    And a rule "vet" guarding task for paths "**.go" with check "vet"
+    And "internal/x.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "vet" has run once
+    And the check "lint" has not run
+
+  @skip
+  @sha:8cba6a883fab
+  Scenario: The check of a rule without paths runs when the work is declared done with a change
+    Given a git repository with "README.md" committed on the branch "master"
+    And a check "test" that records that it ran
+    And a rule "regressions" guarding task with check "test"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "test" has run once
+
+  @skip
+  @sha:5b5c380670d5
+  Scenario: The check of a rule without paths does not run when the work is declared done with nothing changed
+    Given a git repository with "README.md" committed on the branch "master"
+    And a check "test" that records that it ran
+    And a rule "regressions" guarding task with check "test"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "test" has not run
 
   @skip
   @sha:7d55a25de9bf
