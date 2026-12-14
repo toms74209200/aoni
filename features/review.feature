@@ -702,3 +702,17 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review with no findings of a change to a file of an applying never rule and an applying always rule moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "lock-files" with human review "always" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
