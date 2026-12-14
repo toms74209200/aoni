@@ -6,7 +6,6 @@ Feature: Recording the approval of the change
   aoni computes in an index of its own, touching neither the index nor
   the history. In Committing, aoni next reports it under "approval".
 
-  @skip
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
     Given a clone of a repository whose default branch is "trunk"
@@ -15,7 +14,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:016a525d07e6
   Scenario: On a detached HEAD there is no change to approve
     Given a git repository on a detached HEAD
@@ -24,7 +22,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:6d0cf3465961
   Scenario: Approving in HumanReview moves the change to Committing
     Given a git repository on the branch "add-greeting"
@@ -36,7 +33,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And "aoni next" reports the state "Committing"
 
-  @skip
   @sha:09569bed2750
   Scenario: The approval is the tree of the working tree with its untracked files
     Given a git repository on the branch "add-greeting"
@@ -53,7 +49,6 @@ Feature: Recording the approval of the change
     And "notes.txt" is still untracked
     And the branch "add-greeting" still points at the commit it was created from
 
-  @skip
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -63,7 +58,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:8260581725e8
   Scenario: Approving in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -74,7 +68,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:16146f988539
   Scenario: Approving in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -86,7 +79,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:ad7d9eff6f6f
   Scenario: Approving in AgentReview leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -98,7 +90,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:e29b29d9054a
   Scenario: Approving again in Committing leaves the change in Committing
     Given a git repository on the branch "add-greeting"
