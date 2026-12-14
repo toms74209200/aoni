@@ -504,6 +504,7 @@ Feature: Recording the findings of AgentReview
       | 0  | accepted   |
 
   @skip
+  @sha:bb764b5cab59
   Scenario Outline: Settling with malformed arguments leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
