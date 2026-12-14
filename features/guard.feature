@@ -252,7 +252,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
-  @sha:309e93afd68b
+  @sha:d6f0960a7edc
   Scenario: The check of a rule guarding another transition does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
     And a check "lint" that records that it ran
@@ -269,7 +269,7 @@ Feature: Declaring the work of the change done
     And the check "commit-message" has not run
 
   @skip
-  @sha:b6a69bc0be28
+  @sha:33631d2153dd
   Scenario: The check of a rule whose paths miss the change does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
     And a check "lint" that records that it ran
