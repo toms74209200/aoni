@@ -80,6 +80,7 @@ type Checked struct {
 	Transitions []Transition
 	Paths       []*regexp.Regexp
 	Judge       Judge
+	HumanReview Requirement
 }
 
 type Unchecked struct{}
@@ -88,6 +89,7 @@ func (Checked) rule()   {}
 func (Unchecked) rule() {}
 
 func ParseRules(files []RuleFile) ([]Rule, error) {
+	requirements := map[string]Requirement{"always": Always{}, "agreed": Always{}, "never": Never{}}
 	judgments := map[string]Judgment{"applies": Applies{}, "not-applies": NotApplies{}, "task-failure": TaskFailure{}, "workflow-failure": WorkflowFailure{}, "budget": Charges{}}
 	transitions := []Transition{OnEdit, OnTask, OnPR, OnMilestone}
 	rules := make([]Rule, 0, len(files))
@@ -96,6 +98,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 			Check       string   `toml:"check"`
 			Transitions []string `toml:"transitions"`
 			Paths       []string `toml:"paths"`
+			HumanReview string   `toml:"human_review"`
 			Judge       struct {
 				Command string            `toml:"command"`
 				Exit    map[string]string `toml:"exit"`
@@ -112,7 +115,14 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		if fields.Check == "" {
 			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
 		}
-		rule := Checked{Check: fields.Check, Transitions: transitions}
+		rule := Checked{Check: fields.Check, Transitions: transitions, HumanReview: Always{}}
+		if meta.IsDefined("human_review") {
+			requirement, known := requirements[fields.HumanReview]
+			if !known {
+				return nil, fmt.Errorf("the rule %q has the human_review %q, which is none of always, agreed and never", file.Name, fields.HumanReview)
+			}
+			rule.HumanReview = requirement
+		}
 		if meta.IsDefined("transitions") {
 			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
 		}
