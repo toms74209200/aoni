@@ -395,7 +395,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:fe0e544d20d4
   Scenario Outline: A judge command exiting with a code that falls to a workflow failure is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -430,7 +429,6 @@ Feature: Declaring the work of the change done
     And stderr contains "cannot measure"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:9aa309d4e0de
   Scenario: A judge command exiting with a code mapped to a workflow failure is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -444,7 +442,6 @@ Feature: Declaring the work of the change done
     And stderr contains "coverage"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:499cee9cb559
   Scenario Outline: A judge command that cannot be run is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
