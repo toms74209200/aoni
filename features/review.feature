@@ -6,8 +6,9 @@ Feature: Recording the findings of AgentReview
   its title and cases; an imo finding its alternative and tradeoff; a nit
   finding its fix. Each place in at is a line of a file, {"file", "line"},
   with "side": "old" for a removed line, or a commit, {"commit"}, with
-  "body-line" for a line of its message. A must finding sends the change
-  back to Editing. With no
+  "body-line" for a line of its message. A must finding may name in
+  caused_by the places of the change that cause it, in the same shape. A
+  must finding sends the change back to Editing. With no
   must finding, the change moves to HumanReview once no task, imo or nit
   finding is left to settle.
 
@@ -360,3 +361,58 @@ Feature: Recording the findings of AgentReview
       | a commit with a side                            |
       | a line of a commit message that is not a number |
       | a string                                        |
+
+  @skip
+  Scenario Outline: A review with a must finding caused by any kind of place sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding caused by <cause>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | cause                      |
+      | a line                     |
+      | a removed line             |
+      | a commit                   |
+      | a line of a commit message |
+
+  @skip
+  Scenario Outline: Reviewing with a must finding with caused_by of the wrong shape leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding caused by <cause>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | cause                     |
+      | no place                  |
+      | a line outside a list     |
+      | an empty object           |
+      | a file without a line     |
+      | a line on an unknown side |
+      | a line with a commit      |
+      | a string                  |
+
+  @skip
+  Scenario Outline: Reviewing with caused_by on a finding other than must leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding caused by a line
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity |
+      | task     |
+      | imo      |
+      | nit      |

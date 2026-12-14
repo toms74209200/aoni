@@ -32,6 +32,12 @@ PLACES = {
     "a string": lambda commit: "greeting.go:1",
 }
 
+CAUSES = {
+    **{place: lambda commit, located=located: [located(commit)] for place, located in PLACES.items()},
+    "no place": lambda commit: [],
+    "a line outside a list": lambda commit: {"file": "greeting.go", "line": 1},
+}
+
 
 def head(workspace, environment):
     return subprocess.run(
@@ -154,4 +160,13 @@ def review_with_severity_as_number(aoni_binary, workspace, environment):
 @when(parsers.re(r'the agent runs "aoni review" with a must finding at (?P<place>.+)'), target_fixture="result")
 def review_with_must_finding_at(aoni_binary, workspace, environment, place):
     finding = {**FINDINGS["must"], "at": [PLACES[place](head(workspace, environment))]}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    parsers.re(rf'the agent runs "aoni review" with an? {SEVERITY} finding caused by (?P<cause>.+)'),
+    target_fixture="result",
+)
+def review_with_finding_caused_by(aoni_binary, workspace, environment, severity, cause):
+    finding = {**FINDINGS[severity], "caused_by": CAUSES[cause](head(workspace, environment))}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
