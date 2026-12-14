@@ -287,13 +287,14 @@ def git_repository_with_files(workspace, files, branch):
 @given(
     parsers.re(
         r'a rule "(?P<rule>[^"]+)" with human review "(?P<human_review>[^"]+)" on "(?P<path>[^"]+)" '
-        r'that (?P<outcome>applies|does not apply) committed on the branch "(?P<branch>[^"]+)"'
+        r'(?:that (?P<outcome>applies|does not apply)|whose check exits (?P<code>\d+)) '
+        r'committed on the branch "(?P<branch>[^"]+)"'
     )
 )
-def rule_committed(workspace, environment, rule, human_review, path, outcome, branch):
+def rule_committed(workspace, environment, rule, human_review, path, outcome, code, branch):
     check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
     check.parent.mkdir(parents=True, exist_ok=True)
-    check.write_text(f'command = "exit {RULE_CHECK_EXITS[outcome]}"\n')
+    check.write_text(f'command = "exit {RULE_CHECK_EXITS[outcome] if outcome else code}"\n')
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(

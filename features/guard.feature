@@ -194,3 +194,21 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A misbehaving check of a review requirement rule is told to the human and keeps the change in Editing
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" whose check exits <code> committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "dependency-updates"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | code |
+      | 2    |
+      | 3    |
