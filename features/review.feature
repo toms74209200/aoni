@@ -4,7 +4,10 @@ Feature: Recording the findings of AgentReview
   branch in AgentReview. Each finding has a severity and the fields of its
   severity: a must finding its policy, at, evidence and fix; a task finding
   its title and cases; an imo finding its alternative and tradeoff; a nit
-  finding its fix. A must finding sends the change back to Editing. With no
+  finding its fix. Each place in at is a line of a file, {"file", "line"},
+  with "side": "old" for a removed line, or a commit, {"commit"}, with
+  "body-line" for a line of its message. A must finding sends the change
+  back to Editing. With no
   must finding, the change moves to HumanReview once no task, imo or nit
   finding is left to settle.
 
@@ -317,3 +320,43 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr contains "severity"
     And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A review with a must finding at any kind of place sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                      |
+      | a line                     |
+      | a removed line             |
+      | a commit                   |
+      | a line of a commit message |
+
+  @skip
+  Scenario Outline: Reviewing with a must finding at a place of the wrong shape leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding at <place>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "at"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | place                                           |
+      | an empty object                                 |
+      | a file without a line                           |
+      | a line without a file                           |
+      | a line that is not a number                     |
+      | a line on an unknown side                       |
+      | a line with a commit                            |
+      | a commit with a side                            |
+      | a line of a commit message that is not a number |
+      | a string                                        |

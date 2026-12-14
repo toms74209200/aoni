@@ -16,6 +16,34 @@ FIELDS_OF_OTHER_SEVERITIES = {
 }
 
 
+PLACES = {
+    "a line": lambda commit: {"file": "greeting.go", "line": 1},
+    "a removed line": lambda commit: {"file": "greeting.go", "line": 1, "side": "old"},
+    "a commit": lambda commit: {"commit": commit},
+    "a line of a commit message": lambda commit: {"commit": commit, "body-line": 1},
+    "an empty object": lambda commit: {},
+    "a file without a line": lambda commit: {"file": "greeting.go"},
+    "a line without a file": lambda commit: {"line": 1},
+    "a line that is not a number": lambda commit: {"file": "greeting.go", "line": "1"},
+    "a line on an unknown side": lambda commit: {"file": "greeting.go", "line": 1, "side": "left"},
+    "a line with a commit": lambda commit: {"file": "greeting.go", "line": 1, "commit": commit},
+    "a commit with a side": lambda commit: {"commit": commit, "side": "old"},
+    "a line of a commit message that is not a number": lambda commit: {"commit": commit, "body-line": "1"},
+    "a string": lambda commit: "greeting.go:1",
+}
+
+
+def head(workspace, environment):
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
 def run_review(aoni_binary, workspace, environment, review):
     return subprocess.run(
         [str(aoni_binary), "review"],
@@ -121,3 +149,9 @@ def review_with_finding_as_string(aoni_binary, workspace, environment):
 def review_with_severity_as_number(aoni_binary, workspace, environment):
     review = {"findings": [{**FINDINGS["nit"], "severity": 1}]}
     return run_review(aoni_binary, workspace, environment, json.dumps(review))
+
+
+@when(parsers.re(r'the agent runs "aoni review" with a must finding at (?P<place>.+)'), target_fixture="result")
+def review_with_must_finding_at(aoni_binary, workspace, environment, place):
+    finding = {**FINDINGS["must"], "at": [PLACES[place](head(workspace, environment))]}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
