@@ -21,7 +21,7 @@ def check_that_exits(workspace, name, code):
     script.parent.mkdir(exist_ok=True)
     script.write_text(f"#!/bin/sh\nexit {code}\n")
     script.chmod(0o755)
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
@@ -32,7 +32,7 @@ def check_that_prints_and_exits(workspace, name, output, code):
     script.parent.mkdir(exist_ok=True)
     script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
     script.chmod(0o755)
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
@@ -43,21 +43,21 @@ def check_with_malformed_configuration(workspace, name, malformation):
     script.parent.mkdir(exist_ok=True)
     script.write_text("#!/bin/sh\nexit 0\n")
     script.chmod(0o755)
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(MALFORMED_CONFIGURATIONS[malformation].format(command=f"scripts/{name}.sh"))
 
 
 @given(parsers.parse('a check "{name}" whose command is "{command}"'))
 def check_with_command(workspace, name, command):
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f"command = {json.dumps(command)}\n")
 
 
 @given(parsers.parse('a check "{name}" whose command does not exist'))
 def check_whose_command_does_not_exist(workspace, name):
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
@@ -68,7 +68,7 @@ def check_whose_command_is_not_executable(workspace, name):
     script.parent.mkdir(exist_ok=True)
     script.write_text("#!/bin/sh\nexit 0\n")
     script.chmod(0o644)
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
@@ -79,7 +79,7 @@ def check_that_fails_in_root(workspace, name, output, code):
     script.parent.mkdir(exist_ok=True)
     script.write_text(f"#!/bin/sh\nif [ -e .git ]; then\n  echo '{output}'\n  exit {code}\nfi\nexit 0\n")
     script.chmod(0o755)
-    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
