@@ -72,6 +72,17 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And the approval holds "vendor.lock" as it is in the working tree
 
+  @skip
+  Scenario: A file matching .gitignore untracked with "git rm --cached" is not in the approval
+    Given a git repository on the branch "add-greeting"
+    And a file "vendor.lock" matching .gitignore committed with "git add -f" and then untracked with "git rm --cached"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And the approval does not hold "vendor.lock"
+
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
