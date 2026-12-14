@@ -137,13 +137,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				code, err := func() (int, error) {
-					state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
-					if err != nil {
-						return 2, err
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+				if err != nil {
+					if releaseErr := held.Release(); releaseErr != nil {
+						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 					}
-					return command(state, changeLedger)
-				}()
+					return 2, err
+				}
+				code, err := command(state, changeLedger)
 				if releaseErr := held.Release(); releaseErr != nil {
 					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}
