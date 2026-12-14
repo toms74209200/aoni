@@ -14,7 +14,8 @@ Feature: Declaring the work of the change done
   It reads the rules in shampoo's shapes, as shampoo's guard does: a rule
   with transitions is judged only when they include task and, with paths,
   only when one of them covers what changed since the branch left the
-  default branch; a check that only rules not judged point to does not
+  default branch, committed or in the working tree, a "*" not crossing
+  "/"; a rule without paths is judged only when something changed; a check that only rules not judged point to does not
   run; a check runs once, after the checks it needs, however many rules
   point to it; "task-failure" sends the work back; a judge command run
   after the check decides in place of the check's exit; a rule without a
