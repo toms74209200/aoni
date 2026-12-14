@@ -33,16 +33,16 @@ func (Scoping) state() {}
 func (Editing) state() {}
 func (Asking) state()  {}
 
-func (Scoping) MarshalText() ([]byte, error) {
-	return []byte("Scoping"), nil
+func (s Scoping) MarshalText() ([]byte, error) {
+	return []byte(s.String()), nil
 }
 
-func (Editing) MarshalText() ([]byte, error) {
-	return []byte("Editing"), nil
+func (s Editing) MarshalText() ([]byte, error) {
+	return []byte(s.String()), nil
 }
 
-func (Asking) MarshalText() ([]byte, error) {
-	return []byte("Asking"), nil
+func (s Asking) MarshalText() ([]byte, error) {
+	return []byte(s.String()), nil
 }
 
 func (Scoping) String() string {
