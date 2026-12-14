@@ -16,7 +16,7 @@ import (
 type Ledger struct {
 	Hold     func() change.Holding
 	Read     func() change.LedgerRead
-	Declared func() change.LedgerRead
+	Declared func() change.Declaration
 	Asked    func() change.Count
 	Answered func() change.Count
 	Record   func(change.Decisions) change.Recording
@@ -29,18 +29,6 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
 	done := filepath.Join(dir, "done.json")
-	read := func(record string) func() change.LedgerRead {
-		return func() change.LedgerRead {
-			content, err := os.ReadFile(record)
-			if errors.Is(err, fs.ErrNotExist) {
-				return change.Absent{}
-			}
-			if err != nil {
-				return change.Unreadable{Err: err}
-			}
-			return change.Present{Content: content}
-		}
-	}
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(filepath.Join(dir, records))
@@ -83,8 +71,26 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			}
 			return change.Held{Release: lock.Close}
 		},
-		Read:     read(path),
-		Declared: read(done),
+		Read: func() change.LedgerRead {
+			content, err := os.ReadFile(path)
+			if errors.Is(err, fs.ErrNotExist) {
+				return change.Absent{}
+			}
+			if err != nil {
+				return change.Unreadable{Err: err}
+			}
+			return change.Present{Content: content}
+		},
+		Declared: func() change.Declaration {
+			_, err := os.Lstat(done)
+			if errors.Is(err, fs.ErrNotExist) {
+				return change.Undeclared{}
+			}
+			if err != nil {
+				return change.Unknowable{Err: err}
+			}
+			return change.Declared{}
+		},
 		Asked:    count("questions"),
 		Answered: count("answers"),
 		Record: func(decisions change.Decisions) change.Recording {

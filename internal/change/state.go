@@ -91,7 +91,7 @@ func (FromEditing) Review() (State, error) {
 	return AgentReview{}, nil
 }
 
-func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered Count) (State, error) {
+func ParseState(decisions LedgerRead, declared Declaration, asked Count, answered Count) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered
 		return nil, err
 	}
 	switch r := declared.(type) {
-	case Absent:
+	case Undeclared:
 		switch questions - answers {
 		case 0:
 			return from.Settle(NextQuestion(answers)), nil
@@ -113,12 +113,12 @@ func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered
 			return Asking{From: from, Question: OpenQuestion(answers)}, nil
 		}
 		return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
-	case Present:
+	case Declared:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
 		return from.Review()
-	case Unreadable:
+	case Unknowable:
 		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	}
 	return nil, fmt.Errorf("the done record in the ledger was not read: %v", declared)
