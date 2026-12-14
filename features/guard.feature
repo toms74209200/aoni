@@ -305,6 +305,23 @@ Feature: Declaring the work of the change done
       | internal/change/rule.go |
 
   @skip
+  Scenario: The check of a rule whose paths cover a change committed on the branch runs when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding task for paths "**.go" with check "lint"
+    And a check "spelling" that records that it ran
+    And a rule "spelling" guarding task for paths "**.md" with check "spelling"
+    And "main.go" changed in the working tree
+    And the working tree committed on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "lint" has run once
+    And the check "spelling" has not run
+
+  @skip
   @sha:7d55a25de9bf
   Scenario: A judge command deciding a task failure keeps the change in Editing
     Given a git repository on the branch "add-greeting"

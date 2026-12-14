@@ -130,6 +130,16 @@ def rule_guarding_task_for_paths(workspace, rule, paths, check):
     )
 
 
+@given(parsers.parse('the working tree committed on the branch "{branch}"'))
+def working_tree_committed(workspace, environment, branch):
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", "Commit the working tree"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given(
     parsers.parse(
         'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" and exits {code:d}'
