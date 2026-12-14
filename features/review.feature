@@ -4,7 +4,12 @@ Feature: Recording the findings of AgentReview
   branch in AgentReview. Each finding has a severity and the fields of its
   severity: a must finding its policy, at, evidence and fix; a task finding
   its title and cases; an imo finding its alternative and tradeoff; a nit
-  finding its fix. A must finding sends the change back to Editing. With no
+  finding its fix. Each place in at is a line of a file, {"file", "line"},
+  with "side": "old" for a removed line, or a commit, {"commit"}, with
+  "body-line" for a line of its message. A must finding may name in
+  caused_by the places of the change that cause it, in the same shape.
+  An error in at or caused_by names its path, such as findings[0].at. A
+  must finding sends the change back to Editing. With no
   must finding, the change moves to HumanReview once no task, imo or nit
   finding is left to settle.
 
@@ -284,3 +289,139 @@ Feature: Recording the findings of AgentReview
       | task     | fix      |
       | imo      | evidence |
       | nit      | title    |
+
+  @skip
+  @sha:cb4ddc098cc5
+  Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with findings in an object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:90405f5f7bb4
+  Scenario: Reviewing with a finding that is not an object leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a finding that is a string
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:240038be7cc4
+  Scenario: Reviewing with a severity of the wrong type leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a finding whose severity is a number
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "severity"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:55cf0b83e167
+  Scenario Outline: A review with a must finding at any kind of place sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                      |
+      | a line                     |
+      | a removed line             |
+      | a commit                   |
+      | a line of a commit message |
+
+  @skip
+  @sha:8a7080c8cb74
+  Scenario Outline: Reviewing with a must finding at a place of the wrong shape leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding at <place>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | place                                           |
+      | an empty object                                 |
+      | a file without a line                           |
+      | a line without a file                           |
+      | a line that is not a number                     |
+      | a line on an unknown side                       |
+      | a line with a commit                            |
+      | a commit with a side                            |
+      | a line of a commit message that is not a number |
+      | a string                                        |
+
+  @skip
+  @sha:2f2934df3d4a
+  Scenario Outline: A review with a must finding caused by any kind of place sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding caused by <cause>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | cause                      |
+      | a line                     |
+      | a removed line             |
+      | a commit                   |
+      | a line of a commit message |
+
+  @skip
+  @sha:68f9b0781744
+  Scenario Outline: Reviewing with a must finding with caused_by of the wrong shape leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding caused by <cause>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | cause                     |
+      | no place                  |
+      | a line outside a list     |
+      | an empty object           |
+      | a file without a line     |
+      | a line on an unknown side |
+      | a line with a commit      |
+      | a string                  |
+
+  @skip
+  @sha:722548b97663
+  Scenario Outline: Reviewing with caused_by on a finding other than must leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding caused by a line
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity |
+      | task     |
+      | imo      |
+      | nit      |
