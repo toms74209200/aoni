@@ -713,7 +713,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:a45a2f0d17ac
   Scenario: A review with no findings of a change to a file of an applying always rule named before an applying never rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -728,7 +727,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:7d2bc58ec2c5
   Scenario: A review with no findings of a change to a file of an applying never rule and an always rule that does not apply moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
