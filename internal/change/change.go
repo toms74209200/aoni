@@ -22,23 +22,13 @@ func ParseChange(decisions LedgerRead, asked Count, answered Count) (Change, err
 	default:
 		return Change{}, fmt.Errorf("the ledger was not read: %v", decisions)
 	}
-	var questions, answers int
-	for _, records := range []struct {
-		what    string
-		count   Count
-		entries *int
-	}{
-		{what: "questions", count: asked, entries: &questions},
-		{what: "answers", count: answered, entries: &answers},
-	} {
-		switch c := records.count.(type) {
-		case Counted:
-			*records.entries = c.Entries
-		case Uncountable:
-			return Change{}, fmt.Errorf("cannot count the %s in the ledger: %w", records.what, c.Err)
-		default:
-			return Change{}, fmt.Errorf("the %s in the ledger were not counted: %v", records.what, records.count)
-		}
+	questions, err := entries("questions", asked)
+	if err != nil {
+		return Change{}, err
+	}
+	answers, err := entries("answers", answered)
+	if err != nil {
+		return Change{}, err
 	}
 	switch questions - answers {
 	case 0:
@@ -47,4 +37,14 @@ func ParseChange(decisions LedgerRead, asked Count, answered Count) (Change, err
 		return Change{State: Asking{From: from}, Answered: answers}, nil
 	}
 	return Change{}, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
+}
+
+func entries(what string, count Count) (int, error) {
+	switch c := count.(type) {
+	case Counted:
+		return c.Entries, nil
+	case Uncountable:
+		return 0, fmt.Errorf("cannot count the %s in the ledger: %w", what, c.Err)
+	}
+	return 0, fmt.Errorf("the %s in the ledger were not counted: %v", what, count)
 }
