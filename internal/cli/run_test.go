@@ -24,6 +24,8 @@ func TestRun(t *testing.T) {
 		commonDir  func() (string, error)
 		creation   func(string) (change.Creation, error)
 		read       func(string, string, change.Known) change.LedgerRead
+		topLevel   func() (string, error)
+		readChecks func(string) ([]change.CheckFile, error)
 		declared   change.Declaration
 		asked      change.Count
 		answered   change.Count
@@ -372,6 +374,10 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, declared: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: struct{}{}}},
 		{name: "when Run with guard task on a change branch in Editing with a question answered then returns 0 recording the work done for the branch", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -381,6 +387,10 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, declared: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: struct{}{}}},
 		{name: "when Run with guard task on a change branch in Scoping then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -417,6 +427,10 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, declared: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni guard task declared the work of this change done first; it is in AgentReview"), wantLedger: nil},
 		{name: "when Run with guard task on a change branch whose ledger cannot be written then returns 2 with the write error", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -426,6 +440,10 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, declared: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, recording: change.RecordFailed{Err: errors.New("no space left on device")}, want: 2, wantErr: errors.New("cannot record the work done: no space left on device"), wantLedger: nil},
 		{name: "when Run with guard task on a change branch whose recording has no outcome then returns 2", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -435,6 +453,10 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, declared: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, recording: nil, want: 2, wantErr: errors.New("the work done was not recorded: <nil>"), wantLedger: nil},
 		{name: "when Run with guard without task then returns 2 with the usage", args: []string{"guard"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -540,7 +562,12 @@ func TestRun(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, open, strings.NewReader(tt.stdin), &stdout)
+			readChecks := func(root string) ([]change.CheckFile, error) {
+				unheld = unheld || !held
+				return tt.readChecks(root)
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, open, readChecks, nil, strings.NewReader(tt.stdin), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, released, touched only while held", got, stdout.String(), err, recorded, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger)
@@ -634,7 +661,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, open, tt.stdin, tt.stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, open, nil, nil, tt.stdin, tt.stdout)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -718,10 +745,202 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, open, bytes.NewReader(nil), &stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, open, nil, nil, bytes.NewReader(nil), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunGuardTaskChecks(t *testing.T) {
+	tests := []struct {
+		name         string
+		head         func() (change.Branches, error)
+		commonDir    func() (string, error)
+		creation     func(string) (change.Creation, error)
+		read         change.LedgerRead
+		topLevel     func() (string, error)
+		readChecks   func(string) ([]change.CheckFile, error)
+		runCheck     func(string, change.Command) (change.Exited, error)
+		want         int
+		wantErr      error
+		wantRuns     []string
+		wantDeclared bool
+	}{
+		{name: "when Run with guard task in Editing with every check passing then returns 0 declaring the work done after running each from the root", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(root string) ([]change.CheckFile, error) {
+			return map[string][]change.CheckFile{"/repo": {{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"go test ./...\"\nsize = \"small\"\n")}}}[root], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0, Output: []byte("ok\n")}, nil
+		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "go test ./..."}, wantDeclared: true},
+		{name: "when Run with guard task in Editing with a failing check then returns 1 naming it with its output declaring nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
+		}, want: 1, wantErr: errors.New("the check \"lint\" failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a failing check among passing ones then returns 1 naming it after running every check", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}, {Name: "vet", Content: []byte("command = \"scripts/vet.sh\"\n")}}, nil
+		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
+			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 0}, "scripts/test.sh": {Code: 1, Output: []byte("1 failed\n")}, "scripts/vet.sh": {Code: 0}}[command], nil
+		}, want: 1, wantErr: errors.New("the check \"test\" failed:\n1 failed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh", "/repo", "scripts/vet.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a misbehaving check then returns 2 naming it with its code and output declaring nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, nil
+		}, want: 2, wantErr: errors.New("the check \"lint\" exited 127, which is neither 0 nor 1, so it misbehaved:\nsh: 1: scripts/lint.sh: not found\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a misbehaving check before a failing one then returns 2 naming both", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}}, nil
+		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
+			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 2, Output: []byte("usage\n")}, "scripts/test.sh": {Code: 1, Output: []byte("1 failed\n")}}[command], nil
+		}, want: 2, wantErr: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\nusage\n\nthe check \"test\" failed:\n1 failed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a failing check before a misbehaving one then returns 2 naming both", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}}, nil
+		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
+			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 1, Output: []byte("found TODO\n")}, "scripts/test.sh": {Code: 3, Output: []byte("crashed\n")}}[command], nil
+		}, want: 2, wantErr: errors.New("the check \"lint\" failed:\nfound TODO\n\nthe check \"test\" exited 3, which is neither 0 nor 1, so it misbehaved:\ncrashed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a malformed check configuration then returns 2 naming it running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, want: 2, wantErr: errors.New("the configuration of the check \"test\" has no command, or an empty one"), wantRuns: nil, wantDeclared: false},
+		{name: "when Run with guard task in Editing whose root cannot be found then returns 2 with git's error running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantDeclared: false},
+		{name: "when Run with guard task in Editing whose check configuration cannot be read then returns 2 with the read error running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, &fs.PathError{Op: "open", Path: "lint.toml", Err: fs.ErrPermission}
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0}, nil
+		}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: open lint.toml: permission denied"), wantRuns: nil, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a check whose shell cannot start then returns 2 naming it declaring nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{}, errors.New("exec: \"sh\": executable file not found in $PATH")
+		}, want: 2, wantErr: errors.New("cannot run the check \"lint\": exec: \"sh\": executable file not found in $PATH"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var runs []string
+			declared, held, unheld := false, false, false
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Hold: func() change.Holding {
+						held = true
+						return change.Held{Release: func() error {
+							held = false
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return tt.read
+					},
+					Declared: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked: func() change.Count {
+						return change.Counted{}
+					},
+					Answered: func() change.Count {
+						return change.Counted{}
+					},
+					Declare: func() change.Recording {
+						declared = true
+						return change.Recorded{}
+					},
+				}
+			}
+			runCheck := func(root string, command change.Command) (change.Exited, error) {
+				unheld = unheld || !held
+				runs = append(runs, root, string(command))
+				return tt.runCheck(root, command)
+			}
+
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, open, tt.readChecks, runCheck, bytes.NewReader(nil), io.Discard)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || held || unheld {
+				t.Errorf("got %d, %v, runs %q, declared %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, released, run only while held", got, err, runs, declared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared)
 			}
 		})
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), open func(string, string, change.Known) ledger.Ledger, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -121,6 +121,33 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"guard": func(state change.State, changeLedger ledger.Ledger) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
+				root, err := topLevel()
+				if err != nil {
+					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+				}
+				files, err := readChecks(root)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+				}
+				checks, err := change.ParseChecks(files)
+				if err != nil {
+					return 2, err
+				}
+				runs := make([]change.CheckRun, 0, len(checks))
+				for _, check := range checks {
+					exited, err := runCheck(root, check.Command)
+					if err != nil {
+						return 2, fmt.Errorf("cannot run the check %q: %w", check.Name, err)
+					}
+					runs = append(runs, change.CheckRun{Check: check, Exited: exited})
+				}
+				switch o := change.ParseRuns(runs).(type) {
+				case change.Failed:
+					return 1, o.Err
+				case change.Misbehaved:
+					return 2, o.Err
+				case change.Passed:
+				}
 				recording := changeLedger.Declare()
 				switch r := recording.(type) {
 				case change.Recorded:
