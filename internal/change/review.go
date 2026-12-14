@@ -47,8 +47,15 @@ func (r Review) MarshalJSON() ([]byte, error) {
 }
 
 func ParseReview(input []byte) (Review, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(input, &fields); err != nil {
+		return Review{}, fmt.Errorf("the review is not one JSON object: %w", err)
+	}
+	if fields == nil {
+		return Review{}, fmt.Errorf("the review is not one JSON object: %s", input)
+	}
 	var review Review
-	if err := parseObject("the review", "", "the review", input, map[string]field{
+	if err := parseObject("the review", "", "the review", fields, map[string]field{
 		"findings": func(path string, value json.RawMessage) error {
 			findings, err := parseList(path, value, parseFinding)
 			review.Findings = findings
@@ -83,7 +90,7 @@ func parseFinding(path string, input json.RawMessage) (Finding, error) {
 	severities := map[string]func() (Finding, error){
 		"must": func() (Finding, error) {
 			var must Must
-			err := parseObject(path, prefix, "a must finding", input, map[string]field{
+			err := parseObject(path, prefix, "a must finding", fields, map[string]field{
 				"severity":  parsed,
 				"policy":    text(&must.Policy),
 				"at":        places(&must.At),
@@ -95,7 +102,7 @@ func parseFinding(path string, input json.RawMessage) (Finding, error) {
 		},
 		"task": func() (Finding, error) {
 			var task Task
-			err := parseObject(path, prefix, "a task finding", input, map[string]field{
+			err := parseObject(path, prefix, "a task finding", fields, map[string]field{
 				"severity": parsed,
 				"title":    text(&task.Title),
 				"cases": func(path string, value json.RawMessage) error {
@@ -112,7 +119,7 @@ func parseFinding(path string, input json.RawMessage) (Finding, error) {
 		},
 		"imo": func() (Finding, error) {
 			var imo Imo
-			err := parseObject(path, prefix, "an imo finding", input, map[string]field{
+			err := parseObject(path, prefix, "an imo finding", fields, map[string]field{
 				"severity":    parsed,
 				"alternative": text(&imo.Alternative),
 				"tradeoff":    text(&imo.Tradeoff),
@@ -121,7 +128,7 @@ func parseFinding(path string, input json.RawMessage) (Finding, error) {
 		},
 		"nit": func() (Finding, error) {
 			var nit Nit
-			err := parseObject(path, prefix, "a nit finding", input, map[string]field{
+			err := parseObject(path, prefix, "a nit finding", fields, map[string]field{
 				"severity": parsed,
 				"fix":      text(&nit.Fix),
 			})
@@ -150,7 +157,7 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 	prefix := path + "."
 	if _, commit := fields["commit"]; commit {
 		place := Commit{Part: WholeCommit{}}
-		if err := parseObject(path, prefix, "a commit", input, map[string]field{
+		if err := parseObject(path, prefix, "a commit", fields, map[string]field{
 			"commit": text(&place.Sha),
 			"body-line": number(func(line int) {
 				place.Part = BodyLine{Line: line}
@@ -161,7 +168,7 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 		return place, nil
 	}
 	place := FileLine{Side: NewSide{}}
-	if err := parseObject(path, prefix, "a line of a file", input, map[string]field{
+	if err := parseObject(path, prefix, "a line of a file", fields, map[string]field{
 		"file": text(&place.File),
 		"line": number(func(line int) {
 			place.Line = line
@@ -184,14 +191,7 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 	return place, nil
 }
 
-func parseObject(path string, prefix string, what string, input []byte, fields map[string]field, optional ...string) error {
-	var values map[string]json.RawMessage
-	if err := json.Unmarshal(input, &values); err != nil {
-		return fmt.Errorf("%s is not one JSON object: %w", path, err)
-	}
-	if values == nil {
-		return fmt.Errorf("%s is not one JSON object: %s", path, input)
-	}
+func parseObject(path string, prefix string, what string, values map[string]json.RawMessage, fields map[string]field, optional ...string) error {
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		parse, known := fields[key]
 		if !known {
