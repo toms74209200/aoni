@@ -1,0 +1,266 @@
+Feature: Recording the findings of AgentReview
+  aoni review reads the findings of the reviewer from stdin, as
+  {"findings": [...]}, and records them for the change on the current
+  branch in AgentReview. Each finding has a severity and the fields of its
+  severity: a must finding its policy, at, evidence and fix; a task finding
+  its title and cases; an imo finding its alternative and tradeoff; a nit
+  finding its fix. A must finding sends the change back to Editing. With no
+  must finding, the change moves to HumanReview once no task, imo or nit
+  finding is left to settle.
+
+  @skip
+  Scenario: On the default branch there is no change to review
+    Given a clone of a repository whose default branch is "trunk"
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: On a detached HEAD there is no change to review
+    Given a git repository on a detached HEAD
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: A review with no findings moves the change to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review with a must finding sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: A review with a must finding among other findings sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding and a nit finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario Outline: A review with only a finding to settle keeps the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+    Examples:
+      | severity |
+      | task     |
+      | imo      |
+      | nit      |
+
+  @skip
+  Scenario: Reviewing in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  Scenario: Reviewing in Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: Reviewing in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Reviewing again in HumanReview leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  Scenario: Reviewing with no input leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no input
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with input that is not JSON leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with findings that are not JSON
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with JSON that is not an object leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with findings inside a JSON array
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing without the list of findings leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with an empty JSON object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with a finding of an unknown severity leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a "should" finding
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "should"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a finding without a severity
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "severity"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: Reviewing with a finding without a field of its severity leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding but no <field>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field       |
+      | must     | policy      |
+      | must     | at          |
+      | must     | evidence    |
+      | must     | fix         |
+      | task     | title       |
+      | task     | cases       |
+      | imo      | alternative |
+      | imo      | tradeoff    |
+      | nit      | fix         |
+
+  @skip
+  Scenario Outline: Reviewing with a finding with an empty field leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding but an empty <field>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field       |
+      | must     | policy      |
+      | must     | at          |
+      | must     | evidence    |
+      | must     | fix         |
+      | task     | title       |
+      | task     | cases       |
+      | imo      | alternative |
+      | imo      | tradeoff    |
+      | nit      | fix         |
+
+  @skip
+  Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding but <field> of the wrong type
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field       |
+      | must     | policy      |
+      | must     | at          |
+      | must     | evidence    |
+      | must     | fix         |
+      | task     | title       |
+      | task     | cases       |
+      | imo      | alternative |
+      | imo      | tradeoff    |
+      | nit      | fix         |
+
+  @skip
+  Scenario Outline: Reviewing with a finding with a field not of its severity leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding with an extra <field>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field    |
+      | must     | title    |
+      | task     | fix      |
+      | imo      | evidence |
+      | nit      | comment  |

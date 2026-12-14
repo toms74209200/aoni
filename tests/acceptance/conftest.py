@@ -26,6 +26,27 @@ QUESTION = {
 
 ANSWER = {"answer": "Greet the user in English"}
 
+FINDINGS = {
+    "must": {
+        "severity": "must",
+        "policy": "functions",
+        "at": [{"file": "greeting.go", "line": 1}],
+        "evidence": "greet wraps fmt.Println and is called once",
+        "fix": "Call fmt.Println where greet is called",
+    },
+    "task": {
+        "severity": "task",
+        "title": "Greet the user when no name is given",
+        "cases": ["aoni greets the user with no argument"],
+    },
+    "imo": {
+        "severity": "imo",
+        "alternative": "Read the name from an environment variable",
+        "tradeoff": "An argument is seen in the command; a variable is set once for every run",
+    },
+    "nit": {"severity": "nit", "fix": "Spell greeting in the help"},
+}
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(_AONI_BIN_OPTION, action="store", default=None)
@@ -161,6 +182,19 @@ def work_declared_done(aoni_binary, workspace, environment):
         [str(aoni_binary), "guard", "task"],
         cwd=workspace,
         env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given("the review has found no findings")
+def review_found_no_findings(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "review"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({"findings": []}),
         capture_output=True,
         text=True,
     )
