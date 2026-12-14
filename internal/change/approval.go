@@ -3,8 +3,8 @@ package change
 import "fmt"
 
 //sumtype:decl
-type Approved interface {
-	approved()
+type ApprovalRead interface {
+	approvalRead()
 }
 
 type Unapproved struct{}
@@ -13,8 +13,8 @@ type Approval struct {
 	Tree Tree `json:"tree"`
 }
 
-func (Unapproved) approved() {}
-func (Approval) approved()   {}
+func (Unapproved) approvalRead() {}
+func (Approval) approvalRead()   {}
 
 func ParseApproval(input []byte) (Approval, error) {
 	var id string

@@ -60,7 +60,7 @@ func TestReview(t *testing.T) {
 		from     AskedFrom
 		last     Verdict
 		next     ReviewIndex
-		approved Approved
+		approved ApprovalRead
 		want     State
 		wantErr  error
 	}{

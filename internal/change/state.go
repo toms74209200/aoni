@@ -16,7 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion) State
-	Review(Verdict, ReviewIndex, Approved) (State, error)
+	Review(Verdict, ReviewIndex, ApprovalRead) (State, error)
 	askedFrom()
 }
 
@@ -109,11 +109,11 @@ func (f FromEditing) Settle(next NextQuestion) State {
 	return Editing{Next: next, Round: f.Round}
 }
 
-func (FromScoping) Review(Verdict, ReviewIndex, Approved) (State, error) {
+func (FromScoping) Review(Verdict, ReviewIndex, ApprovalRead) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (FromEditing) Review(last Verdict, next ReviewIndex, approved Approved) (State, error) {
+func (FromEditing) Review(last Verdict, next ReviewIndex, approved ApprovalRead) (State, error) {
 	switch l := last.(type) {
 	case Unreviewed, SentBack:
 		return AgentReview{Review: next, Awaiting: Unreviewed{}}, nil
@@ -272,7 +272,7 @@ func agreed(decisions LedgerRead, round Round) (AskedFrom, error) {
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }
 
-func approvalOf(approval LedgerRead) (Approved, error) {
+func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	switch r := approval.(type) {
 	case Absent:
 		return Unapproved{}, nil
