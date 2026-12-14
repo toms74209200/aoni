@@ -1726,7 +1726,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "0000"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
@@ -1736,7 +1736,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 		}, workingTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(created change.Known, tree change.Tree) (string, error) {
-			return map[[2]string]string{{"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "internal/x.go\x00"}[[2]string{created.Entry, string(tree)}], nil
+			return map[[2]string]string{{"0000", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "internal/x.go\x00"}[[2]string{string(created.Start), string(tree)}], nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
 		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
