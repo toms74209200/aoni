@@ -107,3 +107,27 @@ def run_aoni_with_non_json_answer(aoni_binary, workspace, environment, arguments
         capture_output=True,
         text=True,
     )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with a question inside a JSON array'), target_fixture="result")
+def run_aoni_with_question_in_array(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps([QUESTION]),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an answer inside a JSON array'), target_fixture="result")
+def run_aoni_with_answer_in_array(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps([ANSWER]),
+        capture_output=True,
+        text=True,
+    )

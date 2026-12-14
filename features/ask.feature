@@ -200,3 +200,22 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Asking with JSON that is not an object leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni ask" with a question inside a JSON array
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  Scenario: Answering with JSON that is not an object leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an answer inside a JSON array
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
