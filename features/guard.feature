@@ -432,6 +432,24 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
+  Scenario Outline: A judge command that cannot be run is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge command <problem>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | problem           |
+      | does not exist    |
+      | is not executable |
+
+  @skip
   @sha:92a9f10dd5a7
   Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
     Given a git repository on the branch "add-greeting"

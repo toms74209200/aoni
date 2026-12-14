@@ -172,6 +172,34 @@ def rule_with_judge_command_mapping(workspace, rule, check, code, outcome, other
     )
 
 
+@given(parsers.parse('a rule "{rule}" guarding task with check "{check}" whose judge command does not exist'))
+def rule_whose_judge_command_does_not_exist(workspace, rule, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f'scripts/judge-{rule}.sh')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )
+
+
+@given(parsers.parse('a rule "{rule}" guarding task with check "{check}" whose judge command is not executable'))
+def rule_whose_judge_command_is_not_executable(workspace, rule, check):
+    script = workspace / "scripts" / f"judge-{rule}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text("#!/bin/sh\nexit 0\n")
+    script.chmod(0o644)
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f'scripts/judge-{rule}.sh')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )
+
+
 @given(
     parsers.parse('a rule "{rule}" guarding task with check "{check}" judging exit {code:d} as a charge to its budget')
 )
