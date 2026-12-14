@@ -198,7 +198,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
-  @skip
   @sha:a6e2c1ea771d
   Scenario: A change whose work has been declared done is in AgentReview
     Given a git repository on the branch "add-greeting"
