@@ -4,7 +4,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT
+from conftest import ANSWER, REPO_ROOT
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -137,3 +137,16 @@ def reflog_expired(workspace, environment):
         check=True,
         capture_output=True,
     )
+
+
+@given("the question has been answered")
+def question_answered(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(ANSWER),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
