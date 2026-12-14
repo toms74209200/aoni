@@ -2,6 +2,7 @@ package change
 
 import (
 	"encoding"
+	"errors"
 	"fmt"
 )
 
@@ -15,6 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion) State
+	Review() (State, error)
 	askedFrom()
 }
 
@@ -81,6 +83,14 @@ func (FromEditing) Settle(next NextQuestion) State {
 	return Editing{Next: next}
 }
 
+func (FromScoping) Review() (State, error) {
+	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
+}
+
+func (FromEditing) Review() (State, error) {
+	return AgentReview{}, nil
+}
+
 func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered Count) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
@@ -104,10 +114,10 @@ func ParseState(decisions LedgerRead, declared LedgerRead, asked Count, answered
 		}
 		return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
 	case Present:
-		if _, editing := from.(FromEditing); !editing || questions != answers {
-			return nil, fmt.Errorf("the ledger is broken: it records the work done outside Editing, with %d questions and %d answers", questions, answers)
+		if questions != answers {
+			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		return AgentReview{}, nil
+		return from.Review()
 	case Unreadable:
 		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	}

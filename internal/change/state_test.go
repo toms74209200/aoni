@@ -52,6 +52,27 @@ func TestString(t *testing.T) {
 	}
 }
 
+func TestReview(t *testing.T) {
+	tests := []struct {
+		name    string
+		from    AskedFrom
+		want    State
+		wantErr error
+	}{
+		{name: "when Review with FromEditing then returns AgentReview", from: FromEditing{}, want: AgentReview{}},
+		{name: "when Review with FromScoping then returns an error", from: FromScoping{}, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.from.Review()
+
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestSettleProperties(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -117,8 +138,8 @@ func TestParseState(t *testing.T) {
 		{name: "when ParseState with no read then returns an error", decisions: nil, declared: Absent{}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger was not read: <nil>")},
 		{name: "when ParseState with recorded decisions and the work declared done then returns AgentReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Present{Content: []byte(`{}`)}, asked: Counted{}, answered: Counted{}, want: AgentReview{}},
 		{name: "when ParseState with recorded decisions, an answered question and the work declared done then returns AgentReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Present{Content: []byte(`{}`)}, asked: Counted{Entries: 1}, answered: Counted{Entries: 1}, want: AgentReview{}},
-		{name: "when ParseState with the work declared done but no decisions then returns an error", decisions: Absent{}, declared: Present{Content: []byte(`{}`)}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done outside Editing, with 0 questions and 0 answers")},
-		{name: "when ParseState with recorded decisions, the work declared done and an open question then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Present{Content: []byte(`{}`)}, asked: Counted{Entries: 2}, answered: Counted{Entries: 1}, wantErr: errors.New("the ledger is broken: it records the work done outside Editing, with 2 questions and 1 answers")},
+		{name: "when ParseState with the work declared done but no decisions then returns an error", decisions: Absent{}, declared: Present{Content: []byte(`{}`)}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
+		{name: "when ParseState with recorded decisions, the work declared done and an open question then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Present{Content: []byte(`{}`)}, asked: Counted{Entries: 2}, answered: Counted{Entries: 1}, wantErr: errors.New("the ledger is broken: it records the work done with 2 questions but 1 answers")},
 		{name: "when ParseState with a done record that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Unreadable{Err: errors.New("permission denied")}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("cannot read the done record in the ledger: permission denied")},
 		{name: "when ParseState with no read of the done record then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: nil, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the done record in the ledger was not read: <nil>")},
 		{name: "when ParseState with questions that cannot be counted then returns the error", decisions: Absent{}, declared: Absent{}, asked: Uncountable{Err: errors.New("permission denied")}, answered: Counted{}, wantErr: errors.New("cannot count the questions in the ledger: permission denied")},
