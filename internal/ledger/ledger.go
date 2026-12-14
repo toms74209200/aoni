@@ -28,7 +28,7 @@ type Ledger struct {
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
-	done := filepath.Join(dir, "done.json")
+	done := filepath.Join(dir, "done")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(filepath.Join(dir, records))
@@ -41,11 +41,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return change.Counted{Entries: len(entries)}
 		}
 	}
-	write := func(target string, record any) change.Recording {
-		data, err := json.Marshal(record)
-		if err != nil {
-			return change.RecordFailed{Err: err}
-		}
+	link := func(target string, data []byte) change.Recording {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return change.RecordFailed{Err: err}
 		}
@@ -53,12 +49,19 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		if err != nil {
 			return change.RecordFailed{Err: err}
 		}
-		_, err = file.Write(append(data, '\n'))
+		_, err = file.Write(data)
 		err = errors.Join(err, file.Close())
 		if err == nil {
 			err = os.Link(file.Name(), target)
 		}
 		return change.ParseRecording(err, os.Remove(file.Name()))
+	}
+	write := func(target string, record any) change.Recording {
+		data, err := json.Marshal(record)
+		if err != nil {
+			return change.RecordFailed{Err: err}
+		}
+		return link(target, append(data, '\n'))
 	}
 	return Ledger{
 		Hold: func() change.Holding {
@@ -103,7 +106,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return write(filepath.Join(dir, "answers", fmt.Sprintf("%d.json", open)), answer)
 		},
 		Declare: func() change.Recording {
-			return write(done, struct{}{})
+			return link(done, nil)
 		},
 	}
 }
