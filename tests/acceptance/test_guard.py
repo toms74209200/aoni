@@ -157,3 +157,18 @@ def rule_charging_budget(workspace, rule, check, code):
         'transitions = ["task"]\n'
         f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
     )
+
+
+@given(
+    parsers.re(r'a rule "(?P<rule>[^"]+)" guarding task with check "(?P<check>[^"]+)" and (?P<counts>(?:budget|stop|exceptions) = .+)')
+)
+def rule_with_counts(workspace, rule, check, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+        f"{counts}\n"
+    )

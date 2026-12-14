@@ -319,3 +319,25 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A rule's budget, stop and exceptions, which aoni does not count yet, leave its check to its judge
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and <counts>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | counts                                                       |
+      | budget = { violations = 0, runs = 1 }                        |
+      | budget = { task = { violations = 0, runs = 1 } }             |
+      | stop = { violations = 1, runs = 1 }                          |
+      | stop = { task = { violations = 1, runs = 1 } }               |
+      | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
