@@ -76,3 +76,23 @@ func TestParseResolution(t *testing.T) {
 		})
 	}
 }
+
+func TestMarshalTextOfSettlement(t *testing.T) {
+	tests := []struct {
+		name       string
+		settlement Settlement
+		want       string
+	}{
+		{name: "when MarshalText with Accepted then returns accepted", settlement: Accepted{}, want: "accepted"},
+		{name: "when MarshalText with Declined then returns declined", settlement: Declined{}, want: "declined"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.settlement.MarshalText()
+
+			if string(got) != tt.want || err != nil {
+				t.Errorf("got %q, %v, want %q", got, err, tt.want)
+			}
+		})
+	}
+}

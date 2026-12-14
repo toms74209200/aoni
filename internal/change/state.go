@@ -233,7 +233,7 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 		for _, l := range listed {
 			switch l.Standing.(type) {
 			case Unresolved:
-				last = Unsettled{Listed: listed}
+				last = Unsettled{Review: index, Next: ResolutionIndex(settled), Listed: listed}
 			case Accepted, Declined:
 			}
 		}

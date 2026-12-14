@@ -185,6 +185,40 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"review": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
+			if err != nil {
+				return 1, err
+			}
+			switch a := arguments.(type) {
+			case change.ResolveFinding:
+				switch s := state.(type) {
+				case change.AgentReview:
+					review, next, err := s.Awaiting.Resolve(a.Resolution)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.Resolve(review, next, a.Resolution)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the resolution: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the resolution was not recorded: %v", recording)
+				case change.Scoping:
+					return 1, errors.New("the scope of this change is not agreed; aoni review --resolve settles findings in AgentReview only")
+				case change.Editing:
+					return 1, errors.New("the change is in Editing, as its work is not declared done or a must finding sent it back; a must finding is settled by the next review, and aoni review --resolve settles task, imo and nit findings in AgentReview only")
+				case change.Asking:
+					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
+				case change.HumanReview:
+					return 1, errors.New("the change is in HumanReview, as no finding of its latest review is left to settle; aoni review --resolve settles findings in AgentReview only")
+				}
+				return 2, fmt.Errorf("the change is in no state: %v", state)
+			case change.ReadFindings:
+			}
 			switch s := state.(type) {
 			case change.AgentReview:
 				input, err := io.ReadAll(stdin)
@@ -218,8 +252,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		},
 	}
 	subcommands := map[string][]string{"guard": {"task"}}
+	parsesItsArguments := map[string]bool{"review": true}
 	command, known := commands[flags.Arg(0)]
-	if !known || !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
+	if !known || !parsesItsArguments[flags.Arg(0)] && !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review")
 	}
 	branches, err := head()

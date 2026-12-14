@@ -1,0 +1,71 @@
+//go:build small
+
+package change
+
+import (
+	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/quick"
+)
+
+func TestParseReviewArgumentsProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when ParseReviewArguments with --resolve, a positive id and accepted then returns ResolveFinding accepting the id", property: func(id uint16) bool {
+			got, err := ParseReviewArguments([]string{"--resolve", strconv.Itoa(int(id) + 1), "accepted"})
+			return err == nil && reflect.DeepEqual(got, ResolveFinding{Resolution: Resolution{ID: FindingID(id) + 1, Settlement: Accepted{}}})
+		}},
+		{name: "when ParseReviewArguments with --resolve, a positive id and declined then returns ResolveFinding declining the id", property: func(id uint16) bool {
+			got, err := ParseReviewArguments([]string{"--resolve", strconv.Itoa(int(id) + 1), "declined"})
+			return err == nil && reflect.DeepEqual(got, ResolveFinding{Resolution: Resolution{ID: FindingID(id) + 1, Settlement: Declined{}}})
+		}},
+		{name: "when ParseReviewArguments with an argument but no --resolve then returns an error naming the argument", property: func(argument string) bool {
+			_, err := ParseReviewArguments([]string{"x" + argument})
+			return strings.HasSuffix(fmt.Sprint(err), fmt.Sprintf("takes no argument %q", "x"+argument))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestParseReviewArguments(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		want    ReviewArguments
+		wantErr string
+	}{
+		{name: "when ParseReviewArguments with no arguments then returns ReadFindings", args: []string{}, want: ReadFindings{}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --resolve 1 accepted then returns ResolveFinding accepting the first finding", args: []string{"--resolve", "1", "accepted"}, want: ResolveFinding{Resolution: Resolution{ID: 1, Settlement: Accepted{}}}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --resolve 2 declined then returns ResolveFinding declining the second finding", args: []string{"--resolve", "2", "declined"}, want: ResolveFinding{Resolution: Resolution{ID: 2, Settlement: Declined{}}}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with an id that is not a number then returns an error naming it", args: []string{"--resolve", "one", "accepted"}, wantErr: `the id "one" is not a number: `},
+		{name: "when ParseReviewArguments with a negative id then returns an error", args: []string{"--resolve", "-1", "accepted"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined]: flag provided but not defined: -1`},
+		{name: "when ParseReviewArguments with the id 0 then returns an error naming the id", args: []string{"--resolve", "0", "accepted"}, wantErr: `the id 0 names no finding: ids count the findings of the review from 1`},
+		{name: "when ParseReviewArguments with an unknown resolution then returns an error naming it", args: []string{"--resolve", "1", "rejected"}, wantErr: `the resolution "rejected" is neither accepted nor declined`},
+		{name: "when ParseReviewArguments with no resolution then returns an error", args: []string{"--resolve", "1"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
+		{name: "when ParseReviewArguments with no id then returns an error", args: []string{"--resolve", "accepted"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
+		{name: "when ParseReviewArguments with an argument after the resolution then returns an error", args: []string{"--resolve", "1", "accepted", "now"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
+		{name: "when ParseReviewArguments with an unknown flag then returns an error", args: []string{"--settle", "1", "accepted"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined]: flag provided but not defined: -settle`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReviewArguments(tt.args)
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

@@ -1,6 +1,7 @@
 package change
 
 import (
+	"encoding"
 	"encoding/json"
 	"fmt"
 )
@@ -16,6 +17,7 @@ type Standing interface {
 //sumtype:decl
 type Settlement interface {
 	Standing
+	encoding.TextMarshaler
 	settlement()
 }
 
@@ -26,8 +28,8 @@ type Accepted struct{}
 type Declined struct{}
 
 type Resolution struct {
-	ID         FindingID
-	Settlement Settlement
+	ID         FindingID  `json:"id"`
+	Settlement Settlement `json:"resolution"`
 }
 
 func (Unresolved) standing() {}
@@ -47,6 +49,14 @@ func (Accepted) String() string {
 
 func (Declined) String() string {
 	return "declined"
+}
+
+func (Accepted) MarshalText() ([]byte, error) {
+	return []byte("accepted"), nil
+}
+
+func (Declined) MarshalText() ([]byte, error) {
+	return []byte("declined"), nil
 }
 
 func ParseResolution(input []byte) (Resolution, error) {
