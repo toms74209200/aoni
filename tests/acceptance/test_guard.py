@@ -271,13 +271,6 @@ def rule_without_check(workspace, rule):
     )
 
 
-@given(parsers.parse('a check "{name}" that records that it ran'))
-def check_that_records(workspace, name):
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
-
-
 @given(parsers.parse('a check "{name}" that needs "{need}" and records that it ran'))
 def check_that_needs_and_records(workspace, name, need):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
@@ -288,11 +281,6 @@ def check_that_needs_and_records(workspace, name, need):
 @then(parsers.parse("the checks ran in the order {names}"))
 def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
-
-
-@then(parsers.parse('the check "{name}" has run once'))
-def check_ran_once(workspace, name):
-    assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
 
 
 @then(parsers.parse('the check "{name}" has not run'))
