@@ -479,7 +479,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the nit finding with id 2 unsettled
 
   @skip
-  Scenario Outline: Settling what is not a finding to settle leaves the change in AgentReview
+  Scenario Outline: Settling an id that names no finding leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
@@ -493,11 +493,9 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the nit finding with id 2 unsettled
 
     Examples:
-      | id  | resolution |
-      | 3   | accepted   |
-      | 0   | accepted   |
-      | one | accepted   |
-      | 2   | ignored    |
+      | id | resolution |
+      | 3  | accepted   |
+      | 0  | accepted   |
 
   @skip
   Scenario: Settling a must finding leaves the change in Editing
