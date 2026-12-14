@@ -6,6 +6,7 @@ Feature: Declaring the work of the change done
   and is told to the human.
 
   @skip
+  @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni guard task"
@@ -14,6 +15,7 @@ Feature: Declaring the work of the change done
     And stderr is not empty
 
   @skip
+  @sha:350c981c9a68
   Scenario: On a detached HEAD there is no change to declare done
     Given a git repository on a detached HEAD
     When the agent runs "aoni guard task"
@@ -22,6 +24,7 @@ Feature: Declaring the work of the change done
     And stderr is not empty
 
   @skip
+  @sha:1be3a3080ba2
   Scenario: Declaring done with no checks configured moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -31,6 +34,7 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "AgentReview"
 
   @skip
+  @sha:62378aa1cf51
   Scenario: Declaring done with every check passing moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -42,6 +46,7 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "AgentReview"
 
   @skip
+  @sha:27778a4925ba
   Scenario: A failing check keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -54,6 +59,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:d2a14600ba47
   Scenario: A failing check among passing ones keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -67,6 +73,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:bc946c51b1f3
   Scenario Outline: A misbehaving check is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -83,6 +90,7 @@ Feature: Declaring the work of the change done
       | 3    |
 
   @skip
+  @sha:1b707f2c5038
   Scenario: Declaring done in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni guard task"
@@ -92,6 +100,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:b149c9958ec8
   Scenario: Declaring done in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -103,6 +112,7 @@ Feature: Declaring the work of the change done
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:a3495fab47df
   Scenario Outline: A malformed check configuration is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
