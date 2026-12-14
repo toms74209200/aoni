@@ -63,6 +63,7 @@ func TestReview(t *testing.T) {
 		wantErr error
 	}{
 		{name: "when Review with FromEditing and no review yet then returns AgentReview with the next review", from: FromEditing{}, last: Unreviewed{}, next: 2, want: AgentReview{Review: 2}},
+		{name: "when Review with FromEditing and the last review sending the work back then returns AgentReview with the next review", from: FromEditing{Round: 1}, last: SentBack{}, next: 1, want: AgentReview{Review: 1}},
 		{name: "when Review with FromEditing and findings to settle then returns AgentReview with the next review", from: FromEditing{Round: 1}, last: Unsettled{}, next: 3, want: AgentReview{Review: 3}},
 		{name: "when Review with FromEditing and a clean review then returns HumanReview", from: FromEditing{}, last: Clean{}, next: 1, want: HumanReview{}},
 		{name: "when Review with FromEditing and no verdict then returns an error", from: FromEditing{}, last: nil, next: 1, wantErr: errors.New("the reviews in the ledger reach no verdict: <nil>")},

@@ -105,7 +105,7 @@ func (FromScoping) Review(Verdict, ReviewIndex) (State, error) {
 
 func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	switch last.(type) {
-	case Unreviewed, Unsettled:
+	case Unreviewed, SentBack, Unsettled:
 		return AgentReview{Review: next}, nil
 	case Clean:
 		return HumanReview{}, nil
@@ -187,19 +187,19 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead) (Round, Verdic
 		for _, finding := range recorded.Findings {
 			switch finding.(type) {
 			case Must:
-				last = Unreviewed{}
+				last = SentBack{}
 			case Task, Imo, Nit:
 				switch last.(type) {
 				case Clean:
 					last = Unsettled{}
-				case Unreviewed, Unsettled:
+				case Unreviewed, SentBack, Unsettled:
 				}
 			}
 		}
 		switch last.(type) {
-		case Unreviewed:
+		case SentBack:
 			round++
-		case Unsettled, Clean:
+		case Unreviewed, Unsettled, Clean:
 		}
 	}
 	return round, last, ReviewIndex(count), nil
