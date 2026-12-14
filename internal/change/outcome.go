@@ -55,32 +55,54 @@ func (m Misbehaved) Misbehave(err error) Outcome {
 	return Misbehaved{Err: errors.Join(m.Err, err)}
 }
 
-type Judged struct {
+//sumtype:decl
+type Judged interface{ judged() }
+
+type DefaultJudged struct {
 	Check  string
-	Judge  Judge
 	Exited Exited
 }
 
+type ExitJudged struct {
+	Check  string
+	Judge  ByExit
+	Exited Exited
+}
+
+type CommandJudged struct {
+	Check  string
+	Judge  ByCommand
+	Judged Exited
+}
+
+func (DefaultJudged) judged() {}
+func (ExitJudged) judged()    {}
+func (CommandJudged) judged() {}
+
 func ParseRuns(judged []Judged) Outcome {
 	outcome := Outcome(Passed{})
-	for _, j := range judged {
+	for _, judging := range judged {
 		var exit Exit
+		var code int
 		var failed, misbehaved error
-		switch judge := j.Judge.(type) {
-		case ByDefault:
+		switch j := judging.(type) {
+		case DefaultJudged:
 			exit = Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}
+			code = j.Exited.Code
 			failed = fmt.Errorf("the check %q failed:\n%s", j.Check, j.Exited.Output)
 			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Exited.Output)
-		case ByExit:
-			exit = judge.Exit
-			failed = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to task-failure, so it failed:\n%s", j.Check, j.Exited.Code, judge.Rule, j.Exited.Output)
-			misbehaved = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", j.Check, j.Exited.Code, judge.Rule, j.Exited.Output)
-		case ByCommand:
-			exit = judge.Exit
-			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", judge.Rule, j.Exited.Code, j.Check, j.Exited.Output)
-			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", judge.Rule, j.Exited.Code, j.Check, j.Exited.Output)
+		case ExitJudged:
+			exit = j.Judge.Exit
+			code = j.Exited.Code
+			failed = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to task-failure, so it failed:\n%s", j.Check, j.Exited.Code, j.Judge.Rule, j.Exited.Output)
+			misbehaved = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Judge.Rule, j.Exited.Output)
+		case CommandJudged:
+			exit = j.Judge.Exit
+			code = j.Judged.Code
+			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", j.Judge.Rule, j.Judged.Code, j.Check, j.Judged.Output)
+			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", j.Judge.Rule, j.Judged.Code, j.Check, j.Judged.Output)
 		}
-		judgment, mapped := exit.Codes[j.Exited.Code]
+		judgment, mapped := exit.Codes[code]
 		if !mapped {
 			judgment = exit.Other
 		}

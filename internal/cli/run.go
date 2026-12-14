@@ -225,14 +225,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					for _, judge := range step.Judges {
 						switch j := judge.(type) {
+						case change.ByDefault:
+							judged = append(judged, change.DefaultJudged{Check: step.Check.Name, Exited: exited})
+						case change.ByExit:
+							judged = append(judged, change.ExitJudged{Check: step.Check.Name, Judge: j, Exited: exited})
 						case change.ByCommand:
 							verdict, err := runCheck(root, j.Command)
 							if err != nil {
 								return 2, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
 							}
-							judged = append(judged, change.Judged{Check: step.Check.Name, Judge: j, Exited: verdict})
-						case change.ByDefault, change.ByExit:
-							judged = append(judged, change.Judged{Check: step.Check.Name, Judge: j, Exited: exited})
+							judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Judged: verdict})
 						}
 					}
 				}

@@ -19,7 +19,7 @@ func TestParseRunsProperties(t *testing.T) {
 		{name: "when ParseRuns with every check judged by default exiting 0 then returns Passed", property: func(names []string, output []byte) bool {
 			judged := make([]Judged, 0, len(names))
 			for _, name := range names {
-				judged = append(judged, Judged{Check: name, Judge: ByDefault{}, Exited: Exited{Code: 0, Output: output}})
+				judged = append(judged, DefaultJudged{Check: name, Exited: Exited{Code: 0, Output: output}})
 			}
 			return reflect.DeepEqual(ParseRuns(judged), Passed{})
 		}},
@@ -27,7 +27,7 @@ func TestParseRunsProperties(t *testing.T) {
 			judged := make([]Judged, 0, len(before)+len(after)+1)
 			var want []string
 			for i, failed := range append(append(before, true), after...) {
-				j := Judged{Check: fmt.Sprint(name, i), Judge: ByDefault{}, Exited: Exited{Code: 0, Output: output}}
+				j := DefaultJudged{Check: fmt.Sprint(name, i), Exited: Exited{Code: 0, Output: output}}
 				if failed {
 					j.Exited.Code = 1
 					want = append(want, fmt.Sprintf("the check %q failed:\n%s", j.Check, output))
@@ -42,17 +42,17 @@ func TestParseRunsProperties(t *testing.T) {
 			judged := make([]Judged, 0, len(before)+len(after)+1)
 			var want []string
 			for i, failed := range before {
-				j := Judged{Check: fmt.Sprint(i), Judge: ByDefault{}, Exited: Exited{Code: 0, Output: output}}
+				j := DefaultJudged{Check: fmt.Sprint(i), Exited: Exited{Code: 0, Output: output}}
 				if failed {
 					j.Exited.Code = 1
 					want = append(want, fmt.Sprintf("the check %q failed:\n%s", j.Check, output))
 				}
 				judged = append(judged, j)
 			}
-			judged = append(judged, Judged{Check: "misbehaving", Judge: ByDefault{}, Exited: Exited{Code: code, Output: output}})
+			judged = append(judged, DefaultJudged{Check: "misbehaving", Exited: Exited{Code: code, Output: output}})
 			want = append(want, fmt.Sprintf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", "misbehaving", code, output))
 			for i, failed := range after {
-				j := Judged{Check: fmt.Sprint(len(before) + i), Judge: ByDefault{}, Exited: Exited{Code: 0, Output: output}}
+				j := DefaultJudged{Check: fmt.Sprint(len(before) + i), Exited: Exited{Code: 0, Output: output}}
 				if failed {
 					j.Exited.Code = 1
 					want = append(want, fmt.Sprintf("the check %q failed:\n%s", j.Check, output))
@@ -65,26 +65,26 @@ func TestParseRunsProperties(t *testing.T) {
 		{name: "when ParseRuns with an exit a rule judges applies, not-applies or budget then returns Passed", property: func(name string, rule string, code int, output []byte, pick uint8, byCommand bool, command string) bool {
 			judgments := []Judgment{Applies{}, NotApplies{}, Charges{}}
 			exit := Exit{Codes: map[int]Judgment{code: judgments[int(pick)%len(judgments)]}, Other: judgments[(int(pick)+1)%len(judgments)]}
-			judges := map[bool]Judge{false: ByExit{Rule: rule, Exit: exit}, true: ByCommand{Rule: rule, Command: Command(command), Exit: exit}}
-			return reflect.DeepEqual(ParseRuns([]Judged{{Check: name, Judge: judges[byCommand], Exited: Exited{Code: code, Output: output}}}), Passed{})
+			judged := map[bool]Judged{false: ExitJudged{Check: name, Judge: ByExit{Rule: rule, Exit: exit}, Exited: Exited{Code: code, Output: output}}, true: CommandJudged{Check: name, Judge: ByCommand{Rule: rule, Command: Command(command), Exit: exit}, Judged: Exited{Code: code, Output: output}}}
+			return reflect.DeepEqual(ParseRuns([]Judged{judged[byCommand]}), Passed{})
 		}},
 		{name: "when ParseRuns with a check whose exit a rule judges task-failure then returns Failed naming the check and the rule", property: func(name string, rule string, code int, output []byte) bool {
-			judged := []Judged{{Check: name, Judge: ByExit{Rule: rule, Exit: Exit{Codes: map[int]Judgment{}, Other: TaskFailure{}}}, Exited: Exited{Code: code, Output: output}}}
+			judged := []Judged{ExitJudged{Check: name, Judge: ByExit{Rule: rule, Exit: Exit{Codes: map[int]Judgment{}, Other: TaskFailure{}}}, Exited: Exited{Code: code, Output: output}}}
 			got, ok := ParseRuns(judged).(Failed)
 			return ok && got.Err.Error() == fmt.Sprintf("the check %q exited %d, which the judge of the rule %q maps to task-failure, so it failed:\n%s", name, code, rule, output)
 		}},
 		{name: "when ParseRuns with a check whose exit a rule judges workflow-failure then returns Misbehaved naming the rule", property: func(name string, rule string, code int, output []byte) bool {
-			judged := []Judged{{Check: name, Judge: ByExit{Rule: rule, Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Exited: Exited{Code: code, Output: output}}}
+			judged := []Judged{ExitJudged{Check: name, Judge: ByExit{Rule: rule, Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Exited: Exited{Code: code, Output: output}}}
 			got, ok := ParseRuns(judged).(Misbehaved)
 			return ok && got.Err.Error() == fmt.Sprintf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", name, code, rule, output)
 		}},
 		{name: "when ParseRuns with a judge command whose exit its rule judges task-failure then returns Failed naming the rule with the judge's output", property: func(name string, rule string, command string, code int, output []byte) bool {
-			judged := []Judged{{Check: name, Judge: ByCommand{Rule: rule, Command: Command(command), Exit: Exit{Codes: map[int]Judgment{}, Other: TaskFailure{}}}, Exited: Exited{Code: code, Output: output}}}
+			judged := []Judged{CommandJudged{Check: name, Judge: ByCommand{Rule: rule, Command: Command(command), Exit: Exit{Codes: map[int]Judgment{}, Other: TaskFailure{}}}, Judged: Exited{Code: code, Output: output}}}
 			got, ok := ParseRuns(judged).(Failed)
 			return ok && got.Err.Error() == fmt.Sprintf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", rule, code, name, output)
 		}},
 		{name: "when ParseRuns with a judge command whose exit its rule judges workflow-failure then returns Misbehaved naming the rule with the judge's output", property: func(name string, rule string, command string, code int, output []byte) bool {
-			judged := []Judged{{Check: name, Judge: ByCommand{Rule: rule, Command: Command(command), Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Exited: Exited{Code: code, Output: output}}}
+			judged := []Judged{CommandJudged{Check: name, Judge: ByCommand{Rule: rule, Command: Command(command), Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Judged: Exited{Code: code, Output: output}}}
 			got, ok := ParseRuns(judged).(Misbehaved)
 			return ok && got.Err.Error() == fmt.Sprintf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", rule, code, name, output)
 		}},
@@ -107,22 +107,22 @@ func TestParseRuns(t *testing.T) {
 		want   Outcome
 	}{
 		{name: "when ParseRuns with nothing judged then returns Passed", judged: nil, want: Passed{}},
-		{name: "when ParseRuns with a check judged by default exiting 0 then returns Passed", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: 0, Output: []byte("ok\n")}}}, want: Passed{}},
-		{name: "when ParseRuns with a check judged by default exiting 1 then returns Failed naming it with its output", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: 1, Output: []byte("found TODO\n")}}}, want: Failed{Err: errors.New("the check \"lint\" failed:\nfound TODO\n")}},
-		{name: "when ParseRuns with a check judged by default exiting 2 then returns Misbehaved naming it with its code", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: 2, Output: []byte("usage\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\nusage\n")}},
-		{name: "when ParseRuns with a check judged by default exiting 127 of a missing command then returns Misbehaved naming it with its code", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 127, which is neither 0 nor 1, so it misbehaved:\nsh: 1: scripts/lint.sh: not found\n")}},
-		{name: "when ParseRuns with a check judged by default exiting -1 of a signal then returns Misbehaved naming it with its code", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: -1}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited -1, which is neither 0 nor 1, so it misbehaved:\n")}},
-		{name: "when ParseRuns with a misbehaving check before a failing one then returns Misbehaved naming both", judged: []Judged{{Check: "lint", Judge: ByDefault{}, Exited: Exited{Code: 3, Output: []byte("crashed\n")}}, {Check: "test", Judge: ByDefault{}, Exited: Exited{Code: 1, Output: []byte("1 failed\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 3, which is neither 0 nor 1, so it misbehaved:\ncrashed\n\nthe check \"test\" failed:\n1 failed\n")}},
-		{name: "when ParseRuns with a check exiting 1 that a rule judges not-applies then returns Passed", judged: []Judged{{Check: "dependency-bump", Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1, Output: []byte("major bump\n")}}}, want: Passed{}},
-		{name: "when ParseRuns with a check exiting 0 that a rule judges passes then returns Passed", judged: []Judged{{Check: "lint", Judge: ByExit{Rule: "no-todo", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 0}}}, want: Passed{}},
-		{name: "when ParseRuns with a check exiting 1 that a rule judges task-failure then returns Failed naming the rule with the check's output", judged: []Judged{{Check: "lint", Judge: ByExit{Rule: "no-todo", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1, Output: []byte("found TODO\n")}}}, want: Failed{Err: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n")}},
-		{name: "when ParseRuns with a check exiting 3 that a rule judges a charge to its budget then returns Passed", judged: []Judged{{Check: "test", Judge: ByExit{Rule: "coverage", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 3: Charges{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 3}}}, want: Passed{}},
-		{name: "when ParseRuns with a check exiting 2 that a rule judges workflow-failure by other then returns Misbehaved naming the rule", judged: []Judged{{Check: "dependency-bump", Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 2, Output: []byte("usage\n")}}}, want: Misbehaved{Err: errors.New("the check \"dependency-bump\" exited 2, which the judge of the rule \"dependency-updates\" maps to workflow-failure, so it misbehaved:\nusage\n")}},
-		{name: "when ParseRuns with a check exiting 0 that a rule judges workflow-failure by its code then returns Misbehaved naming the rule", judged: []Judged{{Check: "c", Judge: ByExit{Rule: "r", Exit: Exit{Codes: map[int]Judgment{0: WorkflowFailure{}}, Other: Applies{}}}, Exited: Exited{Code: 0}}}, want: Misbehaved{Err: errors.New("the check \"c\" exited 0, which the judge of the rule \"r\" maps to workflow-failure, so it misbehaved:\n")}},
-		{name: "when ParseRuns with a judge command exiting 1 that its rule judges task-failure then returns Failed naming the rule with the judge's output", judged: []Judged{{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1, Output: []byte("too low\n")}}}, want: Failed{Err: errors.New("the judge of the rule \"coverage\" exited 1 after the check \"test\", which it maps to task-failure, so the check failed:\ntoo low\n")}},
-		{name: "when ParseRuns with a judge command exiting 0 then returns Passed", judged: []Judged{{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 0, Output: []byte("high enough\n")}}}, want: Passed{}},
-		{name: "when ParseRuns with a judge command killed by a signal then returns Misbehaved by other naming the rule", judged: []Judged{{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: -1, Output: []byte("cannot measure\n")}}}, want: Misbehaved{Err: errors.New("the judge of the rule \"coverage\" exited -1 after the check \"test\", which it maps to workflow-failure, so the judge misbehaved:\ncannot measure\n")}},
-		{name: "when ParseRuns with a check that one rule judges not-applies and another workflow-failure then returns Misbehaved naming the second rule", judged: []Judged{{Check: "c", Judge: ByExit{Rule: "a", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1}}, {Check: "c", Judge: ByExit{Rule: "b", Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1}}}, want: Misbehaved{Err: errors.New("the check \"c\" exited 1, which the judge of the rule \"b\" maps to workflow-failure, so it misbehaved:\n")}},
+		{name: "when ParseRuns with a check judged by default exiting 0 then returns Passed", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 0, Output: []byte("ok\n")}}}, want: Passed{}},
+		{name: "when ParseRuns with a check judged by default exiting 1 then returns Failed naming it with its output", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 1, Output: []byte("found TODO\n")}}}, want: Failed{Err: errors.New("the check \"lint\" failed:\nfound TODO\n")}},
+		{name: "when ParseRuns with a check judged by default exiting 2 then returns Misbehaved naming it with its code", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 2, Output: []byte("usage\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\nusage\n")}},
+		{name: "when ParseRuns with a check judged by default exiting 127 of a missing command then returns Misbehaved naming it with its code", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 127, which is neither 0 nor 1, so it misbehaved:\nsh: 1: scripts/lint.sh: not found\n")}},
+		{name: "when ParseRuns with a check judged by default exiting -1 of a signal then returns Misbehaved naming it with its code", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: -1}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited -1, which is neither 0 nor 1, so it misbehaved:\n")}},
+		{name: "when ParseRuns with a misbehaving check before a failing one then returns Misbehaved naming both", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 3, Output: []byte("crashed\n")}}, DefaultJudged{Check: "test", Exited: Exited{Code: 1, Output: []byte("1 failed\n")}}}, want: Misbehaved{Err: errors.New("the check \"lint\" exited 3, which is neither 0 nor 1, so it misbehaved:\ncrashed\n\nthe check \"test\" failed:\n1 failed\n")}},
+		{name: "when ParseRuns with a check exiting 1 that a rule judges not-applies then returns Passed", judged: []Judged{ExitJudged{Check: "dependency-bump", Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1, Output: []byte("major bump\n")}}}, want: Passed{}},
+		{name: "when ParseRuns with a check exiting 0 that a rule judges passes then returns Passed", judged: []Judged{ExitJudged{Check: "lint", Judge: ByExit{Rule: "no-todo", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 0}}}, want: Passed{}},
+		{name: "when ParseRuns with a check exiting 1 that a rule judges task-failure then returns Failed naming the rule with the check's output", judged: []Judged{ExitJudged{Check: "lint", Judge: ByExit{Rule: "no-todo", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1, Output: []byte("found TODO\n")}}}, want: Failed{Err: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n")}},
+		{name: "when ParseRuns with a check exiting 3 that a rule judges a charge to its budget then returns Passed", judged: []Judged{ExitJudged{Check: "test", Judge: ByExit{Rule: "coverage", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 3: Charges{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 3}}}, want: Passed{}},
+		{name: "when ParseRuns with a check exiting 2 that a rule judges workflow-failure by other then returns Misbehaved naming the rule", judged: []Judged{ExitJudged{Check: "dependency-bump", Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 2, Output: []byte("usage\n")}}}, want: Misbehaved{Err: errors.New("the check \"dependency-bump\" exited 2, which the judge of the rule \"dependency-updates\" maps to workflow-failure, so it misbehaved:\nusage\n")}},
+		{name: "when ParseRuns with a check exiting 0 that a rule judges workflow-failure by its code then returns Misbehaved naming the rule", judged: []Judged{ExitJudged{Check: "c", Judge: ByExit{Rule: "r", Exit: Exit{Codes: map[int]Judgment{0: WorkflowFailure{}}, Other: Applies{}}}, Exited: Exited{Code: 0}}}, want: Misbehaved{Err: errors.New("the check \"c\" exited 0, which the judge of the rule \"r\" maps to workflow-failure, so it misbehaved:\n")}},
+		{name: "when ParseRuns with a judge command exiting 1 that its rule judges task-failure then returns Failed naming the rule with the judge's output", judged: []Judged{CommandJudged{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Judged: Exited{Code: 1, Output: []byte("too low\n")}}}, want: Failed{Err: errors.New("the judge of the rule \"coverage\" exited 1 after the check \"test\", which it maps to task-failure, so the check failed:\ntoo low\n")}},
+		{name: "when ParseRuns with a judge command exiting 0 then returns Passed", judged: []Judged{CommandJudged{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Judged: Exited{Code: 0, Output: []byte("high enough\n")}}}, want: Passed{}},
+		{name: "when ParseRuns with a judge command killed by a signal then returns Misbehaved by other naming the rule", judged: []Judged{CommandJudged{Check: "test", Judge: ByCommand{Rule: "coverage", Command: "scripts/judge-coverage.sh", Exit: Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}}, Judged: Exited{Code: -1, Output: []byte("cannot measure\n")}}}, want: Misbehaved{Err: errors.New("the judge of the rule \"coverage\" exited -1 after the check \"test\", which it maps to workflow-failure, so the judge misbehaved:\ncannot measure\n")}},
+		{name: "when ParseRuns with a check that one rule judges not-applies and another workflow-failure then returns Misbehaved naming the second rule", judged: []Judged{ExitJudged{Check: "c", Judge: ByExit{Rule: "a", Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1}}, ExitJudged{Check: "c", Judge: ByExit{Rule: "b", Exit: Exit{Codes: map[int]Judgment{}, Other: WorkflowFailure{}}}, Exited: Exited{Code: 1}}}, want: Misbehaved{Err: errors.New("the check \"c\" exited 1, which the judge of the rule \"b\" maps to workflow-failure, so it misbehaved:\n")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
