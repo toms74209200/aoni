@@ -307,7 +307,6 @@ Feature: Declaring the work of the change done
       | main.go                 |
       | internal/change/rule.go |
 
-  @skip
   @sha:963f7a2c68d2
   Scenario: The check of a rule whose paths cover a change committed on the branch runs when the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -325,7 +324,6 @@ Feature: Declaring the work of the change done
     And the check "lint" has run once
     And the check "spelling" has not run
 
-  @skip
   @sha:94259a699bd1
   Scenario: The check of a rule whose single star path misses a change in a directory does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -342,7 +340,6 @@ Feature: Declaring the work of the change done
     And the check "vet" has run once
     And the check "lint" has not run
 
-  @skip
   @sha:8cba6a883fab
   Scenario: The check of a rule without paths runs when the work is declared done with a change
     Given a git repository with "README.md" committed on the branch "master"
@@ -358,7 +355,6 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "AgentReview"
     And the check "test" has run once
 
-  @skip
   @sha:5b5c380670d5
   Scenario: The check of a rule without paths does not run when the work is declared done with nothing changed
     Given a git repository with "README.md" committed on the branch "master"
