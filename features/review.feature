@@ -764,6 +764,7 @@ Feature: Recording the findings of AgentReview
     And the check "build" has run once
 
   @skip
+  @sha:dc649c5bb18f
   Scenario: A misbehaving check of a never rule at review is told to the human and moves the change to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies until its check breaks committed on the branch "master"
