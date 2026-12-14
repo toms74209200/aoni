@@ -284,3 +284,36 @@ Feature: Recording the findings of AgentReview
       | task     | fix      |
       | imo      | evidence |
       | nit      | title    |
+
+  @skip
+  Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with findings in an object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with a finding that is not an object leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a finding that is a string
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with a severity of the wrong type leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a finding whose severity is a number
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "severity"
+    And "aoni next" still reports the state "AgentReview"

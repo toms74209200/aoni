@@ -105,3 +105,19 @@ def review_with_field_of_wrong_type(aoni_binary, workspace, environment, severit
 def review_with_extra_field(aoni_binary, workspace, environment, severity, field):
     finding = {**FINDINGS[severity], field: FIELDS_OF_OTHER_SEVERITIES[field]}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when('the agent runs "aoni review" with findings in an object', target_fixture="result")
+def review_with_findings_in_object(aoni_binary, workspace, environment):
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": FINDINGS["nit"]}))
+
+
+@when('the agent runs "aoni review" with a finding that is a string', target_fixture="result")
+def review_with_finding_as_string(aoni_binary, workspace, environment):
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [FINDINGS["nit"]["fix"]]}))
+
+
+@when('the agent runs "aoni review" with a finding whose severity is a number', target_fixture="result")
+def review_with_severity_as_number(aoni_binary, workspace, environment):
+    review = {"findings": [{**FINDINGS["nit"], "severity": 1}]}
+    return run_review(aoni_binary, workspace, environment, json.dumps(review))
