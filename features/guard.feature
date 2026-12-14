@@ -338,6 +338,35 @@ Feature: Declaring the work of the change done
     And the check "lint" has not run
 
   @skip
+  Scenario: The check of a rule without paths runs when the work is declared done with a change
+    Given a git repository with "README.md" committed on the branch "master"
+    And a check "test" that records that it ran
+    And a rule "regressions" guarding task with check "test"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "test" has run once
+
+  @skip
+  Scenario: The check of a rule without paths does not run when the work is declared done with nothing changed
+    Given a git repository with "README.md" committed on the branch "master"
+    And a check "test" that records that it ran
+    And a rule "regressions" guarding task with check "test"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "test" has not run
+
+  @skip
   @sha:7d55a25de9bf
   Scenario: A judge command deciding a task failure keeps the change in Editing
     Given a git repository on the branch "add-greeting"
