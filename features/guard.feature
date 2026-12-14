@@ -20,9 +20,12 @@ Feature: Declaring the work of the change done
   once, after the checks it needs, however many rules point to it;
   "task-failure" sends the work back; a judge command run after the check
   decides in place of the check's exit; a rule without a check, as
-  unchecked, runs nothing. aoni does not count budgets yet: a judgment of
-  "budget" sends nothing back, and a rule's budget, stop and exceptions,
-  like a check's size, are read and ignored.
+  unchecked, runs nothing. A judge command's own exit is judged by its
+  rule's exit table, a command the shell cannot find or run included. A
+  code mapped to "workflow-failure", directly or through "other", means
+  the judge misbehaved and is told to the human. aoni does not count
+  budgets yet: a judgment of "budget" sends nothing back, and a rule's
+  budget, stop and exceptions, like a check's size, are read and ignored.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -399,6 +402,58 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:9c0f00f3650e
+  Scenario Outline: A judge command exiting with a code that falls to a workflow failure is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits <code>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | code |
+      | 2    |
+      | 3    |
+
+  @skip
+  @sha:9aa309d4e0de
+  Scenario: A judge command exiting with a code mapped to a workflow failure is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge exits 3 mapped to "workflow-failure" while other codes are "task-failure"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:499cee9cb559
+  Scenario Outline: A judge command that cannot be run is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge command <problem>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | problem           |
+      | does not exist    |
+      | is not executable |
 
   @skip
   @sha:92a9f10dd5a7
