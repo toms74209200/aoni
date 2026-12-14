@@ -590,6 +590,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "HumanReview"
 
   @skip
+  @sha:414a0ca483e8
   Scenario: A new review with findings supersedes the findings of the latest review and their settlements
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -603,6 +604,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists only the task finding with id 1 unsettled
 
   @skip
+  @sha:f3fe3b9a8930
   Scenario: A new review with no findings moves the change past the unsettled findings of the latest review to HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
