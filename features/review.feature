@@ -12,14 +12,17 @@ Feature: Recording the findings of AgentReview
   must finding sends the change back to Editing. With no
   must finding, the change leaves AgentReview once no task, imo or nit
   finding is left to settle. It moves to Committing, with the approval
-  of its working tree recorded as aoni approve records it, when every
-  file it changes from the commit its branch was created from is
-  concerned by an applying rule of .shampoo/rules/<rule>.toml with
-  human_review = "never"; otherwise it moves to HumanReview. A rule
-  concerns the files of its paths, and applies when the judge of the
-  rule maps the exit code of its check, .shampoo/checks/<check>.toml,
-  to "applies". Files under .shampoo/ or .github/ always move the
-  change to HumanReview, whatever rule concerns them. In AgentReview, aoni next lists the findings
+  of its working tree recorded as aoni approve records it, when for
+  every file it changes from the commit its branch was created from
+  the strictest human_review among the applying rules of
+  .shampoo/rules/<rule>.toml that concern the file is "never";
+  otherwise it moves to HumanReview. A file no applying rule concerns
+  counts as "always". A rule concerns the files of its paths, and
+  applies when the judge of the rule maps the exit code of its check,
+  .shampoo/checks/<check>.toml, to "applies". Files under .shampoo/ or
+  .github/ always move the change to HumanReview, whatever rule
+  concerns them.
+  In AgentReview, aoni next lists the findings
   of the latest review under "findings", each with its "id", its
   position in the review counted from 1, and with its "resolution" once
   settled. The agent that did the work settles a task, imo or nit finding
