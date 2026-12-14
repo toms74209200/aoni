@@ -270,3 +270,35 @@ def rule_needing_check_committed(workspace, environment, rule, human_review, pat
 @given("the record of the checks that ran has been removed")
 def record_of_checks_removed(workspace):
     (workspace / ".git" / "checks-ran").unlink()
+
+
+@given(
+    parsers.parse(
+        'a rule "{rule}" with human review "{human_review}" on "{path}" '
+        'that applies until its check breaks committed on the branch "{branch}"'
+    )
+)
+def rule_until_check_breaks_committed(workspace, environment, rule, human_review, path, branch):
+    check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    check.write_text(f'command = "test ! -f .git/broken-{rule} || sh .git/broken-{rule}"\n')
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'Changes to {path} need no human review.')}\n"
+        f"check = {json.dumps(rule)}\n"
+        f"paths = [{json.dumps(path)}]\n"
+        f"human_review = {json.dumps(human_review)}\n"
+        f"judge = {RULE_JUDGE}\n"
+    )
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('the check of the rule "{rule}" has broken, printing "{output}" and exiting {code:d}'))
+def check_of_rule_broken(workspace, rule, output, code):
+    (workspace / ".git" / f"broken-{rule}").write_text(f"echo '{output}'\nexit {code}\n")

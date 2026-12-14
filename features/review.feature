@@ -20,7 +20,10 @@ Feature: Recording the findings of AgentReview
   counts as "always". A rule concerns the files of its paths, and
   applies when the judge of the rule maps the exit code of its check,
   .shampoo/checks/<check>.toml, run once after the checks it needs, to
-  "applies". Files under .shampoo/ or .github/ always move the change
+  "applies". A rule whose check or judge exits with a code mapped to
+  "workflow-failure", directly or through "other", misbehaved and does
+  not apply: it is told to the human on stderr, with the rule and what
+  it printed. Files under .shampoo/ or .github/ always move the change
   to HumanReview, whatever rule concerns them. aoni reads the rules in the order of their names, as
   shampoo does, and the order does not change the requirement.
   In AgentReview, aoni next lists the findings
@@ -759,3 +762,20 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
     And the check "build" has run once
+
+  @skip
+  @sha:dc649c5bb18f
+  Scenario: A misbehaving check of a never rule at review is told to the human and moves the change to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies until its check breaks committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the check of the rule "dependency-updates" has broken, printing "cannot measure" and exiting 2
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "dependency-updates"
+    And stderr contains "cannot measure"
+    And "aoni next" reports the state "HumanReview"
