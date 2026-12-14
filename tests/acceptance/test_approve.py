@@ -41,6 +41,14 @@ def force_added_ignored_file(workspace, environment, name):
     (workspace / name).write_text(CHANGED_CONTENT)
 
 
+@given(parsers.parse('a file "{name}" matching .gitignore staged with "git add -f" and then changed in the working tree'))
+def force_staged_ignored_file(workspace, environment, name):
+    (workspace / ".gitignore").write_text(f"{name}\n")
+    (workspace / name).write_text(STAGED_CONTENT)
+    subprocess.run(["git", "add", "-f", name], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / name).write_text(CHANGED_CONTENT)
+
+
 @given("the change has been approved")
 def change_approved(aoni_binary, workspace, environment):
     result = subprocess.run(
