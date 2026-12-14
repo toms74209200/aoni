@@ -1,9 +1,10 @@
 Feature: Declaring the work of the change done
   aoni guard task runs every check configured in .aoni/checks/<name>.toml,
-  each with its command, and moves the change on the current branch from
-  Editing to AgentReview when they all pass. A check that exits 1 sends the
-  work back to the agent; a check that exits with any other code misbehaved
-  and is told to the human.
+  each with its command run through a shell from the root of the
+  repository, and moves the change on the current branch from Editing to
+  AgentReview when they all pass. A check that exits 1 sends the work back
+  to the agent; a check that exits with any other code, such as a command
+  the shell cannot find or run, misbehaved and is told to the human.
 
   @skip
   @sha:d432682a392f
@@ -129,3 +130,49 @@ Feature: Declaring the work of the change done
       | has no command                  |
       | has an empty command            |
       | has a command of the wrong type |
+
+  @skip
+  Scenario Outline: A check command runs through a shell with its arguments
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" whose command is "<command>"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | command                      |
+      | echo found TODO; exit 1      |
+      | echo 'found TODO' && false   |
+      | echo found TODO >&2; exit 1  |
+
+  @skip
+  Scenario Outline: A check whose command cannot be run is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" whose command <problem>
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "lint"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | problem           |
+      | does not exist    |
+      | is not executable |
+
+  @skip
+  Scenario: Declaring done from a subdirectory runs the checks from the root of the repository
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1 when run from the root of the repository
+    When the agent runs "aoni guard task" from a subdirectory of the repository
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"

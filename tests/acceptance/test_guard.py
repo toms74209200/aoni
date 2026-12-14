@@ -1,4 +1,7 @@
-from pytest_bdd import given, parsers, scenarios, then
+import json
+import subprocess
+
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import REPO_ROOT
 
@@ -43,6 +46,55 @@ def check_with_malformed_configuration(workspace, name, malformation):
     configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(MALFORMED_CONFIGURATIONS[malformation].format(command=f"scripts/{name}.sh"))
+
+
+@given(parsers.parse('a check "{name}" whose command is "{command}"'))
+def check_with_command(workspace, name, command):
+    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f"command = {json.dumps(command)}\n")
+
+
+@given(parsers.parse('a check "{name}" whose command does not exist'))
+def check_whose_command_does_not_exist(workspace, name):
+    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" whose command is not executable'))
+def check_whose_command_is_not_executable(workspace, name):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text("#!/bin/sh\nexit 0\n")
+    script.chmod(0o644)
+    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d} when run from the root of the repository'))
+def check_that_fails_in_root(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nif [ -e .git ]; then\n  echo '{output}'\n  exit {code}\nfi\nexit 0\n")
+    script.chmod(0o755)
+    configuration = workspace / ".aoni" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" from a subdirectory of the repository'), target_fixture="result")
+def run_aoni_from_subdirectory(aoni_binary, workspace, environment, arguments):
+    subdirectory = workspace / "src"
+    subdirectory.mkdir()
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=subdirectory,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
 
 
 @then(parsers.parse('stderr contains "{text}"'))
