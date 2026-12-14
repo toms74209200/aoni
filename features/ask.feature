@@ -219,3 +219,28 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario Outline: Asking with a part of the question of the wrong type leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni ask" with a question but <key> of the wrong type
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key          |
+      | decision     |
+      | alternatives |
+      | tradeoffs    |
+
+  @skip
+  Scenario: Answering with an answer of the wrong type leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an answer of the wrong type
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"

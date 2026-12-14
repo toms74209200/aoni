@@ -131,3 +131,31 @@ def run_aoni_with_answer_in_array(aoni_binary, workspace, environment, arguments
         capture_output=True,
         text=True,
     )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a question but {key} of the wrong type'),
+    target_fixture="result",
+)
+def run_aoni_with_question_part_of_wrong_type(aoni_binary, workspace, environment, arguments, key):
+    question = {**QUESTION, key: [QUESTION[key]]}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(question),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an answer of the wrong type'), target_fixture="result")
+def run_aoni_with_answer_of_wrong_type(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "answer": [ANSWER["answer"]]}),
+        capture_output=True,
+        text=True,
+    )
