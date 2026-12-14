@@ -19,7 +19,7 @@ func ReadRules(root string) ([]change.RuleFile, error) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 	}
-	rules := change.ParseCheckEntries(names)
+	rules := change.ParseTOMLEntries(names)
 	files := make([]change.RuleFile, 0, len(rules))
 	for _, rule := range rules {
 		content, err := os.ReadFile(filepath.Join(dir, rule.File))

@@ -7,7 +7,7 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-type CheckEntry struct {
+type TOMLEntry struct {
 	File string
 	Name string
 }
@@ -41,11 +41,11 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 	return checks, nil
 }
 
-func ParseCheckEntries(names []string) []CheckEntry {
-	entries := make([]CheckEntry, 0, len(names))
+func ParseTOMLEntries(names []string) []TOMLEntry {
+	entries := make([]TOMLEntry, 0, len(names))
 	for _, file := range names {
 		if name, ok := strings.CutSuffix(file, ".toml"); ok {
-			entries = append(entries, CheckEntry{File: file, Name: name})
+			entries = append(entries, TOMLEntry{File: file, Name: name})
 		}
 	}
 	return entries
