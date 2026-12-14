@@ -22,11 +22,14 @@ type Ledger struct {
 	Answered   func() change.Count
 	Reviewed   func() change.Count
 	Findings   func(change.ReviewIndex) change.LedgerRead
+	Resolved   func(change.ReviewIndex) change.Count
+	Settled    func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
 	Record     func(change.Decisions) change.Recording
 	Ask        func(change.NextQuestion, change.Question) change.Recording
 	Answer     func(change.OpenQuestion, change.Answer) change.Recording
 	Declare    func(change.Round) change.Recording
 	Review     func(change.ReviewIndex, change.Review) change.Recording
+	Resolve    func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
@@ -108,6 +111,12 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Findings: func(index change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)))
 		},
+		Resolved: func(review change.ReviewIndex) change.Count {
+			return count(filepath.Join("resolutions", fmt.Sprintf("%d", review)))()
+		},
+		Settled: func(review change.ReviewIndex, index change.ResolutionIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
+		},
 		Record: func(decisions change.Decisions) change.Recording {
 			return write(path, decisions)
 		},
@@ -122,6 +131,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Review: func(index change.ReviewIndex, review change.Review) change.Recording {
 			return write(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)), review)
+		},
+		Resolve: func(review change.ReviewIndex, index change.ResolutionIndex, resolution change.Resolution) change.Recording {
+			return write(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)), resolution)
 		},
 	}
 }
