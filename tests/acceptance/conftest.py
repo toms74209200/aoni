@@ -299,3 +299,26 @@ def next_reports(aoni_binary, workspace, environment, state):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["state"] == state
+
+
+@then('"aoni next" reports as "approval" the tree of the working tree')
+def next_reports_approval(aoni_binary, workspace, environment):
+    own_index = {**environment, "GIT_INDEX_FILE": str(workspace.parent / "approval-index")}
+    subprocess.run(["git", "add", "-A"], cwd=workspace, env=own_index, check=True, capture_output=True)
+    tree = subprocess.run(
+        ["git", "write-tree"],
+        cwd=workspace,
+        env=own_index,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["approval"] == tree
