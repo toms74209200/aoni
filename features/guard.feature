@@ -5,6 +5,10 @@ Feature: Declaring the work of the change done
   AgentReview when they all pass. A check that exits 1 sends the work back
   to the agent; a check that exits with any other code, such as a command
   the shell cannot find or run, misbehaved and is told to the human.
+  A check that a rule of .shampoo/rules/<rule>.toml points to is judged
+  by the judge of that rule, as in shampoo: a review requirement rule's
+  check that exits 1 when the rule does not apply, mapped to
+  "not-applies", sends nothing back.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -177,3 +181,15 @@ Feature: Declaring the work of the change done
     And stderr contains "lint"
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: A check exiting 1 for a review requirement rule that does not apply moves the change to AgentReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And "go.sum" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
