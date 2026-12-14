@@ -48,10 +48,9 @@ FINDINGS = {
     "nit": {"severity": "nit", "fix": "Spell greeting in the help"},
 }
 
-RULE_JUDGES = {
-    "applies": '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }',
-    "does not apply": '{ exit = { 0 = "not-applies", 1 = "applies", other = "workflow-failure" } }',
-}
+RULE_CHECK_EXITS = {"applies": 0, "does not apply": 1}
+
+RULE_JUDGE = '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }'
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -294,7 +293,7 @@ def git_repository_with_files(workspace, files, branch):
 def rule_committed(workspace, environment, rule, human_review, path, outcome, branch):
     check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
     check.parent.mkdir(parents=True, exist_ok=True)
-    check.write_text('command = "exit 0"\n')
+    check.write_text(f'command = "exit {RULE_CHECK_EXITS[outcome]}"\n')
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
@@ -302,7 +301,7 @@ def rule_committed(workspace, environment, rule, human_review, path, outcome, br
         f"check = {json.dumps(rule)}\n"
         f"paths = [{json.dumps(path)}]\n"
         f"human_review = {json.dumps(human_review)}\n"
-        f"judge = {RULE_JUDGES[outcome]}\n"
+        f"judge = {RULE_JUDGE}\n"
     )
     for args in (
         ["switch", "-q", branch],
