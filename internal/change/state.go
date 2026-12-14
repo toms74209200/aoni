@@ -16,7 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion) State
-	Review(Verdict, ReviewIndex) (State, error)
+	Review(Verdict, ReviewIndex, Approved) (State, error)
 	askedFrom()
 }
 
@@ -49,6 +49,10 @@ type AgentReview struct {
 
 type HumanReview struct{}
 
+type Committing struct {
+	Approval Approval
+}
+
 type FromScoping struct{}
 
 type FromEditing struct {
@@ -60,6 +64,7 @@ func (Editing) state()     {}
 func (Asking) state()      {}
 func (AgentReview) state() {}
 func (HumanReview) state() {}
+func (Committing) state()  {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -84,6 +89,10 @@ func (HumanReview) MarshalText() ([]byte, error) {
 	return []byte("HumanReview"), nil
 }
 
+func (Committing) MarshalText() ([]byte, error) {
+	return []byte("Committing"), nil
+}
+
 func (FromScoping) String() string {
 	return "Scoping"
 }
@@ -100,23 +109,29 @@ func (f FromEditing) Settle(next NextQuestion) State {
 	return Editing{Next: next, Round: f.Round}
 }
 
-func (FromScoping) Review(Verdict, ReviewIndex) (State, error) {
+func (FromScoping) Review(Verdict, ReviewIndex, Approved) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
+func (FromEditing) Review(last Verdict, next ReviewIndex, approved Approved) (State, error) {
 	switch l := last.(type) {
 	case Unreviewed, SentBack:
 		return AgentReview{Review: next, Awaiting: Unreviewed{}}, nil
 	case Unsettled:
 		return AgentReview{Review: next, Awaiting: l}, nil
 	case Clean:
-		return HumanReview{}, nil
+		switch a := approved.(type) {
+		case Unapproved:
+			return HumanReview{}, nil
+		case Approval:
+			return Committing{Approval: a}, nil
+		}
+		return nil, fmt.Errorf("the approval in the ledger was not read: %v", approved)
 	}
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval LedgerRead) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -146,6 +161,10 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	if err != nil {
 		return nil, err
 	}
+	approved, err := approvalOf(approval)
+	if err != nil {
+		return nil, err
+	}
 	switch rounds - int(round) {
 	case 0:
 		switch questions - answers {
@@ -159,7 +178,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		return from.Review(last, next)
+		return from.Review(last, next, approved)
 	}
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
@@ -251,6 +270,22 @@ func agreed(decisions LedgerRead, round Round) (AskedFrom, error) {
 		return FromEditing{Round: round}, nil
 	}
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
+}
+
+func approvalOf(approval LedgerRead) (Approved, error) {
+	switch r := approval.(type) {
+	case Absent:
+		return Unapproved{}, nil
+	case Unreadable:
+		return nil, fmt.Errorf("cannot read the approval in the ledger: %w", r.Err)
+	case Present:
+		parsed, err := ParseApproval(r.Content)
+		if err != nil {
+			return nil, fmt.Errorf("the ledger is broken: %w", err)
+		}
+		return parsed, nil
+	}
+	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
 func entries(what string, count Count) (int, error) {

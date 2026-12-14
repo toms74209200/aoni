@@ -29,6 +29,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					State    change.State    `json:"state"`
 					Findings []change.Listed `json:"findings"`
 				}{state, s.Awaiting.Findings()}
+			case change.Committing:
+				report = struct {
+					State    change.State `json:"state"`
+					Approval string       `json:"approval"`
+				}{state, s.Approval.Tree}
 			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
@@ -65,6 +70,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni agree leaves Scoping only")
+			case change.Committing:
+				return 1, errors.New("the change is approved and in Committing; aoni agree leaves Scoping only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -100,6 +107,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni ask leaves Scoping and Editing only")
+			case change.Committing:
+				return 1, errors.New("the change is approved and in Committing; aoni ask leaves Scoping and Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -130,6 +139,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; no question is open; aoni answer leaves Asking only")
+			case change.Committing:
+				return 1, errors.New("the change is approved and in Committing; no question is open; aoni answer leaves Asking only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -181,6 +192,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is already declared done and it is in AgentReview; aoni guard task leaves Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni guard task leaves Editing only")
+			case change.Committing:
+				return 1, errors.New("the change is approved and in Committing; aoni guard task leaves Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -215,6 +228,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
 				case change.HumanReview:
 					return 1, errors.New("the change is in HumanReview, as no finding of its latest review is left to settle; aoni review --resolve settles findings in AgentReview only")
+				case change.Committing:
+					return 1, errors.New("the change is approved and in Committing; aoni review --resolve settles findings in AgentReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
@@ -247,6 +262,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
+			case change.Committing:
+				return 1, errors.New("the change is approved and in Committing; aoni review leaves AgentReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -278,7 +295,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval())
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
