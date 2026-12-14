@@ -7,7 +7,8 @@ Feature: Recording the findings of AgentReview
   finding its fix. Each place in at is a line of a file, {"file", "line"},
   with "side": "old" for a removed line, or a commit, {"commit"}, with
   "body-line" for a line of its message. A must finding may name in
-  caused_by the places of the change that cause it, in the same shape. A
+  caused_by the places of the change that cause it, in the same shape.
+  An error in at or caused_by names its path, such as findings[0].at. A
   must finding sends the change back to Editing. With no
   must finding, the change moves to HumanReview once no task, imo or nit
   finding is left to settle.
@@ -347,7 +348,7 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review" with a must finding at <place>
     Then the exit code is 1
     And stdout is empty
-    And stderr contains "at"
+    And stderr contains "findings[0].at"
     And "aoni next" still reports the state "AgentReview"
 
     Examples:
@@ -387,7 +388,7 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review" with a must finding caused by <cause>
     Then the exit code is 1
     And stdout is empty
-    And stderr contains "caused_by"
+    And stderr contains "findings[0].caused_by"
     And "aoni next" still reports the state "AgentReview"
 
     Examples:
@@ -408,7 +409,7 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review" with a <severity> finding caused by a line
     Then the exit code is 1
     And stdout is empty
-    And stderr contains "caused_by"
+    And stderr contains "findings[0].caused_by"
     And "aoni next" still reports the state "AgentReview"
 
     Examples:
