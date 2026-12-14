@@ -20,9 +20,8 @@ Feature: Recording the findings of AgentReview
   counts as "always". A rule concerns the files of its paths, and
   applies when the judge of the rule maps the exit code of its check,
   .shampoo/checks/<check>.toml, run once after the checks it needs, to
-  "applies". Files under .shampoo/ or
-  .github/ always move the change to HumanReview, whatever rule
-  concerns them. aoni reads the rules in the order of their names, as
+  "applies". Files under .shampoo/ or .github/ always move the change
+  to HumanReview, whatever rule concerns them. aoni reads the rules in the order of their names, as
   shampoo does, and the order does not change the requirement.
   In AgentReview, aoni next lists the findings
   of the latest review under "findings", each with its "id", its
