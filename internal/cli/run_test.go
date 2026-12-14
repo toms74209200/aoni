@@ -2171,7 +2171,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "go.sum\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, approving: change.Preempted{}, want: 1, wantErr: errors.New("another aoni approve recorded the approval of this change first; it is in Committing"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
+		}, approving: change.Preempted{}, want: 1, wantErr: errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantApproval: nil},
 		{name: "when Run with review with no findings under an applying never rule whose approval cannot be recorded then returns 2 with the write error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {

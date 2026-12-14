@@ -331,7 +331,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Recorded:
 					return 0, nil
 				case change.Preempted:
-					return 1, errors.New("another aoni approve recorded the approval of this change first; it is in Committing")
+					return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing")
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
 				}
