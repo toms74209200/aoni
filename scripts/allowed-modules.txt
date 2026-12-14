@@ -1,0 +1,1 @@
+github.com/BurntSushi/toml parses the TOML of the task checks in .aoni/checks (docs/requirements.md: configuration files are TOML); it has no dependencies of its own
