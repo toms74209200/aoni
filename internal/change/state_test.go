@@ -20,6 +20,7 @@ func TestMarshalText(t *testing.T) {
 		{name: "when MarshalText with Editing then returns its name", state: Editing{}, want: "Editing"},
 		{name: "when MarshalText with Asking from Editing then returns its own name", state: Asking{From: FromEditing{}}, want: "Asking"},
 		{name: "when MarshalText with AgentReview then returns its name", state: AgentReview{}, want: "AgentReview"},
+		{name: "when MarshalText with HumanReview then returns its name", state: HumanReview{}, want: "HumanReview"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -56,15 +57,20 @@ func TestReview(t *testing.T) {
 	tests := []struct {
 		name    string
 		from    AskedFrom
+		last    Verdict
+		next    ReviewIndex
 		want    State
 		wantErr error
 	}{
-		{name: "when Review with FromEditing then returns AgentReview", from: FromEditing{}, want: AgentReview{}},
-		{name: "when Review with FromScoping then returns an error", from: FromScoping{}, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
+		{name: "when Review with FromEditing and no review yet then returns AgentReview with the next review", from: FromEditing{}, last: Unreviewed{}, next: 2, want: AgentReview{Review: 2}},
+		{name: "when Review with FromEditing and findings to settle then returns AgentReview with the next review", from: FromEditing{Round: 1}, last: Unsettled{}, next: 3, want: AgentReview{Review: 3}},
+		{name: "when Review with FromEditing and a clean review then returns HumanReview", from: FromEditing{}, last: Clean{}, next: 1, want: HumanReview{}},
+		{name: "when Review with FromEditing and no verdict then returns an error", from: FromEditing{}, last: nil, next: 1, wantErr: errors.New("the reviews in the ledger reach no verdict: <nil>")},
+		{name: "when Review with FromScoping then returns an error", from: FromScoping{}, last: Unreviewed{}, next: 0, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.from.Review()
+			got, err := tt.from.Review(tt.last, tt.next)
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
@@ -81,8 +87,8 @@ func TestSettleProperties(t *testing.T) {
 		{name: "when Settle with FromScoping then returns Scoping with the next question", property: func(next uint16) bool {
 			return FromScoping{}.Settle(NextQuestion(next)) == Scoping{Next: NextQuestion(next)}
 		}},
-		{name: "when Settle with FromEditing then returns Editing with the next question", property: func(next uint16) bool {
-			return FromEditing{}.Settle(NextQuestion(next)) == Editing{Next: NextQuestion(next)}
+		{name: "when Settle with FromEditing then returns Editing with the next question in its round", property: func(next uint16, round uint16) bool {
+			return FromEditing{Round: Round(round)}.Settle(NextQuestion(next)) == Editing{Next: NextQuestion(next), Round: Round(round)}
 		}},
 	}
 	for _, tt := range tests {
@@ -100,16 +106,25 @@ func TestParseStateProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when ParseState with as many answers as questions then returns Scoping with the next question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)})
+			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, nil)
 			return err == nil && reflect.DeepEqual(got, Scoping{Next: NextQuestion(answers)})
 		}},
 		{name: "when ParseState with one question more than answers then returns Asking with the open question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)})
+			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)}, Counted{}, nil)
 			return err == nil && reflect.DeepEqual(got, Asking{From: FromScoping{}, Question: OpenQuestion(answers)})
 		}},
 		{name: "when ParseState with recorded decisions, the work declared done and as many answers as questions then returns AgentReview", property: func(answers uint16) bool {
-			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Declared{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)})
+			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Declared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, nil)
 			return err == nil && reflect.DeepEqual(got, AgentReview{})
+		}},
+		{name: "when ParseState with every review but the last sending the work back and every round declared done then returns AgentReview after the last review", property: func(sentBack uint8) bool {
+			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Undeclared{}, Counted{Entries: int(sentBack) + 1}, Counted{}, Counted{}, Counted{Entries: int(sentBack) + 1}, func(index ReviewIndex) LedgerRead {
+				return map[bool]LedgerRead{
+					true:  Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)},
+					false: Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)},
+				}[int(index) < int(sentBack)]
+			})
+			return err == nil && reflect.DeepEqual(got, AgentReview{Review: ReviewIndex(sentBack) + 1})
 		}},
 	}
 	for _, tt := range tests {
@@ -125,32 +140,55 @@ func TestParseState(t *testing.T) {
 	tests := []struct {
 		name      string
 		decisions LedgerRead
-		declared  Declaration
+		legacy    Declaration
+		declared  Count
 		asked     Count
 		answered  Count
+		reviewed  Count
+		recorded  []LedgerRead
 		want      State
 		wantErr   error
 	}{
-		{name: "when ParseState with no ledger then returns Scoping", decisions: Absent{}, declared: Undeclared{}, asked: Counted{}, answered: Counted{}, want: Scoping{}},
-		{name: "when ParseState with recorded decisions then returns Editing", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Undeclared{}, asked: Counted{}, answered: Counted{}, want: Editing{}},
-		{name: "when ParseState with recorded decisions and an open question then returns Asking from Editing with the open question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Undeclared{}, asked: Counted{Entries: 3}, answered: Counted{Entries: 2}, want: Asking{From: FromEditing{}, Question: 2}},
-		{name: "when ParseState with no decisions and an open question then returns Asking from Scoping", decisions: Absent{}, declared: Undeclared{}, asked: Counted{Entries: 1}, answered: Counted{}, want: Asking{From: FromScoping{}}},
-		{name: "when ParseState with two questions more than answers then returns an error", decisions: Absent{}, declared: Undeclared{}, asked: Counted{Entries: 2}, answered: Counted{}, wantErr: errors.New("the ledger is broken: it holds 2 questions but 0 answers")},
-		{name: "when ParseState with more answers than questions then returns an error", decisions: Absent{}, declared: Undeclared{}, asked: Counted{Entries: 1}, answered: Counted{Entries: 2}, wantErr: errors.New("the ledger is broken: it holds 1 questions but 2 answers")},
-		{name: "when ParseState with a ledger that cannot be read then returns the error", decisions: Unreadable{Err: errors.New("permission denied")}, declared: Undeclared{}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("cannot read the ledger: permission denied")},
-		{name: "when ParseState with a ledger holding no valid decisions then returns an error", decisions: Present{Content: []byte(`{}`)}, declared: Undeclared{}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger is broken: the decisions lack \"approach\"")},
-		{name: "when ParseState with no read then returns an error", decisions: nil, declared: Undeclared{}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger was not read: <nil>")},
-		{name: "when ParseState with the work declared done but no decisions then returns an error", decisions: Absent{}, declared: Declared{}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
-		{name: "when ParseState with recorded decisions, the work declared done and an open question then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Declared{}, asked: Counted{Entries: 2}, answered: Counted{Entries: 1}, wantErr: errors.New("the ledger is broken: it records the work done with 2 questions but 1 answers")},
-		{name: "when ParseState with a done record that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: Unknowable{Err: errors.New("permission denied")}, asked: Counted{}, answered: Counted{}, wantErr: errors.New("cannot read the done record in the ledger: permission denied")},
-		{name: "when ParseState with no read of the done record then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, declared: nil, asked: Counted{}, answered: Counted{}, wantErr: errors.New("the done record in the ledger was not read: <nil>")},
-		{name: "when ParseState with questions that cannot be counted then returns the error", decisions: Absent{}, declared: Undeclared{}, asked: Uncountable{Err: errors.New("permission denied")}, answered: Counted{}, wantErr: errors.New("cannot count the questions in the ledger: permission denied")},
-		{name: "when ParseState with answers that cannot be counted then returns the error", decisions: Absent{}, declared: Undeclared{}, asked: Counted{}, answered: Uncountable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot count the answers in the ledger: permission denied")},
-		{name: "when ParseState with no count of the answers then returns an error", decisions: Absent{}, declared: Undeclared{}, asked: Counted{}, answered: nil, wantErr: errors.New("the answers in the ledger were not counted: <nil>")},
+		{name: "when ParseState with no ledger then returns Scoping", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, want: Scoping{}},
+		{name: "when ParseState with recorded decisions then returns Editing", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, want: Editing{}},
+		{name: "when ParseState with recorded decisions and an open question then returns Asking from Editing with the open question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{Entries: 3}, answered: Counted{Entries: 2}, reviewed: Counted{}, want: Asking{From: FromEditing{}, Question: 2}},
+		{name: "when ParseState with no decisions and an open question then returns Asking from Scoping", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{Entries: 1}, answered: Counted{}, reviewed: Counted{}, want: Asking{From: FromScoping{}}},
+		{name: "when ParseState with two questions more than answers then returns an error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{Entries: 2}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: it holds 2 questions but 0 answers")},
+		{name: "when ParseState with more answers than questions then returns an error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{Entries: 1}, answered: Counted{Entries: 2}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: it holds 1 questions but 2 answers")},
+		{name: "when ParseState with a ledger that cannot be read then returns the error", decisions: Unreadable{Err: errors.New("permission denied")}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("cannot read the ledger: permission denied")},
+		{name: "when ParseState with a ledger holding no valid decisions then returns an error", decisions: Present{Content: []byte(`{}`)}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: the decisions lack \"approach\"")},
+		{name: "when ParseState with no read then returns an error", decisions: nil, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the ledger was not read: <nil>")},
+		{name: "when ParseState with the work declared done but no decisions then returns an error", decisions: Absent{}, legacy: Declared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
+		{name: "when ParseState with recorded decisions, the work declared done and an open question then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Declared{}, declared: Counted{}, asked: Counted{Entries: 2}, answered: Counted{Entries: 1}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done with 2 questions but 1 answers")},
+		{name: "when ParseState with a done record that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Unknowable{Err: errors.New("permission denied")}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("cannot read the done record in the ledger: permission denied")},
+		{name: "when ParseState with no read of the done record then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: nil, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the done record in the ledger was not read: <nil>")},
+		{name: "when ParseState with questions that cannot be counted then returns the error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Uncountable{Err: errors.New("permission denied")}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("cannot count the questions in the ledger: permission denied")},
+		{name: "when ParseState with answers that cannot be counted then returns the error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Uncountable{Err: errors.New("permission denied")}, reviewed: Counted{}, wantErr: errors.New("cannot count the answers in the ledger: permission denied")},
+		{name: "when ParseState with no count of the answers then returns an error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: nil, reviewed: Counted{}, wantErr: errors.New("the answers in the ledger were not counted: <nil>")},
+		{name: "when ParseState with rounds declared done that cannot be counted then returns the error", decisions: Absent{}, legacy: Undeclared{}, declared: Uncountable{Err: errors.New("permission denied")}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("cannot count the rounds declared done in the ledger: permission denied")},
+		{name: "when ParseState with reviews that cannot be counted then returns the error", decisions: Absent{}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Uncountable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot count the reviews in the ledger: permission denied")},
+		{name: "when ParseState with the first round declared done then returns AgentReview with the first review", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, want: AgentReview{}},
+		{name: "when ParseState with a review of no findings then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, want: HumanReview{}},
+		{name: "when ParseState with a review of no findings after the work declared done in the old layout then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Declared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, want: HumanReview{}},
+		{name: "when ParseState with a review of a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a must finding before a nit finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a nit finding before a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"},{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a must finding and a question open then returns Asking from Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{Entries: 1}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Asking{From: FromEditing{Round: 1}}},
+		{name: "when ParseState with a review of task and imo findings then returns AgentReview with the second review", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"task","title":"t","cases":["c"]},{"severity":"imo","alternative":"a","tradeoff":"t"}]}`)}}, want: AgentReview{Review: 1}},
+		{name: "when ParseState with a review of a task finding before a review of no findings then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 2}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"task","title":"t","cases":["c"]}]}`)}, Present{Content: []byte(`{"findings":[]}`)}}, want: HumanReview{}},
+		{name: "when ParseState with the second round declared done in the old layout after a must finding then returns AgentReview with the second review", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Declared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: AgentReview{Review: 1}},
+		{name: "when ParseState with more rounds declared done than reviews sending the work back then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Declared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, wantErr: errors.New("the ledger is broken: it records the work done in 2 rounds but 0 reviews sending it back")},
+		{name: "when ParseState with a review sending the work back before it was declared done then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, wantErr: errors.New("the ledger is broken: it records the work done in 0 rounds but 1 reviews sending it back")},
+		{name: "when ParseState with a review counted but absent then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Absent{}}, wantErr: errors.New("the ledger is broken: it counts 1 reviews but holds no review 0")},
+		{name: "when ParseState with a review that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Unreadable{Err: errors.New("permission denied")}}, wantErr: errors.New("cannot read the review 0 in the ledger: permission denied")},
+		{name: "when ParseState with no read of a review then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{nil}, wantErr: errors.New("the review 0 in the ledger was not read: <nil>")},
+		{name: "when ParseState with a review that is not valid then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacy: Undeclared{}, declared: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{}`)}}, wantErr: errors.New("the ledger is broken: the review 0: the review lacks \"findings\"")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseState(tt.decisions, tt.declared, tt.asked, tt.answered)
+			got, err := ParseState(tt.decisions, tt.legacy, tt.declared, tt.asked, tt.answered, tt.reviewed, func(index ReviewIndex) LedgerRead {
+				return tt.recorded[index]
+			})
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)

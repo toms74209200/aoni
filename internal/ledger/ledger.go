@@ -17,12 +17,15 @@ type Ledger struct {
 	Hold     func() change.Holding
 	Read     func() change.LedgerRead
 	Declared func() change.Declaration
+	Rounds   func() change.Count
 	Asked    func() change.Count
 	Answered func() change.Count
+	Reviewed func() change.Count
+	Findings func(change.ReviewIndex) change.LedgerRead
 	Record   func(change.Decisions) change.Recording
 	Ask      func(change.NextQuestion, change.Question) change.Recording
 	Answer   func(change.OpenQuestion, change.Answer) change.Recording
-	Declare  func() change.Recording
+	Declare  func(change.Round) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
@@ -40,6 +43,16 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			}
 			return change.Counted{Entries: len(entries)}
 		}
+	}
+	read := func(path string) change.LedgerRead {
+		content, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return change.Absent{}
+		}
+		if err != nil {
+			return change.Unreadable{Err: err}
+		}
+		return change.Present{Content: content}
 	}
 	link := func(target string, data []byte) change.Recording {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
@@ -75,14 +88,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return change.Held{Release: lock.Close}
 		},
 		Read: func() change.LedgerRead {
-			content, err := os.ReadFile(path)
-			if errors.Is(err, fs.ErrNotExist) {
-				return change.Absent{}
-			}
-			if err != nil {
-				return change.Unreadable{Err: err}
-			}
-			return change.Present{Content: content}
+			return read(path)
 		},
 		Declared: func() change.Declaration {
 			_, err := os.Lstat(done)
@@ -94,8 +100,13 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			}
 			return change.Declared{}
 		},
+		Rounds:   count("declarations"),
 		Asked:    count("questions"),
 		Answered: count("answers"),
+		Reviewed: count("reviews"),
+		Findings: func(index change.ReviewIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)))
+		},
 		Record: func(decisions change.Decisions) change.Recording {
 			return write(path, decisions)
 		},
@@ -105,8 +116,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Answer: func(open change.OpenQuestion, answer change.Answer) change.Recording {
 			return write(filepath.Join(dir, "answers", fmt.Sprintf("%d.json", open)), answer)
 		},
-		Declare: func() change.Recording {
-			return link(done, nil)
+		Declare: func(round change.Round) change.Recording {
+			return link(filepath.Join(dir, "declarations", fmt.Sprintf("%d", round)), nil)
 		},
 	}
 }

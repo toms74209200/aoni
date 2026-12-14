@@ -16,7 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion) State
-	Review() (State, error)
+	Review(Verdict, ReviewIndex) (State, error)
 	askedFrom()
 }
 
@@ -24,12 +24,17 @@ type NextQuestion int
 
 type OpenQuestion int
 
+type Round int
+
+type ReviewIndex int
+
 type Scoping struct {
 	Next NextQuestion
 }
 
 type Editing struct {
-	Next NextQuestion
+	Next  NextQuestion
+	Round Round
 }
 
 type Asking struct {
@@ -37,16 +42,23 @@ type Asking struct {
 	Question OpenQuestion
 }
 
-type AgentReview struct{}
+type AgentReview struct {
+	Review ReviewIndex
+}
+
+type HumanReview struct{}
 
 type FromScoping struct{}
 
-type FromEditing struct{}
+type FromEditing struct {
+	Round Round
+}
 
 func (Scoping) state()     {}
 func (Editing) state()     {}
 func (Asking) state()      {}
 func (AgentReview) state() {}
+func (HumanReview) state() {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -67,6 +79,10 @@ func (AgentReview) MarshalText() ([]byte, error) {
 	return []byte("AgentReview"), nil
 }
 
+func (HumanReview) MarshalText() ([]byte, error) {
+	return []byte("HumanReview"), nil
+}
+
 func (FromScoping) String() string {
 	return "Scoping"
 }
@@ -79,19 +95,25 @@ func (FromScoping) Settle(next NextQuestion) State {
 	return Scoping{Next: next}
 }
 
-func (FromEditing) Settle(next NextQuestion) State {
-	return Editing{Next: next}
+func (f FromEditing) Settle(next NextQuestion) State {
+	return Editing{Next: next, Round: f.Round}
 }
 
-func (FromScoping) Review() (State, error) {
+func (FromScoping) Review(Verdict, ReviewIndex) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (FromEditing) Review() (State, error) {
-	return AgentReview{}, nil
+func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
+	switch last.(type) {
+	case Unreviewed, Unsettled:
+		return AgentReview{Review: next}, nil
+	case Clean:
+		return HumanReview{}, nil
+	}
+	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, declared Declaration, asked Count, answered Count) (State, error) {
+func ParseState(decisions LedgerRead, legacy Declaration, declared Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -100,12 +122,29 @@ func ParseState(decisions LedgerRead, declared Declaration, asked Count, answere
 	if err != nil {
 		return nil, err
 	}
-	from, err := agreed(decisions)
+	rounds, err := entries("rounds declared done", declared)
 	if err != nil {
 		return nil, err
 	}
-	switch r := declared.(type) {
+	switch r := legacy.(type) {
+	case Declared:
+		rounds++
 	case Undeclared:
+	case Unknowable:
+		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
+	default:
+		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacy)
+	}
+	round, last, next, err := reviews(reviewed, review)
+	if err != nil {
+		return nil, err
+	}
+	from, err := agreed(decisions, round)
+	if err != nil {
+		return nil, err
+	}
+	switch rounds - int(round) {
+	case 0:
 		switch questions - answers {
 		case 0:
 			return from.Settle(NextQuestion(answers)), nil
@@ -113,18 +152,60 @@ func ParseState(decisions LedgerRead, declared Declaration, asked Count, answere
 			return Asking{From: from, Question: OpenQuestion(answers)}, nil
 		}
 		return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
-	case Declared:
+	case 1:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		return from.Review()
-	case Unknowable:
-		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
+		return from.Review(last, next)
 	}
-	return nil, fmt.Errorf("the done record in the ledger was not read: %v", declared)
+	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func agreed(decisions LedgerRead) (AskedFrom, error) {
+func reviews(reviewed Count, review func(ReviewIndex) LedgerRead) (Round, Verdict, ReviewIndex, error) {
+	count, err := entries("reviews", reviewed)
+	if err != nil {
+		return 0, nil, 0, err
+	}
+	round, last := Round(0), Verdict(Unreviewed{})
+	for index := range ReviewIndex(count) {
+		var content []byte
+		switch r := review(index).(type) {
+		case Present:
+			content = r.Content
+		case Absent:
+			return 0, nil, 0, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", count, index)
+		case Unreadable:
+			return 0, nil, 0, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
+		default:
+			return 0, nil, 0, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
+		}
+		recorded, err := ParseReview(content)
+		if err != nil {
+			return 0, nil, 0, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
+		}
+		last = Clean{}
+		for _, finding := range recorded.Findings {
+			switch finding.(type) {
+			case Must:
+				last = Unreviewed{}
+			case Task, Imo, Nit:
+				switch last.(type) {
+				case Clean:
+					last = Unsettled{}
+				case Unreviewed, Unsettled:
+				}
+			}
+		}
+		switch last.(type) {
+		case Unreviewed:
+			round++
+		case Unsettled, Clean:
+		}
+	}
+	return round, last, ReviewIndex(count), nil
+}
+
+func agreed(decisions LedgerRead, round Round) (AskedFrom, error) {
 	switch r := decisions.(type) {
 	case Absent:
 		return FromScoping{}, nil
@@ -134,7 +215,7 @@ func agreed(decisions LedgerRead) (AskedFrom, error) {
 		if _, err := ParseDecisions(r.Content); err != nil {
 			return nil, fmt.Errorf("the ledger is broken: %w", err)
 		}
-		return FromEditing{}, nil
+		return FromEditing{Round: round}, nil
 	}
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }
