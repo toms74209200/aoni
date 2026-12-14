@@ -21,10 +21,11 @@ Feature: Declaring the work of the change done
   "task-failure" sends the work back; a judge command run after the check
   decides in place of the check's exit; a rule without a check, as
   unchecked, runs nothing. A judge command's own exit is judged by its
-  rule's exit table, a command the shell cannot find or run included. A
-  code mapped to "workflow-failure", directly or through "other", means
-  the judge misbehaved and is told to the human, with what the judge
-  printed. aoni does not count
+  rule's exit table, a command the shell cannot find or run included; a
+  judge whose shell is killed by a signal has no exit code and falls to
+  "other". A code mapped to "workflow-failure", directly or through
+  "other", means the judge misbehaved and is told to the human, with what
+  the judge printed. aoni does not count
   budgets yet: a judgment of "budget" sends nothing back, and a rule's
   budget, stop and exceptions, like a check's size, are read and ignored.
 
