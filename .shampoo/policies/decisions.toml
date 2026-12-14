@@ -10,7 +10,10 @@ change follows it without asking:
 - docs/design.md, for what aoni does: its states and transitions (§4.3),
   its terms (§4.2: a change is one branch) and its invariants (§4.4).
   aoni inherits shampoo's mechanisms (§2.2), so a command or output that
-  shampoo already has keeps shampoo's name and shape, such as `next`
+  shampoo already has keeps shampoo's name and shape, such as `next`.
+  So does its configuration: aoni reads what it is configured with from
+  `.shampoo/`, in shampoo's layout and shapes (checks, policies, rules,
+  settings), so aoni and shampoo can replace each other (#72)
 - Earlier answers: the issues `shampoo ask` opened, with their comments,
   and the scenarios in features/. A new case of an earlier decision
   follows it: a decision to hard-code no branch name hard-codes no remote
