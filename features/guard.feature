@@ -11,6 +11,16 @@ Feature: Declaring the work of the change done
   "not-applies", sends nothing back, nor does one that exits 0 when the
   rule applies, mapped to "applies"; one that exits with any other code,
   mapped to "workflow-failure", misbehaved and is told to the human.
+  It reads the rules in shampoo's shapes, as shampoo's guard does: a rule
+  with transitions is judged only when they include task and, with paths,
+  only when one of them covers what changed since the branch left the
+  default branch; a check that only rules not judged point to does not
+  run; a check runs once, after the checks it needs, however many rules
+  point to it; "task-failure" sends the work back; a judge command run
+  after the check decides in place of the check's exit; a rule without a
+  check, as unchecked, runs nothing. aoni does not count budgets yet: a
+  judgment of "budget" sends nothing back, and a rule's budget, stop and
+  exceptions, like a check's size, are read and ignored.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
