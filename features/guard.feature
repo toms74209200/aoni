@@ -405,7 +405,7 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "AgentReview"
 
   @skip
-  @sha:9c0f00f3650e
+  @sha:fe0e544d20d4
   Scenario Outline: A judge command exiting with a code that falls to a workflow failure is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And a check "test" that exits 0
