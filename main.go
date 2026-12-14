@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, ledger.Open, check.Read, check.Run, os.Stdin, os.Stdout)
+	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, ledger.Open, check.Read, check.ReadRules, check.Run, os.Stdin, os.Stdout)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 	}

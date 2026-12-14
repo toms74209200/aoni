@@ -27,6 +27,7 @@ func TestRun(t *testing.T) {
 		topLevel    func() (string, error)
 		workingTree func() (string, error)
 		readChecks  func(string) ([]change.CheckFile, error)
+		readRules   func(string) ([]change.RuleFile, error)
 		legacyDone  change.Declaration
 		asked       change.Count
 		answered    change.Count
@@ -394,6 +395,8 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Round(0)}},
 		{name: "when Run with guard task on a change branch in Editing with a question answered then returns 0 recording the work done for the branch", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -406,6 +409,8 @@ func TestRun(t *testing.T) {
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add/greeting", "0000 aoni <aoni@example.com> refs/heads/add/greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Round(0)}},
 		{name: "when Run with guard task on a change branch in Scoping then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
@@ -447,6 +452,8 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni guard task declared the work of this change done first; it is in AgentReview"), wantLedger: nil},
 		{name: "when Run with guard task on a change branch whose ledger cannot be written then returns 2 with the write error", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -460,6 +467,8 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.RecordFailed{Err: errors.New("no space left on device")}, want: 2, wantErr: errors.New("cannot record the work done: no space left on device"), wantLedger: nil},
 		{name: "when Run with guard task on a change branch whose recording has no outcome then returns 2", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add/greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -472,6 +481,8 @@ func TestRun(t *testing.T) {
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: nil, want: 2, wantErr: errors.New("the work done was not recorded: <nil>"), wantLedger: nil},
 		{name: "when Run with guard without task then returns 2 with the usage", args: []string{"guard"}, head: func() (change.Branches, error) {
@@ -568,6 +579,8 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 1, wantStdout: "", wantErr: errors.New("the review of this change found no findings and it is in HumanReview; aoni guard task leaves Editing only"), wantLedger: nil},
 		{name: "when Run with guard task on a change branch sent back by a must finding then returns 0 recording the work done in the second round", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -580,6 +593,8 @@ func TestRun(t *testing.T) {
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "", wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Round(1)}},
 		{name: "when Run with review in AgentReview with no findings then returns 0 recording the review after the last", args: []string{"review"}, head: func() (change.Branches, error) {
@@ -1091,12 +1106,17 @@ func TestRun(t *testing.T) {
 				return tt.readChecks(root)
 			}
 
+			readRules := func(root string) ([]change.RuleFile, error) {
+				unheld = unheld || !held
+				return tt.readRules(root)
+			}
+
 			workingTree := func() (string, error) {
 				unheld = unheld || !held
 				return tt.workingTree()
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, open, readChecks, nil, strings.NewReader(tt.stdin), &stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, open, readChecks, readRules, nil, strings.NewReader(tt.stdin), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, released, touched only while held", got, stdout.String(), err, recorded, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger)
@@ -1209,7 +1229,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, open, nil, nil, tt.stdin, tt.stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, open, nil, nil, nil, tt.stdin, tt.stdout)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -1302,7 +1322,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, open, nil, nil, bytes.NewReader(nil), &stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, open, nil, nil, nil, bytes.NewReader(nil), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -1320,6 +1340,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 		read         change.LedgerRead
 		topLevel     func() (string, error)
 		readChecks   func(string) ([]change.CheckFile, error)
+		readRules    func(string) ([]change.RuleFile, error)
 		runCheck     func(string, change.Command) (change.Exited, error)
 		want         int
 		wantErr      error
@@ -1336,6 +1357,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(root string) ([]change.CheckFile, error) {
 			return map[string][]change.CheckFile{"/repo": {{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"go test ./...\"\nsize = \"small\"\n")}}}[root], nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0, Output: []byte("ok\n")}, nil
 		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "go test ./..."}, wantDeclared: true},
@@ -1349,6 +1372,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
 		}, want: 1, wantErr: errors.New("the check \"lint\" failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
@@ -1362,6 +1387,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}, {Name: "vet", Content: []byte("command = \"scripts/vet.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 0}, "scripts/test.sh": {Code: 1, Output: []byte("1 failed\n")}, "scripts/vet.sh": {Code: 0}}[command], nil
 		}, want: 1, wantErr: errors.New("the check \"test\" failed:\n1 failed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh", "/repo", "scripts/vet.sh"}, wantDeclared: false},
@@ -1375,6 +1402,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, nil
 		}, want: 2, wantErr: errors.New("the check \"lint\" exited 127, which is neither 0 nor 1, so it misbehaved:\nsh: 1: scripts/lint.sh: not found\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
@@ -1388,6 +1417,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 2, Output: []byte("usage\n")}, "scripts/test.sh": {Code: 1, Output: []byte("1 failed\n")}}[command], nil
 		}, want: 2, wantErr: errors.New("the check \"lint\" exited 2, which is neither 0 nor 1, so it misbehaved:\nusage\n\nthe check \"test\" failed:\n1 failed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh"}, wantDeclared: false},
@@ -1401,6 +1432,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"scripts/test.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return map[change.Command]change.Exited{"scripts/lint.sh": {Code: 1, Output: []byte("found TODO\n")}, "scripts/test.sh": {Code: 3, Output: []byte("crashed\n")}}[command], nil
 		}, want: 2, wantErr: errors.New("the check \"lint\" failed:\nfound TODO\n\nthe check \"test\" exited 3, which is neither 0 nor 1, so it misbehaved:\ncrashed\n"), wantRuns: []string{"/repo", "scripts/lint.sh", "/repo", "scripts/test.sh"}, wantDeclared: false},
@@ -1414,6 +1447,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}, {Name: "test", Content: []byte("command = \"\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
 		}, want: 2, wantErr: errors.New("the configuration of the check \"test\" has no command, or an empty one"), wantRuns: nil, wantDeclared: false},
@@ -1427,6 +1462,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "", errors.New("exit status 128")
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
 		}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantDeclared: false},
@@ -1440,6 +1477,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, &fs.PathError{Op: "open", Path: "lint.toml", Err: fs.ErrPermission}
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
 		}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: open lint.toml: permission denied"), wantRuns: nil, wantDeclared: false},
@@ -1453,9 +1492,71 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{}, errors.New("exec: \"sh\": executable file not found in $PATH")
 		}, want: 2, wantErr: errors.New("cannot run the check \"lint\": exec: \"sh\": executable file not found in $PATH"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a check exiting 1 that a rule judges not-applies then returns 0 declaring the work done", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(root string) ([]change.RuleFile, error) {
+			return map[string][]change.RuleFile{"/repo": {{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", 1 = \"not-applies\", other = \"workflow-failure\" } }\n")}}}[root], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 1, Output: []byte("major bump\n")}, nil
+		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: true},
+		{name: "when Run with guard task in Editing with a check exiting 2 that a rule judges workflow-failure then returns 2 naming the rule declaring nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\nhuman_review = \"never\"\njudge = { exit = { 0 = \"applies\", 1 = \"not-applies\", other = \"workflow-failure\" } }\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 2, Output: []byte("usage\n")}, nil
+		}, want: 2, wantErr: errors.New("the check \"dependency-bump\" exited 2, which the judge of the rule \"dependency-updates\" maps to workflow-failure, so it misbehaved:\nusage\n"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: false},
+		{name: "when Run with guard task in Editing with a malformed rule configuration then returns 2 naming it running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("check = \"dependency-bump\"\n")}}, nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0, Output: []byte("")}, nil
+		}, want: 2, wantErr: errors.New("the judge of the rule \"dependency-updates\" maps no other exit"), wantRuns: nil, wantDeclared: false},
+		{name: "when Run with guard task in Editing whose rule configuration cannot be read then returns 2 with the read error running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "dependency-bump", Content: []byte("command = \"scripts/dependency-bump.sh\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, &fs.PathError{Op: "open", Path: "dependency-updates.toml", Err: fs.ErrPermission}
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 0, Output: []byte("")}, nil
+		}, want: 2, wantErr: errors.New("cannot read the configuration of the rules: open dependency-updates.toml: permission denied"), wantRuns: nil, wantDeclared: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1503,7 +1604,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				return tt.runCheck(root, command)
 			}
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, open, tt.readChecks, runCheck, bytes.NewReader(nil), io.Discard)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, open, tt.readChecks, tt.readRules, runCheck, bytes.NewReader(nil), io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, released, run only while held", got, err, runs, declared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared)

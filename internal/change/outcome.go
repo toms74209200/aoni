@@ -60,9 +60,27 @@ func (m Misbehaved) Misbehave(err error) Outcome {
 	return Misbehaved{Err: errors.Join(m.Err, err)}
 }
 
-func ParseRuns(runs []CheckRun) Outcome {
+func ParseRuns(runs []CheckRun, rules []Rule) Outcome {
+	judging := map[string][]Rule{}
+	for _, rule := range rules {
+		judging[rule.Check] = append(judging[rule.Check], rule)
+	}
 	outcome := Outcome(Passed{})
 	for _, run := range runs {
+		for _, rule := range judging[run.Check.Name] {
+			judgment, mapped := rule.Judge.Codes[run.Exited.Code]
+			if !mapped {
+				judgment = rule.Judge.Other
+			}
+			switch judgment.(type) {
+			case Applies, NotApplies:
+			case WorkflowFailure:
+				outcome = outcome.Misbehave(fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", run.Check.Name, run.Exited.Code, rule.Name, run.Exited.Output))
+			}
+		}
+		if len(judging[run.Check.Name]) > 0 {
+			continue
+		}
 		switch run.Exited.Code {
 		case 0:
 		case 1:
