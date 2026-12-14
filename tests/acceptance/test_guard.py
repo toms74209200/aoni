@@ -201,6 +201,42 @@ def rule_whose_judge_command_is_not_executable(workspace, rule, check):
 
 
 @given(
+    parsers.parse(
+        'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" and is killed by a signal in its shell'
+    )
+)
+def rule_whose_judge_shell_is_killed(workspace, rule, check, output):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f'echo {output}; kill -9 $$')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )
+
+
+@given(
+    parsers.parse(
+        'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" and is killed by a signal in a script it runs'
+    )
+)
+def rule_whose_judge_script_is_killed(workspace, rule, check, output):
+    script = workspace / "scripts" / "judge.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho '{output}'\nkill -9 $$\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps('scripts/judge.sh')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
+    )
+
+
+@given(
     parsers.parse('a rule "{rule}" guarding task with check "{check}" judging exit {code:d} as a charge to its budget')
 )
 def rule_charging_budget(workspace, rule, check, code):

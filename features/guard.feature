@@ -458,6 +458,25 @@ Feature: Declaring the work of the change done
       | is not executable |
 
   @skip
+  Scenario Outline: A judge command killed by a signal is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and is killed by a signal <where>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "cannot measure"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | where               |
+      | in its shell        |
+      | in a script it runs |
+
+  @skip
   @sha:92a9f10dd5a7
   Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
