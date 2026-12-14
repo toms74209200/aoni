@@ -6,7 +6,6 @@ Feature: Declaring the work of the change done
   to the agent; a check that exits with any other code, such as a command
   the shell cannot find or run, misbehaved and is told to the human.
 
-  @skip
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
     Given a clone of a repository whose default branch is "trunk"
@@ -15,7 +14,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:350c981c9a68
   Scenario: On a detached HEAD there is no change to declare done
     Given a git repository on a detached HEAD
@@ -24,7 +22,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:1be3a3080ba2
   Scenario: Declaring done with no checks configured moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -90,7 +87,6 @@ Feature: Declaring the work of the change done
       | 2    |
       | 3    |
 
-  @skip
   @sha:1b707f2c5038
   Scenario: Declaring done in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -100,7 +96,6 @@ Feature: Declaring the work of the change done
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:b149c9958ec8
   Scenario: Declaring done in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -112,7 +107,6 @@ Feature: Declaring the work of the change done
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:ce3ae15e3090
   Scenario: Declaring done again in AgentReview leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"

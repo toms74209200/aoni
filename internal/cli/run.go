@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/toms74209200/aoni/internal/change"
 	"github.com/toms74209200/aoni/internal/ledger"
@@ -51,6 +52,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			case change.Asking:
 				return 1, fmt.Errorf("a question asked in %s is open; aoni agree waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -82,6 +85,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return ask(s.Next)
 			case change.Asking:
 				return 1, fmt.Errorf("a question asked in %s is already open; aoni ask waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -108,13 +113,38 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
 			case change.Scoping, change.Editing:
 				return 1, errors.New("no question is open; aoni answer leaves Asking only")
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
+		"guard": func(state change.State, changeLedger ledger.Ledger) (int, error) {
+			switch s := state.(type) {
+			case change.Editing:
+				recording := changeLedger.Declare()
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni guard task declared the work of this change done first; it is in AgentReview")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the work done: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the work done was not recorded: %v", recording)
+			case change.Scoping:
+				return 1, errors.New("the scope of this change is not agreed; aoni guard task leaves Editing only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni guard task waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is already declared done and it is in AgentReview; aoni guard task leaves Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
+	subcommands := map[string][]string{"guard": {"task"}}
 	command, known := commands[flags.Arg(0)]
-	if flags.NArg() != 1 || !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer")
+	if !known || !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task")
 	}
 	branches, err := head()
 	if err != nil {
@@ -137,7 +167,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.Asked(), changeLedger.Answered())
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.Declared(), changeLedger.Asked(), changeLedger.Answered())
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
