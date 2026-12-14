@@ -59,3 +59,27 @@ def run_aoni_with_question_with_empty_part(aoni_binary, workspace, environment, 
         capture_output=True,
         text=True,
     )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an empty answer'), target_fixture="result")
+def run_aoni_with_empty_answer(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "answer": ""}),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an empty JSON object'), target_fixture="result")
+def run_aoni_with_empty_object(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({}),
+        capture_output=True,
+        text=True,
+    )

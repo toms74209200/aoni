@@ -151,3 +151,23 @@ Feature: Asking a human a question the agent cannot settle
       | decision     |
       | alternatives |
       | tradeoffs    |
+
+  @skip
+  Scenario: Answering with an empty answer leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an empty answer
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Answering with an empty JSON object leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an empty JSON object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
