@@ -307,3 +307,15 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 3
+    And a rule "coverage" guarding task with check "test" judging exit 3 as a charge to its budget
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"

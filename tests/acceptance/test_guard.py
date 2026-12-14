@@ -143,3 +143,17 @@ def rule_with_judge_command(workspace, rule, check, output, code):
         'transitions = ["task"]\n'
         f"judge = {{ command = {json.dumps(f'echo {output}; exit {code}')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
     )
+
+
+@given(
+    parsers.parse('a rule "{rule}" guarding task with check "{check}" judging exit {code:d} as a charge to its budget')
+)
+def rule_charging_budget(workspace, rule, check, code):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
+    )
