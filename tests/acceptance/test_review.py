@@ -46,6 +46,7 @@ RULE_JUDGES = {
     "does not apply": '{ exit = { 0 = "not-applies", 1 = "applies", other = "workflow-failure" } }',
 }
 
+
 def head(workspace, environment):
     return subprocess.run(
         ["git", "rev-parse", "HEAD"],
