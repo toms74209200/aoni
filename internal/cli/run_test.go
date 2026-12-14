@@ -356,30 +356,44 @@ func TestRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout bytes.Buffer
 			recorded := map[[3]string]any{}
+			held, unheld := false, false
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Hold: func() change.Holding {
+						held = true
+						return change.Held{Release: func() error {
+							held = false
+							return nil
+						}}
+					},
 					Read: func() change.LedgerRead {
+						unheld = unheld || !held
 						return tt.read(dir, branch, creation)
 					},
 					Asked: func() change.Count {
+						unheld = unheld || !held
 						return tt.asked
 					},
 					Answered: func() change.Count {
+						unheld = unheld || !held
 						return tt.answered
 					},
 					Record: func(decisions change.Decisions) change.Recording {
+						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[3]string{dir, branch, creation.Entry}] = decisions
 						}
 						return tt.recording
 					},
 					Ask: func(next change.NextQuestion, question change.Question) change.Recording {
+						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[3]string{dir, branch, creation.Entry}] = []any{next, question}
 						}
 						return tt.recording
 					},
 					Answer: func(open change.OpenQuestion, answer change.Answer) change.Recording {
+						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[3]string{dir, branch, creation.Entry}] = []any{open, answer}
 						}
@@ -390,8 +404,8 @@ func TestRun(t *testing.T) {
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, open, strings.NewReader(tt.stdin), &stdout)
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) {
-				t.Errorf("got %d, %q, %v, %v, want %d, %q, %v, %v", got, stdout.String(), err, recorded, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger)
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || held || unheld {
+				t.Errorf("got %d, %q, %v, %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, released, touched only while held", got, stdout.String(), err, recorded, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger)
 			}
 		})
 	}
@@ -453,6 +467,11 @@ func TestRunWithFailingStdio(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Hold: func() change.Holding {
+						return change.Held{Release: func() error {
+							return nil
+						}}
+					},
 					Read: func() change.LedgerRead {
 						return tt.read(dir, branch, creation)
 					},
@@ -478,6 +497,87 @@ func TestRunWithFailingStdio(t *testing.T) {
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunHoldingTheLedger(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		head       func() (change.Branches, error)
+		commonDir  func() (string, error)
+		creation   func(string) (change.Creation, error)
+		read       change.LedgerRead
+		hold       func() change.Holding
+		wantStdout string
+		want       int
+		wantErr    error
+	}{
+		{name: "when Run with next on a change branch whose ledger cannot be held then returns 2 with the error reading nothing", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, hold: func() change.Holding {
+			return change.Unheld{Err: errors.New("permission denied")}
+		}, want: 2, wantErr: errors.New("cannot hold the ledger: permission denied")},
+		{name: "when Run with next on a change branch whose ledger is not held then returns 2 reading nothing", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, hold: func() change.Holding {
+			return nil
+		}, want: 2, wantErr: errors.New("the ledger was not held: <nil>")},
+		{name: "when Run with next on a change branch whose ledger cannot be released then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Absent{}, hold: func() change.Holding {
+			return change.Held{Release: func() error {
+				return errors.New("bad file descriptor")
+			}}
+		}, wantStdout: "{\"state\":\"Scoping\"}\n", want: 2, wantErr: errors.New("cannot release the ledger: bad file descriptor")},
+		{name: "when Run with next on a change branch whose broken ledger cannot be released then returns 2 with both errors", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Unreadable{Err: errors.New("permission denied")}, hold: func() change.Holding {
+			return change.Held{Release: func() error {
+				return errors.New("bad file descriptor")
+			}}
+		}, want: 2, wantErr: errors.New("cannot read the ledger: permission denied\ncannot release the ledger: bad file descriptor")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout bytes.Buffer
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Hold: tt.hold,
+					Read: func() change.LedgerRead {
+						return tt.read
+					},
+					Asked: func() change.Count {
+						return change.Counted{}
+					},
+					Answered: func() change.Count {
+						return change.Counted{}
+					},
+				}
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, open, bytes.NewReader(nil), &stdout)
+
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
 			}
 		})
 	}

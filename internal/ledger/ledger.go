@@ -8,11 +8,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
 
 type Ledger struct {
+	Hold     func() change.Holding
 	Read     func() change.LedgerRead
 	Asked    func() change.Count
 	Answered func() change.Count
@@ -56,6 +58,16 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		return change.ParseRecording(err, os.Remove(file.Name()))
 	}
 	return Ledger{
+		Hold: func() change.Holding {
+			lock, err := os.Open(commonDir)
+			if err != nil {
+				return change.Unheld{Err: err}
+			}
+			if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+				return change.Unheld{Err: errors.Join(err, lock.Close())}
+			}
+			return change.Held{Release: lock.Close}
+		},
 		Read: func() change.LedgerRead {
 			content, err := os.ReadFile(path)
 			if errors.Is(err, fs.ErrNotExist) {
