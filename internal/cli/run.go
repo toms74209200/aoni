@@ -49,7 +49,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
-				case change.AlreadyAgreed:
+				case change.Preempted:
 					return 1, errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)

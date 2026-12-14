@@ -12,15 +12,15 @@ type Recording interface {
 
 type Recorded struct{}
 
-type AlreadyAgreed struct{}
+type Preempted struct{}
 
 type RecordFailed struct {
 	Err error
 }
 
-func (Recorded) recording()      {}
-func (AlreadyAgreed) recording() {}
-func (RecordFailed) recording()  {}
+func (Recorded) recording()     {}
+func (Preempted) recording()    {}
+func (RecordFailed) recording() {}
 
 func ParseRecording(link error, cleanup error) Recording {
 	switch {
@@ -29,7 +29,7 @@ func ParseRecording(link error, cleanup error) Recording {
 	case link == nil:
 		return Recorded{}
 	case errors.Is(link, fs.ErrExist):
-		return AlreadyAgreed{}
+		return Preempted{}
 	}
 	return RecordFailed{Err: link}
 }
