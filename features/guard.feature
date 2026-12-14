@@ -19,13 +19,13 @@ Feature: Declaring the work of the change done
   check that only rules not judged point to does not run; a check runs
   once, after the checks it needs, however many rules point to it;
   "task-failure" sends the work back; a judge command run after the check
-  decides in place of the check's exit, its own exit judged by its rule's
-  exit table, so one exiting with a code mapped, or left by "other", to
-  "workflow-failure", as a command the shell cannot find or run may,
-  misbehaved and is told to the human; a rule without a check, as
-  unchecked, runs nothing. aoni does not count budgets yet: a judgment of
-  "budget" sends nothing back, and a rule's budget, stop and exceptions,
-  like a check's size, are read and ignored.
+  decides in place of the check's exit; a rule without a check, as
+  unchecked, runs nothing. A judge command's own exit is judged by its
+  rule's exit table, a command the shell cannot find or run included. A
+  code mapped to "workflow-failure", or left to an "other" that is, means
+  the judge misbehaved and is told to the human. aoni does not count
+  budgets yet: a judgment of "budget" sends nothing back, and a rule's
+  budget, stop and exceptions, like a check's size, are read and ignored.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
