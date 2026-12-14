@@ -157,6 +157,22 @@ def rule_with_judge_command(workspace, rule, check, output, code):
 
 
 @given(
+    parsers.parse(
+        'a rule "{rule}" guarding task with check "{check}" whose judge exits {code:d} mapped to "{outcome}" while other codes are "{other}"'
+    )
+)
+def rule_with_judge_command_mapping(workspace, rule, check, code, outcome, other):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f"judge = {{ command = {json.dumps(f'exit {code}')}, exit = {{ {code} = {json.dumps(outcome)}, other = {json.dumps(other)} }} }}\n"
+    )
+
+
+@given(
     parsers.parse('a rule "{rule}" guarding task with check "{check}" judging exit {code:d} as a charge to its budget')
 )
 def rule_charging_budget(workspace, rule, check, code):

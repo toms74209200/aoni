@@ -419,6 +419,19 @@ Feature: Declaring the work of the change done
       | 3    |
 
   @skip
+  Scenario: A judge command exiting with a code mapped to a workflow failure is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge exits 3 mapped to "workflow-failure" while other codes are "task-failure"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
   @sha:92a9f10dd5a7
   Scenario: A check judged a charge to its rule's budget moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
