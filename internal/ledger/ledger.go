@@ -14,25 +14,25 @@ import (
 )
 
 type Ledger struct {
-	Hold     func() change.Holding
-	Read     func() change.LedgerRead
-	Declared func() change.Declaration
-	Rounds   func() change.Count
-	Asked    func() change.Count
-	Answered func() change.Count
-	Reviewed func() change.Count
-	Findings func(change.ReviewIndex) change.LedgerRead
-	Record   func(change.Decisions) change.Recording
-	Ask      func(change.NextQuestion, change.Question) change.Recording
-	Answer   func(change.OpenQuestion, change.Answer) change.Recording
-	Declare  func(change.Round) change.Recording
-	Review   func(change.ReviewIndex, change.Review) change.Recording
+	Hold       func() change.Holding
+	Read       func() change.LedgerRead
+	LegacyDone func() change.Declaration
+	Rounds     func() change.Count
+	Asked      func() change.Count
+	Answered   func() change.Count
+	Reviewed   func() change.Count
+	Findings   func(change.ReviewIndex) change.LedgerRead
+	Record     func(change.Decisions) change.Recording
+	Ask        func(change.NextQuestion, change.Question) change.Recording
+	Answer     func(change.OpenQuestion, change.Answer) change.Recording
+	Declare    func(change.Round) change.Recording
+	Review     func(change.ReviewIndex, change.Review) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
-	done := filepath.Join(dir, "done")
+	legacyDone := filepath.Join(dir, "done")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(filepath.Join(dir, records))
@@ -91,8 +91,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Read: func() change.LedgerRead {
 			return read(path)
 		},
-		Declared: func() change.Declaration {
-			_, err := os.Lstat(done)
+		LegacyDone: func() change.Declaration {
+			_, err := os.Lstat(legacyDone)
 			if errors.Is(err, fs.ErrNotExist) {
 				return change.Undeclared{}
 			}

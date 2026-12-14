@@ -113,7 +113,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacy Declaration, declared Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -122,18 +122,18 @@ func ParseState(decisions LedgerRead, legacy Declaration, declared Count, asked 
 	if err != nil {
 		return nil, err
 	}
-	rounds, err := entries("rounds declared done", declared)
+	rounds, err := entries("rounds declared done", declarations)
 	if err != nil {
 		return nil, err
 	}
-	switch r := legacy.(type) {
+	switch r := legacyDone.(type) {
 	case Declared:
 		rounds++
 	case Undeclared:
 	case Unknowable:
 		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	default:
-		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacy)
+		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
 	round, last, next, err := reviews(reviewed, review)
 	if err != nil {
