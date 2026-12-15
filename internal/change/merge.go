@@ -21,6 +21,10 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		Commits   []struct {
 			OID string `json:"oid"`
 		} `json:"commits"`
+		BaseRefName string `json:"baseRefName"`
+		Files       []struct {
+			Path string `json:"path"`
+		} `json:"files"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
@@ -44,7 +48,11 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			}
 			commits = append(commits, oid)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, commits)
+		changed := Changed{Base: pullRequest.BaseRefName, Paths: make([]string, 0, len(pullRequest.Files))}
+		for _, file := range pullRequest.Files {
+			changed.Paths = append(changed.Paths, file.Path)
+		}
+		parsed, err := ParsePullRequest(pullRequest.State, commits, changed)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
@@ -62,13 +70,14 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		}
 	}
 	var commits []CommitID
+	var changed Changed
 	switch c := counted.(type) {
 	case NoPullRequest:
 		return PR{Approval: approval, Action: OpenPR{}}, nil
 	case OpenPullRequest:
-		commits = c.Commits
+		commits, changed = c.Commits, c.Changed
 	case ClosedPullRequest:
-		commits = c.Commits
+		commits, changed = c.Commits, c.Changed
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -84,7 +93,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			if err != nil {
 				return nil, fmt.Errorf("cannot read the workflows: %w", err)
 			}
-			expected, err := ParseWorkflows(files)
+			expected, err := ParseWorkflows(files, changed)
 			if err != nil {
 				return nil, err
 			}
