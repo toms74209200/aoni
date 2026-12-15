@@ -30,6 +30,13 @@ Feature: Recording the findings of AgentReview
   the place of the findings of the latest review and their settlements,
   whether they were settled or not.
 
+  The move to PR under a "never" rule is refused as aoni approve refuses
+  it: while a commit on the branch since its creation has a subject that
+  starts with "fixup!" or "squash!", aoni review and aoni review --resolve
+  exit 1 with nothing on stdout, name the commit on stderr, record
+  nothing, and the change stays in AgentReview. A move to HumanReview is
+  not refused, as fixes during review go on as such commits.
+
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
@@ -706,6 +713,70 @@ Feature: Recording the findings of AgentReview
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:fb412e28dc50
+  Scenario Outline: A review with no findings of a change under a never rule with a fixup commit stays in AgentReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch as "<subject>"
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names the commit "<subject>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | subject               |
+      | fixup! Change go.sum  |
+      | squash! Change go.sum |
+
+  @skip
+  @sha:5de833fa8a8d
+  Scenario: Settling the last finding of a change under a never rule with a fixup commit leaves it unsettled
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch as "fixup! Change go.sum"
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names the commit "fixup! Change go.sum"
+    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" lists the nit finding with id 1 unsettled
+
+  @skip
+  @sha:143db34f96e8
+  Scenario: A review with no findings of a change under a never rule with the word after the start of a subject moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch as "Update go.sum after fixup! commits"
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+
+  @skip
+  @sha:68151d9ce1d2
+  Scenario: A review with no findings of a change with a fixup commit moves it to HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch as "fixup! Change greeting.txt"
     And the work of the change has been declared done
     When the agent runs "aoni review" with no findings
     Then the exit code is 0

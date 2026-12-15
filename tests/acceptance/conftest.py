@@ -482,6 +482,44 @@ def file_changed_and_committed(workspace, environment, name):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.parse('"{name}" changed and committed on the branch as "{subject}"'))
+def file_changed_and_committed_as(workspace, environment, name, subject):
+    (workspace / name).parent.mkdir(parents=True, exist_ok=True)
+    (workspace / name).write_text("second\n")
+    for args in (
+        ["add", "--", name],
+        ["commit", "-q", "-m", subject],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given("the fixup commits have been squashed with git rebase --autosquash")
+def fixup_commits_autosquashed(workspace, environment):
+    subprocess.run(
+        ["git", "-c", "sequence.editor=:", "rebase", "-q", "--interactive", "--autosquash", "master"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
+@then(parsers.parse('stderr names the commit "{subject}"'))
+def stderr_names_commit(workspace, environment, result, subject):
+    commits = subprocess.run(
+        ["git", "log", "--format=%H %s"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    commit = next(line.split(" ", 1)[0] for line in commits if line.split(" ", 1)[1] == subject)
+    words = [word.strip(":,;()[]'\"") for word in result.stderr.split()]
+    assert subject in result.stderr
+    assert any(len(word) >= 7 and commit.startswith(word) for word in words), result.stderr
+
+
 @given("the approved commit has been recorded", target_fixture="approved_commit")
 def approved_commit_recorded(workspace, environment):
     return subprocess.run(
