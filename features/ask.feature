@@ -3,6 +3,12 @@ Feature: Asking a human a question the agent cannot settle
   current branch to Asking. aoni answer reads the human's answer from stdin
   and returns the change to the state the question was asked from.
 
+  In Stuck, a human decides how the change goes on. aoni answer reads the
+  direction the human gives, in the shape of an answer, records it as a
+  decision, and returns the change to Editing, where the count of failed
+  runs of aoni guard task starts again. aoni ask in Stuck asks nothing: it
+  exits 1, names Stuck on stderr, and the change stays in Stuck.
+
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
@@ -260,3 +266,24 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Answering in Stuck with the direction of the human returns the change to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: Asking a question in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni ask" with a question
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" still reports the state "Stuck"
