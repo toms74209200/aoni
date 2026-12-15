@@ -1098,6 +1098,29 @@ func TestRun(t *testing.T) {
 		}, push: func(string) (change.Push, error) { return change.Unpushed{}, nil }, pullRequests: func(string) ([]byte, error) {
 			return []byte(`[]`), nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni guard task leaves Editing only"), wantLedger: nil},
+		{name: "when Run with guard task in PR with every expected workflow passed then returns 1 merging nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Push, error) { return change.Unpushed{}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"number":1,"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`)}[branch], nil
+		}, headCommit: func() (string, error) {
+			return "0123456789abcdef0123456789abcdef01234567", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
+			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, runs: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
+		}, merge: func(change.PullRequestNumber) error {
+			return nil
+		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni guard task leaves Editing only"), wantLedger: nil},
 		{name: "when Run with guard task in Merged then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

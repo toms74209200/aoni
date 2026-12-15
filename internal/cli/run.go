@@ -423,6 +423,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	subcommands := map[string][]string{"guard": {"task"}}
 	parsesItsArguments := map[string]bool{"review": true}
+	mergesItsPullRequest := map[string]bool{"next": true}
 	command, known := commands[flags.Arg(0)]
 	if !known || !parsesItsArguments[flags.Arg(0)] && !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")
@@ -478,6 +479,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.Settled:
 						state = d.State
 					case change.MergeNow:
+						if !mergesItsPullRequest[flags.Arg(0)] {
+							break
+						}
 						if mergeErr := merge(d.Number); mergeErr != nil {
 							err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 							break
