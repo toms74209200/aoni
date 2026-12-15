@@ -15,12 +15,19 @@ type State interface {
 //sumtype:decl
 type AskedFrom interface {
 	fmt.Stringer
-	Settle(NextQuestion) State
+	Settle(NextQuestion, Halt) (State, error)
 	Review(Verdict, ReviewIndex, Latest) (State, error)
 	askedFrom()
 }
 
+//sumtype:decl
+type Halt interface {
+	halt()
+}
+
 type NextQuestion int
+
+type NextDirection int
 
 type OpenQuestion int
 
@@ -33,8 +40,17 @@ type Scoping struct {
 }
 
 type Editing struct {
-	Next  NextQuestion
-	Round Round
+	Next      NextQuestion
+	Round     Round
+	Direction NextDirection
+}
+
+type Going struct {
+	Direction NextDirection
+}
+
+type Stuck struct {
+	Direction NextDirection
 }
 
 type Asking struct {
@@ -82,6 +98,10 @@ func (PR) state()          {}
 func (Failing) state()     {}
 func (Merged) state()      {}
 func (Overtaken) state()   {}
+func (Stuck) state()       {}
+
+func (Going) halt() {}
+func (Stuck) halt() {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -122,6 +142,10 @@ func (Overtaken) MarshalText() ([]byte, error) {
 	return []byte(FromEditing{}.String()), nil
 }
 
+func (Stuck) MarshalText() ([]byte, error) {
+	return []byte("Stuck"), nil
+}
+
 func (FromScoping) String() string {
 	return "Scoping"
 }
@@ -130,12 +154,24 @@ func (FromEditing) String() string {
 	return "Editing"
 }
 
-func (FromScoping) Settle(next NextQuestion) State {
-	return Scoping{Next: next}
+func (FromScoping) Settle(next NextQuestion, halt Halt) (State, error) {
+	switch halt.(type) {
+	case Going:
+		return Scoping{Next: next}, nil
+	case Stuck:
+		return nil, errors.New("the ledger is broken: it records the change stuck before the scope was agreed")
+	}
+	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
-func (f FromEditing) Settle(next NextQuestion) State {
-	return Editing{Next: next, Round: f.Round}
+func (f FromEditing) Settle(next NextQuestion, halt Halt) (State, error) {
+	switch h := halt.(type) {
+	case Going:
+		return Editing{Next: next, Round: f.Round, Direction: h.Direction}, nil
+	case Stuck:
+		return h, nil
+	}
+	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
 func (FromScoping) Review(Verdict, ReviewIndex, Latest) (State, error) {
@@ -156,7 +192,7 @@ func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest) (Stat
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, stopped Count, directed Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -249,7 +285,11 @@ first:
 	case 0:
 		switch questions - answers {
 		case 0:
-			return from.Settle(NextQuestion(answers)), nil
+			halt, err := halts(stopped, directed)
+			if err != nil {
+				return nil, err
+			}
+			return from.Settle(NextQuestion(answers), halt)
 		case 1:
 			return Asking{From: from, Question: OpenQuestion(answers)}, nil
 		}
@@ -368,6 +408,24 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 		return parsed, nil
 	}
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
+}
+
+func halts(stopped Count, directed Count) (Halt, error) {
+	stops, err := entries("stops", stopped)
+	if err != nil {
+		return nil, err
+	}
+	directions, err := entries("directions", directed)
+	if err != nil {
+		return nil, err
+	}
+	switch stops - directions {
+	case 0:
+		return Going{Direction: NextDirection(directions)}, nil
+	case 1:
+		return Stuck{Direction: NextDirection(directions)}, nil
+	}
+	return nil, fmt.Errorf("the ledger is broken: it holds %d stops but %d directions", stops, directions)
 }
 
 func entries(what string, count Count) (int, error) {

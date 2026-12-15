@@ -20,12 +20,15 @@ type MergedPR struct{}
 
 type ToReview struct{}
 
-func (OpenPR) action()   {}
-func (Wait) action()     {}
-func (FixPR) action()    {}
-func (Continue) action() {}
-func (MergedPR) action() {}
-func (ToReview) action() {}
+type HandToHuman struct{}
+
+func (OpenPR) action()      {}
+func (Wait) action()        {}
+func (FixPR) action()       {}
+func (Continue) action()    {}
+func (MergedPR) action()    {}
+func (ToReview) action()    {}
+func (HandToHuman) action() {}
 
 func (OpenPR) MarshalText() ([]byte, error) {
 	return []byte("open-pr"), nil
@@ -49,4 +52,8 @@ func (MergedPR) MarshalText() ([]byte, error) {
 
 func (ToReview) MarshalText() ([]byte, error) {
 	return []byte("review"), nil
+}
+
+func (HandToHuman) MarshalText() ([]byte, error) {
+	return []byte("hand-to-human"), nil
 }

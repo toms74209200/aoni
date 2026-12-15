@@ -1144,7 +1144,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:e406d7bcbfc9
   Scenario: Reviewing in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
