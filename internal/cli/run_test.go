@@ -42,6 +42,7 @@ func TestRun(t *testing.T) {
 		readRules     func(string) ([]change.RuleFile, error)
 		changed       func(change.Known, change.Tree) (string, error)
 		subjects      string
+		subjectsErr   error
 		legacyDone    change.Declaration
 		asked         change.Count
 		answered      change.Count
@@ -1379,6 +1380,39 @@ func TestRun(t *testing.T) {
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
+		{name: "when Run with approve in HumanReview with a fixup commit on the branch then returns 1 naming it recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, subjects: "6ef19b41225c5369f1c104d45d8d85efa9b057b5 fixup! Add greeting.txt\n", legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New(`the commit 6ef19b41225c5369f1c104d45d8d85efa9b057b5 "fixup! Add greeting.txt" on the branch is left to squash; the change moves into PR once git rebase --autosquash squashes it`), wantLedger: nil},
+		{name: "when Run with approve in HumanReview whose commits cannot be read then returns 2 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, subjectsErr: errors.New("exit status 128"), legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the commits of the branch since its creation: exit status 128"), wantLedger: nil},
+		{name: "when Run with approve in HumanReview whose log of commits does not parse then returns 2 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, subjects: "fatal: bad revision\n", legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 2, wantErr: errors.New(`git gave no commits of the branch: the line "fatal: bad revision\n" of the log names no commit: "fatal:" is not a hex object id of 40 or 64 digits`), wantLedger: nil},
 		{name: "when Run with approve in HumanReview whose branch head has no tree then returns 2 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1698,7 +1732,7 @@ func TestRun(t *testing.T) {
 
 			subjects := func(change.Known) (string, error) {
 				unheld = unheld || !held
-				return tt.subjects, nil
+				return tt.subjects, tt.subjectsErr
 			}
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, subjects, nil, readWorkflows, now, strings.NewReader(tt.stdin), &stdout)
