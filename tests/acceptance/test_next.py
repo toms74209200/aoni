@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import ANSWER, REPO_ROOT, write_fake_gh
+from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_run_list, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -120,6 +120,11 @@ def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
 
 
+@then(parsers.parse('stdout is JSON whose "{key}" is'))
+def stdout_json_field_is_document(result, key, docstring):
+    assert json.loads(result.stdout)[key] == json.loads(docstring)
+
+
 @given("every reflog entry has expired")
 def reflog_expired(workspace, environment):
     subprocess.run(
@@ -194,7 +199,7 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), after])])
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), {"oid": after}])])
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
@@ -229,6 +234,109 @@ def fork_pull_request_merged(fake_gh, workspace, environment, branch):
 def earlier_pull_request_merged(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment)]
     write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, created=time.time() - 24 * 60 * 60)])
+
+
+WORKFLOW_JOBS = """jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+"""
+
+
+def commit_workflow(workspace, environment, file, content):
+    """Commits the workflow file .github/workflows/<file> on the current branch."""
+    path = workspace / ".github" / "workflows" / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", f"Add the workflow {file}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('a workflow "{name}" on pull requests committed on the branch'))
+def workflow_on_pull_requests(workspace, environment, name):
+    commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  pull_request:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow "{name}" on pull requests in "{file}" committed on the branch'))
+def workflow_on_pull_requests_in_file(workspace, environment, name, file):
+    commit_workflow(workspace, environment, file, f"name: {name}\non:\n  pull_request:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow with no name on pull requests in "{file}" committed on the branch'))
+def workflow_without_name(workspace, environment, file):
+    commit_workflow(workspace, environment, file, f"on:\n  pull_request:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow "{name}" on pushes committed on the branch'))
+def workflow_on_pushes(workspace, environment, name):
+    commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  push:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow file "{file}" that is not YAML committed on the branch'))
+def workflow_not_yaml(workspace, environment, file):
+    commit_workflow(workspace, environment, file, "name: [\n")
+
+
+RUN_COMMIT = r"(?P<on>the branch head|the commit before the branch head|the last commit of the pull request|a commit outside the pull request)"
+
+
+def run_commit(fake_gh, workspace, environment, on):
+    """Gives the sha of the commit a run is on, as gh run list gives its headSha."""
+    if on == "the last commit of the pull request":
+        (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+        return pull_request["commits"][-1]["oid"]
+    if on == "a commit outside the pull request":
+        return subprocess.run(
+            ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD~", "-m", "Pushed by an earlier change of the branch"],
+            cwd=workspace,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    revision = {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[on]
+    return commit(workspace, environment, revision)["oid"]
+
+
+def run(workspace, environment, workflow, number, sha, status, conclusion):
+    """Makes the run number of workflow on the commit sha of the current branch, as gh run list gives it."""
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    return {
+        "databaseId": number,
+        "workflowName": workflow,
+        "headBranch": branch,
+        "headSha": sha,
+        "status": status,
+        "conclusion": conclusion,
+        "url": f"https://github.com/octo/greeting/actions/runs/{number}",
+    }
+
+
+@given(parsers.re(rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT}'))
+def workflow_running(fake_gh, workspace, environment, workflow, number, on):
+    sha = run_commit(fake_gh, workspace, environment, on)
+    add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "in_progress", ""))
+
+
+@given(
+    parsers.re(
+        rf'the workflow "(?P<workflow>[^"]+)" has concluded "(?P<conclusion>[^"]+)" in the run (?P<number>\d+) on {RUN_COMMIT}'
+    )
+)
+def workflow_concluded(fake_gh, workspace, environment, workflow, conclusion, number, on):
+    sha = run_commit(fake_gh, workspace, environment, on)
+    add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "completed", conclusion))
+
+
+@given('the "gh run list" command fails')
+def gh_run_list_fails(fake_gh):
+    fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
 
 
 def commit(workspace, environment, revision="HEAD"):
