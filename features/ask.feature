@@ -267,7 +267,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:61cd645a5020
   Scenario: Answering in Stuck with the direction of the human returns the change to Editing
     Given a git repository on the branch "add-greeting"
@@ -278,7 +277,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:eac4b7d2fc94
   Scenario Outline: Answering in Stuck with input that is not a valid answer leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
@@ -299,7 +297,6 @@ Feature: Asking a human a question the agent cannot settle
       | an answer inside a JSON array |
       | an answer of the wrong type   |
 
-  @skip
   @sha:b73a010293d9
   Scenario: Asking a question in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"

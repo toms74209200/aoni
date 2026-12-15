@@ -604,7 +604,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:3b6ba4d49ae0
   Scenario: A failed run within the budget of failed runs keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -617,7 +616,6 @@ Feature: Declaring the work of the change done
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:acb1f30410fa
   Scenario: A failed run beyond the budget of failed runs moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -631,7 +629,6 @@ Feature: Declaring the work of the change done
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:0bd8e69640a6
   Scenario: A misbehaving check counts as a failed run
     Given a git repository on the branch "add-greeting"
@@ -644,7 +641,6 @@ Feature: Declaring the work of the change done
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:4876e52e126e
   Scenario Outline: A judge sending the work back or misbehaving counts as a failed run
     Given a git repository on the branch "add-greeting"
@@ -665,7 +661,6 @@ Feature: Declaring the work of the change done
       | too low        | 1     | 1    |
       | cannot measure | 2     | 2    |
 
-  @skip
   @sha:3f9bb4aaa661
   Scenario Outline: The budget of failed runs is 3 while the settings have no max-failed-attempts
     Given a git repository on the branch "add-greeting"
@@ -686,7 +681,6 @@ Feature: Declaring the work of the change done
       | [state-machine.harness-repair] | 2      | Editing |
       | [state-machine.harness-repair] | 3      | Stuck   |
 
-  @skip
   @sha:3fee18b0be4a
   Scenario: The budget of failed runs is read from the settings of shampoo
     Given a git repository on the branch "add-greeting"
@@ -706,7 +700,6 @@ Feature: Declaring the work of the change done
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:79a4e6d54e78
   Scenario Outline: The budget of failed runs is read from the settings in any shape of TOML
     Given a git repository on the branch "add-greeting"
@@ -724,7 +717,6 @@ Feature: Declaring the work of the change done
       | state-machine.harness-repair.max-failed-attempts = 1             |
       | state-machine = { harness-repair = { max-failed-attempts = 1 } } |
 
-  @skip
   @sha:9b2e84053d56
   Scenario Outline: A budget of failed runs aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
@@ -744,7 +736,6 @@ Feature: Declaring the work of the change done
       | state-machine.harness-repair.max-failed-attempts = "3"  |
       | state-machine.harness-repair = 3                        |
 
-  @skip
   @sha:1f160e80c548
   Scenario: A settings file that is not TOML is aoni's own failure when a run fails
     Given a git repository on the branch "add-greeting"
@@ -761,7 +752,6 @@ Feature: Declaring the work of the change done
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:9aca4593e100
   Scenario: A run moving the change to AgentReview starts the count of failed runs again
     Given a git repository on the branch "add-greeting"
@@ -783,7 +773,6 @@ Feature: Declaring the work of the change done
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:739afae875cb
   Scenario: The direction of the human starts the count of failed runs again
     Given a git repository on the branch "add-greeting"
@@ -802,7 +791,6 @@ Feature: Declaring the work of the change done
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:575df19da8a0
   Scenario: Declaring done in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"

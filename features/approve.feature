@@ -219,7 +219,6 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:9a9dca415efc
   Scenario: Approving in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
