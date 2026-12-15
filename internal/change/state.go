@@ -51,6 +51,7 @@ type Going struct {
 
 type Stuck struct {
 	Direction NextDirection
+	Cause     Cause
 }
 
 type Asking struct {
@@ -192,7 +193,7 @@ func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest) (Stat
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, stopped Count, directed Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, stopped Count, directed Count, stop func(NextDirection) LedgerRead, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -285,7 +286,7 @@ first:
 	case 0:
 		switch questions - answers {
 		case 0:
-			halt, err := halts(stopped, directed)
+			halt, err := halts(stopped, directed, stop)
 			if err != nil {
 				return nil, err
 			}
@@ -410,7 +411,7 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
-func halts(stopped Count, directed Count) (Halt, error) {
+func halts(stopped Count, directed Count, stop func(NextDirection) LedgerRead) (Halt, error) {
 	stops, err := entries("stops", stopped)
 	if err != nil {
 		return nil, err
@@ -423,7 +424,11 @@ func halts(stopped Count, directed Count) (Halt, error) {
 	case 0:
 		return Going{Direction: NextDirection(directions)}, nil
 	case 1:
-		return Stuck{Direction: NextDirection(directions)}, nil
+		cause, err := ParseStop(stop(NextDirection(directions)))
+		if err != nil {
+			return nil, err
+		}
+		return Stuck{Direction: NextDirection(directions), Cause: cause}, nil
 	}
 	return nil, fmt.Errorf("the ledger is broken: it holds %d stops but %d directions", stops, directions)
 }
