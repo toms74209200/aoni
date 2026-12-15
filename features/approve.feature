@@ -154,7 +154,6 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:7833a1c8526a
   Scenario Outline: A fixup commit on the branch refuses the approval
     Given a git repository on the branch "add-greeting"
@@ -174,7 +173,6 @@ Feature: Recording the approval of the change
       | fixup! Change greeting.txt  |
       | squash! Change greeting.txt |
 
-  @skip
   @sha:93d768cd4dd8
   Scenario Outline: A subject with the word after its start does not refuse the approval
     Given a git repository on the branch "add-greeting"
@@ -192,7 +190,6 @@ Feature: Recording the approval of the change
       | Refuse fixup! commits before PR  |
       | Refuse squash! commits before PR |
 
-  @skip
   @sha:f9e9fd8a9270
   Scenario: A fixup commit made before the branch was created does not refuse the approval
     Given a git repository with "greeting.txt" committed on the branch "master"
@@ -207,7 +204,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And "aoni next" reports the state "PR"
 
-  @skip
   @sha:8abfe6fc60d1
   Scenario: An autosquash of the fixup commit lets the approval through
     Given a git repository on the branch "add-greeting"
