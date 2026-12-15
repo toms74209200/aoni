@@ -15,7 +15,7 @@ type Cause interface {
 type FailedRuns struct{}
 
 type Diverged struct {
-	Policies []string `json:"policies"`
+	Policies []string
 }
 
 func (FailedRuns) cause() {}
@@ -52,7 +52,14 @@ func ParseStop(stop LedgerRead) (Cause, error) {
 		return nil, fmt.Errorf("the ledger is broken: the stop is neither empty nor one JSON object: %s", content)
 	}
 	var diverged Diverged
-	if err := parseObject("the stop", "", "the stop", fields, map[string]field{
+	if err := parseObject("the stop", "", "the stop", fields, divergedFields(&diverged)); err != nil {
+		return nil, fmt.Errorf("the ledger is broken: %w", err)
+	}
+	return diverged, nil
+}
+
+func divergedFields(diverged *Diverged) map[string]field {
+	return map[string]field{
 		"policies": func(path string, value json.RawMessage) error {
 			policies, err := parseList(path, value, func(path string, input json.RawMessage) (string, error) {
 				var policy string
@@ -70,8 +77,5 @@ func ParseStop(stop LedgerRead) (Cause, error) {
 			diverged.Policies = policies
 			return nil
 		},
-	}); err != nil {
-		return nil, fmt.Errorf("the ledger is broken: %w", err)
 	}
-	return diverged, nil
 }

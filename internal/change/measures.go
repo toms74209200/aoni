@@ -67,7 +67,7 @@ func ParseMeasures(legacyDone Declaration, declarations Count, reviewed Count, r
 	if err != nil {
 		return Measures{}, err
 	}
-	musts, latest := 0, Latest(FirstRound{})
+	musts, diverged, latest := 0, 0, Latest(FirstRound{})
 	for index := range ReviewIndex(reviews) {
 		var content []byte
 		switch r := review(index).(type) {
@@ -86,6 +86,11 @@ func ParseMeasures(legacyDone Declaration, declarations Count, reviewed Count, r
 		}
 		latest = record
 		musts += len(record.Musts())
+		switch record.Convergence.(type) {
+		case Diverged:
+			diverged++
+		case Converging:
+		}
 	}
 	stops, err := entries("stops", stopped)
 	if err != nil {
@@ -121,7 +126,7 @@ func ParseMeasures(legacyDone Declaration, declarations Count, reviewed Count, r
 		Rounds:       Tally(rounds),
 		MustFindings: Tally(musts),
 		FailedRuns:   Tally(failed),
-		Stuck:        Tally(stops),
+		Stuck:        Tally(stops + diverged),
 		Questions:    Tally(questions),
 		ChangedLines: lines,
 		LeadTime:     LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
