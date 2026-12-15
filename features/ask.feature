@@ -278,6 +278,26 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Editing"
 
   @skip
+  Scenario Outline: Answering in Stuck with input that is not a valid answer leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
+
+    Examples:
+      | input                         |
+      | no input                      |
+      | an empty answer               |
+      | an empty JSON object          |
+      | an answer that is not JSON    |
+      | an answer inside a JSON array |
+      | an answer of the wrong type   |
+
+  @skip
   Scenario: Asking a question in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
