@@ -1,6 +1,9 @@
 package change
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 //sumtype:decl
 type PullRequest interface {
@@ -15,11 +18,13 @@ type CountedPullRequest interface {
 type OpenPullRequest struct {
 	Number  PullRequestNumber
 	Commits []CommitID
+	Latest  time.Time
 	Changed Changed
 }
 
 type ClosedPullRequest struct {
 	Commits []CommitID
+	Latest  time.Time
 	Changed Changed
 }
 
@@ -42,12 +47,12 @@ func (NoPullRequest) countedPullRequest()     {}
 func (OpenPullRequest) countedPullRequest()   {}
 func (ClosedPullRequest) countedPullRequest() {}
 
-func ParsePullRequest(state string, number PullRequestNumber, commits []CommitID, changed Changed) (PullRequest, error) {
+func ParsePullRequest(state string, number PullRequestNumber, commits []CommitID, latest time.Time, changed Changed) (PullRequest, error) {
 	switch state {
 	case "OPEN":
-		return OpenPullRequest{Number: number, Commits: commits, Changed: changed}, nil
+		return OpenPullRequest{Number: number, Commits: commits, Latest: latest, Changed: changed}, nil
 	case "CLOSED":
-		return ClosedPullRequest{Commits: commits, Changed: changed}, nil
+		return ClosedPullRequest{Commits: commits, Latest: latest, Changed: changed}, nil
 	case "MERGED":
 		return MergedPullRequest{}, nil
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/toms74209200/aoni/internal/check"
 	"github.com/toms74209200/aoni/internal/cli"
@@ -14,7 +15,7 @@ import (
 )
 
 func main() {
-	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, git.HeadTree, git.HeadCommit, git.Push, github.PullRequests, github.Runs, github.Merge, settings.Read, ledger.Open, check.Read, check.ReadRules, git.Changed, check.Run, workflow.Read, os.Stdin, os.Stdout)
+	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, git.HeadTree, git.HeadCommit, git.Push, github.PullRequests, github.Runs, github.Merge, settings.Read, ledger.Open, check.Read, check.ReadRules, git.Changed, check.Run, workflow.Read, time.Now, os.Stdin, os.Stdout)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 	}

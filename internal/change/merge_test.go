@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 	"testing/quick"
+	"time"
 )
 
 func TestParseMerge(t *testing.T) {
@@ -55,7 +56,15 @@ func TestParseMerge(t *testing.T) {
 		{name: "when ParseMerge with an open pull request from a fork holding the branch head then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":true,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request created before the branch holding the branch head then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:19Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request from the fork the branch is pushed to holding the branch head then returns the merge of it", created: 1700000000, push: PushedTo{Owner: "agent", Name: "aoni"}, head: "0123456789abcdef0123456789abcdef01234567", runs: `[]`, list: `[{"number":3,"state":"OPEN","isCrossRepository":true,"headRepositoryOwner":{"login":"agent"},"headRepository":{"name":"aoni"},"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return MergeNow{Number: 3} }, wantErr: `<nil>`},
-		{name: "when ParseMerge with the branch head pushed and a workflow on pull requests then returns the PR waiting", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[]`, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: Wait{}}} }, wantErr: `<nil>`},
+		{name: "when ParseMerge with the branch head pushed and a workflow on pull requests then returns the wait since its commit", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[]`, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567","committedDate":"2023-11-14T22:13:21Z"}]}]`, want: func(approval Approval) Decision {
+			return Waiting{Approval: approval, Since: time.Date(2023, 11, 14, 22, 13, 21, 0, time.UTC)}
+		}, wantErr: `<nil>`},
+		{name: "when ParseMerge with the branch head last of two commits and a workflow on pull requests then returns the wait since the last commit", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[]`, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"89abcdef0123456789abcdef0123456789abcdef","committedDate":"2023-11-14T20:00:00Z"},{"oid":"0123456789abcdef0123456789abcdef01234567","committedDate":"2023-11-14T22:13:21Z"}]}]`, want: func(approval Approval) Decision {
+			return Waiting{Approval: approval, Since: time.Date(2023, 11, 14, 22, 13, 21, 0, time.UTC)}
+		}, wantErr: `<nil>`},
+		{name: "when ParseMerge with a closed pull request holding the branch head and a workflow on pull requests then returns the wait since its commit", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[]`, list: `[{"state":"CLOSED","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567","committedDate":"2023-11-14T22:13:21Z"}]}]`, want: func(approval Approval) Decision {
+			return Waiting{Approval: approval, Since: time.Date(2023, 11, 14, 22, 13, 21, 0, time.UTC)}
+		}, wantErr: `<nil>`},
 		{name: "when ParseMerge with the branch head pushed and a passed run of an expected workflow then returns the merge of the pull request", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`, list: `[{"number":4,"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return MergeNow{Number: 4} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with the branch head pushed and a workflow that is not YAML then returns an error", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/broken.yml", Content: []byte("on: [pull_request\n")}}, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `the workflow .github/workflows/broken.yml is no workflow of YAML: yaml: line 1: did not find expected ',' or ']'`},
 		{name: "when ParseMerge with the branch head pushed and a failed run of an expected workflow then returns Failing", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, runs: `[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision {
@@ -70,7 +79,7 @@ func TestParseMerge(t *testing.T) {
 		{name: "when ParseMerge with a newer open pull request without the branch head before an open one holding it then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:21Z","commits":[{"oid":"89abcdef0123456789abcdef0123456789abcdef"}]},{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with a newer closed pull request holding the branch head before a closed one without it then returns the PR waiting", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", runs: `[]`, list: `[{"state":"CLOSED","isCrossRepository":false,"createdAt":"2023-11-14T22:13:21Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]},{"state":"CLOSED","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"89abcdef0123456789abcdef0123456789abcdef"}]}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: Wait{}}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with output that is no JSON then returns an error", created: 1700000000, push: Unpushed{}, list: `HTTP 502`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no list of pull requests: invalid character 'H' looking for beginning of value`},
-		{name: "when ParseMerge with a JSON object instead of a list then returns an error", created: 1700000000, push: Unpushed{}, list: `{"state":"MERGED","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no list of pull requests: json: cannot unmarshal object into Go value of type []struct { State string "json:\"state\""; IsCrossRepository bool "json:\"isCrossRepository\""; HeadRepositoryOwner struct { Login string "json:\"login\"" } "json:\"headRepositoryOwner\""; HeadRepository *struct { Name string "json:\"name\"" } "json:\"headRepository\""; CreatedAt time.Time "json:\"createdAt\""; Commits []struct { OID string "json:\"oid\"" } "json:\"commits\""; BaseRefName string "json:\"baseRefName\""; Files []struct { Path string "json:\"path\"" } "json:\"files\""; Number change.PullRequestNumber "json:\"number\"" }`},
+		{name: "when ParseMerge with a JSON object instead of a list then returns an error", created: 1700000000, push: Unpushed{}, list: `{"state":"MERGED","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no list of pull requests: json: cannot unmarshal object into Go value of type []struct { State string "json:\"state\""; IsCrossRepository bool "json:\"isCrossRepository\""; HeadRepositoryOwner struct { Login string "json:\"login\"" } "json:\"headRepositoryOwner\""; HeadRepository *struct { Name string "json:\"name\"" } "json:\"headRepository\""; CreatedAt time.Time "json:\"createdAt\""; Commits []struct { OID string "json:\"oid\""; CommittedDate time.Time "json:\"committedDate\"" } "json:\"commits\""; BaseRefName string "json:\"baseRefName\""; Files []struct { Path string "json:\"path\"" } "json:\"files\""; Number change.PullRequestNumber "json:\"number\"" }`},
 		{name: "when ParseMerge with a creation time that is no time then returns an error", created: 1700000000, push: Unpushed{}, list: `[{"state":"MERGED","isCrossRepository":false,"createdAt":"yesterday"}]`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no list of pull requests: parsing time "yesterday" as "2006-01-02T15:04:05Z07:00": cannot parse "yesterday" as "2006"`},
 	}
 	for _, tt := range tests {
@@ -80,6 +89,37 @@ func TestParseMerge(t *testing.T) {
 				got, err := ParseMerge(approval, created, tt.push, func() (string, error) { return tt.head, tt.headErr }, func() ([]WorkflowFile, error) { return tt.workflows, tt.workflowsErr }, func() ([]byte, error) { return []byte(tt.runs), tt.runsErr }, []byte(tt.list))
 
 				return reflect.DeepEqual(got, tt.want(approval)) && fmt.Sprint(err) == tt.wantErr
+			}
+
+			err := quick.Check(property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestWaitingWithin(t *testing.T) {
+	tests := []struct {
+		name    string
+		branch  string
+		since   time.Time
+		now     time.Time
+		limit   MaxWait
+		wantErr string
+	}{
+		{name: "when Within with a wait shorter than the limit then returns no error", branch: "add-greeting", since: time.Date(2023, 11, 14, 22, 0, 0, 0, time.UTC), now: time.Date(2023, 11, 14, 22, 59, 59, 0, time.UTC), limit: MaxWait(60 * time.Minute), wantErr: `<nil>`},
+		{name: "when Within with a wait as long as the limit then returns the error naming the date", branch: "add-greeting", since: time.Date(2023, 11, 14, 22, 0, 0, 0, time.UTC), now: time.Date(2023, 11, 14, 23, 0, 0, 0, time.UTC), limit: MaxWait(60 * time.Minute), wantErr: `add-greeting has waited for its checks since 2023-11-14T22:00:00Z, longer than [orchestrator] max-wait-minutes (60)`},
+		{name: "when Within with a wait longer than the limit then returns the error naming the limit", branch: "add-greeting", since: time.Date(2023, 11, 14, 22, 0, 0, 0, time.UTC), now: time.Date(2023, 11, 15, 0, 1, 0, 0, time.UTC), limit: MaxWait(120 * time.Minute), wantErr: `add-greeting has waited for its checks since 2023-11-14T22:00:00Z, longer than [orchestrator] max-wait-minutes (120)`},
+		{name: "when Within with a limit of zero then returns the error at once", branch: "fix-typo", since: time.Date(2023, 11, 14, 22, 0, 0, 0, time.UTC), now: time.Date(2023, 11, 14, 22, 0, 0, 0, time.UTC), limit: MaxWait(0), wantErr: `fix-typo has waited for its checks since 2023-11-14T22:00:00Z, longer than [orchestrator] max-wait-minutes (0)`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			property := func(approval Approval) bool {
+				err := Waiting{Approval: approval, Since: tt.since}.Within(tt.branch, tt.now, tt.limit)
+
+				return fmt.Sprint(err) == tt.wantErr
 			}
 
 			err := quick.Check(property, nil)
