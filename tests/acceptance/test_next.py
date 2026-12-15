@@ -8,12 +8,20 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_pr_merge, fail_fake_run_list, fake_merges, write_fake_gh
+from conftest import (
+    ANSWER,
+    REPO_ROOT,
+    add_fake_run,
+    changed_files,
+    commit,
+    fail_fake_pr_merge,
+    fail_fake_run_list,
+    fake_merges,
+    pull_request,
+    write_fake_gh,
+)
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
-
-UPSTREAM = "owner/aoni"
-
 
 @given(parsers.parse('a git repository with no remote whose only branch is "{branch}"'), target_fixture="environment")
 def git_repository_without_remote(workspace, branch):
@@ -116,11 +124,6 @@ def clone_without_remote_head(workspace, environment):
 @given("a directory that is not a git repository", target_fixture="environment")
 def directory_outside_git(workspace):
     return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
-
-
-@then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
-def stdout_json_field_is(result, key, value):
-    assert json.loads(result.stdout)[key] == value
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is'))
@@ -476,32 +479,6 @@ def gh_merge_not_run(fake_gh):
     assert fake_merges(fake_gh) == []
 
 
-def commit(workspace, environment, revision="HEAD"):
-    """Gives revision as gh gives a commit of a pull request: its sha and its committer date in UTC."""
-    oid, committed = subprocess.run(
-        ["git", "show", "-s", "--format=%H %ct", revision],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-    committed_date = datetime.fromtimestamp(int(committed), timezone.utc)
-    return {"oid": oid, "committedDate": committed_date.strftime("%Y-%m-%dT%H:%M:%SZ")}
-
-
-def changed_files(workspace, environment, revision="HEAD"):
-    """Gives the paths that revision changes since it left master, as gh gives the files of a pull request."""
-    return subprocess.run(
-        ["git", "diff", "--name-only", f"master...{revision}"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-
-
 def push_branch(workspace, environment, branch, remote, url):
     """Leaves the repository as `git push -u <remote> <branch>` to url leaves it, with no real remote.
 
@@ -515,28 +492,6 @@ def push_branch(workspace, environment, branch, remote, url):
         ["branch", "-q", f"--set-upstream-to={remote}/{branch}", branch],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
-def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=(), number=1):
-    """Makes the pull request number of branch with commits, oldest first, to base of UPSTREAM from the repository head.
-
-    head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
-    paths it changes, as gh gives them.
-    """
-    created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
-    owner, name = head.split("/")
-    return {
-        "number": number,
-        "state": state,
-        "headRefName": branch,
-        "baseRefName": base,
-        "files": [{"path": path, "additions": 1, "deletions": 0} for path in files],
-        "commits": commits,
-        "isCrossRepository": head != UPSTREAM,
-        "headRepositoryOwner": {"id": f"U_{owner}", "login": owner},
-        "headRepository": {"id": f"R_{owner}_{name}", "name": name},
-        "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
 
 
 POLICY_SHAPES = {
