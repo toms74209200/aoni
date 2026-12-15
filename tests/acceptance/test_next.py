@@ -275,10 +275,23 @@ def branch_pushed_to_fork(workspace, environment, branch, fork):
     push_branch(workspace, environment, branch, "fork", f"https://github.com/{fork}.git")
 
 
+@given(parsers.parse('the branch "{branch}" has been pushed to "{url}"'))
+def branch_pushed_to_url(workspace, environment, branch, url):
+    """Leaves the repository as `git push -u origin <branch>` to url leaves it, with no real remote."""
+    push_branch(workspace, environment, branch, "origin", url)
+
+
 @given(parsers.parse('a pull request of the branch "{branch}" from the fork "{fork}" has been merged'))
 def pull_request_from_fork_merged(fake_gh, workspace, environment, branch, fork):
     commits = [commit(workspace, environment)]
     write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, head=fork)])
+
+
+@given(parsers.parse('a pull request of the branch "{branch}" from a deleted fork has been merged'))
+def pull_request_from_deleted_fork_merged(fake_gh, workspace, environment, branch):
+    """Merges a pull request from a fork as gh gives it once the fork is deleted: headRepository null, no owner login."""
+    deleted = pull_request(branch, "MERGED", [commit(workspace, environment)], head="agent/aoni")
+    write_fake_gh(fake_gh, [{**deleted, "headRepositoryOwner": {"login": ""}, "headRepository": None}])
 
 
 @given(parsers.parse('a pull request of the branch "{branch}" created a day before the branch has been merged'))
