@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
@@ -139,3 +140,32 @@ def question_answered(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def ledger(workspace, environment):
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (decisions,) = (Path(common) / "aoni" / "changes").rglob("decisions.json")
+    return decisions.parent
+
+
+@given("the ledger holds the declaration of done in the old layout")
+def declaration_in_old_layout(workspace, environment):
+    directory = ledger(workspace, environment)
+    (declaration,) = (directory / "declarations").iterdir()
+    declaration.rename(directory / "done")
+    (directory / "declarations").rmdir()
+
+
+@given("the ledger holds the approval in the old layout")
+def approval_in_old_layout(workspace, environment):
+    directory = ledger(workspace, environment)
+    (approval,) = (directory / "approvals").iterdir()
+    approval.rename(directory / "approval.json")
+    (directory / "approvals").rmdir()

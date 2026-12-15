@@ -216,3 +216,29 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
+
+  @skip
+  @sha:379c79c7b393
+  Scenario: A change declared done in the old layout of the ledger is in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the ledger holds the declaration of done in the old layout
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+
+  @skip
+  @sha:bb091cd5da8a
+  Scenario: A change approved in the old layout of the ledger is in Committing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the ledger holds the approval in the old layout
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Committing"
+    And "aoni next" reports as "approval" the tree of the branch head
