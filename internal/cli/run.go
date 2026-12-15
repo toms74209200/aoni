@@ -439,7 +439,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
 						break
 					}
-					state, err = change.ParseMerge(s, list)
+					state, err = change.ParseMerge(s, c, list)
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Merged:
 				}
 				if err != nil {
