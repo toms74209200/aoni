@@ -902,10 +902,12 @@ Feature: Checking the work of the change
 
   @skip
   Scenario: A change committed before any edit check passed is not checked on an edit
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
+    Given a git repository with "README.md" committed on the branch "master"
     And a check "lint" that records that it ran
     And a rule "lint" guarding edit with check "lint"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
     And "main.go" changed and committed on the branch
     When the agent runs "aoni guard edit"
     Then the exit code is 0
