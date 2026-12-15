@@ -33,7 +33,7 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	resolve := flags.Bool("resolve", false, "settle a finding of the latest review")
 	reply := flags.Int("reply", 0, "reply in a thread of HumanReview")
 	if err := flags.Parse(args); err != nil {
-		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined]: %w", err)
+		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined | --reply <thread>]: %w", err)
 	}
 	given := map[string]bool{}
 	flags.Visit(func(set *flag.Flag) {
@@ -49,7 +49,7 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	case !*resolve && flags.NArg() == 0:
 		return ReadFindings{}, nil
 	case !*resolve:
-		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined]: aoni review reads the findings from stdin and takes no argument %q", flags.Arg(0))
+		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined | --reply <thread>]: aoni review reads the findings from stdin and takes no argument %q", flags.Arg(0))
 	case flags.NArg() != 2:
 		return nil, errors.New("usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more")
 	}
