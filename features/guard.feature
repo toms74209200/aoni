@@ -1,4 +1,4 @@
-Feature: Declaring the work of the change done
+Feature: Checking the work of the change
   aoni guard task runs every check configured in .shampoo/checks/<name>.toml,
   each with its command run through a shell from the root of the
   repository, and moves the change on the current branch from Editing to
@@ -47,6 +47,25 @@ Feature: Declaring the work of the change done
   not TOML are aoni's own failure, and the change stays in Editing. In
   Stuck, aoni guard task runs no check: it exits 1, names Stuck on stderr,
   and the change stays in Stuck.
+
+  aoni guard edit runs the checks on every edit, as shampoo guard edit
+  does, for the hook that runs after every tool call. In Editing it judges
+  the rules whose transitions include edit and, with paths, only when one
+  of them covers what changed, matched as aoni guard task matches them; a
+  check that no rule points to does not run on an edit. What changed is
+  the working tree, untracked files included, against the tree of the
+  last edit check that passed, or against the commit at HEAD before any
+  passed: committed work is checked when the work is declared done. With
+  nothing changed it runs no check. A tree unchanged since a failed edit
+  check gets the same report again without running the check. It reports
+  as aoni guard task does: exit 0 on pass, 1 with the violation on stderr
+  for the agent, and 2 when a check misbehaves, for the human; stdout is
+  empty. An edit check never moves the change and is not counted among
+  the failed runs, as shampoo charges the violations at edit only to the
+  rules' budgets at edit, which aoni does not count yet. Outside Editing,
+  and on a branch that holds no change, aoni guard edit runs no check,
+  prints nothing and exits 0, since shampoo's edit hook never refuses a
+  tool call for the phase of the work.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -802,3 +821,175 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  @sha:0761fb29150d
+  Scenario: Only the checks of rules guarding edit run on an edit
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And a check "test" that records that it ran
+    And a rule "test" guarding task with check "test"
+    And a check "format" that records that it ran
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And the check "lint" has run once
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:cb5bd07e0515
+  Scenario: The check of a rule whose paths miss the edit does not run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit for paths "**.go" with check "lint"
+    And a check "spelling" that records that it ran
+    And a rule "spelling" guarding edit for paths "**.md" with check "spelling"
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And the check "spelling" has run once
+
+  @skip
+  @sha:d4d9ceb816f1
+  Scenario: A failing edit check sends the work back to the agent
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:38a9af088cac
+  Scenario Outline: A failing or misbehaving edit check is not counted as a failed run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits <exit>
+    And a rule "lint" guarding edit with check "lint"
+    And a check "test" that prints "1 failed" and exits 1
+    And declaring done has failed 3 times
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "lint"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | exit | code |
+      | 1    | 1    |
+      | 2    | 2    |
+
+  @skip
+  @sha:3886c8b4fac6
+  Scenario: An edit is checked on what changed since the last edit check that passed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit for paths "**.go" with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have passed
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And the check "lint" has run once
+
+  @skip
+  @sha:fc1e5b1026c3
+  Scenario: A change committed before any edit check passed is not checked on an edit
+    Given a git repository with "README.md" committed on the branch "master"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And the working tree committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "main.go" changed and committed on the branch
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And the check "lint" has not run
+
+  @skip
+  @sha:1ec220b05e42
+  Scenario: A tree unchanged since a failed edit check gets the same report without running the check
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that records that it ran, prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have failed
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And the check "lint" has run once
+
+  @skip
+  @sha:ef36bd402511
+  Scenario: An edit in Scoping runs no check
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And the check "lint" has not run
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  @sha:1f9e32489ea6
+  Scenario: An edit in AgentReview runs no check
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And the work of the change has been declared done
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And the check "lint" has not run
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:dc63c2d24e02
+  Scenario: An edit in Stuck runs no check
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And a check "vet" that records that it ran
+    And a rule "vet" guarding edit with check "vet"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And the check "vet" has not run
+    And "aoni next" still reports the state "Stuck"
+
+  @skip
+  @sha:8af040428ad1
+  Scenario: An edit on the default branch runs no check
+    Given a clone of a repository whose default branch is "trunk"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And the check "lint" has not run
