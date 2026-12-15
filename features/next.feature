@@ -642,7 +642,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:06b600174320
   Scenario: A change in PR whose branch head is an earlier commit of its pull request goes back to Editing while its checks run
     Given a git repository on the branch "add-greeting"
@@ -1764,7 +1763,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "continue"
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:d541ca717866
   Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing though its checks failed
     Given a git repository on the branch "add-greeting"
@@ -1781,7 +1779,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
     And stdout is JSON whose "action" is "continue"
 
-  @skip
   @sha:b66e4498e60f
   Scenario: A change in PR with no expected workflow whose pull request has a commit after the branch head goes back to Editing
     Given a git repository on the branch "add-greeting"
@@ -1813,7 +1810,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" still reports the state "Editing"
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:44090bb9a3e8
   Scenario: A change that takes in a commit pushed from elsewhere that keeps the tree is in PR again
     Given a git repository on the branch "add-greeting"

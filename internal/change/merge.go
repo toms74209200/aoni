@@ -111,7 +111,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case len(commits) - 1:
 	default:
-		passed = Settled{State: Overtaken{}}
+		return Settled{State: Overtaken{}}, nil
 	}
 	files, err := workflows()
 	if err != nil {
