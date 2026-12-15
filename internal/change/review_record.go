@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 //sumtype:decl
@@ -24,7 +25,7 @@ type FirstRound struct{}
 type ReviewRecord struct {
 	Review Review
 	Saw    Saw
-	Closed []Resolution
+	closed []Resolution
 }
 
 type Span struct {
@@ -69,12 +70,18 @@ func (r ReviewRecord) Listing() []Listed {
 	for i, finding := range r.Review.Findings {
 		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
 	}
-	for _, resolution := range r.Closed {
-		if int(resolution.ID) <= len(listed) {
-			listed[resolution.ID-1].Standing = resolution.Settlement
-		}
+	for _, resolution := range r.closed {
+		listed[resolution.ID-1].Standing = resolution.Settlement
 	}
 	return listed
+}
+
+func (r ReviewRecord) Settle(resolution Resolution) (ReviewRecord, error) {
+	if int(resolution.ID) > len(r.Review.Findings) {
+		return ReviewRecord{}, fmt.Errorf("settles the finding %d, but the review holds %d findings to settle", resolution.ID, len(r.Review.Findings))
+	}
+	r.closed = append(slices.Clip(r.closed), resolution)
+	return r, nil
 }
 
 func (FirstRound) Span(created Tree, head Tree) Span {

@@ -105,8 +105,7 @@ func TestReviewRecordListing(t *testing.T) {
 		record ReviewRecord
 		want   []Listed
 	}{
-		{name: "when Listing with a finding closed twice then returns each finding with its last settlement", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, Closed: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
-		{name: "when Listing with a resolution naming no finding then returns the findings unresolved", record: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Closed: []Resolution{{ID: 2, Settlement: Accepted{}}}}, want: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}},
+		{name: "when Listing with a finding closed twice then returns each finding with its last settlement", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, closed: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
