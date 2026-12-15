@@ -273,55 +273,56 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return 1, err
 			}
-			decide := func(clean change.ReviewIndex) (int, error) {
+			decide := func() (int, error) {
 				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
 				if err != nil {
 					return 2, err
 				}
-				switch reviewed.(type) {
+				switch h := reviewed.(type) {
 				case change.HumanReview:
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					ruleFiles, err := readRules(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+					}
+					rules, err := change.ParseRules(ruleFiles)
+					if err != nil {
+						return 2, err
+					}
+					id, err := headTree()
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+					}
+					tree, err := change.ParseTree(id)
+					if err != nil {
+						return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+					}
+					diff, err := changed(created, tree)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
+					}
+					switch change.ParseRequirement(rules, diff).(type) {
+					case change.Always:
+						return 0, nil
+					case change.Never:
+					}
+					recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing")
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the approval was not recorded: %v", recording)
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.Committing:
 					return 0, nil
 				}
-				root, err := topLevel()
-				if err != nil {
-					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-				}
-				ruleFiles, err := readRules(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-				}
-				rules, err := change.ParseRules(ruleFiles)
-				if err != nil {
-					return 2, err
-				}
-				id, err := headTree()
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-				}
-				tree, err := change.ParseTree(id)
-				if err != nil {
-					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
-				}
-				diff, err := changed(created, tree)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
-				}
-				switch change.ParseRequirement(rules, diff).(type) {
-				case change.Always:
-					return 0, nil
-				case change.Never:
-				}
-				recording := changeLedger.Approve(clean, change.Approval{Tree: tree})
-				switch r := recording.(type) {
-				case change.Recorded:
-					return 0, nil
-				case change.Preempted:
-					return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing")
-				case change.RecordFailed:
-					return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-				}
-				return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
 			}
 			switch a := arguments.(type) {
 			case change.ResolveFinding:
@@ -334,7 +335,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					recording := changeLedger.Resolve(review, next, a.Resolution)
 					switch r := recording.(type) {
 					case change.Recorded:
-						return decide(review)
+						return decide()
 					case change.Preempted:
 						return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
 					case change.RecordFailed:
@@ -368,7 +369,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				recording := changeLedger.Review(s.Review, review)
 				switch r := recording.(type) {
 				case change.Recorded:
-					return decide(s.Review)
+					return decide()
 				case change.Preempted:
 					return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
 				case change.RecordFailed:
