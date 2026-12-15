@@ -23,6 +23,7 @@ from conftest import (
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
+
 @given(parsers.parse('a git repository with no remote whose only branch is "{branch}"'), target_fixture="environment")
 def git_repository_without_remote(workspace, branch):
     environment = {
