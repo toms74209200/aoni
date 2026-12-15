@@ -24,7 +24,7 @@ type FirstRound struct{}
 type ReviewRecord struct {
 	Review Review
 	Saw    Saw
-	Listed []Listed
+	Closed []Resolution
 }
 
 type Span struct {
@@ -65,7 +65,16 @@ func (FirstRound) Listing() []Listed {
 }
 
 func (r ReviewRecord) Listing() []Listed {
-	return r.Listed
+	listed := make([]Listed, 0, len(r.Review.Findings))
+	for i, finding := range r.Review.Findings {
+		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
+	}
+	for _, resolution := range r.Closed {
+		if int(resolution.ID) <= len(listed) {
+			listed[resolution.ID-1].Standing = resolution.Settlement
+		}
+	}
+	return listed
 }
 
 func (FirstRound) Span(created Tree, head Tree) Span {
@@ -115,10 +124,6 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 	}
 	if err := parseObject("the review", "", "the review", fields, recorded, "tree"); err != nil {
 		return ReviewRecord{}, err
-	}
-	record.Listed = make([]Listed, 0, len(record.Review.Findings))
-	for i, finding := range record.Review.Findings {
-		record.Listed = append(record.Listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
 	}
 	return record, nil
 }
