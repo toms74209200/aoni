@@ -4,7 +4,6 @@ import (
 	"encoding"
 	"math"
 	"strconv"
-	"time"
 )
 
 //sumtype:decl
@@ -99,18 +98,7 @@ func ParseEffect(earlier []Statistic, current Measures) ReviewEffect {
 				return Unchanged{}
 			}
 			compared := []Comparison{}
-			for _, measure := range []struct {
-				name string
-				of   func(Measures) Tally
-			}{
-				{name: "rounds", of: func(m Measures) Tally { return m.Rounds }},
-				{name: "must-findings", of: func(m Measures) Tally { return m.MustFindings }},
-				{name: "failed-runs", of: func(m Measures) Tally { return m.FailedRuns }},
-				{name: "stuck", of: func(m Measures) Tally { return m.Stuck }},
-				{name: "questions", of: func(m Measures) Tally { return m.Questions }},
-				{name: "changed-lines", of: func(m Measures) Tally { return m.ChangedLines }},
-				{name: "lead-time", of: func(m Measures) Tally { return Tally(m.LeadTime / LeadTime(time.Minute)) }},
-			} {
+			for _, measure := range measureTable {
 				then, since := side(before, measure.of), side(after, measure.of)
 				difference := since.mean - then.mean
 				bound := controlSigmas * math.Sqrt(then.variance/float64(then.count)+since.variance/float64(since.count))
