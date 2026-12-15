@@ -48,7 +48,8 @@ func (l Limit) MarshalJSON() ([]byte, error) {
 	return strconv.AppendFloat(nil, math.Expm1(l.Log), 'g', -1, 64), nil
 }
 
-func ParseLimits(earlier []Measures) Baseline {
+func ParseLimits(records []Statistic) Baseline {
+	earlier := changesOf(records)
 	if len(earlier) < fewestSamples {
 		return TooFew{}
 	}

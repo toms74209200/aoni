@@ -13,22 +13,28 @@ import (
 
 func TestParseLimits(t *testing.T) {
 	tests := []struct {
-		name  string
-		lines []Tally
-		want  Baseline
+		name     string
+		lines    []Tally
+		reviewed int
+		want     Baseline
 	}{
 		{name: "when ParseLimits with no earlier change then returns too few", lines: []Tally{}, want: TooFew{}},
 		{name: "when ParseLimits with 9 earlier changes then returns too few", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9}, want: TooFew{}},
 		{name: "when ParseLimits with 10 earlier changes then returns the limits drawn from them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, want: Limits{ChangedLines: Limit{Log: 3.413681280777807}}},
 		{name: "when ParseLimits with 20 earlier changes then returns the limits drawn from all of them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
 		{name: "when ParseLimits with 12 earlier changes one far above the rest then returns a limit three deviations above the mean of the logs", lines: []Tally{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1000}, want: Limits{ChangedLines: Limit{Log: 6.629090409520692}}},
+		{name: "when ParseLimits with 9 earlier changes and a workflow review then returns too few", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9}, reviewed: 1, want: TooFew{}},
+		{name: "when ParseLimits with 20 earlier changes and workflow reviews after them then returns the limits drawn from the latest 20 changes", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, reviewed: 2, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
 		{name: "when ParseLimits with 30 earlier changes then returns the limits drawn from the latest 20", lines: []Tally{1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			earlier := []Measures{}
+			earlier := []Statistic{}
 			for _, lines := range tt.lines {
-				earlier = append(earlier, Measures{ChangedLines: lines})
+				earlier = append(earlier, MergedChange{Measures: Measures{ChangedLines: lines}})
+			}
+			for range tt.reviewed {
+				earlier = append(earlier, WorkflowReview{})
 			}
 
 			got := ParseLimits(earlier)
@@ -47,9 +53,9 @@ func TestParseLimitsProperties(t *testing.T) {
 	}{
 		{name: "when ParseLimits with at least 10 alike earlier changes then returns the limit of each measure at its value", property: func(rounds, musts, failed, stuck, questions, lines, minutes uint16, more uint8) bool {
 			alike := Measures{Rounds: Tally(rounds), MustFindings: Tally(musts), FailedRuns: Tally(failed), Stuck: Tally(stuck), Questions: Tally(questions), ChangedLines: Tally(lines), LeadTime: LeadTime(time.Duration(minutes) * time.Minute)}
-			earlier := make([]Measures, 0, 10+int(more))
+			earlier := make([]Statistic, 0, 10+int(more))
 			for range 10 + int(more) {
-				earlier = append(earlier, alike)
+				earlier = append(earlier, MergedChange{Measures: alike})
 			}
 			return ParseLimits(earlier) == Limits{
 				Rounds:       Limit{Log: math.Log1p(float64(rounds))},
@@ -62,13 +68,13 @@ func TestParseLimitsProperties(t *testing.T) {
 			}
 		}},
 		{name: "when ParseLimits with 10 earlier changes then returns limits none of them lies beyond", property: func(values [10]Measures, branch string) bool {
-			earlier := make([]Measures, 0, len(values))
-			for _, measures := range values {
-				measures.LeadTime = measures.LeadTime / LeadTime(time.Minute) * LeadTime(time.Minute)
-				earlier = append(earlier, measures)
+			earlier := make([]Statistic, 0, len(values))
+			for i := range values {
+				values[i].LeadTime = values[i].LeadTime / LeadTime(time.Minute) * LeadTime(time.Minute)
+				earlier = append(earlier, MergedChange{Measures: values[i]})
 			}
 			limits := ParseLimits(earlier)
-			for _, measures := range earlier {
+			for _, measures := range values {
 				if len(limits.Outliers(branch, measures)) > 0 {
 					return false
 				}
@@ -77,15 +83,15 @@ func TestParseLimitsProperties(t *testing.T) {
 		}},
 		{name: "when ParseLimits with alike earlier changes then returns limits a change at their mean is within", property: func(alike Measures, branch string, more uint8) bool {
 			alike.LeadTime = alike.LeadTime / LeadTime(time.Minute) * LeadTime(time.Minute)
-			earlier := make([]Measures, 0, 10+int(more))
+			earlier := make([]Statistic, 0, 10+int(more))
 			for range 10 + int(more) {
-				earlier = append(earlier, alike)
+				earlier = append(earlier, MergedChange{Measures: alike})
 			}
 			return reflect.DeepEqual(ParseLimits(earlier).Outliers(branch, alike), []Outlier{})
 		}},
 		{name: "when ParseLimits with alike earlier changes then returns limits a change above them on every measure is beyond in the order of the measures", property: func(rounds, musts, failed, stuck, questions, lines, minutes uint16, branch string) bool {
 			alike := Measures{Rounds: Tally(rounds), MustFindings: Tally(musts), FailedRuns: Tally(failed), Stuck: Tally(stuck), Questions: Tally(questions), ChangedLines: Tally(lines), LeadTime: LeadTime(time.Duration(minutes) * time.Minute)}
-			earlier := []Measures{alike, alike, alike, alike, alike, alike, alike, alike, alike, alike}
+			earlier := []Statistic{MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}, MergedChange{Measures: alike}}
 			limits := ParseLimits(earlier)
 			above := Measures{Rounds: Tally(rounds) + 1, MustFindings: Tally(musts) + 1, FailedRuns: Tally(failed) + 1, Stuck: Tally(stuck) + 1, Questions: Tally(questions) + 1, ChangedLines: Tally(lines) + 1, LeadTime: LeadTime(time.Duration(minutes)*time.Minute + time.Minute)}
 			return reflect.DeepEqual(limits.Outliers(branch, above), []Outlier{

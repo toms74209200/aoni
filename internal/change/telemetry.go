@@ -9,13 +9,13 @@ type Telemetry interface {
 
 type Unmeasured struct {
 	Next    StatisticIndex
-	Earlier []Measures
+	Earlier []Statistic
 }
 
 type Measured struct {
 	Next     StatisticIndex
 	Measures Measures
-	Earlier  []Measures
+	Earlier  []Statistic
 }
 
 type Reviewed struct{}
@@ -29,7 +29,7 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 	if err != nil {
 		return nil, err
 	}
-	telemetry := Telemetry(Unmeasured{Earlier: []Measures{}})
+	telemetry := Telemetry(Unmeasured{Earlier: []Statistic{}})
 	for index := range StatisticIndex(count) {
 		var content []byte
 		switch r := read(index).(type) {
@@ -54,9 +54,9 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 					telemetry = Measured{Next: index + 1, Measures: s.Measures, Earlier: t.Earlier}
 					continue
 				}
-				t.Earlier = append(t.Earlier, s.Measures)
 			case WorkflowReview:
 			}
+			t.Earlier = append(t.Earlier, parsed)
 			t.Next = index + 1
 			telemetry = t
 		case Measured:
