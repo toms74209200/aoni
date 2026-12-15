@@ -1226,7 +1226,7 @@ Feature: Recording the findings of AgentReview
       | state-machine = { review = { max-reviews = 1 } }  | 1      | Stuck   |
 
   @skip
-  @sha:f6f31e3cf64c
+  @sha:0d7aa1fc626a
   Scenario Outline: A budget of reviews that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
@@ -1236,7 +1236,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
-    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
 
     Examples:
       | line                                             |
@@ -1248,7 +1248,7 @@ Feature: Recording the findings of AgentReview
       | state-machine.review = 3                         |
 
   @skip
-  @sha:afa2e610783a
+  @sha:5a143f74bab9
   Scenario: A settings file that is not TOML is aoni's own failure when a review has a must finding
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1262,7 +1262,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
-    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
 
   @sha:1386aa5aeb80
   Scenario: A must finding after the direction of the human starts the count of reviews again
