@@ -360,6 +360,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
+				switch s.Threads.(type) {
+				case change.OpenThreads:
+					return 1, errors.New("a thread of this round of HumanReview is open; aoni approve waits until aoni answer resolves every thread")
+				case change.SettledThreads:
+				}
 				id, err := headTree()
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
