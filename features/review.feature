@@ -819,7 +819,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:fb412e28dc50
   Scenario Outline: A review with no findings of a change under a never rule with a fixup commit stays in AgentReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -839,7 +838,6 @@ Feature: Recording the findings of AgentReview
       | fixup! Change go.sum  |
       | squash! Change go.sum |
 
-  @skip
   @sha:5de833fa8a8d
   Scenario: Settling the last finding of a change under a never rule with a fixup commit leaves it unsettled
     Given a git repository with "go.sum" committed on the branch "master"
@@ -856,7 +854,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
     And "aoni next" lists the nit finding with id 1 unsettled
 
-  @skip
   @sha:143db34f96e8
   Scenario: A review with no findings of a change under a never rule with the word after the start of a subject moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
@@ -870,7 +867,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "PR"
 
-  @skip
   @sha:68151d9ce1d2
   Scenario: A review with no findings of a change with a fixup commit moves it to HumanReview
     Given a git repository on the branch "add-greeting"
