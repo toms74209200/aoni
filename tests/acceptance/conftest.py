@@ -381,6 +381,29 @@ def file_changed_and_committed(workspace, environment, name):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the approved commit has been recorded", target_fixture="approved_commit")
+def approved_commit_recorded(workspace, environment):
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@when("the branch head is reset to the approved commit")
+def branch_head_reset_to_approved_commit(workspace, environment, approved_commit):
+    subprocess.run(
+        ["git", "reset", "-q", "--hard", approved_commit],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
 @then(parsers.parse('the check "{name}" has run once'))
 def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
