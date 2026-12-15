@@ -879,7 +879,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:3a0846a1f48c
   Scenario: A review with no findings of a change under a never rule whose check finds it applies moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
@@ -894,7 +893,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:2c520b765e2e
   Scenario: A review with no findings of a change under a never rule whose check finds it does not apply moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -908,7 +906,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:f49ef3cfa8b9
   Scenario: Settling the last finding of a change under a never rule whose check finds it does not apply moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -923,7 +920,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:59c99beccbf2
   Scenario: A review with no findings of a change under an always rule whose check finds it applies moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -938,7 +934,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:8469b5f49baf
   Scenario: A review with no findings of a change under an always rule whose check finds it does not apply moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
@@ -954,7 +949,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:f7ab2a0f6b4a
   Scenario: Settling the last finding of a change under an always rule whose check finds it does not apply moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
@@ -971,7 +965,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:6061fe79514f
   Scenario Outline: A review with no findings of a change under a never rule whose check misbehaves after the work was declared done moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -990,7 +983,6 @@ Feature: Recording the findings of AgentReview
       | 2    |
       | 127  |
 
-  @skip
   @sha:9cac0ca7c03e
   Scenario Outline: A review with no findings of a change under an always rule whose check misbehaves after the work was declared done moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"

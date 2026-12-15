@@ -90,3 +90,25 @@ func TestParsePlan(t *testing.T) {
 		})
 	}
 }
+
+func TestParseReviewPlan(t *testing.T) {
+	tests := []struct {
+		name    string
+		checks  []Check
+		rules   []Rule
+		want    []Step
+		wantErr string
+	}{
+		{name: "when ParseReviewPlan with two rules on a check needing another then returns the need unjudged first and the check once judged by both", checks: []Check{{Name: "lint"}, {Name: "bump", Needs: []string{"build"}}, {Name: "build"}}, rules: []Rule{Checked{Check: "bump", Transitions: []Transition{"pr"}, Judge: ByExit{Rule: "a", Exit: Exit{Other: Applies{}}}}, Unchecked{}, Checked{Check: "bump", Judge: ByExit{Rule: "b", Exit: Exit{Other: NotApplies{}}}}}, want: []Step{{Check: Check{Name: "build"}}, {Check: Check{Name: "bump", Needs: []string{"build"}}, Judges: []Judge{ByExit{Rule: "a", Exit: Exit{Other: Applies{}}}, ByExit{Rule: "b", Exit: Exit{Other: NotApplies{}}}}}}, wantErr: "<nil>"},
+		{name: "when ParseReviewPlan with checks needing each other then returns an error naming them", checks: []Check{{Name: "a", Needs: []string{"b"}}, {Name: "b", Needs: []string{"a"}}}, rules: []Rule{Checked{Check: "a"}}, want: nil, wantErr: `the checks "a", "b" need each other in a cycle`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReviewPlan(tt.checks, tt.rules)
+
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

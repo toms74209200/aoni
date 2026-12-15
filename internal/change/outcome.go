@@ -87,26 +87,22 @@ func ParseRuns(judged []Judged) Outcome {
 		var failed, misbehaved error
 		switch j := judging.(type) {
 		case DefaultJudged:
-			exit = Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}
+			exit = ByDefault{}.exit()
 			code = j.Exited.Code
 			failed = fmt.Errorf("the check %q failed:\n%s", j.Check, j.Exited.Output)
 			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Exited.Output)
 		case ExitJudged:
-			exit = j.Judge.Exit
+			exit = j.Judge.exit()
 			code = j.Exited.Code
 			failed = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to task-failure, so it failed:\n%s", j.Check, j.Exited.Code, j.Judge.Rule, j.Exited.Output)
 			misbehaved = fmt.Errorf("the check %q exited %d, which the judge of the rule %q maps to workflow-failure, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Judge.Rule, j.Exited.Output)
 		case CommandJudged:
-			exit = j.Judge.Exit
+			exit = j.Judge.exit()
 			code = j.Verdict.Code
 			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
 			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
 		}
-		judgment, mapped := exit.Codes[code]
-		if !mapped {
-			judgment = exit.Other
-		}
-		switch judgment.(type) {
+		switch exit.judgment(code).(type) {
 		case Passes, Applies, NotApplies, Charges:
 		case TaskFailure:
 			outcome = outcome.Fail(failed)

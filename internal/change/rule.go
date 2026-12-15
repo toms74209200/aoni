@@ -44,7 +44,7 @@ type Exit struct {
 }
 
 //sumtype:decl
-type Judge interface{ judge() }
+type Judge interface{ exit() Exit }
 
 type ByDefault struct{}
 
@@ -59,9 +59,25 @@ type ByCommand struct {
 	Exit    Exit
 }
 
-func (ByDefault) judge() {}
-func (ByExit) judge()    {}
-func (ByCommand) judge() {}
+func (ByDefault) exit() Exit {
+	return Exit{Codes: map[int]Judgment{0: Passes{}, 1: TaskFailure{}}, Other: WorkflowFailure{}}
+}
+
+func (j ByExit) exit() Exit {
+	return j.Exit
+}
+
+func (j ByCommand) exit() Exit {
+	return j.Exit
+}
+
+func (e Exit) judgment(code int) Judgment {
+	judgment, mapped := e.Codes[code]
+	if !mapped {
+		return e.Other
+	}
+	return judgment
+}
 
 type Transition string
 
@@ -76,6 +92,7 @@ const (
 type Rule interface{ rule() }
 
 type Checked struct {
+	Name        string
 	Check       string
 	Transitions []Transition
 	Paths       []*regexp.Regexp
@@ -147,7 +164,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		if fields.Check == "" {
 			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
 		}
-		rule := Checked{Check: fields.Check, Transitions: transitions, Paths: paths, HumanReview: humanReview}
+		rule := Checked{Name: file.Name, Check: fields.Check, Transitions: transitions, Paths: paths, HumanReview: humanReview}
 		if meta.IsDefined("transitions") {
 			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
 		}
