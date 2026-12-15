@@ -1756,6 +1756,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:0f9ac03a96dc
   Scenario: A change sent back to Editing by a commit pushed from elsewhere stays in Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1772,6 +1773,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:44090bb9a3e8
   Scenario: A change that takes in a commit pushed from elsewhere that keeps the tree is in PR again
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1789,6 +1791,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:73c77f713778
   Scenario: A change that takes in a commit pushed from elsewhere that changes the tree stays in Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2049,6 +2052,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:a879ac4bef88
   Scenario Outline: A change in PR whose merge method is not a string reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2075,6 +2079,7 @@ Feature: Telling the agent the state of the change
       | ["squash"] |
 
   @skip
+  @sha:6b2322549073
   Scenario Outline: A change in PR whose orchestrator settings are not a table reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2100,6 +2105,7 @@ Feature: Telling the agent the state of the change
       | [{ merge = "squash" }] |
 
   @skip
+  @sha:9ae5989875bc
   Scenario: A change in PR whose orchestrator settings are an inline table is merged as they say
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2118,6 +2124,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once
 
   @skip
+  @sha:d6b6d5795e6b
   Scenario Outline: A change in PR with a maximum wait that is a float reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2143,6 +2150,7 @@ Feature: Telling the agent the state of the change
       | 60.0    |
 
   @skip
+  @sha:20b1e43c27fe
   Scenario: The settings are read from the working tree, not from the branch head
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2167,6 +2175,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --rebase" once
 
   @skip
+  @sha:dfd6beed7679
   Scenario: A settings file deleted from the working tree is absent
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
