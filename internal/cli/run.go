@@ -77,6 +77,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					State  change.State  `json:"state"`
 					Action change.Action `json:"action"`
 				}{state, change.MergedPR{}}
+			case change.Stuck:
+				report = struct {
+					State  change.State  `json:"state"`
+					Action change.Action `json:"action"`
+					Branch string        `json:"branch"`
+				}{state, change.HandToHuman{}, branch}
 			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
@@ -117,6 +123,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the change is approved and in PR; aoni agree leaves Scoping only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
+			case change.Stuck:
+				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni agree leaves Scoping only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -156,12 +164,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the change is approved and in PR; aoni ask leaves Scoping and Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
+			case change.Stuck:
+				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni ask leaves Scoping and Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
-			switch s := state.(type) {
-			case change.Asking:
+			answer := func(record func(change.Answer) change.Recording) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the answer: %w", err)
@@ -170,16 +179,26 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 1, err
 				}
-				recording := changeLedger.Answer(s.Question, answer)
+				recording := record(answer)
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
 				case change.Preempted:
-					return 1, errors.New("another aoni answer recorded the answer to this question first; its answer stays in the ledger")
+					return 1, errors.New("another aoni answer recorded its answer first; that answer stays in the ledger")
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the answer: %w", r.Err)
 				}
 				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Asking:
+				return answer(func(a change.Answer) change.Recording {
+					return changeLedger.Answer(s.Question, a)
+				})
+			case change.Stuck:
+				return answer(func(a change.Answer) change.Recording {
+					return changeLedger.Direct(s.Direction, a)
+				})
 			case change.Scoping, change.Editing:
 				return 1, errors.New("no question is open; aoni answer leaves Asking only")
 			case change.AgentReview:
@@ -228,6 +247,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the change is already approved and in PR; aoni approve leaves HumanReview only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only")
+			case change.Stuck:
+				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni approve leaves HumanReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -291,11 +312,43 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 					}
 				}
+				failed := func(code int, cause error) (int, error) {
+					content, err := readSettings(root)
+					if err != nil {
+						return 2, errors.Join(cause, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err))
+					}
+					budget, err := change.ParseBudget(content)
+					if err != nil {
+						return 2, errors.Join(cause, err)
+					}
+					charge, err := change.ParseCharge(changeLedger.Failures(s.Round, s.Direction), budget)
+					if err != nil {
+						return 2, errors.Join(cause, err)
+					}
+					recorded := func(recording change.Recording, cause error) (int, error) {
+						switch r := recording.(type) {
+						case change.Recorded:
+							return code, cause
+						case change.Preempted:
+							return 1, errors.Join(cause, errors.New("another aoni guard task recorded a failed run of this change first"))
+						case change.RecordFailed:
+							return 2, errors.Join(cause, fmt.Errorf("cannot record the failed run: %w", r.Err))
+						}
+						return 2, errors.Join(cause, fmt.Errorf("the failed run was not recorded: %v", recording))
+					}
+					switch c := charge.(type) {
+					case change.Charged:
+						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), cause)
+					case change.Spent:
+						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
+					}
+					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
+				}
 				switch o := change.ParseRuns(judged).(type) {
 				case change.Failed:
-					return 1, o.Err
+					return failed(1, o.Err)
 				case change.Misbehaved:
-					return 2, o.Err
+					return failed(2, o.Err)
 				case change.Passed:
 				}
 				recording := changeLedger.Declare(s.Round)
@@ -320,6 +373,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the change is approved and in PR; aoni guard task leaves Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni guard task leaves Editing only")
+			case change.Stuck:
+				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -332,7 +387,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				done := func() (int, error) {
 					return 0, nil
 				}
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -414,7 +469,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return 2, fmt.Errorf("the approval was not recorded: %v", recording)
 						})
 					})
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck:
 					return record(done)
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
@@ -465,6 +520,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
 				case change.Merged:
 					return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
+				case change.Stuck:
+					return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --resolve settles findings in AgentReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
@@ -526,6 +583,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the change is approved and in PR; aoni review leaves AgentReview only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
+			case change.Stuck:
+				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review leaves AgentReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -558,7 +617,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				switch s := state.(type) {
 				case change.PR:
 					pushing, pushErr := push(h.Name)
@@ -633,7 +692,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							state = change.Merged{}
 						}
 					}
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck:
 				}
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {

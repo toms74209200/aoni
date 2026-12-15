@@ -23,6 +23,7 @@ func TestMarshalText(t *testing.T) {
 		{name: "when MarshalText with HumanReview then returns its name", state: HumanReview{}, want: "HumanReview"},
 		{name: "when MarshalText with PR then returns its name", state: PR{Approval: Approval{Tree: "t"}}, want: "PR"},
 		{name: "when MarshalText with Merged then returns its name", state: Merged{}, want: "Merged"},
+		{name: "when MarshalText with Stuck then returns its name", state: Stuck{}, want: "Stuck"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,10 +91,16 @@ func TestSettleProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when Settle with FromScoping then returns Scoping with the next question", property: func(next uint16) bool {
-			return FromScoping{}.Settle(NextQuestion(next)) == Scoping{Next: NextQuestion(next)}
+			got, err := FromScoping{}.Settle(NextQuestion(next), Going{})
+			return err == nil && got == Scoping{Next: NextQuestion(next)}
 		}},
-		{name: "when Settle with FromEditing then returns Editing with the next question in its round", property: func(next uint16, round uint16) bool {
-			return FromEditing{Round: Round(round)}.Settle(NextQuestion(next)) == Editing{Next: NextQuestion(next), Round: Round(round)}
+		{name: "when Settle with FromEditing going then returns Editing with the next question and direction in its round", property: func(next uint16, round uint16, direction uint16) bool {
+			got, err := FromEditing{Round: Round(round)}.Settle(NextQuestion(next), Going{Direction: NextDirection(direction)})
+			return err == nil && got == Editing{Next: NextQuestion(next), Round: Round(round), Direction: NextDirection(direction)}
+		}},
+		{name: "when Settle with FromEditing stuck then returns Stuck awaiting its direction", property: func(next uint16, round uint16, direction uint16) bool {
+			got, err := FromEditing{Round: Round(round)}.Settle(NextQuestion(next), Stuck{Direction: NextDirection(direction)})
+			return err == nil && got == Stuck{Direction: NextDirection(direction)}
 		}},
 	}
 	for _, tt := range tests {
@@ -105,25 +112,48 @@ func TestSettleProperties(t *testing.T) {
 	}
 }
 
+func TestSettle(t *testing.T) {
+	tests := []struct {
+		name    string
+		from    AskedFrom
+		next    NextQuestion
+		halt    Halt
+		wantErr error
+	}{
+		{name: "when Settle with FromScoping stuck then returns an error", from: FromScoping{}, next: 1, halt: Stuck{}, wantErr: errors.New("the ledger is broken: it records the change stuck before the scope was agreed")},
+		{name: "when Settle with FromScoping and no halt then returns an error", from: FromScoping{}, halt: nil, wantErr: errors.New("the ledger reaches no halt: <nil>")},
+		{name: "when Settle with FromEditing and no halt then returns an error", from: FromEditing{}, halt: nil, wantErr: errors.New("the ledger reaches no halt: <nil>")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.from.Settle(tt.next, tt.halt)
+
+			if got != nil || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %#v, %v, want %v", got, err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestParseStateProperties(t *testing.T) {
 	tests := []struct {
 		name     string
 		property any
 	}{
 		{name: "when ParseState with as many answers as questions then returns Scoping with the next question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, Counted{}, Counted{}, nil, nil, nil, nil, nil, nil)
 			return err == nil && reflect.DeepEqual(got, Scoping{Next: NextQuestion(answers)})
 		}},
 		{name: "when ParseState with one question more than answers then returns Asking with the open question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)}, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)}, Counted{}, Counted{}, Counted{}, nil, nil, nil, nil, nil, nil)
 			return err == nil && reflect.DeepEqual(got, Asking{From: FromScoping{}, Question: OpenQuestion(answers)})
 		}},
 		{name: "when ParseState with recorded decisions, the work declared done and as many answers as questions then returns AgentReview", property: func(answers uint16) bool {
-			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Declared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Declared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, Counted{}, Counted{}, nil, nil, nil, nil, nil, nil)
 			return err == nil && reflect.DeepEqual(got, AgentReview{Awaiting: Unreviewed{}, Latest: FirstRound{}})
 		}},
 		{name: "when ParseState with every review but the last sending the work back and every round declared done then returns AgentReview after the last review", property: func(sentBack uint8) bool {
-			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Undeclared{}, Counted{Entries: int(sentBack) + 1}, Counted{}, Counted{}, Counted{Entries: int(sentBack) + 1}, func(index ReviewIndex) LedgerRead {
+			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Undeclared{}, Counted{Entries: int(sentBack) + 1}, Counted{}, Counted{}, Counted{}, Counted{}, Counted{Entries: int(sentBack) + 1}, func(index ReviewIndex) LedgerRead {
 				return map[bool]LedgerRead{
 					true:  Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)},
 					false: Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)},
@@ -151,6 +181,8 @@ func TestParseState(t *testing.T) {
 		declarations Count
 		asked        Count
 		answered     Count
+		stopped      Count
+		directed     Count
 		reviewed     Count
 		recorded     []LedgerRead
 		resolved     []Count
@@ -161,8 +193,13 @@ func TestParseState(t *testing.T) {
 		want         State
 		wantErr      error
 	}{
-		{name: "when ParseState with no ledger then returns Scoping", decisions: Absent{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Scoping{}},
-		{name: "when ParseState with recorded decisions then returns Editing", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Editing{}},
+		{name: "when ParseState with the change stopped once more than directed then returns Stuck awaiting the next direction", stopped: Counted{Entries: 2}, directed: Counted{Entries: 1}, decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Stuck{Direction: 1}},
+		{name: "when ParseState with the change stopped as often as directed then returns Editing with the next direction", stopped: Counted{Entries: 1}, directed: Counted{Entries: 1}, decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Editing{Direction: 1}},
+		{name: "when ParseState with the change stopped twice more than directed then returns an error", stopped: Counted{Entries: 2}, directed: Counted{}, decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, wantErr: errors.New("the ledger is broken: it holds 2 stops but 0 directions")},
+		{name: "when ParseState with stops that cannot be counted then returns the error", stopped: Uncountable{Err: errors.New("permission denied")}, directed: Counted{}, decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, wantErr: errors.New("cannot count the stops in the ledger: permission denied")},
+		{name: "when ParseState with directions that cannot be counted then returns the error", stopped: Counted{}, directed: Uncountable{Err: errors.New("permission denied")}, decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, wantErr: errors.New("cannot count the directions in the ledger: permission denied")},
+		{name: "when ParseState with no ledger then returns Scoping", decisions: Absent{}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Scoping{}},
+		{name: "when ParseState with recorded decisions then returns Editing", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Editing{}},
 		{name: "when ParseState with recorded decisions and an open question then returns Asking from Editing with the open question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{Entries: 3}, answered: Counted{Entries: 2}, reviewed: Counted{}, approval: Absent{}, want: Asking{From: FromEditing{Skip: Unskipped{}}, Question: 2}},
 		{name: "when ParseState with no decisions and an open question then returns Asking from Scoping", decisions: Absent{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{Entries: 1}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, want: Asking{From: FromScoping{}}},
 		{name: "when ParseState with two questions more than answers then returns an error", decisions: Absent{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{Entries: 2}, answered: Counted{}, reviewed: Counted{}, approval: Absent{}, wantErr: errors.New("the ledger is broken: it holds 2 questions but 0 answers")},
@@ -183,9 +220,9 @@ func TestParseState(t *testing.T) {
 		{name: "when ParseState with a review of no findings then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, want: HumanReview{Skip: Unskipped{}}},
 		{name: "when ParseState with a review of no findings after decisions skipping human review then returns HumanReview with the skip", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"],"skip_human_review":true}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, want: HumanReview{Skip: Skipped{}}},
 		{name: "when ParseState with a review of no findings after the work declared done in the old layout then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Declared{}, legacy: Absent{}, declarations: Counted{}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, want: HumanReview{Skip: Unskipped{}}},
-		{name: "when ParseState with a review of a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
-		{name: "when ParseState with a review of a must finding before a nit finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}}, want: Editing{Round: 1}},
-		{name: "when ParseState with a review of a nit finding before a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"},{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a must finding before a nit finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}}, want: Editing{Round: 1}},
+		{name: "when ParseState with a review of a nit finding before a must finding then returns Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"},{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Editing{Round: 1}},
 		{name: "when ParseState with a review of a must finding and a question open then returns Asking from Editing in the second round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{Entries: 1}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}}, want: Asking{From: FromEditing{Round: 1, Skip: Unskipped{}}}},
 		{name: "when ParseState with a review of task and imo findings then returns AgentReview with the second review", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"task","title":"t","cases":["c"]},{"severity":"imo","alternative":"a","tradeoff":"t"}]}`)}}, resolved: []Count{Counted{}}, want: AgentReview{Review: 1, Awaiting: Unsettled{Listed: []Listed{{ID: 1, Finding: Task{Title: "t", Cases: []string{"c"}}, Standing: Unresolved{}}, {ID: 2, Finding: Imo{Alternative: "a", Tradeoff: "t"}, Standing: Unresolved{}}}}, Latest: ReviewRecord{Review: Review{Findings: []Finding{Task{Title: "t", Cases: []string{"c"}}, Imo{Alternative: "a", Tradeoff: "t"}}}, Saw: Unkept{}}}},
 		{name: "when ParseState with a review of a task finding before a review of no findings then returns HumanReview", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 2}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"task","title":"t","cases":["c"]}]}`)}, Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}, Counted{}}, want: HumanReview{Review: 1, Skip: Unskipped{}}},
@@ -208,7 +245,7 @@ func TestParseState(t *testing.T) {
 		{name: "when ParseState with an approval after a review of no findings then returns PR with the approval", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, want: PR{Approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Action: OpenPR{}}},
-		{name: "when ParseState with an approval of a tree other than the branch head then returns Editing in the next round with the next question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{Entries: 2}, answered: Counted{Entries: 2}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+		{name: "when ParseState with an approval of a tree other than the branch head then returns Editing in the next round with the next question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{Entries: 2}, answered: Counted{Entries: 2}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "0000000000000000000000000000000000000001", nil
 		}, want: Editing{Next: 2, Round: 1}},
 		{name: "when ParseState with an approval that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Unreadable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot read the approval in the ledger: permission denied")},
@@ -245,13 +282,13 @@ func TestParseState(t *testing.T) {
 		{name: "when ParseState with the legacy approval voided and a review of no findings in the next round then returns HumanReview of that review", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, declarations: Counted{Entries: 2}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 2}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}, Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}, Counted{}}, approval: Absent{}, headTree: func() (string, error) {
 			return "0000000000000000000000000000000000000001", nil
 		}, want: HumanReview{Review: 1, Skip: Unskipped{}}},
-		{name: "when ParseState with a must finding repeating a must finding of the review before then returns Editing in the next round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 2}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 2}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}, Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}}, want: Editing{Round: 2}},
+		{name: "when ParseState with a must finding repeating a must finding of the review before then returns Editing in the next round", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: Counted{}, directed: Counted{}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 2}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 2}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)}, Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}}, want: Editing{Round: 2}},
 		{name: "when ParseState with a must finding repeating in the first review then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Absent{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, approval: Absent{}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`)}}, wantErr: errors.New("the ledger is broken: the review 0: findings[0].repeats 1 names no must finding of the latest review")},
 		{name: "when ParseState with a legacy approval that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, legacy: Unreadable{Err: errors.New("permission denied")}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Absent{}, wantErr: errors.New("cannot read the approval in the ledger: permission denied")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseState(tt.decisions, tt.legacyDone, tt.declarations, tt.asked, tt.answered, tt.reviewed, func(index ReviewIndex) LedgerRead {
+			got, err := ParseState(tt.decisions, tt.legacyDone, tt.declarations, tt.asked, tt.answered, tt.stopped, tt.directed, tt.reviewed, func(index ReviewIndex) LedgerRead {
 				return tt.recorded[index]
 			}, func(index ReviewIndex) Count {
 				return tt.resolved[index]

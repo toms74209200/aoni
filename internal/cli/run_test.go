@@ -337,7 +337,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: `{"answer": "go with d"}`, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded the answer to this question first; its answer stays in the ledger")},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: `{"answer": "go with d"}`, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded its answer first; that answer stays in the ledger")},
 		{name: "when Run with answer on a change branch whose ledger cannot be written then returns 2 with the write error", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1628,6 +1628,14 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.answered
 					},
+					Stopped: func() change.Count {
+						unheld = unheld || !held
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
+						unheld = unheld || !held
+						return change.Counted{}
+					},
 					Rounds: func() change.Count {
 						unheld = unheld || !held
 						return tt.rounds
@@ -1870,6 +1878,12 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Answered: func() change.Count {
 						return tt.answered
 					},
+					Stopped: func() change.Count {
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
+						return change.Counted{}
+					},
 					Rounds: func() change.Count {
 						return tt.rounds
 					},
@@ -1973,6 +1987,12 @@ func TestRunHoldingTheLedger(t *testing.T) {
 						return change.Counted{}
 					},
 					Answered: func() change.Count {
+						return change.Counted{}
+					},
+					Stopped: func() change.Count {
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
 						return change.Counted{}
 					},
 					Rounds: func() change.Count {
@@ -2480,6 +2500,12 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Answered: func() change.Count {
 						return change.Counted{}
 					},
+					Stopped: func() change.Count {
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
+						return change.Counted{}
+					},
 					Rounds: func() change.Count {
 						return change.Counted{}
 					},
@@ -2496,7 +2522,17 @@ func TestRunGuardTaskChecks(t *testing.T) {
 						declared = true
 						return change.Recorded{}
 					},
+					Failures: func(change.Round, change.NextDirection) change.Count {
+						return change.Counted{}
+					},
+					Fail: func(change.Round, change.NextDirection, change.FailedRun) change.Recording {
+						return change.Recorded{}
+					},
 				}
+			}
+			readSettings := func(string) ([]byte, error) {
+				unheld = unheld || !held
+				return nil, nil
 			}
 			runCheck := func(root string, command change.Command) (change.Exited, error) {
 				unheld = unheld || !held
@@ -2513,7 +2549,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				return tt.changed(created, tree)
 			}
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, changed, nil, runCheck, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, runCheck, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, released, run only while held", got, err, runs, declared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared)
@@ -2847,6 +2883,12 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 						return change.Counted{}
 					},
 					Answered: func() change.Count {
+						return change.Counted{}
+					},
+					Stopped: func() change.Count {
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
 						return change.Counted{}
 					},
 					Rounds: func() change.Count {

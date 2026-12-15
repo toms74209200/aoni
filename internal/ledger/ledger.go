@@ -20,6 +20,9 @@ type Ledger struct {
 	Rounds         func() change.Count
 	Asked          func() change.Count
 	Answered       func() change.Count
+	Stopped        func() change.Count
+	Directed       func() change.Count
+	Failures       func(change.Round, change.NextDirection) change.Count
 	Reviewed       func() change.Count
 	Findings       func(change.ReviewIndex) change.LedgerRead
 	Resolved       func(change.ReviewIndex) change.Count
@@ -30,6 +33,9 @@ type Ledger struct {
 	Ask            func(change.NextQuestion, change.Question) change.Recording
 	Answer         func(change.OpenQuestion, change.Answer) change.Recording
 	Declare        func(change.Round) change.Recording
+	Fail           func(change.Round, change.NextDirection, change.FailedRun) change.Recording
+	Stop           func(change.NextDirection) change.Recording
+	Direct         func(change.NextDirection, change.Answer) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
@@ -111,6 +117,11 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Rounds:   count("declarations"),
 		Asked:    count("questions"),
 		Answered: count("answers"),
+		Stopped:  count("stops"),
+		Directed: count("directions"),
+		Failures: func(round change.Round, direction change.NextDirection) change.Count {
+			return count(filepath.Join("failures", fmt.Sprintf("%d", round), fmt.Sprintf("%d", direction)))()
+		},
 		Reviewed: count("reviews"),
 		Findings: func(index change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)))
@@ -138,6 +149,15 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Declare: func(round change.Round) change.Recording {
 			return link(filepath.Join(dir, "declarations", fmt.Sprintf("%d", round)), nil)
+		},
+		Fail: func(round change.Round, direction change.NextDirection, failure change.FailedRun) change.Recording {
+			return link(filepath.Join(dir, "failures", fmt.Sprintf("%d", round), fmt.Sprintf("%d", direction), fmt.Sprintf("%d", failure)), nil)
+		},
+		Stop: func(direction change.NextDirection) change.Recording {
+			return link(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)), nil)
+		},
+		Direct: func(direction change.NextDirection, answer change.Answer) change.Recording {
+			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", direction)), answer)
 		},
 		Review: func(index change.ReviewIndex, review change.ReviewRecord) change.Recording {
 			return write(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)), review)
