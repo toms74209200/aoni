@@ -199,3 +199,18 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
     And the "effect" on stdout holds "changed-lines" from 6.47 to 2.72, unchanged
+
+  @skip
+  Scenario Outline: No workflow review recorded gives no effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with <lines> changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "<action>"
+    And stdout is JSON without "effect"
+
+    Examples:
+      | lines | action          |
+      | 20    | merged          |
+      | 100   | review-workflow |
