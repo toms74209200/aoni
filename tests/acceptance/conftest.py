@@ -358,6 +358,17 @@ def file_changed(workspace, name):
     (workspace / name).write_text("second\n")
 
 
+@given(parsers.parse('"{name}" changed and committed on the branch'))
+def file_changed_and_committed(workspace, environment, name):
+    (workspace / name).parent.mkdir(parents=True, exist_ok=True)
+    (workspace / name).write_text("second\n")
+    for args in (
+        ["add", "--", name],
+        ["commit", "-q", "-m", f"Change {name}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @then(parsers.parse('the check "{name}" has run once'))
 def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
@@ -409,14 +420,12 @@ def next_reports(aoni_binary, workspace, environment, state):
     assert json.loads(result.stdout)["state"] == state
 
 
-@then('"aoni next" reports as "approval" the tree of the working tree')
+@then('"aoni next" reports as "approval" the tree of the branch head')
 def next_reports_approval(aoni_binary, workspace, environment):
-    own_index = {**environment, "GIT_INDEX_FILE": str(workspace.parent / "approval-index")}
-    subprocess.run(["git", "add", "-A"], cwd=workspace, env=own_index, check=True, capture_output=True)
     tree = subprocess.run(
-        ["git", "write-tree"],
+        ["git", "rev-parse", "HEAD^{tree}"],
         cwd=workspace,
-        env=own_index,
+        env=environment,
         check=True,
         capture_output=True,
         text=True,

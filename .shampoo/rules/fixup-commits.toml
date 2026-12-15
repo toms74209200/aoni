@@ -1,0 +1,4 @@
+rule = "A pull request shows the history as if it was right from the start: the commits after the merge-base with master hold no fixup!, squash! or amend! commit, which git rebase --autosquash folds in after approval."
+check = "fixup-commits"
+transitions = ["pr"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }

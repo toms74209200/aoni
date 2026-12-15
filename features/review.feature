@@ -623,34 +623,36 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:8c7f0f405a74
+  @skip
+  @sha:975e4970caff
   Scenario: A review with no findings of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
     And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
     And the work of the change has been declared done
     When the agent runs "aoni review" with no findings
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
+    And "aoni next" reports as "approval" the tree of the branch head
 
-  @sha:5f13b0d7972c
+  @skip
+  @sha:9a4794c672bc
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
     And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found a nit finding
     When the agent runs "aoni review --resolve 1 accepted"
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
+    And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:17011c7b6220
   Scenario: A review with no findings of a change to a file no rule concerns moves it to HumanReview

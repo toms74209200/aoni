@@ -1,4 +1,3 @@
-import json
 import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then
@@ -23,44 +22,6 @@ def untracked_file(workspace, name):
     (workspace / name).write_text("Greet the user by name\n")
 
 
-@given(parsers.parse('a file "{name}" ignored by .gitignore'))
-def ignored_file(workspace, name):
-    (workspace / ".gitignore").write_text(f"{name}\n")
-    (workspace / name).write_text("built\n")
-
-
-@given(parsers.parse('a file "{name}" matching .gitignore committed with "git add -f" and then changed in the working tree'))
-def force_added_ignored_file(workspace, environment, name):
-    (workspace / ".gitignore").write_text(f"{name}\n")
-    (workspace / name).write_text(STAGED_CONTENT)
-    for args in (
-        ["add", "-f", name],
-        ["commit", "-q", "-m", f"Add {name}"],
-    ):
-        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-    (workspace / name).write_text(CHANGED_CONTENT)
-
-
-@given(parsers.parse('a file "{name}" matching .gitignore staged with "git add -f" and then changed in the working tree'))
-def force_staged_ignored_file(workspace, environment, name):
-    (workspace / ".gitignore").write_text(f"{name}\n")
-    (workspace / name).write_text(STAGED_CONTENT)
-    subprocess.run(["git", "add", "-f", name], cwd=workspace, env=environment, check=True, capture_output=True)
-    (workspace / name).write_text(CHANGED_CONTENT)
-
-
-@given(parsers.parse('a file "{name}" matching .gitignore committed with "git add -f" and then untracked with "git rm --cached"'))
-def force_added_then_untracked_ignored_file(workspace, environment, name):
-    (workspace / ".gitignore").write_text(f"{name}\n")
-    (workspace / name).write_text(STAGED_CONTENT)
-    for args in (
-        ["add", "-f", name],
-        ["commit", "-q", "-m", f"Add {name}"],
-        ["rm", "-q", "--cached", name],
-    ):
-        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
 @given("the change has been approved")
 def change_approved(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -71,51 +32,6 @@ def change_approved(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode == 0, result.stderr
-
-
-@then(parsers.parse('the approval holds "{name}" as it is in the working tree'))
-def approval_holds(aoni_binary, workspace, environment, name):
-    result = subprocess.run(
-        [str(aoni_binary), "next"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    approval = json.loads(result.stdout)["approval"]
-    content = subprocess.run(
-        ["git", "show", f"{approval}:{name}"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert content.returncode == 0, content.stderr
-    assert content.stdout == (workspace / name).read_text()
-
-
-@then(parsers.parse('the approval does not hold "{name}"'))
-def approval_does_not_hold(aoni_binary, workspace, environment, name):
-    result = subprocess.run(
-        [str(aoni_binary), "next"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    approval = json.loads(result.stdout)["approval"]
-    entries = subprocess.run(
-        ["git", "ls-tree", "--name-only", approval, "--", name],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert (workspace / name).exists()
-    assert entries == []
 
 
 @then(parsers.parse('the index still stages "{name}" as it was staged'))
@@ -151,24 +67,3 @@ def still_untracked(workspace, environment, name):
         text=True,
     ).stdout.splitlines()
     assert name in untracked
-
-
-@then(parsers.parse('the branch "{branch}" still points at the commit it was created from'))
-def branch_still_at_creation(workspace, environment, branch):
-    reflog = subprocess.run(
-        ["git", "log", "--walk-reflogs", "--format=%H", f"refs/heads/{branch}", "--"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    tip = subprocess.run(
-        ["git", "rev-parse", f"refs/heads/{branch}"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    assert reflog == [tip]
