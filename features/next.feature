@@ -1783,6 +1783,21 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
     And stdout is JSON whose "action" is "continue"
 
+  @skip
+  Scenario: A change in PR with no expected workflow whose pull request has a commit after the branch head goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
   @sha:0f9ac03a96dc
   Scenario: A change sent back to Editing by a commit pushed from elsewhere stays in Editing
     Given a git repository on the branch "add-greeting"
