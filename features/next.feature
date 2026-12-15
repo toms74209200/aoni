@@ -344,6 +344,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:af0c9c67ad1b
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -358,6 +359,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:8eed4f9c57ca
   Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -372,6 +374,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:c6f091262278
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -386,6 +389,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "open-pr"
 
   @skip
+  @sha:dbc9f0867b73
   Scenario: A change in PR whose branch has no pull request opens the PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
