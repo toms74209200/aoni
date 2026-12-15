@@ -61,6 +61,8 @@ func TestReview(t *testing.T) {
 		last     Verdict
 		next     ReviewIndex
 		approved ApprovalRead
+		question NextQuestion
+		headTree func() (string, error)
 		want     State
 		wantErr  error
 	}{
@@ -68,14 +70,25 @@ func TestReview(t *testing.T) {
 		{name: "when Review with FromEditing and the last review sending the work back then returns AgentReview with the next review", from: FromEditing{Round: 1}, last: SentBack{}, next: 1, want: AgentReview{Review: 1, Awaiting: Unreviewed{}}},
 		{name: "when Review with FromEditing and findings to settle then returns AgentReview awaiting their settlement before the next review", from: FromEditing{Round: 1}, last: Unsettled{Listed: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}, next: 3, want: AgentReview{Review: 3, Awaiting: Unsettled{Listed: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}}},
 		{name: "when Review with FromEditing and a clean review unapproved then returns HumanReview", from: FromEditing{}, last: Clean{}, next: 1, approved: Unapproved{}, want: HumanReview{}},
-		{name: "when Review with FromEditing and a clean review approved then returns Committing with the approval", from: FromEditing{}, last: Clean{}, next: 1, approved: Approval{Tree: "t"}, want: Committing{Approval: Approval{Tree: "t"}}},
+		{name: "when Review with FromEditing and a clean review approved at the tree of the branch head then returns Committing with the approval", from: FromEditing{}, last: Clean{}, next: 1, approved: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, want: Committing{Approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		{name: "when Review with FromEditing and a clean review approved at a tree other than the branch head then returns Editing with the next question in its round", from: FromEditing{Round: 1}, last: Clean{}, next: 2, approved: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, question: 3, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000001", nil
+		}, want: Editing{Next: 3, Round: 1}},
+		{name: "when Review with FromEditing and a clean review approved and a branch head that cannot be read then returns the error", from: FromEditing{}, last: Clean{}, next: 1, approved: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, headTree: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, wantErr: errors.New("cannot read the tree of the branch head: exit status 128")},
+		{name: "when Review with FromEditing and a clean review approved and a branch head that is not an object id then returns an error", from: FromEditing{}, last: Clean{}, next: 1, approved: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, headTree: func() (string, error) {
+			return "t", nil
+		}, wantErr: errors.New("git gave no tree of the branch head: \"t\" is not a hex object id of 40 or 64 digits")},
 		{name: "when Review with FromEditing and a clean review with no approval read then returns an error", from: FromEditing{}, last: Clean{}, next: 1, approved: nil, wantErr: errors.New("the approval in the ledger was not read: <nil>")},
 		{name: "when Review with FromEditing and no verdict then returns an error", from: FromEditing{}, last: nil, next: 1, wantErr: errors.New("the reviews in the ledger reach no verdict: <nil>")},
 		{name: "when Review with FromScoping then returns an error", from: FromScoping{}, last: Unreviewed{}, next: 0, wantErr: errors.New("the ledger is broken: it records the work done before the scope was agreed")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.from.Review(tt.last, tt.next, tt.approved)
+			got, err := tt.from.Review(tt.last, tt.next, tt.approved, tt.question, tt.headTree)
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
@@ -209,12 +222,6 @@ func TestParseState(t *testing.T) {
 		{name: "when ParseState with an approval of a tree other than the branch head then returns Editing with the next question after the answers", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{Entries: 2}, answered: Counted{Entries: 2}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "0000000000000000000000000000000000000001", nil
 		}, want: Editing{Next: 2}},
-		{name: "when ParseState with an approval and a branch head that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
-			return "", errors.New("exit status 128")
-		}, wantErr: errors.New("cannot read the tree of the branch head: exit status 128")},
-		{name: "when ParseState with an approval and a branch head that is not an object id then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
-			return "t", nil
-		}, wantErr: errors.New("git gave no tree of the branch head: \"t\" is not a hex object id of 40 or 64 digits")},
 		{name: "when ParseState with an approval that cannot be read then returns the error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Unreadable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot read the approval in the ledger: permission denied")},
 		{name: "when ParseState with an approval that is not valid then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: Present{Content: []byte(`{}`)}, wantErr: errors.New("the ledger is broken: the approval lacks \"tree\"")},
 		{name: "when ParseState with no read of the approval then returns an error", decisions: Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, asked: Counted{}, answered: Counted{}, reviewed: Counted{Entries: 1}, recorded: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, resolved: []Count{Counted{}}, approval: nil, wantErr: errors.New("the approval in the ledger was not read: <nil>")},

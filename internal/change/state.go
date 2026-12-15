@@ -16,7 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion) State
-	Review(Verdict, ReviewIndex, ApprovalRead) (State, error)
+	Review(Verdict, ReviewIndex, ApprovalRead, NextQuestion, func() (string, error)) (State, error)
 	askedFrom()
 }
 
@@ -109,11 +109,11 @@ func (f FromEditing) Settle(next NextQuestion) State {
 	return Editing{Next: next, Round: f.Round}
 }
 
-func (FromScoping) Review(Verdict, ReviewIndex, ApprovalRead) (State, error) {
+func (FromScoping) Review(Verdict, ReviewIndex, ApprovalRead, NextQuestion, func() (string, error)) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (FromEditing) Review(last Verdict, next ReviewIndex, approved ApprovalRead) (State, error) {
+func (f FromEditing) Review(last Verdict, next ReviewIndex, approved ApprovalRead, question NextQuestion, headTree func() (string, error)) (State, error) {
 	switch l := last.(type) {
 	case Unreviewed, SentBack:
 		return AgentReview{Review: next, Awaiting: Unreviewed{}}, nil
@@ -124,6 +124,17 @@ func (FromEditing) Review(last Verdict, next ReviewIndex, approved ApprovalRead)
 		case Unapproved:
 			return HumanReview{}, nil
 		case Approval:
+			id, err := headTree()
+			if err != nil {
+				return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+			}
+			tree, err := ParseTree(id)
+			if err != nil {
+				return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
+			}
+			if tree != a.Tree {
+				return f.Settle(question), nil
+			}
 			return Committing{Approval: a}, nil
 		}
 		return nil, fmt.Errorf("the approval in the ledger was not read: %v", approved)
@@ -178,26 +189,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		reviewed, err := from.Review(last, next, approved)
-		if err != nil {
-			return nil, err
-		}
-		switch r := reviewed.(type) {
-		case Committing:
-			id, err := headTree()
-			if err != nil {
-				return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-			}
-			tree, err := ParseTree(id)
-			if err != nil {
-				return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
-			}
-			if tree != r.Approval.Tree {
-				return from.Settle(NextQuestion(answers)), nil
-			}
-		case Scoping, Editing, Asking, AgentReview, HumanReview:
-		}
-		return reviewed, nil
+		return from.Review(last, next, approved, NextQuestion(answers), headTree)
 	}
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
