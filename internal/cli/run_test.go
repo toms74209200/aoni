@@ -1933,7 +1933,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
 		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
-		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview running nothing", args: []string{"review"}, head: func() (change.Branches, error) {
+		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
