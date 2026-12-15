@@ -8,16 +8,25 @@ Feature: Telling the agent the state of the change
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
   gives it, and the push URL of that remote, as
   "git remote get-url --push <remote>" gives it. Its owner and name are
-  the last two parts of the path of that URL, without ".git". A pull
-  request counts only when it is from that repository (the "login" of
-  headRepositoryOwner and the "name" of headRepository), or, while git
-  names no push remote, when it is not from a fork (isCrossRepository is
-  false); and only when its createdAt is no earlier than the creation of
-  the branch, which aoni reads from the reflog. One of the same name from
-  another fork, or from an earlier change whose name the branch reuses, is
-  another change's. A force push or an autosquash after the pull request
-  is opened changes neither. As "gh pr view <branch>" does, an open pull
-  request counts before the others.
+  the last two parts of the path of that URL, in any form git takes, the
+  scp form "git@github.com:<owner>/<name>.git" among them, once a
+  trailing "/" and then ".git" are removed. The host is not read, since
+  gh may talk to a GitHub other than github.com. A URL with no host, as a
+  local path or a "file://" URL is, names no repository of GitHub, and git
+  then counts as naming no push remote. A pull request counts only when it
+  is from that repository (the "login" of headRepositoryOwner and the
+  "name" of headRepository, compared without case, as GitHub ignores
+  case), be it a fork or upstream itself, or, while git names no push
+  remote, when it is not from a fork (isCrossRepository is false); and
+  only when its createdAt is no earlier than the creation of the branch,
+  which aoni reads from the reflog. One whose head repository has been
+  deleted (headRepository is null) is from no repository: it counts only
+  while git names no push remote and it is not from a fork. One of the
+  same name from another fork, from upstream itself while the branch is
+  pushed to a fork, or from an earlier change whose name the branch
+  reuses, is another change's. A force push or an autosquash after the
+  pull request is opened changes neither. As "gh pr view <branch>" does,
+  an open pull request counts before the others.
 
   In PR, aoni next also tells the agent what to do, as shampoo next does.
   The branch head is pushed when it is among the commits of the pull
@@ -446,6 +455,111 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:5c7923de049e
+  Scenario Outline: A merged pull request from the fork the branch is pushed to by any URL makes the change Merged
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to "<url>"
+    And a pull request of the branch "add-greeting" from the fork "agent/aoni" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+    Examples:
+      | url                                    |
+      | git@github.com:agent/aoni.git          |
+      | ssh://git@github.com/agent/aoni.git    |
+      | https://github.com/agent/aoni          |
+      | https://github.com/agent/aoni.git/     |
+      | https://git.example.com/agent/aoni.git |
+
+  @skip
+  @sha:753b16809c82
+  Scenario: A merged pull request from the fork the branch is pushed to makes the change Merged whatever the case of its name
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to the fork "Agent/AONI"
+    And a pull request of the branch "add-greeting" from the fork "agent/aoni" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+  @skip
+  @sha:e9bd4f3136a6
+  Scenario: A merged pull request from upstream makes the change Merged when the branch is pushed to upstream
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to "https://github.com/owner/aoni.git"
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+  @skip
+  @sha:29a6ec4779d0
+  Scenario: A merged pull request from upstream leaves the change in PR when the branch is pushed to a fork
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to the fork "agent/aoni"
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:1f228b48970c
+  Scenario: A merged pull request whose head repository has been deleted leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to the fork "agent/aoni"
+    And a pull request of the branch "add-greeting" from a deleted fork has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:016d7fd9f292
+  Scenario Outline: A merged pull request from upstream makes the change Merged when the branch is pushed to a local path
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to "<url>"
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+    Examples:
+      | url                            |
+      | /srv/git/agent/aoni.git        |
+      | file:///srv/git/agent/aoni.git |
 
   @skip
   @sha:4ec71702d86d
