@@ -50,6 +50,8 @@ func TestRun(t *testing.T) {
 		answered      change.Count
 		stopped       int
 		directed      int
+		direction     change.LedgerRead
+		rescoped      change.LedgerRead
 		stop          change.LedgerRead
 		rounds        change.Count
 		reviewed      change.Count
@@ -1754,7 +1756,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Stuck\",\"action\":\"hand-to-human\",\"branch\":\"add-greeting\"}\n", wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Stuck\",\"action\":\"hand-to-human\",\"branch\":\"add-greeting\"}\n", wantLedger: nil},
 		{name: "when Run with next in Stuck after reviews that did not converge then returns 0 with the action hand-to-human and their policies as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1781,7 +1783,61 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"answer": "go with d"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextDirection(1), change.Answer{Answer: "go with d"}}}},
+		}, stdin: `{"answer": "go with d"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextDirection(1), change.Direction{Answer: change.Answer{Answer: "go with d"}, Choice: change.Redirect{}}}}},
+		{name: "when Run with answer in Stuck choosing to rescope then returns 0 recording the rescope", args: []string{"answer"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: `{"answer": "narrow it", "choice": "rescope"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextDirection(1), change.Direction{Answer: change.Answer{Answer: "narrow it"}, Choice: change.Rescope{}}}}},
+		{name: "when Run with answer in Stuck with an unknown choice then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: `{"answer": "narrow it", "choice": "restart"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New(`the "choice" of the answer is "restart", which is not "rescope"`), wantLedger: nil},
+		{name: "when Run with answer in Asking with a choice then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: `{"answer": "go with d", "choice": "rescope"}`, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New(`the answer holds the unknown key "choice"`), wantLedger: nil},
+		{name: "when Run with next after a rescope then returns 0 reporting Scoping", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a","choice":"rescope"}`)}, rescoped: change.Absent{}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
+		{name: "when Run with agree after a rescope then returns 0 recording the decisions under the rescope", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: `{"scope": "t", "done_when": ["e"], "approach": "b", "commit_plan": ["d"], "skip_human_review": true}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a","choice":"rescope"}`)}, rescoped: change.Absent{}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextDirection(0), change.Decisions{Scope: "t", DoneWhen: []string{"e"}, Approach: "b", CommitPlan: []string{"d"}, Skip: change.Skipped{}}}}},
+		{name: "when Run with agree after the decisions of a rescope then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: `{"scope": "t", "done_when": ["e"], "approach": "b", "commit_plan": ["d"]}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a","choice":"rescope"}`)}, rescoped: change.Present{Content: []byte(`{"scope":"t","done_when":["e"],"approach":"b","commit_plan":["d"]}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only"), wantLedger: nil},
 		{name: "when Run with answer in Stuck whose direction another aoni answer recorded first then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1790,7 +1846,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"answer": "go with d"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded its answer first; that answer stays in the ledger"), wantLedger: nil},
+		}, stdin: `{"answer": "go with d"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded its answer first; that answer stays in the ledger"), wantLedger: nil},
 		{name: "when Run with agree in Stuck then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1799,7 +1855,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni agree leaves Scoping only"), wantLedger: nil},
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni agree leaves Scoping only"), wantLedger: nil},
 		{name: "when Run with ask in Stuck then returns 1 recording nothing", args: []string{"ask"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1808,7 +1864,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"question": "a or b?"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni ask leaves Scoping and Editing only"), wantLedger: nil},
+		}, stdin: `{"question": "a or b?"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni ask leaves Scoping and Editing only"), wantLedger: nil},
 		{name: "when Run with guard task in Stuck then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1817,7 +1873,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer"), wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer"), wantLedger: nil},
 		{name: "when Run with review in Stuck then returns 1 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1826,7 +1882,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"findings": []}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review leaves AgentReview only"), wantLedger: nil},
+		}, stdin: `{"findings": []}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review leaves AgentReview only"), wantLedger: nil},
 		{name: "when Run with review --resolve in Stuck then returns 1 recording nothing", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1835,7 +1891,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --resolve settles findings in AgentReview only"), wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --resolve settles findings in AgentReview only"), wantLedger: nil},
 		{name: "when Run with approve in Stuck then returns 1 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1844,7 +1900,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni approve leaves HumanReview only"), wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni approve leaves HumanReview only"), wantLedger: nil},
 		{name: "when Run with approve followed by more arguments then returns 2 with the usage", args: []string{"approve", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")},
@@ -1900,6 +1956,14 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return change.Counted{Entries: tt.directed}
 					},
+					Direction: func(change.NextDirection) change.LedgerRead {
+						unheld = unheld || !held
+						return tt.direction
+					},
+					Rescoped: func(change.NextDirection) change.LedgerRead {
+						unheld = unheld || !held
+						return tt.rescoped
+					},
 					Stops: func(change.NextDirection) change.LedgerRead {
 						unheld = unheld || !held
 						return tt.stop
@@ -1953,10 +2017,17 @@ func TestRun(t *testing.T) {
 						}
 						return tt.recording
 					},
-					Direct: func(next change.NextDirection, answer change.Answer) change.Recording {
+					Direct: func(next change.NextDirection, direction change.Direction) change.Recording {
 						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
-							recorded[[3]string{dir, branch, creation.Entry}] = []any{next, answer}
+							recorded[[3]string{dir, branch, creation.Entry}] = []any{next, direction}
+						}
+						return tt.recording
+					},
+					Rescope: func(direction change.NextDirection, decisions change.Decisions) change.Recording {
+						unheld = unheld || !held
+						if _, ok := tt.recording.(change.Recorded); ok {
+							recorded[[3]string{dir, branch, creation.Entry}] = []any{direction, decisions}
 						}
 						return tt.recording
 					},
@@ -3396,6 +3467,7 @@ func TestRunReviewBudget(t *testing.T) {
 		decisions    change.LedgerRead
 		stopped      int
 		directed     int
+		direction    change.LedgerRead
 		rounds       int
 		reviews      []string
 		stdin        string
@@ -3454,7 +3526,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: 1, directed: 1, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review]\nmax-failed-attempts = 0\n"), nil
@@ -3553,6 +3625,9 @@ func TestRunReviewBudget(t *testing.T) {
 					},
 					Directed: func() change.Count {
 						return change.Counted{Entries: tt.directed}
+					},
+					Direction: func(change.NextDirection) change.LedgerRead {
+						return tt.direction
 					},
 					Stops: func(change.NextDirection) change.LedgerRead {
 						return change.Present{Content: []byte{}}
