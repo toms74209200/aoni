@@ -16,6 +16,7 @@ type Hash string
 type Known struct {
 	Entry string
 	Start Hash
+	At    int64
 }
 
 type Lost struct{}
@@ -45,5 +46,5 @@ func ParseCreation(reflog string, valueBefore func(string) (string, error)) (Cre
 	if strings.TrimSuffix(value, "\n") != hash {
 		return Lost{}, nil
 	}
-	return Known{Entry: entry, Start: Hash(hash)}, nil
+	return Known{Entry: entry, Start: Hash(hash), At: at}, nil
 }
