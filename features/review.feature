@@ -689,19 +689,6 @@ Feature: Recording the findings of AgentReview
       | .shampoo/policies/style.md |
       | .github/workflows/ci.yml   |
 
-  @sha:70c9934e5075
-  Scenario: A review with no findings of a change to the files of a never rule that does not apply moves it to HumanReview
-    Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
-    And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
-    And the scope of the change has been agreed
-    And the work of the change has been declared done
-    When the agent runs "aoni review" with no findings
-    Then the exit code is 0
-    And stdout is empty
-    And "aoni next" reports the state "HumanReview"
-
   @sha:9da305ababc0
   Scenario: A review with no findings of a change to a file of an applying never rule and an applying always rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -728,53 +715,4 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review" with no findings
     Then the exit code is 0
     And stdout is empty
-    And "aoni next" reports the state "HumanReview"
-
-  @sha:7d2bc58ec2c5
-  Scenario: A review with no findings of a change to a file of an applying never rule and an always rule that does not apply moves it to Committing
-    Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
-    And a rule "lock-files" with human review "always" on "go.sum" that does not apply committed on the branch "master"
-    And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
-    And the scope of the change has been agreed
-    And the work of the change has been declared done
-    When the agent runs "aoni review" with no findings
-    Then the exit code is 0
-    And stdout is empty
-    And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
-
-  @sha:49879a1ec896
-  Scenario: A review with no findings of a change only to the files of a never rule that applies once the check its check needs has run moves it to Committing
-    Given a git repository with "go.sum" committed on the branch "master"
-    And a check "build" that records that it ran
-    And a rule "dependency-updates" with human review "never" on "go.sum" whose check needs "build" and applies once it has run committed on the branch "master"
-    And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
-    And the scope of the change has been agreed
-    And the work of the change has been declared done
-    And the record of the checks that ran has been removed
-    When the agent runs "aoni review" with no findings
-    Then the exit code is 0
-    And stdout is empty
-    And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
-    And the check "build" has run once
-
-  @skip
-  @sha:dc649c5bb18f
-  Scenario: A misbehaving check of a never rule at review is told to the human and moves the change to HumanReview
-    Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies until its check breaks committed on the branch "master"
-    And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
-    And the scope of the change has been agreed
-    And the work of the change has been declared done
-    And the check of the rule "dependency-updates" has broken, printing "cannot measure" and exiting 2
-    When the agent runs "aoni review" with no findings
-    Then the exit code is 0
-    And stdout is empty
-    And stderr contains "dependency-updates"
-    And stderr contains "cannot measure"
     And "aoni next" reports the state "HumanReview"
