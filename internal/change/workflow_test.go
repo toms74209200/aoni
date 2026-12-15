@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/quick"
 )
 
 func TestParseWorkflowEntries(t *testing.T) {
@@ -49,11 +50,6 @@ func TestParseWorkflows(t *testing.T) {
 		{name: "when ParseWorkflows with no on then returns no names", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with no name then returns its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("on: pull_request\n")}}, want: []WorkflowName{".github/workflows/build.yml"}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with workflows then returns their names in their order", files: []WorkflowFile{{Path: ".github/workflows/lint.yml", Content: []byte("name: lint\non: pull_request\n")}, {Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, want: []WorkflowName{"lint", "build"}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with branches leaving out the base then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: [main]\n")}}, changed: Changed{Base: "master", Paths: []string{"a.go"}}, want: []WorkflowName{}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with branches-ignore taking in the base then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches-ignore: ['release/*']\n")}}, changed: Changed{Base: "release/1.0", Paths: []string{"a.go"}}, want: []WorkflowName{}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with branches-ignore leaving out the base then returns its name", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches-ignore: ['release/*']\n")}}, changed: Changed{Base: "master", Paths: []string{"a.go"}}, want: []WorkflowName{"release"}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with branches taking in the base and branches-ignore taking it in then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: ['release/*']\n    branches-ignore: ['release/1.0']\n")}}, changed: Changed{Base: "release/1.0", Paths: []string{"a.go"}}, want: []WorkflowName{}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with branches taking in the base and branches-ignore leaving it out then returns its name", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: ['release/*']\n    branches-ignore: ['release/1.0']\n")}}, changed: Changed{Base: "release/2.0", Paths: []string{"a.go"}}, want: []WorkflowName{"release"}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with paths taking in a path then returns its name", files: []WorkflowFile{{Path: ".github/workflows/go.yml", Content: []byte("name: go\non:\n  pull_request:\n    paths: ['src/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md", "src/a.go"}}, want: []WorkflowName{"go"}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with paths taking in no path then returns no names", files: []WorkflowFile{{Path: ".github/workflows/go.yml", Content: []byte("name: go\non:\n  pull_request:\n    paths: ['src/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md"}}, want: []WorkflowName{}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with paths-ignore taking in every path then returns no names", files: []WorkflowFile{{Path: ".github/workflows/go.yml", Content: []byte("name: go\non:\n  pull_request:\n    paths-ignore: ['docs/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md", "docs/b.md"}}, want: []WorkflowName{}, wantErr: `<nil>`},
@@ -72,6 +68,36 @@ func TestParseWorkflows(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseWorkflowsProperties(t *testing.T) {
+	tests := []struct {
+		name  string
+		files []WorkflowFile
+		base  string
+		want  []WorkflowName
+	}{
+		{name: "when ParseWorkflows with branches leaving out the base then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: [main]\n")}}, base: "master", want: []WorkflowName{}},
+		{name: "when ParseWorkflows with branches-ignore taking in the base then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches-ignore: ['release/*']\n")}}, base: "release/1.0", want: []WorkflowName{}},
+		{name: "when ParseWorkflows with branches-ignore leaving out the base then returns its name", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches-ignore: ['release/*']\n")}}, base: "master", want: []WorkflowName{"release"}},
+		{name: "when ParseWorkflows with branches taking in the base and branches-ignore taking it in then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: ['release/*']\n    branches-ignore: ['release/1.0']\n")}}, base: "release/1.0", want: []WorkflowName{}},
+		{name: "when ParseWorkflows with branches taking in the base and branches-ignore leaving it out then returns its name", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  pull_request:\n    branches: ['release/*']\n    branches-ignore: ['release/1.0']\n")}}, base: "release/2.0", want: []WorkflowName{"release"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			property := func(paths []string) bool {
+				got, err := ParseWorkflows(tt.files, Changed{Base: tt.base, Paths: paths})
+
+				return reflect.DeepEqual(got, tt.want) && err == nil
+			}
+
+			err := quick.Check(property, nil)
+
+			if err != nil {
+				t.Error(err)
 			}
 		})
 	}
