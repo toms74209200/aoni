@@ -2,11 +2,19 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt,commits".
-  A pull request counts only when it is not from a fork (isCrossRepository
-  is false) and its createdAt is no earlier than the creation of the
-  branch, which aoni reads from the reflog: one of the same name from a
-  fork, or from an earlier change whose name the branch reuses, is
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits".
+  The repository the branch is pushed to is the one git names: the push
+  remote of the branch, as
+  "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
+  gives it, and the push URL of that remote, as
+  "git remote get-url --push <remote>" gives it. Its owner and name are
+  the last two parts of the path of that URL, without ".git". A pull
+  request counts only when it is from that repository (the "login" of
+  headRepositoryOwner and the "name" of headRepository), or, while git
+  names no push remote, when it is not from a fork (isCrossRepository is
+  false); and only when its createdAt is no earlier than the creation of
+  the branch, which aoni reads from the reflog. One of the same name from
+  another fork, or from an earlier change whose name the branch reuses, is
   another change's. A force push or an autosquash after the pull request
   is opened changes neither. As "gh pr view <branch>" does, an open pull
   request counts before the others.
