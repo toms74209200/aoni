@@ -401,7 +401,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "hand-to-human"
     And stdout is JSON whose "branch" is "add-greeting"
 
-  @skip
   @sha:f121c68115a7
   Scenario: A change whose must findings have not converged is in Stuck and handed to a human with their policies
     Given a git repository on the branch "add-greeting"
