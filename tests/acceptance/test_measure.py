@@ -1,0 +1,156 @@
+import json
+import math
+import shutil
+import subprocess
+import time
+
+import pytest
+from pytest_bdd import given, parsers, scenarios, then
+
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, pull_request, write_fake_gh
+
+scenarios(str(REPO_ROOT / "features" / "measure.feature"))
+
+
+@pytest.fixture
+def merged():
+    """Counts the changes merged so far, so that each takes a branch of its own."""
+    return []
+
+
+def run(aoni_binary, workspace, environment, arguments, given=None):
+    return subprocess.run(
+        [str(aoni_binary), *arguments],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
+def git(workspace, environment, *arguments):
+    subprocess.run(["git", *arguments], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+def failing_check(workspace, budget):
+    """Writes a check "lint" that fails, and with budget a budget of no failed run, in the working tree."""
+    if budget:
+        settings = workspace / ".shampoo" / "settings.toml"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text("[state-machine.harness-repair]\nmax-failed-attempts = 0\n")
+    configuration = workspace / ".shampoo" / "checks" / "lint.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text('command = "exit 1"\n')
+
+
+def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event=""):
+    """Takes the change of branch, created now from master, to an open pull request, through the commands of aoni.
+
+    The change commits a file of lines lines. event names what else the change went through on the way.
+    """
+    created = environment
+    if event == "was created a day before":
+        created = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) - 24 * 60 * 60} +0000"}
+    git(workspace, environment, "switch", "-q", "--detach", "master")
+    if branch_exists(workspace, environment, branch):
+        git(workspace, environment, "branch", "-q", "-D", branch)
+    git(workspace, created, "switch", "-q", "-c", branch)
+    if event == "asked a question":
+        assert run(aoni_binary, workspace, environment, ["ask"], json.dumps(QUESTION)).returncode == 0
+        assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER)).returncode == 0
+    assert run(aoni_binary, workspace, environment, ["agree"], json.dumps(AGREED_DECISIONS)).returncode == 0
+    (workspace / f"{branch}.txt").write_text("".join(f"line {line}\n" for line in range(lines)))
+    git(workspace, environment, "add", "--", f"{branch}.txt")
+    git(workspace, environment, "commit", "-q", "-m", f"Add {branch}")
+    if event in ("failed a run", "ran over the budget"):
+        failing_check(workspace, event == "ran over the budget")
+        assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 1
+        shutil.rmtree(workspace / ".shampoo")
+        if event == "ran over the budget":
+            assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER)).returncode == 0
+    assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
+    if event == "had a must finding":
+        must = json.dumps({"findings": [FINDINGS["must"]]})
+        assert run(aoni_binary, workspace, environment, ["review"], must).returncode == 0
+        assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
+    assert run(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
+    assert run(aoni_binary, workspace, environment, ["approve"]).returncode == 0
+    commits = [commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
+def branch_exists(workspace, environment, branch):
+    found = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=workspace, env=environment, capture_output=True
+    )
+    return found.returncode == 0
+
+
+def merge(aoni_binary, workspace, environment, fake_gh, merged, lines):
+    """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch."""
+    current = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    branch = f"merged-{len(merged) + 1}"
+    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines)
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == "Merged", result.stdout
+    merged.append(branch)
+    git(workspace, environment, "switch", "-q", current)
+
+
+@given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines"))
+def merged_changes_spread(aoni_binary, workspace, environment, fake_gh, merged, count, most):
+    """Merges count changes, the k-th of them of k changed lines, so that most is count."""
+    assert count == most
+    for lines in range(1, count + 1):
+        merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+
+
+@given(parsers.parse("{count:d} merged changes of {lines:d} changed lines each"))
+def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, count, lines):
+    for _ in range(count):
+        merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+
+
+@given(
+    parsers.re(
+        r"the change has come to an open pull request with (?P<lines>\d+) changed lines?(?: after it (?P<event>.+))?"
+    )
+)
+def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh, lines, event):
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, int(lines), event or "")
+
+
+@given('"aoni next" has said to review the workflow')
+def said_to_review_workflow(aoni_binary, workspace, environment):
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
+
+
+def outlier_matches(outlier, measure, branch, value, limit):
+    return (
+        outlier["change"] == branch
+        and outlier["measure"] == measure
+        and outlier["value"] == int(value)
+        and math.isclose(outlier["limit"], float(limit), abs_tol=0.005)
+    )
+
+
+@then(parsers.parse('the "outliers" on stdout are "{measure}" of the change "{branch}" at {value} beyond {limit}'))
+def outliers_are(result, measure, branch, value, limit):
+    outliers = json.loads(result.stdout)["outliers"]
+    assert len(outliers) == 1, outliers
+    assert outlier_matches(outliers[0], measure, branch, value, limit), outliers
+
+
+@then(parsers.parse('the "outliers" on stdout hold "{measure}" of the change "{branch}" at {value} beyond {limit}'))
+def outliers_hold(result, measure, branch, value, limit):
+    outliers = json.loads(result.stdout)["outliers"]
+    assert any(outlier_matches(outlier, measure, branch, value, limit) for outlier in outliers), outliers
