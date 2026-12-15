@@ -73,8 +73,9 @@ type AgentReview struct {
 }
 
 type HumanReview struct {
-	Review ReviewIndex
-	Skip   Skip
+	Review    ReviewIndex
+	Skip      Skip
+	Direction NextDirection
 }
 
 type PR struct {
@@ -89,6 +90,8 @@ type Failing struct {
 type Merged struct{}
 
 type Overtaken struct{}
+
+type Abandoned struct{}
 
 type FromScoping struct {
 	Agreeing Agreeing
@@ -109,9 +112,11 @@ func (Failing) state()     {}
 func (Merged) state()      {}
 func (Overtaken) state()   {}
 func (Stuck) state()       {}
+func (Abandoned) state()   {}
 
-func (Going) halt() {}
-func (Stuck) halt() {}
+func (Going) halt()     {}
+func (Stuck) halt()     {}
+func (Abandoned) halt() {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -156,6 +161,10 @@ func (Stuck) MarshalText() ([]byte, error) {
 	return []byte("Stuck"), nil
 }
 
+func (Abandoned) MarshalText() ([]byte, error) {
+	return []byte("Abandoned"), nil
+}
+
 func (FromScoping) String() string {
 	return "Scoping"
 }
@@ -170,6 +179,8 @@ func (f FromScoping) Settle(next NextQuestion, halt Halt) (State, error) {
 		return Scoping{Next: next, Agreeing: f.Agreeing}, nil
 	case Stuck:
 		return nil, errors.New("the ledger is broken: it records the change stuck before the scope was agreed")
+	case Abandoned:
+		return nil, errors.New("the ledger is broken: it records the change abandoned before the scope was agreed")
 	}
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
@@ -179,6 +190,8 @@ func (f FromEditing) Settle(next NextQuestion, halt Halt) (State, error) {
 	case Going:
 		return Editing{Next: next, Round: f.Round, Direction: h.Direction}, nil
 	case Stuck:
+		return h, nil
+	case Abandoned:
 		return h, nil
 	}
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
@@ -195,7 +208,7 @@ func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest, count
 	case Unsettled:
 		return AgentReview{Review: next, Awaiting: l, Latest: latest, Counting: counting}, nil
 	case Clean:
-		return HumanReview{Review: l.Review, Skip: f.Skip}, nil
+		return HumanReview{Review: l.Review, Skip: f.Skip, Direction: counting.Direction}, nil
 	case Approved:
 		return PR{Approval: l.Approval, Action: OpenPR{}}, nil
 	}
@@ -212,6 +225,10 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 		return nil, err
 	}
 	directions, err := entries("directions", directed)
+	if err != nil {
+		return nil, err
+	}
+	chosen, err := choicesOf(directions, direction)
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +308,7 @@ first:
 		}
 	}
 	next := ReviewIndex(len(seen))
-	from, err := agreed(decisions, directions, direction, rescoped, round)
+	from, err := agreed(decisions, chosen, rescoped, round)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +316,7 @@ first:
 	case 0:
 		switch questions - answers {
 		case 0:
-			halt, err := halts(stopped, directions, stop, records)
+			halt, err := halts(stopped, chosen, stop, records)
 			if err != nil {
 				return nil, err
 			}
@@ -312,7 +329,7 @@ first:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		halt, err := halts(stopped, directions, stop, records)
+		halt, err := halts(stopped, chosen, stop, records)
 		if err != nil {
 			return nil, err
 		}
@@ -327,6 +344,8 @@ first:
 			return from.Review(last, next, latest, counting)
 		case Stuck:
 			return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
+		case Abandoned:
+			return h, nil
 		}
 		return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 	}
@@ -408,8 +427,8 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 	return seen, latest, records, nil
 }
 
-func agreed(decisions LedgerRead, directions int, direction func(NextDirection) LedgerRead, rescoped func(NextDirection) LedgerRead, round Round) (AskedFrom, error) {
-	agreeing, current := Agreeing(FirstScope{}), decisions
+func choicesOf(directions int, direction func(NextDirection) LedgerRead) ([]Choice, error) {
+	chosen := make([]Choice, 0, directions)
 	for index := range NextDirection(directions) {
 		var content []byte
 		switch r := direction(index).(type) {
@@ -426,10 +445,18 @@ func agreed(decisions LedgerRead, directions int, direction func(NextDirection) 
 		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: the direction %d: %w", index, err)
 		}
-		switch parsed.Choice.(type) {
+		chosen = append(chosen, parsed.Choice)
+	}
+	return chosen, nil
+}
+
+func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round) (AskedFrom, error) {
+	agreeing, current := Agreeing(FirstScope{}), decisions
+	for index, choice := range chosen {
+		switch choice.(type) {
 		case Rescope:
-			agreeing, current = Rescoped{Direction: index}, rescoped(index)
-		case Redirect:
+			agreeing, current = Rescoped{Direction: NextDirection(index)}, rescoped(NextDirection(index))
+		case Redirect, Abandon:
 		}
 	}
 	switch r := current.(type) {
@@ -463,11 +490,22 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
-func halts(stopped Count, directions int, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
+func halts(stopped Count, chosen []Choice, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
+	for index, choice := range chosen {
+		switch choice.(type) {
+		case Abandon:
+			if index+1 < len(chosen) {
+				return nil, fmt.Errorf("the ledger is broken: it records %d directions after the change was abandoned by the direction %d", len(chosen)-index-1, index)
+			}
+			return Abandoned{}, nil
+		case Redirect, Rescope:
+		}
+	}
 	stops, err := entries("stops", stopped)
 	if err != nil {
 		return nil, err
 	}
+	directions := len(chosen)
 	direction := NextDirection(directions)
 	halt, diverged := Halt(Going{Direction: direction}), 0
 	for _, record := range records {

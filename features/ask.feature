@@ -362,7 +362,6 @@ Feature: Asking a human a question the agent cannot settle
       | a null choice              |
       | a choice of the wrong type |
 
-  @skip
   @sha:ce95fdc5839c
   Scenario: Answering in Stuck with an answer to abandon ends the change
     Given a git repository on the branch "add-greeting"
@@ -373,7 +372,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Abandoned"
 
-  @skip
   @sha:044dc479fff9
   Scenario: Answering in HumanReview with an answer to abandon ends the change
     Given a git repository on the branch "add-greeting"
@@ -409,7 +407,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:de80088318f5
   Scenario Outline: A command on an abandoned change leaves it abandoned
     Given a git repository on the branch "add-greeting"

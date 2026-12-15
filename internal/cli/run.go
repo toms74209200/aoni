@@ -150,7 +150,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Policies []string      `json:"policies"`
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
-			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
+			case change.Scoping, change.Editing, change.Asking, change.HumanReview, change.Abandoned:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
@@ -203,6 +203,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
 			case change.Stuck:
 				return 1, fmt.Errorf("%s and it is in Stuck; aoni agree leaves Scoping only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni agree leaves Scoping only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -244,6 +246,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
 			case change.Stuck:
 				return 1, fmt.Errorf("%s and it is in Stuck; aoni ask leaves Scoping and Editing only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni ask leaves Scoping and Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -285,15 +289,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return changeLedger.Direct(s.Direction, parsed), nil
 				})
 			case change.Scoping, change.Editing:
-				return 1, errors.New("no question is open; aoni answer leaves Asking and Stuck only")
+				return 1, errors.New("no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.AgentReview:
-				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking and Stuck only")
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.HumanReview:
-				return 1, errors.New("the review of this change found no findings and it is in HumanReview; no question is open; aoni answer leaves Asking and Stuck only")
+				return answer(func(input []byte) (change.Recording, error) {
+					parsed, err := change.ParseAbandon(input)
+					if err != nil {
+						return nil, err
+					}
+					return changeLedger.Direct(s.Direction, parsed), nil
+				})
 			case change.PR, change.Failing, change.Overtaken:
-				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking and Stuck only")
+				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.Merged:
-				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking and Stuck only")
+				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -334,6 +346,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only")
 			case change.Stuck:
 				return 1, fmt.Errorf("%s and it is in Stuck; aoni approve leaves HumanReview only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni approve leaves HumanReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -460,6 +474,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the pull request of this change is merged; aoni guard task leaves Editing only")
 			case change.Stuck:
 				return 1, fmt.Errorf("%s and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni guard task leaves Editing only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -554,7 +570,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return 2, fmt.Errorf("the approval was not recorded: %v", recording)
 						})
 					})
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
 					return record(done)
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
@@ -607,6 +623,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
 				case change.Stuck:
 					return 1, fmt.Errorf("%s and it is in Stuck; aoni review --resolve settles findings in AgentReview only", s.Cause)
+				case change.Abandoned:
+					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --resolve settles findings in AgentReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
@@ -709,6 +727,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
 			case change.Stuck:
 				return 1, fmt.Errorf("%s and it is in Stuck; aoni review leaves AgentReview only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni review leaves AgentReview only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -816,7 +836,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							state = change.Merged{}
 						}
 					}
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
 				}
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {

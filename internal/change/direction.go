@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 )
 
 //sumtype:decl
@@ -15,8 +17,11 @@ type Redirect struct{}
 
 type Rescope struct{}
 
+type Abandon struct{}
+
 func (Redirect) choice() {}
 func (Rescope) choice()  {}
+func (Abandon) choice()  {}
 
 type Direction struct {
 	Answer Answer
@@ -26,19 +31,24 @@ type Direction struct {
 const (
 	choiceKey = "choice"
 	rescope   = "rescope"
+	abandon   = "abandon"
 )
 
-var choices = map[string]Choice{rescope: Rescope{}}
+var choices = map[string]Choice{rescope: Rescope{}, abandon: Abandon{}}
 
 func (d Direction) MarshalJSON() ([]byte, error) {
 	switch d.Choice.(type) {
 	case Redirect:
 		return json.Marshal(d.Answer)
-	case Rescope:
-		return json.Marshal(struct {
-			Answer
-			Choice string `json:"choice"`
-		}{Answer: d.Answer, Choice: rescope})
+	case Rescope, Abandon:
+		for name, choice := range choices {
+			if choice == d.Choice {
+				return json.Marshal(struct {
+					Answer
+					Choice string `json:"choice"`
+				}{Answer: d.Answer, Choice: name})
+			}
+		}
 	}
 	return nil, fmt.Errorf("the direction holds no choice: %v", d.Choice)
 }
@@ -61,6 +71,19 @@ func ParseDirection(input []byte) (Direction, error) {
 	return Direction{Answer: answer, Choice: choice}, nil
 }
 
+func ParseAbandon(input []byte) (Direction, error) {
+	direction, err := ParseDirection(input)
+	if err != nil {
+		return Direction{}, err
+	}
+	switch direction.Choice.(type) {
+	case Abandon:
+		return direction, nil
+	case Redirect, Rescope:
+	}
+	return Direction{}, fmt.Errorf("the change is in HumanReview, where aoni answer takes only an answer whose %q is %q", choiceKey, abandon)
+}
+
 func parseChoice(value json.RawMessage) (Choice, error) {
 	if value == nil {
 		return Redirect{}, nil
@@ -71,7 +94,11 @@ func parseChoice(value json.RawMessage) (Choice, error) {
 	}
 	choice, known := choices[*name]
 	if !known {
-		return nil, fmt.Errorf("the %q of the answer is %s, which is not %q", choiceKey, value, rescope)
+		named := []string{}
+		for _, name := range slices.Sorted(maps.Keys(choices)) {
+			named = append(named, fmt.Sprintf("%q", name))
+		}
+		return nil, fmt.Errorf("the %q of the answer is %s, which is not one of %s", choiceKey, value, strings.Join(named, ", "))
 	}
 	return choice, nil
 }
