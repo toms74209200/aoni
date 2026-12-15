@@ -117,14 +117,19 @@ def rule_guarding_transition(workspace, rule, transition, check):
     )
 
 
-@given(parsers.parse('a rule "{rule}" guarding task for paths "{paths}" with check "{check}"'))
-def rule_guarding_task_for_paths(workspace, rule, paths, check):
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) for paths "(?P<paths>[^"]+)"'
+        r' with check "(?P<check>[^"]+)"'
+    )
+)
+def rule_guarding_transition_for_paths(workspace, rule, transition, paths, check):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The check {check} passes.')}\n"
         f"check = {json.dumps(check)}\n"
-        'transitions = ["task"]\n'
+        f"transitions = [{json.dumps(transition)}]\n"
         f"paths = [{json.dumps(paths)}]\n"
         f"judge = {TASK_FAILURE_JUDGE}\n"
     )
@@ -445,3 +450,31 @@ def declaring_done_failed(aoni_binary, workspace, environment, count):
             text=True,
         )
         assert result.returncode != 0, result.stdout
+
+
+@given(parsers.parse('a check "{name}" that records that it ran, prints "{output}" and exits {code:d}'))
+def check_that_records_prints_and_exits(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho {name} >> .git/checks-ran\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.re(r"the edit checks have (?P<outcome>passed|failed)"))
+def edit_checks_ran(aoni_binary, workspace, environment, outcome):
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "edit"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == {"passed": 0, "failed": 1}[outcome], result.stderr
+
+
+@then("stderr is empty")
+def stderr_is_empty(result):
+    assert result.stderr == ""
