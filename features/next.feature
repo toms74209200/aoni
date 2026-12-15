@@ -324,7 +324,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
-  @sha:8294883d058d
+  @sha:14327294ee3d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -355,7 +355,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  @sha:5018b0d5ace4
+  @sha:05d6c2ab231b
   Scenario: An open pull request counts before a newer one closed without merge
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1206,6 +1206,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:fc5ba6d8edd9
   Scenario: A change in PR whose expected workflows have passed is merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1226,6 +1227,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:75e692347047
   Scenario: A change in PR with no expected workflow is merged once pushed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1241,6 +1243,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:804adbaf9f7c
   Scenario: The pull request that counts is the one merged
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1255,6 +1258,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:6f2f2a2af60e
   Scenario Outline: A change in PR whose checks have passed is merged as the settings say
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1280,6 +1284,7 @@ Feature: Telling the agent the state of the change
       | rebase |
 
   @skip
+  @sha:499c4eec6b42
   Scenario: A settings file of shampoo without a merge method merges with a merge commit
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1337,6 +1342,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:ff08c631c6b6
   Scenario: A change in PR with a merge method that is not one of the three reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1357,6 +1363,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:550c1b4398eb
   Scenario: A change in PR with a settings file that is not TOML reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1377,6 +1384,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:934ef167da53
   Scenario: A change in PR whose pull request cannot be merged reports its own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1392,6 +1400,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "is not mergeable"
 
   @skip
+  @sha:06b6b564eb27
   Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is not merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1409,6 +1418,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:a7d069262159
   Scenario: A change in PR whose pull request has a commit after the branch head is not merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
