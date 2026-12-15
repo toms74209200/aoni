@@ -189,6 +189,11 @@ Feature: Telling the agent the state of the change
   of aoni has no such state, and a budget run out is for a human to
   decide.
 
+  A change that a human abandoned, in Stuck or in HumanReview, is in
+  Abandoned, and aoni next gives no "action": the change has ended, and
+  there is nothing left for the agent to do on it. aoni next reads no pull
+  request for it.
+
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -410,6 +415,17 @@ Feature: Telling the agent the state of the change
       """
       ["functions"]
       """
+
+  @skip
+  Scenario: An abandoned change is in Abandoned with no action
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And stdout is JSON without "action"
 
   @sha:a6e2c1ea771d
   Scenario: A change whose work has been declared done is in AgentReview
