@@ -51,6 +51,7 @@ type Comment struct {
 type Reply struct {
 	Stance  Stance `json:"stance"`
 	Grounds string `json:"grounds"`
+	Classification
 }
 
 type Resolve struct {
@@ -68,7 +69,7 @@ type Ask struct{}
 
 type OpenThread struct {
 	Comment Comment
-	Entries []Entry
+	Entries Talk
 }
 
 type ResolvedThread struct{}
@@ -86,9 +87,9 @@ type SettledThreads struct {
 }
 
 type ListedThread struct {
-	ID      ThreadID `json:"id"`
-	At      Position `json:"at"`
-	Entries []Entry  `json:"entries"`
+	ID      ThreadID
+	At      Position
+	Entries Talk
 }
 
 func (Answer) turn()  {}
@@ -137,12 +138,22 @@ func (Resolving) MarshalText() ([]byte, error) {
 	return []byte(resolve), nil
 }
 
+func (l ListedThread) MarshalJSON() ([]byte, error) {
+	listing := struct {
+		ID      ThreadID `json:"id"`
+		At      Position `json:"at"`
+		Entries Talk     `json:"entries"`
+		Classification
+	}{ID: l.ID, At: l.At, Entries: l.Entries, Classification: l.Entries.Classification()}
+	return json.Marshal(listing)
+}
+
 func (d Discussions) Listing() []ListedThread {
 	listed := []ListedThread{}
 	for index, discussion := range d {
 		switch t := discussion.(type) {
 		case OpenThread:
-			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append([]Entry{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
+			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
 		case ResolvedThread, ThreadToFix:
 		}
 	}
@@ -196,7 +207,7 @@ threads:
 		if err != nil {
 			return nil, err
 		}
-		talk, closing := make([]Entry, 0, spoken), Discussion(ResolvedThread{})
+		talk, closing := make(Talk, 0, spoken), Discussion(ResolvedThread{})
 		for at := range EntryIndex(spoken) {
 			var record []byte
 			switch r := recorded(id, at).(type) {
@@ -260,7 +271,10 @@ func ParseTurn(input []byte) (Turn, error) {
 	if err != nil {
 		return nil, err
 	}
-	keys := slices.Sorted(maps.Keys(fields))
+	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
+		_, classifies := classifying(&Classification{})[key]
+		return classifies
+	})
 	parse, known := map[string]func() (Turn, error){
 		"answer": func() (Turn, error) {
 			answer, err := answerOf(fields)
@@ -318,7 +332,8 @@ func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 
 func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 	var reply Reply
-	if err := parseObject("the reply", "", "a reply", fields, map[string]field{
+	parsers := classifying(&reply.Classification)
+	maps.Copy(parsers, map[string]field{
 		"stance": func(path string, value json.RawMessage) error {
 			var name string
 			if err := json.Unmarshal(value, &name); err != nil {
@@ -332,7 +347,8 @@ func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 			return nil
 		},
 		"grounds": text(&reply.Grounds),
-	}); err != nil {
+	})
+	if err := parseObject("the reply", "", "a reply", fields, parsers, "severity", "shift-right"); err != nil {
 		return Reply{}, err
 	}
 	return reply, nil
