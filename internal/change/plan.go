@@ -29,9 +29,10 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string)
 		case Unchecked:
 		}
 	}
+	unruled := map[Transition][]Judge{OnTask: {ByDefault{}}}[transition]
 	for _, check := range checks {
 		if !pointed[check.Name] {
-			judges[check.Name] = []Judge{ByDefault{}}
+			judges[check.Name] = unruled
 		}
 	}
 	return orderSteps(checks, judges)
