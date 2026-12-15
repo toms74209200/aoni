@@ -105,6 +105,12 @@ Feature: Telling the agent the state of the change
   other type is aoni's own failure, a float such as 60.5 or 60.0 among
   them.
 
+  The change stays in Editing for each aoni next while a commit of the
+  pull request comes after the branch head. Once the branch takes that
+  commit in, the approval holds as any approval does. The change is in PR
+  again when the tree of the branch head is the approved one, and it stays
+  in Editing, its approval void, when it is not.
+
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -1747,6 +1753,56 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
     And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change sent back to Editing by a commit pushed from elsewhere stays in Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then stdout is JSON whose "state" is "Editing"
+    And "aoni next" still reports the state "Editing"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change that takes in a commit pushed from elsewhere that keeps the tree is in PR again
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" is running in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then stdout is JSON whose "state" is "Editing"
+    When the agent takes the last commit of the pull request into the branch
+    Then "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: A change that takes in a commit pushed from elsewhere that changes the tree stays in Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head that changes the tree
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then stdout is JSON whose "state" is "Editing"
+    When the agent takes the last commit of the pull request into the branch
+    Then "aoni next" reports the state "Editing"
     And aoni has run no "gh pr merge"
 
   @skip
