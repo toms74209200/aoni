@@ -22,6 +22,12 @@ type RunFailed struct {
 
 type RunAwaitingApproval struct{}
 
+//sumtype:decl
+type countedOutcome interface {
+	RunOutcome
+	counted()
+}
+
 type Failure struct {
 	Workflow WorkflowName `json:"workflow"`
 	URL      string       `json:"url"`
@@ -31,6 +37,10 @@ func (RunPending) runOutcome()          {}
 func (RunPassed) runOutcome()           {}
 func (RunFailed) runOutcome()           {}
 func (RunAwaitingApproval) runOutcome() {}
+
+func (RunPending) counted() {}
+func (RunPassed) counted()  {}
+func (RunFailed) counted()  {}
 
 func ParseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	switch {
@@ -56,33 +66,35 @@ func ParseWorkflowRuns(approval Approval, expected []WorkflowName, commits []Com
 	if err := json.Unmarshal(list, &runs); err != nil {
 		return nil, fmt.Errorf("gh gave no list of runs: %w", err)
 	}
-	type counted struct {
+	type latestRun struct {
 		created time.Time
-		outcome RunOutcome
+		outcome countedOutcome
 	}
-	latest := map[WorkflowName]counted{}
+	latest := map[WorkflowName]latestRun{}
 	for _, run := range runs {
 		commit, err := ParseCommitID(run.HeadSha)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no commit of a run: %w", err)
 		}
-		outcome := ParseRunOutcome(run.Status, run.Conclusion, run.URL)
-		switch outcome.(type) {
-		case RunAwaitingApproval:
+		outcome, counts := ParseRunOutcome(run.Status, run.Conclusion, run.URL).(countedOutcome)
+		if !counts {
 			continue
-		case RunPending, RunPassed, RunFailed:
 		}
 		last, seen := latest[WorkflowName(run.WorkflowName)]
 		if slices.Contains(commits, commit) && (!seen || run.CreatedAt.After(last.created)) {
-			latest[WorkflowName(run.WorkflowName)] = counted{created: run.CreatedAt, outcome: outcome}
+			latest[WorkflowName(run.WorkflowName)] = latestRun{created: run.CreatedAt, outcome: outcome}
 		}
 	}
 	failures := []Failure{}
 	for _, name := range expected {
-		switch o := latest[name].outcome.(type) {
+		counted, seen := latest[name]
+		if !seen {
+			continue
+		}
+		switch o := counted.outcome.(type) {
 		case RunFailed:
 			failures = append(failures, Failure{Workflow: name, URL: o.URL})
-		case RunPending, RunPassed, RunAwaitingApproval:
+		case RunPending, RunPassed:
 		}
 	}
 	if len(failures) > 0 {
