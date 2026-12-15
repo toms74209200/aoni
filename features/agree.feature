@@ -5,10 +5,7 @@ Feature: Recording the agreed scope of the change
   Besides the four decisions, it takes the optional "skip_human_review", a
   boolean that records whether skipping human review was agreed at G1, as
   in docs/design.md 4.7: true records the skip; false, like its absence,
-  records none. Its name follows the other keys, snake_case like done_when
-  and commit_plan, and names what is agreed by the field of the rules it
-  acts on, human_review, so that the agreement reads next to the rules it
-  lowers. Any value but true and false, null among them, is rejected
+  records none. Any value but true and false, null among them, is rejected
   with the key named on stderr, and the change stays in Scoping.
 
   @sha:a4453324fdca
