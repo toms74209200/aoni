@@ -627,7 +627,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "open-pr"
 
-  @skip
   @sha:12f63be7265e
   Scenario: A change in PR whose expected workflow has no run yet waits
     Given a git repository on the branch "add-greeting"
@@ -1003,7 +1002,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:cd12671c62ae
   Scenario: A change in PR with a workflow file that is not YAML reports its own failure
     Given a git repository on the branch "add-greeting"

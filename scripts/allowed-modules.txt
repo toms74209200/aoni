@@ -1,1 +1,2 @@
 github.com/BurntSushi/toml parses the TOML of the task checks in .shampoo/checks (docs/requirements.md: configuration files are TOML); it has no dependencies of its own
+go.yaml.in/yaml/v3 parses the YAML of the workflows in .github/workflows, as shampoo's workflow.Parse does with the same module; it imports no other module
