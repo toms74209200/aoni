@@ -10,6 +10,14 @@ Feature: Recording the approval of the change
   change back to Editing, while a rewrite of history that keeps the tree,
   such as an autosquash, keeps the approval.
 
+  The PR shows no commit of a fix made during review. A commit on the
+  branch since its creation whose subject starts with "fixup!" or
+  "squash!" refuses the approval, until git rebase --autosquash squashes
+  it: aoni approve exits 1 with nothing on stdout, names the commit on
+  stderr, and the change stays in HumanReview. A subject that has the
+  word elsewhere, and a commit made before the branch was created, do not
+  refuse it.
+
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
     Given a clone of a repository whose default branch is "trunk"
@@ -144,4 +152,69 @@ Feature: Recording the approval of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And "aoni next" still reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario Outline: A fixup commit on the branch refuses the approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch as "<subject>"
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names the commit "<subject>"
+    And "aoni next" still reports the state "HumanReview"
+
+    Examples:
+      | subject                     |
+      | fixup! Change greeting.txt  |
+      | squash! Change greeting.txt |
+
+  @skip
+  Scenario Outline: A subject with the word after its start does not refuse the approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch as "<subject>"
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+
+    Examples:
+      | subject                          |
+      | Refuse fixup! commits before PR  |
+      | Refuse squash! commits before PR |
+
+  @skip
+  Scenario: A fixup commit made before the branch was created does not refuse the approval
+    Given a git repository with "greeting.txt" committed on the branch "master"
+    And "greeting.txt" changed and committed on the branch as "fixup! Initial commit"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario: An autosquash of the fixup commit lets the approval through
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch as "fixup! Change greeting.txt"
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the fixup commits have been squashed with git rebase --autosquash
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
