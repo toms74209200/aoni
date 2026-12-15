@@ -48,6 +48,8 @@ func TestRun(t *testing.T) {
 		legacyDone    change.Declaration
 		asked         change.Count
 		answered      change.Count
+		stopped       int
+		directed      int
 		rounds        change.Count
 		reviewed      change.Count
 		findings      []change.LedgerRead
@@ -1597,6 +1599,31 @@ func TestRun(t *testing.T) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, want: 2, wantErr: errors.New("flag provided but not defined: -x")},
 	}
+	for _, s := range []struct {
+		name       string
+		base       int
+		args       []string
+		stopped    int
+		directed   int
+		stdin      string
+		want       int
+		wantStdout string
+		wantErr    error
+		wantLedger map[[3]string]any
+	}{
+		{"when Run with next in Stuck then returns 0 handing the change to a human as JSON", 12, []string{"next"}, 2, 1, `{"answer": "go with d"}`, 0, "{\"state\":\"Stuck\",\"action\":\"hand-to-human\",\"branch\":\"add-greeting\"}\n", nil, nil},
+		{"when Run with answer in Stuck then returns 0 recording the direction of the human", 12, []string{"answer"}, 2, 1, `{"answer": "go with d"}`, 0, "", nil, map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.NextDirection(1), change.Answer{Answer: "go with d"}}}},
+		{"when Run with agree in Stuck then returns 1 recording nothing", 12, []string{"agree"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni agree leaves Scoping only"), nil},
+		{"when Run with ask in Stuck then returns 1 recording nothing", 12, []string{"ask"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni ask leaves Scoping and Editing only"), nil},
+		{"when Run with guard task in Stuck then returns 1 recording nothing", 12, []string{"guard", "task"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer"), nil},
+		{"when Run with review in Stuck then returns 1 recording nothing", 12, []string{"review"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review leaves AgentReview only"), nil},
+		{"when Run with review --resolve in Stuck then returns 1 recording nothing", 12, []string{"review", "--resolve", "1", "accepted"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --resolve settles findings in AgentReview only"), nil},
+		{"when Run with approve in Stuck then returns 1 recording nothing", 12, []string{"approve"}, 2, 1, `{"answer": "go with d"}`, 1, "", errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni approve leaves HumanReview only"), nil},
+	} {
+		row := tests[s.base]
+		row.name, row.args, row.stopped, row.directed, row.stdin, row.recording, row.want, row.wantStdout, row.wantErr, row.wantLedger = s.name, s.args, s.stopped, s.directed, s.stdin, change.Recorded{}, s.want, s.wantStdout, s.wantErr, s.wantLedger
+		tests = append(tests, row)
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout bytes.Buffer
@@ -1628,14 +1655,8 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.answered
 					},
-					Stopped: func() change.Count {
-						unheld = unheld || !held
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						unheld = unheld || !held
-						return change.Counted{}
-					},
+					Stopped:  func() change.Count { unheld = unheld || !held; return change.Counted{Entries: tt.stopped} },
+					Directed: func() change.Count { unheld = unheld || !held; return change.Counted{Entries: tt.directed} },
 					Rounds: func() change.Count {
 						unheld = unheld || !held
 						return tt.rounds
@@ -1683,6 +1704,11 @@ func TestRun(t *testing.T) {
 						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[3]string{dir, branch, creation.Entry}] = []any{open, answer}
 						}
+						return tt.recording
+					},
+					Direct: func(next change.NextDirection, answer change.Answer) change.Recording {
+						unheld = unheld || !held
+						recorded[[3]string{dir, branch, creation.Entry}] = []any{next, answer}
 						return tt.recording
 					},
 					Review: func(index change.ReviewIndex, review change.ReviewRecord) change.Recording {
@@ -1878,12 +1904,8 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Answered: func() change.Count {
 						return tt.answered
 					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
+					Stopped:  func() change.Count { return change.Counted{} },
+					Directed: func() change.Count { return change.Counted{} },
 					Rounds: func() change.Count {
 						return tt.rounds
 					},
@@ -1989,12 +2011,8 @@ func TestRunHoldingTheLedger(t *testing.T) {
 					Answered: func() change.Count {
 						return change.Counted{}
 					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
+					Stopped:  func() change.Count { return change.Counted{} },
+					Directed: func() change.Count { return change.Counted{} },
 					Rounds: func() change.Count {
 						return change.Counted{}
 					},
@@ -2500,12 +2518,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Answered: func() change.Count {
 						return change.Counted{}
 					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
+					Stopped:  func() change.Count { return change.Counted{} },
+					Directed: func() change.Count { return change.Counted{} },
 					Rounds: func() change.Count {
 						return change.Counted{}
 					},
@@ -2885,12 +2899,8 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					Answered: func() change.Count {
 						return change.Counted{}
 					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
+					Stopped:  func() change.Count { return change.Counted{} },
+					Directed: func() change.Count { return change.Counted{} },
 					Rounds: func() change.Count {
 						return tt.rounds
 					},
