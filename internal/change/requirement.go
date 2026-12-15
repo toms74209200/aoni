@@ -62,10 +62,16 @@ func ParseRequirement(checks []Check, rules []Rule, diff string, run func(Comman
 	for _, path := range changed {
 		requirement := Requirement(Always{})
 		for _, rule := range concerning[path] {
-			verdict, err := exited(commands[rule.Check])
+			steps, err := parseSteps(checks, map[string][]Judge{rule.Check: {rule.Judge}})
 			if err != nil {
-				return nil, fmt.Errorf("cannot run the check %q: %w", rule.Check, err)
+				return nil, err
 			}
+			for _, step := range steps {
+				if _, err := exited(step.Check.Command); err != nil {
+					return nil, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
+				}
+			}
+			verdict := exits[commands[rule.Check]]
 			var exit Exit
 			switch j := rule.Judge.(type) {
 			case ByDefault:
