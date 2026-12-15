@@ -105,12 +105,12 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 			return Measures{}, err
 		}
 		for _, classified := range discussions.resolved() {
-			switch classified.Severity.(type) {
+			switch classified.Severity {
 			case ReadAsMust:
 				mustThreads++
 			case Unread, ReadAsImo, ReadAsNit, ReadAsTask:
 			}
-			switch classified.ShiftRight.(type) {
+			switch classified.ShiftRight {
 			case ShiftedRight:
 				shiftedRight++
 			case Unmarked, NotShiftedRight:
