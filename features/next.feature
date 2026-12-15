@@ -58,11 +58,12 @@ Feature: Telling the agent the state of the change
   the "action" is "wait".
 
   The wait is measured as shampoo measures it, from the "committedDate"
-  of the last of the "commits" of the pull request that counts. Once it
-  has lasted "max-wait-minutes" under [orchestrator] of
-  .shampoo/settings.toml, 60 while the file or the key is absent, the
-  checks have waited too long, as shampoo's Stalled: aoni next reports its
-  own failure, as shampoo next does, with
+  of the last of the "commits" of the pull request that counts. The
+  limit is "max-wait-minutes" under [orchestrator] of
+  .shampoo/settings.toml, 60 while the file or the key is absent. Once
+  the wait has lasted that long, the checks have waited too long, as
+  shampoo's Stalled, and aoni next reports its own failure, as shampoo
+  next does, with
   "<branch> has waited for its checks since <date>, longer than [orchestrator] max-wait-minutes (<minutes>)"
   where <date> is that "committedDate", and the change stays in PR. Failed
   checks count before the wait, and checks that have all passed do not
@@ -74,8 +75,8 @@ Feature: Telling the agent the state of the change
   "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
   is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
   .shampoo/settings.toml gives it, "merge" while the file or the key is
-  absent. The other keys of the file but "max-wait-minutes" are shampoo's,
-  and aoni ignores them.
+  absent. aoni reads "merge" and "max-wait-minutes" from the file and
+  ignores its other keys.
   A file that is not TOML, a "merge" that is none of the three, and a
   failing "gh pr merge" are aoni's own failure. Once merged, the change is
   Merged and the "action" is "merged". aoni merges only the approved tree,
