@@ -83,7 +83,10 @@ type Checked struct {
 	HumanReview Requirement
 }
 
-type Unchecked struct{}
+type Unchecked struct {
+	Paths       []*regexp.Regexp
+	HumanReview Requirement
+}
 
 func (Checked) rule()   {}
 func (Unchecked) rule() {}
@@ -108,30 +111,15 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the configuration of the rule %q is not TOML in the shape of a rule: %w", file.Name, err)
 		}
-		if meta.IsDefined("unchecked") {
-			rules = append(rules, Unchecked{})
-			continue
-		}
-		if fields.Check == "" {
-			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
-		}
-		rule := Checked{Check: fields.Check, Transitions: transitions, HumanReview: Always{}}
+		humanReview := Requirement(Always{})
 		if meta.IsDefined("human_review") {
 			requirement, known := requirements[fields.HumanReview]
 			if !known {
 				return nil, fmt.Errorf("the rule %q has the human_review %q, which is none of always, agreed and never", file.Name, fields.HumanReview)
 			}
-			rule.HumanReview = requirement
+			humanReview = requirement
 		}
-		if meta.IsDefined("transitions") {
-			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
-		}
-		for _, name := range fields.Transitions {
-			if !slices.Contains(transitions, Transition(name)) {
-				return nil, fmt.Errorf("the rule %q guards %q, which is none of edit, task, pr and milestone", file.Name, name)
-			}
-			rule.Transitions = append(rule.Transitions, Transition(name))
-		}
+		var paths []*regexp.Regexp
 		for _, glob := range fields.Paths {
 			if glob == "" || strings.ContainsAny(glob, "[]!+") {
 				return nil, fmt.Errorf("the rule %q has the path %q, which is empty or holds one of [, ], ! and +", file.Name, glob)
@@ -150,7 +138,24 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 					expression.WriteString(regexp.QuoteMeta(glob[i : i+1]))
 				}
 			}
-			rule.Paths = append(rule.Paths, regexp.MustCompile("^"+expression.String()+"$"))
+			paths = append(paths, regexp.MustCompile("^"+expression.String()+"$"))
+		}
+		if meta.IsDefined("unchecked") {
+			rules = append(rules, Unchecked{Paths: paths, HumanReview: humanReview})
+			continue
+		}
+		if fields.Check == "" {
+			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
+		}
+		rule := Checked{Check: fields.Check, Transitions: transitions, Paths: paths, HumanReview: humanReview}
+		if meta.IsDefined("transitions") {
+			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
+		}
+		for _, name := range fields.Transitions {
+			if !slices.Contains(transitions, Transition(name)) {
+				return nil, fmt.Errorf("the rule %q guards %q, which is none of edit, task, pr and milestone", file.Name, name)
+			}
+			rule.Transitions = append(rule.Transitions, Transition(name))
 		}
 		exit := Exit{Codes: map[int]Judgment{0: Passes{}}}
 		for _, key := range slices.Sorted(maps.Keys(fields.Judge.Exit)) {

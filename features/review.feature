@@ -623,7 +623,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:8c7f0f405a74
   Scenario: A review with no findings of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
@@ -638,7 +637,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
 
-  @skip
   @sha:5f13b0d7972c
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
@@ -654,7 +652,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
 
-  @skip
   @sha:17011c7b6220
   Scenario: A review with no findings of a change to a file no rule concerns moves it to HumanReview
     Given a git repository with "go.sum" and "greeting.go" committed on the branch "master"
@@ -669,7 +666,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:2208f28f3bc3
   Scenario Outline: A review with no findings of a change to the rules or CI moves it to HumanReview under a never rule
     Given a git repository with "<path>" committed on the branch "master"
@@ -688,7 +684,6 @@ Feature: Recording the findings of AgentReview
       | .shampoo/policies/style.md |
       | .github/workflows/ci.yml   |
 
-  @skip
   @sha:430dece688bb
   Scenario: A review with no findings of a change to a file of a never rule and an always rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -703,7 +698,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:d641920be55d
   Scenario: A review with no findings of a change to a file of an always rule named before a never rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"

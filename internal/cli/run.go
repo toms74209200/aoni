@@ -287,14 +287,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 				}
-				files, err := readChecks(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-				}
-				checks, err := change.ParseChecks(files)
-				if err != nil {
-					return 2, err
-				}
 				ruleFiles, err := readRules(root)
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
@@ -315,13 +307,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
 				}
-				requirement, err := change.ParseRequirement(checks, rules, diff, func(command change.Command) (change.Exited, error) {
-					return runCheck(root, command)
-				})
-				if err != nil {
-					return 2, err
-				}
-				switch requirement.(type) {
+				switch change.ParseRequirement(rules, diff).(type) {
 				case change.Always:
 					return 0, nil
 				case change.Never:
