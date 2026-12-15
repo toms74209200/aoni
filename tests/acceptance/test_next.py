@@ -421,6 +421,18 @@ def settings_file(workspace, environment, docstring):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the settings file changed in the working tree with")
+def settings_file_changed(workspace, docstring):
+    """Writes docstring as .shampoo/settings.toml in the working tree, leaving it uncommitted."""
+    (workspace / ".shampoo" / "settings.toml").write_text(f"{docstring}\n")
+
+
+@given("the settings file deleted from the working tree")
+def settings_file_deleted(workspace):
+    """Deletes .shampoo/settings.toml from the working tree, leaving it at the branch head."""
+    (workspace / ".shampoo" / "settings.toml").unlink()
+
+
 @given(parsers.re(r"the (?P<which>first|last) commit of the pull request was committed (?P<minutes>\d+) minutes ago"))
 def pull_request_commit_aged(fake_gh, which, minutes):
     """Makes gh give the first or the last commit of the pull request as committed minutes before now."""

@@ -97,6 +97,14 @@ Feature: Telling the agent the state of the change
   does not merge, and the change goes back to Editing with the
   "action" "continue".
 
+  aoni reads .shampoo/settings.toml from the working tree, as shampoo
+  does, not from the branch head: a change to the file that is not
+  committed counts, and a file deleted from the working tree is absent.
+  As shampoo decodes the file, [orchestrator] is a table, as a header or
+  inline, "merge" is a string and "max-wait-minutes" is an integer. Any
+  other type is aoni's own failure, a float such as 60.5 or 60.0 among
+  them.
+
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -1983,6 +1991,143 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
     And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario Outline: A change in PR whose merge method is not a string reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = <merge>
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+    Examples:
+      | merge      |
+      | 1          |
+      | true       |
+      | ["squash"] |
+
+  @skip
+  Scenario Outline: A change in PR whose orchestrator settings are not a table reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      orchestrator = <orchestrator>
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+    Examples:
+      | orchestrator |
+      | "squash"     |
+      | 1            |
+
+  @skip
+  Scenario: A change in PR whose orchestrator settings are an inline table is merged as they say
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      orchestrator = { merge = "squash" }
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --squash" once
+
+  @skip
+  Scenario Outline: A change in PR with a maximum wait that is a float reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = <minutes>
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+    Examples:
+      | minutes |
+      | 60.5    |
+      | 60.0    |
+
+  @skip
+  Scenario: The settings are read from the working tree, not from the branch head
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "squash"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the settings file changed in the working tree with
+      """
+      [orchestrator]
+      merge = "rebase"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --rebase" once
+
+  @skip
+  Scenario: A settings file deleted from the working tree is absent
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "squash"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the settings file deleted from the working tree
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
 
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
