@@ -46,12 +46,20 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if counted < 0 {
 		return PR{Approval: approval, Action: OpenPR{}}, nil
 	}
-	oid, err := headCommit()
+	id, err := headCommit()
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the commit of the branch head: %w", err)
 	}
+	head, err := ParseCommitID(id)
+	if err != nil {
+		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
+	}
 	for _, commit := range pullRequests[counted].Commits {
-		if commit.OID == oid {
+		oid, err := ParseCommitID(commit.OID)
+		if err != nil {
+			return nil, fmt.Errorf("gh gave no commit of a pull request: %w", err)
+		}
+		if oid == head {
 			return PR{Approval: approval, Action: Wait{}}, nil
 		}
 	}
