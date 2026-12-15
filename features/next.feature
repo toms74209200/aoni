@@ -579,6 +579,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:925ffbc35d15
   Scenario: A change in PR reports its failures in the order of the workflow files
     Given a git repository on the branch "add-greeting"
     And a workflow "audit" on pull requests in "audit.yaml" committed on the branch
@@ -607,6 +608,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:3bf37c16c26e
   Scenario: A change in PR whose expected workflow has failed while another runs goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -748,6 +750,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:653fe2243f81
   Scenario: A failed workflow on pull requests alone fails the checks
     Given a git repository on the branch "add-greeting"
     And a workflow file "build.yml" committed on the branch with
@@ -774,6 +777,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:b609584b2280
   Scenario: A failed workflow whose list of events names pull requests fails the checks
     Given a git repository on the branch "add-greeting"
     And a workflow file "build.yml" committed on the branch with
@@ -800,6 +804,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:27ffbfeaa516
   Scenario: A failed workflow whose list of events leaves out pull requests is not expected
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -822,6 +827,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:ad537fbbe9c3
   Scenario: A failed workflow on another event alone is not expected
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1349,6 +1355,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:033735dd8acc
   Scenario Outline: A change in PR with an empty workflow pattern reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow file "release.yml" committed on the branch with
