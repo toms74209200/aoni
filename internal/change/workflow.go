@@ -111,12 +111,16 @@ func (f *pullRequestFilters) UnmarshalYAML(node *yaml.Node) error {
 		f.base = onBranches{patterns: lists.Branches}
 	case len(lists.BranchesIgnore) > 0:
 		f.base = ignoringBranches{patterns: lists.BranchesIgnore}
+	default:
+		f.base = anyBase{}
 	}
 	switch {
 	case len(lists.Paths) > 0:
 		f.files = onPaths{patterns: lists.Paths}
 	case len(lists.PathsIgnore) > 0:
 		f.files = ignoringPaths{patterns: lists.PathsIgnore}
+	default:
+		f.files = anyFiles{}
 	}
 	return nil
 }
