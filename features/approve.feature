@@ -5,7 +5,10 @@ Feature: Recording the approval of the change
   branch head, HEAD^{tree}: the change as committed on the branch, which
   the human reviewed. A change in the index or the working tree that is
   not committed is not in it, and aoni touches neither the index nor the
-  history. In Committing, aoni next reports it under "approval".
+  history. In Committing, aoni next reports it under "approval". A change
+  to the tree of the branch head after the approval voids it and sends the
+  change back to Editing, while a rewrite of history that keeps the tree,
+  such as an autosquash, keeps the approval.
 
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
@@ -103,3 +106,33 @@ Feature: Recording the approval of the change
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Committing"
+
+  @skip
+  @sha:1135250fb16e
+  Scenario: A commit that changes the tree after the approval sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:90ca530ca180
+  Scenario: A squash that keeps the tree after the approval keeps the approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the last two commits on the branch have been squashed into one
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" still reports the state "Committing"
+    And "aoni next" reports as "approval" the tree of the branch head

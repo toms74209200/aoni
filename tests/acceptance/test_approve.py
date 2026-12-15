@@ -67,3 +67,12 @@ def still_untracked(workspace, environment, name):
         text=True,
     ).stdout.splitlines()
     assert name in untracked
+
+
+@given("the last two commits on the branch have been squashed into one")
+def last_two_commits_squashed(workspace, environment):
+    for args in (
+        ["reset", "-q", "--soft", "HEAD~2"],
+        ["commit", "-q", "-m", "Squash the last two commits"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
