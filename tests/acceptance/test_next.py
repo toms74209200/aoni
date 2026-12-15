@@ -418,6 +418,22 @@ def settings_file(workspace, environment, docstring):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.re(r"the (?P<which>first|last) commit of the pull request was committed (?P<minutes>\d+) minutes ago"))
+def pull_request_commit_aged(fake_gh, which, minutes):
+    """Makes gh give the first or the last commit of the pull request as committed minutes before now."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    committed = datetime.fromtimestamp(time.time() - int(minutes) * 60, timezone.utc)
+    pull_request["commits"][{"first": 0, "last": -1}[which]]["committedDate"] = committed.strftime("%Y-%m-%dT%H:%M:%SZ")
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@then("stderr names the date of the last commit of the pull request")
+def stderr_names_last_commit_date(fake_gh, result):
+    (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+    assert pull_request["commits"][-1]["committedDate"] in result.stderr
+
+
 @given('the "gh pr merge" command fails')
 def gh_pr_merge_fails(fake_gh):
     fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")

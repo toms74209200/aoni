@@ -57,12 +57,25 @@ Feature: Telling the agent the state of the change
   expected workflow has no run that counts or its run is not completed,
   the "action" is "wait".
 
+  The wait is measured as shampoo measures it, from the "committedDate"
+  of the last of the "commits" of the pull request that counts. Once it
+  has lasted "max-wait-minutes" under [orchestrator] of
+  .shampoo/settings.toml, 60 while the file or the key is absent, the
+  checks have waited too long, as shampoo's Stalled: aoni next reports its
+  own failure, as shampoo next does, with
+  "<branch> has waited for its checks since <date>, longer than [orchestrator] max-wait-minutes (<minutes>)"
+  where <date> is that "committedDate", and the change stays in PR. Failed
+  checks count before the wait, and checks that have all passed do not
+  wait. A "max-wait-minutes" that is negative or not an integer is aoni's
+  own failure, as a file that is not TOML is.
+
   When every expected workflow has passed, as it has when none is
   expected, aoni merges the pull request that counts as shampoo does, with
   "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
   is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
   .shampoo/settings.toml gives it, "merge" while the file or the key is
-  absent. The other keys of the file are shampoo's, and aoni ignores them.
+  absent. The other keys of the file but "max-wait-minutes" are shampoo's,
+  and aoni ignores them.
   A file that is not TOML, a "merge" that is none of the three, and a
   failing "gh pr merge" are aoni's own failure. Once merged, the change is
   Merged and the "action" is "merged". aoni merges only the approved tree,
@@ -1433,6 +1446,238 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
     And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose checks have waited longer than the maximum wait reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 61 minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "add-greeting has waited for its checks since"
+    And stderr names the date of the last commit of the pull request
+    And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
+
+  @skip
+  Scenario: A change in PR whose checks have waited less than the maximum wait waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 59 minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose expected workflow has had no run for longer than the maximum wait reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 61 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "add-greeting has waited for its checks since"
+    And stderr names the date of the last commit of the pull request
+    And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
+
+  @skip
+  Scenario: The wait is measured from the last commit of the pull request
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the first commit of the pull request was committed 120 minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario Outline: A change in PR waits less than the maximum wait the settings give
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = <setting>
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed <minutes> minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+    Examples:
+      | setting | minutes |
+      | 30      | 29      |
+      | 120     | 61      |
+
+  @skip
+  Scenario Outline: A change in PR that has waited the maximum wait the settings give reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = <setting>
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed <minutes> minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "add-greeting has waited for its checks since"
+    And stderr names the date of the last commit of the pull request
+    And stderr contains "longer than [orchestrator] max-wait-minutes (<setting>)"
+
+    Examples:
+      | setting | minutes |
+      | 30      | 30      |
+      | 120     | 121     |
+
+  @skip
+  Scenario: A change in PR whose maximum wait is zero reports its own failure while it waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = 0
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "add-greeting has waited for its checks since"
+    And stderr names the date of the last commit of the pull request
+    And stderr contains "longer than [orchestrator] max-wait-minutes (0)"
+
+  @skip
+  Scenario: A change in PR whose checks have failed after the maximum wait goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "lint" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 61 minutes ago
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "lint" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  Scenario: A change in PR whose checks have passed after the maximum wait is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 61 minutes ago
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  Scenario: A change in PR with a negative maximum wait reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = -1
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR with a maximum wait that is not an integer reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      max-wait-minutes = "60"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
     And aoni has run no "gh pr merge"
 
   @sha:cc5c4f24769d
