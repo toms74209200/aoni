@@ -466,7 +466,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the review: %w", err)
 				}
-				review, err := change.ParseReview(input)
+				review, err := change.ParseReview(input, s.Latest)
 				if err != nil {
 					return 1, err
 				}

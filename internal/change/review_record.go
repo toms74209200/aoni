@@ -7,9 +7,17 @@ import (
 )
 
 //sumtype:decl
+type Latest interface {
+	Musts() []FindingID
+	latest()
+}
+
+//sumtype:decl
 type Saw interface {
 	saw()
 }
+
+type FirstRound struct{}
 
 type ReviewRecord struct {
 	Review Review
@@ -22,8 +30,27 @@ type Kept struct {
 
 type Unkept struct{}
 
+func (FirstRound) latest()   {}
+func (ReviewRecord) latest() {}
+
 func (Kept) saw()   {}
 func (Unkept) saw() {}
+
+func (FirstRound) Musts() []FindingID {
+	return []FindingID{}
+}
+
+func (r ReviewRecord) Musts() []FindingID {
+	musts := []FindingID{}
+	for i, finding := range r.Review.Findings {
+		switch finding.(type) {
+		case Must:
+			musts = append(musts, FindingID(i+1))
+		case Task, Imo, Nit:
+		}
+	}
+	return musts
+}
 
 func (r ReviewRecord) MarshalJSON() ([]byte, error) {
 	review, reviewErr := json.Marshal(r.Review)

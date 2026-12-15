@@ -46,7 +46,7 @@ func (r Review) MarshalJSON() ([]byte, error) {
 	}{Findings: findings})
 }
 
-func ParseReview(input []byte) (Review, error) {
+func ParseReview(input []byte, latest Latest) (Review, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(input, &fields); err != nil {
 		return Review{}, fmt.Errorf("the review is not one JSON object: %w", err)
@@ -55,13 +55,13 @@ func ParseReview(input []byte) (Review, error) {
 		return Review{}, fmt.Errorf("the review is not one JSON object: %s", input)
 	}
 	var review Review
-	if err := parseObject("the review", "", "the review", fields, reviewFields(&review)); err != nil {
+	if err := parseObject("the review", "", "the review", fields, reviewFields(&review, latest)); err != nil {
 		return Review{}, err
 	}
 	return review, nil
 }
 
-func ParseRecord(content []byte) (ReviewRecord, error) {
+func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(content, &fields); err != nil {
 		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %w", err)
@@ -70,7 +70,7 @@ func ParseRecord(content []byte) (ReviewRecord, error) {
 		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %s", content)
 	}
 	record := ReviewRecord{Saw: Unkept{}}
-	recorded := reviewFields(&record.Review)
+	recorded := reviewFields(&record.Review, latest)
 	recorded["tree"] = func(path string, value json.RawMessage) error {
 		var id string
 		if err := json.Unmarshal(value, &id); err != nil {
@@ -89,17 +89,19 @@ func ParseRecord(content []byte) (ReviewRecord, error) {
 	return record, nil
 }
 
-func reviewFields(review *Review) map[string]field {
+func reviewFields(review *Review, latest Latest) map[string]field {
 	return map[string]field{
 		"findings": func(path string, value json.RawMessage) error {
-			findings, err := parseList(path, value, parseFinding)
+			findings, err := parseList(path, value, func(path string, input json.RawMessage) (Finding, error) {
+				return parseFinding(path, input, latest)
+			})
 			review.Findings = findings
 			return err
 		},
 	}
 }
 
-func parseFinding(path string, input json.RawMessage) (Finding, error) {
+func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(input, &fields); err != nil {
 		return nil, fmt.Errorf("%s is not one JSON object: %w", path, err)
@@ -129,7 +131,16 @@ func parseFinding(path string, input json.RawMessage) (Finding, error) {
 				"evidence":  text(&must.Evidence),
 				"fix":       text(&must.Fix),
 				"caused_by": places(&must.CausedBy),
-			}, "caused_by")
+				"repeats": func(path string, value json.RawMessage) error {
+					if err := json.Unmarshal(value, &must.Repeats); err != nil {
+						return fmt.Errorf("%s is of the wrong type: %w", path, err)
+					}
+					if !slices.Contains(latest.Musts(), must.Repeats) {
+						return fmt.Errorf("%s %d names no must finding of the latest review", path, must.Repeats)
+					}
+					return nil
+				},
+			}, "caused_by", "repeats")
 			return must, err
 		},
 		"task": func() (Finding, error) {
