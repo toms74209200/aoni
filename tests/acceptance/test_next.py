@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -211,6 +212,21 @@ def pull_request_open_before_head(fake_gh, workspace, environment, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
 
 
+@given(parsers.parse('the pull request of the branch "{branch}" is open against "{base}"'))
+def pull_request_open_against(fake_gh, workspace, environment, branch, base):
+    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
+    files = changed_files(workspace, environment)
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, base=base, files=files)])
+
+
+@given(
+    parsers.re(r'the pull request of the branch "(?P<branch>[^"]+)" is open changing (?P<files>"[^"]+"(?: and "[^"]+")*)')
+)
+def pull_request_open_changing(fake_gh, workspace, environment, branch, files):
+    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=re.findall(r'"([^"]+)"', files))])
+
+
 @given(parsers.parse('the branch "{branch}" has no pull request'))
 def no_pull_request(fake_gh, branch):
     write_fake_gh(fake_gh, [])
@@ -300,6 +316,11 @@ def workflow_without_name(workspace, environment, file):
 @given(parsers.parse('a workflow "{name}" on pushes committed on the branch'))
 def workflow_on_pushes(workspace, environment, name):
     commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  push:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow file "{file}" committed on the branch with'))
+def workflow_file(workspace, environment, file, docstring):
+    commit_workflow(workspace, environment, file, f"{docstring}\n{WORKFLOW_JOBS}")
 
 
 @given(parsers.parse('a workflow file "{file}" that is not YAML committed on the branch'))
