@@ -22,18 +22,6 @@ def untracked_file(workspace, name):
     (workspace / name).write_text("Greet the user by name\n")
 
 
-@given("the change has been approved")
-def change_approved(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "approve"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-
-
 @then(parsers.parse('the index still stages "{name}" as it was staged'))
 def index_still_stages(workspace, environment, name):
     staged = subprocess.run(
