@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits".
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -29,17 +29,33 @@ Feature: Telling the agent the state of the change
   does, with
   "gh run list --branch <branch> --limit 200 --json workflowName,headSha,status,conclusion,url,createdAt".
   The workflows expected are those of .github/workflows/*.yml and
-  .github/workflows/*.yaml that run on pull_request; a workflow without a
-  name is named by its path, and a file that is not YAML is aoni's own
-  failure. For each, the run that counts is the latest run of that name on
-  a commit of the pull request, a run whose conclusion is action_required
-  aside. When the run that counts of any expected workflow is completed
-  with a conclusion other than success, neutral or skipped, the checks
-  fail and the change goes back to Editing: the "action" is "fix-pr", and
-  the "failures" give the "workflow" and the "url" of each such run, in
-  the order of the workflow files, the .yml files by name and then the
-  .yaml files by name. Otherwise, while an expected workflow has no run
-  that counts or its run is not completed, the "action" is "wait".
+  .github/workflows/*.yaml that run on pull_request and whose filters
+  under pull_request match the pull request; a workflow without a name is
+  named by its path, and a file that is not YAML is aoni's own failure.
+  The filters are read as shampoo reads them: each filter given under
+  pull_request must match. "branches" matches when the base branch of the
+  pull request (baseRefName) is taken in by its patterns, and
+  "branches-ignore" when it is not. "paths" matches when a path of the
+  files of the pull request is taken in by its patterns; while "paths" is
+  not given, "paths-ignore" matches when a path of the files is not. A
+  name is taken in by patterns when the last of them that matches it is
+  not led by "!". In a pattern, "*" stands for any characters but "/",
+  "**" for any characters, "?", "+" and "[...]" are as in a regular
+  expression, and any other character stands for itself. A filter that is
+  not a list, a pattern that is empty or "!" alone, or a pattern that is
+  not a regular expression is aoni's own failure, as a file that is not
+  YAML is.
+
+  For each expected workflow, the run that counts is the latest run of
+  that name on a commit of the pull request, a run whose conclusion is
+  action_required aside. When the run that counts of any expected
+  workflow is completed with a conclusion other than success, neutral or
+  skipped, the checks fail and the change goes back to Editing: the
+  "action" is "fix-pr", and the "failures" give the "workflow" and the
+  "url" of each such run, in the order of the workflow files, the .yml
+  files by name and then the .yaml files by name. Otherwise, while an
+  expected workflow has no run that counts or its run is not completed,
+  the "action" is "wait".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -687,6 +703,477 @@ Feature: Telling the agent the state of the change
   Scenario: A change in PR with a workflow file that is not YAML reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow file "broken.yml" that is not YAML committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:b35fbac7efac
+  Scenario: A failed workflow whose branches leave out the base branch is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches: [main]
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:badfebead17b
+  Scenario: A failed workflow whose branches take in the base branch fails the checks
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches: ['release/*']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "release/1.0"
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "release", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:55da8dc525ce
+  Scenario: A branches pattern led by "!" takes the base branch back out
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches: ['release/**', '!release/old/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "release/old/1.0"
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:c4c670a416b3
+  Scenario: A failed workflow whose branches-ignore takes in the base branch is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches-ignore: ['release/*']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "release/1.0"
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:95bc2bbdb968
+  Scenario: A branches-ignore pattern led by "!" takes the base branch back out
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches-ignore: ['release/**', '!release/1.0']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "release/1.0"
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "release", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:4946e383eb98
+  Scenario: A branches pattern reads a character range and a plus as a regular expression does
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches: ['v[0-9]+.x']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "v12.x"
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "release", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:74ebd928bc79
+  Scenario: A failed workflow whose paths take in no file of the pull request is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['src/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "docs/guide.md"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:56cc9ddab492
+  Scenario: A failed workflow whose paths take in a file of the pull request fails the checks
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['src/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "docs/guide.md" and "src/main.go"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "go", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:74c1bc64dd72
+  Scenario: A paths pattern led by "!" takes a file back out
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['**.go', '!vendor/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "vendor/lib.go"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:3d1c0e1b7467
+  Scenario: A star in a paths pattern does not stand for a slash
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['*.go']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "cmd/main.go"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:5b679d5ec91a
+  Scenario: A question mark in a paths pattern makes the character before it optional
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "docs.yml" committed on the branch with
+      """
+      name: docs
+      on:
+        pull_request:
+          paths: ['docs?/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "doc/guide.md"
+    And the workflow "docs" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "docs", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:1a30efac8c82
+  Scenario: A failed workflow whose paths-ignore takes in every file of the pull request is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths-ignore: ['docs/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "docs/guide.md" and "docs/api.md"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:739af9c0d4ab
+  Scenario: A failed workflow whose paths-ignore leaves out a file of the pull request fails the checks
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths-ignore: ['docs/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "docs/guide.md" and "src/main.go"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "go", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:790b897d140b
+  Scenario: A failed workflow with paths fails the checks whatever its paths-ignore takes in
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['src/**']
+          paths-ignore: ['src/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "src/main.go"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "go", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  @sha:da058d91fc24
+  Scenario: A failed workflow whose branches match but whose paths do not is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          branches: [master]
+          paths: ['src/**']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open changing "docs/guide.md"
+    And the workflow "go" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  @sha:f010903db3f1
+  Scenario: A change in PR with a workflow filter that is not a list reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          branches: main
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:d9568c781afc
+  Scenario: A change in PR with a workflow pattern of "!" alone reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['!']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  @sha:3ce26c87b942
+  Scenario: A change in PR with a workflow pattern that is not a regular expression reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "go.yml" committed on the branch with
+      """
+      name: go
+      on:
+        pull_request:
+          paths: ['[a']
+      """
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
