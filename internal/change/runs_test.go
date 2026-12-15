@@ -67,16 +67,10 @@ func TestParseWorkflowRuns(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			property := func() bool {
-				got, err := ParseWorkflowRuns(tt.expected, tt.commits, []byte(tt.list))
+			got, err := ParseWorkflowRuns(tt.expected, tt.commits, []byte(tt.list))
 
-				return reflect.DeepEqual(got, tt.want) && fmt.Sprint(err) == tt.wantErr
-			}
-
-			err := quick.Check(property, nil)
-
-			if err != nil {
-				t.Error(err)
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %v, %v, want %v, %s", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
