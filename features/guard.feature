@@ -662,6 +662,26 @@ Feature: Declaring the work of the change done
       | cannot measure | 2     | 2    |
 
   @skip
+  Scenario Outline: The budget of failed runs is 3 while the settings have no max-failed-attempts
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed <failed> times
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | line                           | failed | state   |
+      | [orchestrator]                 | 2      | Editing |
+      | [orchestrator]                 | 3      | Stuck   |
+      | [state-machine.harness-repair] | 2      | Editing |
+      | [state-machine.harness-repair] | 3      | Stuck   |
+
+  @skip
   Scenario: The budget of failed runs is read from the settings of shampoo
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
