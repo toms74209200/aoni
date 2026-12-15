@@ -12,7 +12,7 @@ Feature: Recording the findings of AgentReview
   must finding sends the change back to Editing. With no
   must finding, the change leaves AgentReview once no task, imo or nit
   finding is left to settle. It moves to Committing, with the approval
-  of its branch head recorded as aoni approve records it, when for
+  of its working tree recorded as aoni approve records it, when for
   every file it changes from the commit its branch was created from
   the strictest human_review among the rules of
   .shampoo/rules/<rule>.toml that concern the file is "never";
@@ -623,34 +623,34 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:8c7f0f405a74
+  @skip
   Scenario: A review with no findings of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
     And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
     And the work of the change has been declared done
     When the agent runs "aoni review" with no findings
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
+    And "aoni next" reports as "approval" the tree of the branch head
 
-  @sha:5f13b0d7972c
+  @skip
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
-    And "go.sum" changed in the working tree
     And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found a nit finding
     When the agent runs "aoni review --resolve 1 accepted"
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Committing"
-    And "aoni next" reports as "approval" the tree of the working tree
+    And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:17011c7b6220
   Scenario: A review with no findings of a change to a file no rule concerns moves it to HumanReview

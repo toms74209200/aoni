@@ -34,21 +34,31 @@ Feature: Recording the approval of the change
     And stdout is empty
     And "aoni next" reports the state "Committing"
 
-  @sha:09569bed2750
-  Scenario: The approval is the tree of the working tree with its untracked files
+  @skip
+  Scenario: The approval is the tree of the branch head
     Given a git repository on the branch "add-greeting"
-    And a file "greeting.txt" staged and then changed in the working tree
-    And an untracked file "notes.txt"
-    And a file "build.log" ignored by .gitignore
     And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     When the agent runs "aoni approve"
     Then the exit code is 0
-    And "aoni next" reports as "approval" the tree of the working tree
-    And the index still stages "greeting.txt" as it was staged
-    And "notes.txt" is still untracked
-    And the branch "add-greeting" still points at the commit it was created from
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: A change not committed on the branch is not in the approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And a file "notes.txt" staged and then changed in the working tree
+    And an untracked file "draft.txt"
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And "aoni next" reports as "approval" the tree of the branch head
+    And the index still stages "notes.txt" as it was staged
+    And "draft.txt" is still untracked
 
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping

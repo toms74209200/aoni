@@ -22,12 +22,6 @@ def untracked_file(workspace, name):
     (workspace / name).write_text("Greet the user by name\n")
 
 
-@given(parsers.parse('a file "{name}" ignored by .gitignore'))
-def ignored_file(workspace, name):
-    (workspace / ".gitignore").write_text(f"{name}\n")
-    (workspace / name).write_text("built\n")
-
-
 @given("the change has been approved")
 def change_approved(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -73,24 +67,3 @@ def still_untracked(workspace, environment, name):
         text=True,
     ).stdout.splitlines()
     assert name in untracked
-
-
-@then(parsers.parse('the branch "{branch}" still points at the commit it was created from'))
-def branch_still_at_creation(workspace, environment, branch):
-    reflog = subprocess.run(
-        ["git", "log", "--walk-reflogs", "--format=%H", f"refs/heads/{branch}", "--"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    tip = subprocess.run(
-        ["git", "rev-parse", f"refs/heads/{branch}"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    assert reflog == [tip]
