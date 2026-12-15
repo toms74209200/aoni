@@ -32,6 +32,9 @@ Feature: Telling the agent the state of the change
   .github/workflows/*.yaml that run on pull_request and whose filters
   under pull_request match the pull request; a workflow without a name is
   named by its path, and a file that is not YAML is aoni's own failure.
+  A workflow runs on pull_request when its "on" is pull_request, is a list
+  that names pull_request, or is a mapping with the key pull_request. Only
+  the mapping gives filters.
   The filters are read as shampoo reads them: each filter given under
   pull_request must match. "branches" matches when the base branch of the
   pull request (baseRefName) is taken in by its patterns, and
