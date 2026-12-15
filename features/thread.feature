@@ -35,6 +35,15 @@ Feature: Discussing the change in threads in HumanReview
   three. Once resolved, a thread takes no more entries; the human opens a
   new one instead.
 
+  Outside HumanReview there is no thread. aoni review --reply is refused in
+  every other state, as Editing, AgentReview and PR, even when the change
+  was sent back to Editing from a thread. In Asking and Stuck aoni answer
+  reads the answer to the question and the direction of the human, which
+  hold no "at" and no "thread": an answer with either is rejected. Both
+  refuse as the commands refuse outside their states: they exit 1 with
+  nothing on stdout and the reason on stderr, and the ledger stays as it
+  was.
+
   The threads belong to the round of HumanReview, the review the change
   entered it from, and are numbered from 1 in the order they were opened,
   as the findings of a review are. In HumanReview aoni next lists under
