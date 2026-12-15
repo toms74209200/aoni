@@ -37,19 +37,18 @@ const (
 var choices = map[string]Choice{rescope: Rescope{}, abandon: Abandon{}}
 
 func (d Direction) MarshalJSON() ([]byte, error) {
-	chosen := func(name string) ([]byte, error) {
-		return json.Marshal(struct {
-			Answer
-			Choice string `json:"choice"`
-		}{Answer: d.Answer, Choice: name})
-	}
 	switch d.Choice.(type) {
 	case Redirect:
 		return json.Marshal(d.Answer)
-	case Rescope:
-		return chosen(rescope)
-	case Abandon:
-		return chosen(abandon)
+	case Rescope, Abandon:
+		for name, choice := range choices {
+			if choice == d.Choice {
+				return json.Marshal(struct {
+					Answer
+					Choice string `json:"choice"`
+				}{Answer: d.Answer, Choice: name})
+			}
+		}
 	}
 	return nil, fmt.Errorf("the direction holds no choice: %v", d.Choice)
 }
