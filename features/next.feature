@@ -572,6 +572,7 @@ Feature: Telling the agent the state of the change
       | file:///srv/git/agent/aoni.git |
 
   @skip
+  @sha:3dce444f94e2
   Scenario Outline: A push URL that names no repository is the workspace's fault
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -594,6 +595,7 @@ Feature: Telling the agent the state of the change
       | https://github.com/aoni.git  |
 
   @skip
+  @sha:d2184561e93c
   Scenario: A merged pull request from upstream makes the change Merged when the branch tracks a local branch
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -608,6 +610,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
+  @sha:18492faa86c6
   Scenario: A merged pull request from a fork leaves the change in PR when the branch tracks a local branch
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
