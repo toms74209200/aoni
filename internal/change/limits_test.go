@@ -20,12 +20,12 @@ func TestParseLimits(t *testing.T) {
 	}{
 		{name: "when ParseLimits with no earlier change then returns too few", lines: []Tally{}, want: TooFew{}},
 		{name: "when ParseLimits with 9 earlier changes then returns too few", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9}, want: TooFew{}},
-		{name: "when ParseLimits with 10 earlier changes then returns the limits drawn from them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, want: Limits{ChangedLines: Limit{Log: 3.413681280777807}}},
-		{name: "when ParseLimits with 20 earlier changes then returns the limits drawn from all of them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
-		{name: "when ParseLimits with 12 earlier changes one far above the rest then returns a limit three deviations above the mean of the logs", lines: []Tally{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1000}, want: Limits{ChangedLines: Limit{Log: 6.629090409520692}}},
+		{name: "when ParseLimits with 10 earlier changes then returns the limits drawn from them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, want: Limits{5: Limit{Log: 3.413681280777807}}},
+		{name: "when ParseLimits with 20 earlier changes then returns the limits drawn from all of them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{5: Limit{Log: 4.271560974296456}}},
+		{name: "when ParseLimits with 12 earlier changes one far above the rest then returns a limit three deviations above the mean of the logs", lines: []Tally{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1000}, want: Limits{5: Limit{Log: 6.629090409520692}}},
 		{name: "when ParseLimits with 9 earlier changes and a workflow review then returns too few", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9}, reviewed: 1, want: TooFew{}},
-		{name: "when ParseLimits with 20 earlier changes and workflow reviews after them then returns the limits drawn from the latest 20 changes", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, reviewed: 2, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
-		{name: "when ParseLimits with 30 earlier changes then returns the limits drawn from the latest 20", lines: []Tally{1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
+		{name: "when ParseLimits with 20 earlier changes and workflow reviews after them then returns the limits drawn from the latest 20 changes", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, reviewed: 2, want: Limits{5: Limit{Log: 4.271560974296456}}},
+		{name: "when ParseLimits with 30 earlier changes then returns the limits drawn from the latest 20", lines: []Tally{1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{5: Limit{Log: 4.271560974296456}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,13 +58,13 @@ func TestParseLimitsProperties(t *testing.T) {
 				earlier = append(earlier, MergedChange{Measures: alike})
 			}
 			return ParseLimits(earlier) == Limits{
-				Rounds:       Limit{Log: math.Log1p(float64(rounds))},
-				MustFindings: Limit{Log: math.Log1p(float64(musts))},
-				FailedRuns:   Limit{Log: math.Log1p(float64(failed))},
-				Stuck:        Limit{Log: math.Log1p(float64(stuck))},
-				Questions:    Limit{Log: math.Log1p(float64(questions))},
-				ChangedLines: Limit{Log: math.Log1p(float64(lines))},
-				LeadTime:     Limit{Log: math.Log1p(float64(minutes))},
+				Limit{Log: math.Log1p(float64(rounds))},
+				Limit{Log: math.Log1p(float64(musts))},
+				Limit{Log: math.Log1p(float64(failed))},
+				Limit{Log: math.Log1p(float64(stuck))},
+				Limit{Log: math.Log1p(float64(questions))},
+				Limit{Log: math.Log1p(float64(lines))},
+				Limit{Log: math.Log1p(float64(minutes))},
 			}
 		}},
 		{name: "when ParseLimits with 10 earlier changes then returns limits none of them lies beyond", property: func(values [10]Measures, branch string) bool {
@@ -125,11 +125,11 @@ func TestOutliers(t *testing.T) {
 		want     []Outlier
 	}{
 		{name: "when Outliers with too few earlier changes then returns no outlier", baseline: TooFew{}, branch: "add-greeting", measures: Measures{Rounds: 100, ChangedLines: 100000, LeadTime: LeadTime(time.Hour)}, want: []Outlier{}},
-		{name: "when Outliers with a change at the limits then returns no outlier", baseline: Limits{Rounds: Limit{Log: math.Log1p(1)}, ChangedLines: Limit{Log: math.Log1p(20)}, LeadTime: Limit{Log: math.Log1p(60)}}, branch: "add-greeting", measures: Measures{Rounds: 1, ChangedLines: 20, LeadTime: LeadTime(time.Hour)}, want: []Outlier{}},
-		{name: "when Outliers with a change beyond the limit of the changed lines then returns that outlier", baseline: Limits{ChangedLines: Limit{Log: 3.413681280777807}}, branch: "add-greeting", measures: Measures{ChangedLines: 100}, want: []Outlier{{Change: "add-greeting", Measure: "changed-lines", Value: 100, Limit: Limit{Log: 3.413681280777807}}}},
+		{name: "when Outliers with a change at the limits then returns no outlier", baseline: Limits{0: Limit{Log: math.Log1p(1)}, 5: Limit{Log: math.Log1p(20)}, 6: Limit{Log: math.Log1p(60)}}, branch: "add-greeting", measures: Measures{Rounds: 1, ChangedLines: 20, LeadTime: LeadTime(time.Hour)}, want: []Outlier{}},
+		{name: "when Outliers with a change beyond the limit of the changed lines then returns that outlier", baseline: Limits{5: Limit{Log: 3.413681280777807}}, branch: "add-greeting", measures: Measures{ChangedLines: 100}, want: []Outlier{{Change: "add-greeting", Measure: "changed-lines", Value: 100, Limit: Limit{Log: 3.413681280777807}}}},
 		{name: "when Outliers with a lead time of a minute and a half beyond a limit of zero then returns it in whole minutes", baseline: Limits{}, branch: "add-greeting", measures: Measures{LeadTime: LeadTime(90 * time.Second)}, want: []Outlier{{Change: "add-greeting", Measure: "lead-time", Value: 1, Limit: Limit{}}}},
 		{name: "when Outliers with a lead time under a minute beyond a limit of zero then returns no outlier", baseline: Limits{}, branch: "add-greeting", measures: Measures{LeadTime: LeadTime(59 * time.Second)}, want: []Outlier{}},
-		{name: "when Outliers with a change beyond the limits of rounds and stuck then returns both in the order of the measures", baseline: Limits{Rounds: Limit{Log: math.Log1p(1)}}, branch: "add-greeting", measures: Measures{Rounds: 2, Stuck: 1}, want: []Outlier{{Change: "add-greeting", Measure: "rounds", Value: 2, Limit: Limit{Log: math.Log1p(1)}}, {Change: "add-greeting", Measure: "stuck", Value: 1, Limit: Limit{}}}},
+		{name: "when Outliers with a change beyond the limits of rounds and stuck then returns both in the order of the measures", baseline: Limits{0: Limit{Log: math.Log1p(1)}}, branch: "add-greeting", measures: Measures{Rounds: 2, Stuck: 1}, want: []Outlier{{Change: "add-greeting", Measure: "rounds", Value: 2, Limit: Limit{Log: math.Log1p(1)}}, {Change: "add-greeting", Measure: "stuck", Value: 1, Limit: Limit{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
