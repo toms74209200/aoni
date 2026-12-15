@@ -49,29 +49,28 @@ func (l *LeadTime) UnmarshalJSON(content []byte) error {
 	return nil
 }
 
-func ParseMeasures(facts Facts, changedLines func() (string, error), created Known, now time.Time) (Measures, error) {
-	rounds, err := entries("rounds declared done", facts.Declarations())
+func ParseMeasures(legacyDone Declaration, declarations Count, reviewed Count, review func(ReviewIndex) LedgerRead, failures func(Round, NextDirection) Count, stopped Count, directed Count, asked Count, changedLines func() (string, error), created Known, now time.Time) (Measures, error) {
+	rounds, err := entries("rounds declared done", declarations)
 	if err != nil {
 		return Measures{}, err
 	}
-	done := facts.LegacyDone()
-	switch r := done.(type) {
+	switch r := legacyDone.(type) {
 	case Declared:
 		rounds++
 	case Undeclared:
 	case Unknowable:
 		return Measures{}, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	default:
-		return Measures{}, fmt.Errorf("the done record in the ledger was not read: %v", done)
+		return Measures{}, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
-	reviews, err := entries("reviews", facts.Reviews())
+	reviews, err := entries("reviews", reviewed)
 	if err != nil {
 		return Measures{}, err
 	}
 	musts, diverged, latest := 0, 0, Latest(FirstRound{})
 	for index := range ReviewIndex(reviews) {
 		var content []byte
-		switch r := facts.Review(index).(type) {
+		switch r := review(index).(type) {
 		case Present:
 			content = r.Content
 		case Absent:
@@ -93,25 +92,25 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		case Converging:
 		}
 	}
-	stops, err := entries("stops", facts.Stops())
+	stops, err := entries("stops", stopped)
 	if err != nil {
 		return Measures{}, err
 	}
-	directions, err := entries("directions", facts.Directions())
+	directions, err := entries("directions", directed)
 	if err != nil {
 		return Measures{}, err
 	}
 	failed := 0
 	for round := range Round(rounds) {
 		for direction := range NextDirection(directions + 1) {
-			runs, err := entries(fmt.Sprintf("failed runs of the round %d after the direction %d", round, direction), facts.Failures(round, direction))
+			runs, err := entries(fmt.Sprintf("failed runs of the round %d after the direction %d", round, direction), failures(round, direction))
 			if err != nil {
 				return Measures{}, err
 			}
 			failed += runs
 		}
 	}
-	questions, err := entries("questions", facts.Questions())
+	questions, err := entries("questions", asked)
 	if err != nil {
 		return Measures{}, err
 	}

@@ -54,23 +54,11 @@ func TestParseMeasures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseMeasures(Facts{LegacyDone: func() Declaration {
-				return tt.legacyDone
-			}, Declarations: func() Count {
-				return tt.declarations
-			}, Reviews: func() Count {
-				return tt.reviewed
-			}, Review: func(index ReviewIndex) LedgerRead {
+			got, err := ParseMeasures(tt.legacyDone, tt.declarations, tt.reviewed, func(index ReviewIndex) LedgerRead {
 				return tt.reviews[index]
-			}, Failures: func(round Round, direction NextDirection) Count {
+			}, func(round Round, direction NextDirection) Count {
 				return tt.failures[[2]int{int(round), int(direction)}]
-			}, Stops: func() Count {
-				return tt.stopped
-			}, Directions: func() Count {
-				return tt.directed
-			}, Questions: func() Count {
-				return tt.asked
-			}}, func() (string, error) {
+			}, tt.stopped, tt.directed, tt.asked, func() (string, error) {
 				return tt.numstat, tt.numstatErr
 			}, tt.created, tt.now)
 

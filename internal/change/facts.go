@@ -11,7 +11,6 @@ type Facts struct {
 	Directions     func() Count
 	Direction      func(NextDirection) LedgerRead
 	Rescope        func(NextDirection) LedgerRead
-	Failures       func(Round, NextDirection) Count
 	Reviews        func() Count
 	Review         func(ReviewIndex) LedgerRead
 	Resolutions    func(ReviewIndex) Count
