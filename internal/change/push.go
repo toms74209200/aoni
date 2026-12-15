@@ -26,7 +26,7 @@ func (Unpushed) push() {}
 
 func ParsePush(remote string, pushURL func(string) (string, error)) (Push, error) {
 	name := strings.TrimSuffix(remote, "\n")
-	if name == "" {
+	if name == "" || name == "." {
 		return Unpushed{}, nil
 	}
 	url, err := pushURL(name)
