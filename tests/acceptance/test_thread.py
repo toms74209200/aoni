@@ -38,6 +38,7 @@ COMMENT_FLAWS = {
     "a last line before the first": {**COMMENT, "at": {**COMMENT["at"], "start": 2, "end": 1}},
     "an unknown key in its position": {**COMMENT, "at": {**COMMENT["at"], "column": 1}},
     "an empty answer": {**COMMENT, "answer": ""},
+    "thread 1 beside its position": {**COMMENT, "thread": 1},
 }
 
 REPLY_FLAWS = {

@@ -92,6 +92,7 @@ Feature: Discussing the change in threads in HumanReview
       | a last line before the first     |
       | an unknown key in its position   |
       | an empty answer                  |
+      | thread 1 beside its position     |
 
   @skip
   Scenario Outline: A reply of the agent with one stance and grounds is added to the thread
