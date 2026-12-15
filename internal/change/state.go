@@ -62,6 +62,8 @@ type Failing struct {
 
 type Merged struct{}
 
+type Overtaken struct{}
+
 type FromScoping struct{}
 
 type FromEditing struct {
@@ -76,6 +78,7 @@ func (HumanReview) state() {}
 func (PR) state()          {}
 func (Failing) state()     {}
 func (Merged) state()      {}
+func (Overtaken) state()   {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -110,6 +113,10 @@ func (Failing) MarshalText() ([]byte, error) {
 
 func (Merged) MarshalText() ([]byte, error) {
 	return []byte("Merged"), nil
+}
+
+func (Overtaken) MarshalText() ([]byte, error) {
+	return []byte(FromEditing{}.String()), nil
 }
 
 func (FromScoping) String() string {
