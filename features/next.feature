@@ -356,7 +356,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  @sha:af0c9c67ad1b
+  @sha:4ec71702d86d
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -373,7 +373,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
-  @sha:8eed4f9c57ca
+  @sha:82a282a97783
   Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -390,7 +390,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
-  @sha:c6f091262278
+  @sha:d38d58bf42a9
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -422,6 +422,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "open-pr"
 
   @skip
+  @sha:12f63be7265e
   Scenario: A change in PR whose expected workflow has no run yet waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -437,6 +438,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:f26dc758f461
   Scenario: A change in PR whose expected workflow has failed goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -459,6 +461,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:97d9caee8c7e
   Scenario: A change in PR reports every expected workflow that has failed
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -484,6 +487,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:8e11c08e4185
   Scenario: A change in PR whose expected workflow was skipped or neutral has not failed
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -504,6 +508,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:922d12a20341
   Scenario: A change in PR whose failed workflow is running again waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -521,6 +526,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:833197a9f342
   Scenario: A change in PR whose failed workflow is running again on an earlier commit waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -538,6 +544,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:4b8a941dbac4
   Scenario: A run that waits for approval leaves the failed run before it counting
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -561,6 +568,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:d65da0575a7a
   Scenario: A failed run on a commit outside the pull request does not count
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -577,6 +585,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:bf19fd6bf210
   Scenario: A failed workflow that does not run on pull requests is not expected
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -595,6 +604,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:48057ff7491b
   Scenario: A failed workflow without a name is reported by its path
     Given a git repository on the branch "add-greeting"
     And a workflow with no name on pull requests in "build.yml" committed on the branch
@@ -617,6 +627,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:a039923080e6
   Scenario: A change in PR whose runs cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -633,6 +644,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:cd12671c62ae
   Scenario: A change in PR with a workflow file that is not YAML reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow file "broken.yml" that is not YAML committed on the branch
