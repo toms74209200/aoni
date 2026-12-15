@@ -363,7 +363,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
 
-  @skip
   @sha:14327294ee3d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"
@@ -394,7 +393,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:05d6c2ab231b
   Scenario: An open pull request counts before a newer one closed without merge
     Given a git repository on the branch "add-greeting"
@@ -567,7 +565,6 @@ Feature: Telling the agent the state of the change
       | /srv/git/agent/aoni.git        |
       | file:///srv/git/agent/aoni.git |
 
-  @skip
   @sha:4ec71702d86d
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
     Given a git repository on the branch "add-greeting"
@@ -584,7 +581,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:82a282a97783
   Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
     Given a git repository on the branch "add-greeting"
@@ -601,7 +597,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:d38d58bf42a9
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
     Given a git repository on the branch "add-greeting"
@@ -618,7 +613,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "open-pr"
 
-  @skip
   @sha:dbc9f0867b73
   Scenario: A change in PR whose branch has no pull request opens the PR
     Given a git repository on the branch "add-greeting"
