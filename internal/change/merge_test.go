@@ -12,14 +12,16 @@ import (
 
 func TestParseMerge(t *testing.T) {
 	tests := []struct {
-		name    string
-		created int64
-		push    Push
-		head    string
-		headErr error
-		list    string
-		want    func(Approval) State
-		wantErr string
+		name         string
+		created      int64
+		push         Push
+		head         string
+		headErr      error
+		workflows    []WorkflowFile
+		workflowsErr error
+		list         string
+		want         func(Approval) State
+		wantErr      string
 	}{
 		{name: "when ParseMerge with no pull request then returns the PR opening it", created: 1700000000, push: Unpushed{}, list: `[]`, want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}]`, want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
@@ -50,6 +52,9 @@ func TestParseMerge(t *testing.T) {
 		{name: "when ParseMerge with an open pull request from a fork holding the branch head then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":true,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request created before the branch holding the branch head then returns the PR opening it", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:19Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request from the fork the branch is pushed to holding the branch head then returns the PR waiting", created: 1700000000, push: PushedTo{Owner: "agent", Name: "aoni"}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":true,"headRepositoryOwner":{"login":"agent"},"headRepository":{"name":"aoni"},"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) State { return PR{Approval: approval, Action: Wait{}} }, wantErr: `<nil>`},
+		{name: "when ParseMerge with the branch head pushed and a workflow on pull requests then returns the PR waiting", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(approval Approval) State { return PR{Approval: approval, Action: Wait{}} }, wantErr: `<nil>`},
+		{name: "when ParseMerge with the branch head pushed and a workflow that is not YAML then returns an error", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflows: []WorkflowFile{{Path: ".github/workflows/broken.yml", Content: []byte("on: [pull_request\n")}}, list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) State { return nil }, wantErr: `the workflow .github/workflows/broken.yml is no workflow of YAML: yaml: line 1: did not find expected ',' or ']'`},
+		{name: "when ParseMerge with the branch head pushed and workflows that cannot be read then returns an error", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", workflowsErr: errors.New("permission denied"), list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) State { return nil }, wantErr: `cannot read the workflows: permission denied`},
 		{name: "when ParseMerge with an open pull request and a branch head that cannot be read then returns an error", created: 1700000000, push: Unpushed{}, headErr: errors.New("exit status 128"), list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) State { return nil }, wantErr: `cannot read the commit of the branch head: exit status 128`},
 		{name: "when ParseMerge with an open pull request and a branch head that is not an object id then returns an error", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef0123456", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) State { return nil }, wantErr: `git gave no commit of the branch head: "0123456789abcdef0123456789abcdef0123456" is not a hex object id of 40 or 64 digits`},
 		{name: "when ParseMerge with an open pull request of a commit that is not an object id then returns an error", created: 1700000000, push: Unpushed{}, head: "0123456789abcdef0123456789abcdef01234567", list: `[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"HEAD"}]}]`, want: func(Approval) State { return nil }, wantErr: `gh gave no commit of a pull request: "HEAD" is not a hex object id of 40 or 64 digits`},
@@ -64,7 +69,7 @@ func TestParseMerge(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			property := func(approval Approval, created Known) bool {
 				created.At = tt.created
-				got, err := ParseMerge(approval, created, tt.push, func() (string, error) { return tt.head, tt.headErr }, []byte(tt.list))
+				got, err := ParseMerge(approval, created, tt.push, func() (string, error) { return tt.head, tt.headErr }, func() ([]WorkflowFile, error) { return tt.workflows, tt.workflowsErr }, []byte(tt.list))
 
 				return reflect.DeepEqual(got, tt.want(approval)) && fmt.Sprint(err) == tt.wantErr
 			}

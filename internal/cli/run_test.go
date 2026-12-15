@@ -19,36 +19,37 @@ import (
 
 func TestRun(t *testing.T) {
 	tests := []struct {
-		name         string
-		args         []string
-		head         func() (change.Branches, error)
-		commonDir    func() (string, error)
-		creation     func(string) (change.Creation, error)
-		read         func(string, string, change.Known) change.LedgerRead
-		topLevel     func() (string, error)
-		workingTree  func() (string, error)
-		headTree     func() (string, error)
-		headCommit   func() (string, error)
-		push         func(string) (change.Push, error)
-		pullRequests func(string) ([]byte, error)
-		readChecks   func(string) ([]change.CheckFile, error)
-		readRules    func(string) ([]change.RuleFile, error)
-		changed      func(change.Known, change.Tree) (string, error)
-		legacyDone   change.Declaration
-		asked        change.Count
-		answered     change.Count
-		rounds       change.Count
-		reviewed     change.Count
-		findings     []change.LedgerRead
-		resolved     []change.Count
-		settled      [][]change.LedgerRead
-		approval     change.LedgerRead
-		stdin        string
-		recording    change.Recording
-		want         int
-		wantStdout   string
-		wantErr      error
-		wantLedger   map[[3]string]any
+		name          string
+		args          []string
+		head          func() (change.Branches, error)
+		commonDir     func() (string, error)
+		creation      func(string) (change.Creation, error)
+		read          func(string, string, change.Known) change.LedgerRead
+		topLevel      func() (string, error)
+		workingTree   func() (string, error)
+		headTree      func() (string, error)
+		headCommit    func() (string, error)
+		push          func(string) (change.Push, error)
+		pullRequests  func(string) ([]byte, error)
+		readWorkflows func(string) ([]change.WorkflowFile, error)
+		readChecks    func(string) ([]change.CheckFile, error)
+		readRules     func(string) ([]change.RuleFile, error)
+		changed       func(change.Known, change.Tree) (string, error)
+		legacyDone    change.Declaration
+		asked         change.Count
+		answered      change.Count
+		rounds        change.Count
+		reviewed      change.Count
+		findings      []change.LedgerRead
+		resolved      []change.Count
+		settled       [][]change.LedgerRead
+		approval      change.LedgerRead
+		stdin         string
+		recording     change.Recording
+		want          int
+		wantStdout    string
+		wantErr       error
+		wantLedger    map[[3]string]any
 	}{
 		{name: "when Run with next on a change branch with no decisions in the ledger then returns 0 with the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -839,7 +840,28 @@ func TestRun(t *testing.T) {
 			return map[string][]byte{"add-greeting": []byte(`[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`)}[branch], nil
 		}, headCommit: func() (string, error) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
+			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"wait\"}\n", wantLedger: nil},
+		{name: "when Run with next in PR with the branch head pushed and no root of the repository then returns 2 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Push, error) { return change.Unpushed{}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"state":"OPEN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`)}[branch], nil
+		}, headCommit: func() (string, error) {
+			return "0123456789abcdef0123456789abcdef01234567", nil
+		}, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the workflows: cannot find the root of the repository: exit status 128"), wantLedger: nil},
 		{name: "when Run with next in Merged then returns 0 with the state Merged as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1350,7 +1372,12 @@ func TestRun(t *testing.T) {
 				return tt.headCommit()
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, open, readChecks, readRules, changed, nil, strings.NewReader(tt.stdin), &stdout)
+			readWorkflows := func(root string) ([]change.WorkflowFile, error) {
+				unheld = unheld || !held
+				return tt.readWorkflows(root)
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, open, readChecks, readRules, changed, nil, readWorkflows, strings.NewReader(tt.stdin), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, released, touched only while held", got, stdout.String(), err, recorded, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger)
@@ -1466,7 +1493,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, tt.stdin, tt.stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, tt.stdin, tt.stdout)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -1562,7 +1589,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, bytes.NewReader(nil), &stdout)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -2085,7 +2112,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				return tt.changed(created, tree)
 			}
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, changed, runCheck, bytes.NewReader(nil), io.Discard)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, changed, runCheck, nil, bytes.NewReader(nil), io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, released, run only while held", got, err, runs, declared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared)
@@ -2396,7 +2423,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, open, nil, tt.readRules, tt.changed, nil, strings.NewReader(tt.stdin), io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, open, nil, tt.readRules, tt.changed, nil, nil, strings.NewReader(tt.stdin), io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, released, recorded only while held", got, err, approvals, held, unheld, tt.want, tt.wantErr, tt.wantApproval)
