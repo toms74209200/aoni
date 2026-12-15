@@ -1001,7 +1001,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:b35fbac7efac
   Scenario: A failed workflow whose branches leave out the base branch is not expected
     Given a git repository on the branch "add-greeting"
@@ -1026,7 +1025,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:badfebead17b
   Scenario: A failed workflow whose branches take in the base branch fails the checks
     Given a git repository on the branch "add-greeting"
@@ -1055,7 +1053,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:55da8dc525ce
   Scenario: A branches pattern led by "!" takes the base branch back out
     Given a git repository on the branch "add-greeting"
@@ -1080,7 +1077,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:c4c670a416b3
   Scenario: A failed workflow whose branches-ignore takes in the base branch is not expected
     Given a git repository on the branch "add-greeting"
@@ -1105,7 +1101,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:95bc2bbdb968
   Scenario: A branches-ignore pattern led by "!" takes the base branch back out
     Given a git repository on the branch "add-greeting"
@@ -1134,7 +1129,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:4946e383eb98
   Scenario: A branches pattern reads a character range and a plus as a regular expression does
     Given a git repository on the branch "add-greeting"
@@ -1163,7 +1157,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:74ebd928bc79
   Scenario: A failed workflow whose paths take in no file of the pull request is not expected
     Given a git repository on the branch "add-greeting"
@@ -1188,7 +1181,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:56cc9ddab492
   Scenario: A failed workflow whose paths take in a file of the pull request fails the checks
     Given a git repository on the branch "add-greeting"
@@ -1217,7 +1209,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:74c1bc64dd72
   Scenario: A paths pattern led by "!" takes a file back out
     Given a git repository on the branch "add-greeting"
@@ -1242,7 +1233,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:3d1c0e1b7467
   Scenario: A star in a paths pattern does not stand for a slash
     Given a git repository on the branch "add-greeting"
@@ -1267,7 +1257,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:5b679d5ec91a
   Scenario: A question mark in a paths pattern makes the character before it optional
     Given a git repository on the branch "add-greeting"
@@ -1296,7 +1285,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:1a30efac8c82
   Scenario: A failed workflow whose paths-ignore takes in every file of the pull request is not expected
     Given a git repository on the branch "add-greeting"
@@ -1321,7 +1309,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:739af9c0d4ab
   Scenario: A failed workflow whose paths-ignore leaves out a file of the pull request fails the checks
     Given a git repository on the branch "add-greeting"
@@ -1350,7 +1337,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:790b897d140b
   Scenario: A failed workflow with paths fails the checks whatever its paths-ignore takes in
     Given a git repository on the branch "add-greeting"
@@ -1380,7 +1366,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:da058d91fc24
   Scenario: A failed workflow whose branches match but whose paths do not is not expected
     Given a git repository on the branch "add-greeting"
@@ -1406,7 +1391,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:f010903db3f1
   Scenario: A change in PR with a workflow filter that is not a list reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -1428,7 +1412,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:d9568c781afc
   Scenario: A change in PR with a workflow pattern of "!" alone reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -1450,7 +1433,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:033735dd8acc
   Scenario Outline: A change in PR with an empty workflow pattern reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -1479,7 +1461,6 @@ Feature: Telling the agent the state of the change
       | paths           |
       | paths-ignore    |
 
-  @skip
   @sha:3ce26c87b942
   Scenario: A change in PR with a workflow pattern that is not a regular expression reports its own failure
     Given a git repository on the branch "add-greeting"
