@@ -10,7 +10,10 @@ Feature: Measuring the process of merged changes against its own history
   whether it merged the pull request or found it merged, records the
   measures of the change beside the ledger, in the git common directory,
   as shampoo records the statistics of a merged task. A later aoni next
-  in Merged records nothing more. The measures are derived from the
+  in Merged records nothing more. A change that a human abandoned is not
+  merged, and records no measures, as shampoo records the statistics of
+  merged tasks only: it draws no limit and no effect, and its ledger stays
+  as it was. The measures are derived from the
   ledger of the change and from git, never from a count kept apart:
   - "rounds": the declarations of done, the passing runs of
     aoni guard task
@@ -74,6 +77,17 @@ Feature: Measuring the process of merged changes against its own history
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
     And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  Scenario: An abandoned change draws no limit
+    Given a git repository on the branch "add-greeting"
+    And 9 merged changes of 1 to 9 changed lines
+    And an abandoned change of 1 changed line
     And the change has come to an open pull request with 1000 changed lines
     When the agent runs "aoni next"
     Then the exit code is 0

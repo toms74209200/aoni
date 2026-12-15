@@ -136,6 +136,29 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
     assert said["action"] == "review-workflow", said
 
 
+@given(parsers.re(r"an abandoned change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
+def abandoned_change(aoni_binary, workspace, environment, lines):
+    """Abandons in Stuck a change of lines changed lines on the branch "abandoned", then returns to the branch."""
+    current = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    git(workspace, environment, "switch", "-q", "--detach", "master")
+    git(workspace, environment, "switch", "-q", "-c", "abandoned")
+    assert run(aoni_binary, workspace, environment, ["agree"], json.dumps(AGREED_DECISIONS)).returncode == 0
+    (workspace / "abandoned.txt").write_text("".join(f"line {line}\n" for line in range(lines)))
+    git(workspace, environment, "add", "--", "abandoned.txt")
+    git(workspace, environment, "commit", "-q", "-m", "Add abandoned")
+    failing_check(workspace, True)
+    assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 1
+    shutil.rmtree(workspace / ".shampoo")
+    abandon = json.dumps({**ANSWER, "choice": "abandon"})
+    assert run(aoni_binary, workspace, environment, ["answer"], abandon).returncode == 0
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == "Abandoned", result.stdout
+    git(workspace, environment, "switch", "-q", current)
+
+
 @given(
     parsers.re(
         r"the change has come to an open pull request with (?P<lines>\d+) changed lines?(?: after it (?P<event>.+))?"
