@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits".
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -29,11 +29,26 @@ Feature: Telling the agent the state of the change
   does, with
   "gh run list --branch <branch> --limit 200 --json workflowName,headSha,status,conclusion,url,createdAt".
   The workflows expected are those of .github/workflows/*.yml and
-  .github/workflows/*.yaml that run on pull_request; a workflow without a
-  name is named by its path, and a file that is not YAML is aoni's own
-  failure. For each, the run that counts is the latest run of that name on
-  a commit of the pull request, a run whose conclusion is action_required
-  aside. When the run that counts of any expected workflow is completed
+  .github/workflows/*.yaml that run on pull_request and whose filters
+  under pull_request match the pull request; a workflow without a name is
+  named by its path, and a file that is not YAML is aoni's own failure.
+  The filters are read as shampoo reads them: each filter given under
+  pull_request must match. "branches" matches when the base branch of the
+  pull request (baseRefName) is taken in by its patterns, and
+  "branches-ignore" when it is not. "paths" matches when a path of the
+  files of the pull request is taken in by its patterns; while "paths" is
+  not given, "paths-ignore" matches when a path of the files is not. A
+  name is taken in by patterns when the last of them that matches it is
+  not led by "!". In a pattern, "*" stands for any characters but "/",
+  "**" for any characters, "?", "+" and "[...]" are as in a regular
+  expression, and any other character stands for itself. A filter that is
+  not a list, a pattern that is empty or "!" alone, or a pattern that is
+  not a regular expression is aoni's own failure, as a file that is not
+  YAML is.
+
+  For each expected workflow, the run that counts is the latest run of
+  that name on a commit of the pull request, a run whose conclusion is
+  action_required aside. When the run that counts of any expected workflow is completed
   with a conclusion other than success, neutral or skipped, the checks
   fail and the change goes back to Editing: the "action" is "fix-pr", and
   the "failures" give the "workflow" and the "url" of each such run, in
