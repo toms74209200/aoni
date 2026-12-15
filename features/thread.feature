@@ -92,7 +92,21 @@ Feature: Discussing the change in threads in HumanReview
       | a last line before the first     |
       | an unknown key in its position   |
       | an empty answer                  |
-      | thread 1 beside its position     |
+
+  @skip
+  Scenario: A comment of the human with a position in an open thread is rejected
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni answer" with the human's comment but thread 1 beside its position
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
 
   @skip
   Scenario Outline: A reply of the agent with one stance and grounds is added to the thread
