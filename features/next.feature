@@ -177,13 +177,17 @@ Feature: Telling the agent the state of the change
   not a boolean, and a [state-machine.review.requirements] that is not a
   table are aoni's own failure.
 
-  In Stuck, the failed runs of aoni guard task have run over their budget,
-  and aoni next tells the agent to stop and hand the change to a human, as
-  shampoo next does once a task has run over its failed attempts: the
-  "action" is "hand-to-human", beside the "branch". aoni gives no turn to
-  repair the harness first, as shampoo does with "repair-harness": the
-  state machine of aoni has no such state, and a budget run out is for a
-  human to decide.
+  In Stuck, the failed runs of aoni guard task or the reviews of the
+  change have run over their budget, and aoni next tells the agent to stop
+  and hand the change to a human, as shampoo next does once a task has run
+  over its failed attempts: the "action" is "hand-to-human", beside the
+  "branch". When the reviews ran over theirs, aoni next also gives the
+  "policies": the policies of the must findings of the review that ran
+  over the budget, each once, in the order of the findings, as shampoo
+  names them to repair the harness. aoni gives no turn to repair the
+  harness first, as shampoo does with "repair-harness": the state machine
+  of aoni has no such state, and a budget run out is for a human to
+  decide.
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -391,6 +395,21 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Stuck"
     And stdout is JSON whose "action" is "hand-to-human"
     And stdout is JSON whose "branch" is "add-greeting"
+
+  @skip
+  Scenario: A change whose must findings have not converged is in Stuck and handed to a human with their policies
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the must findings of the reviews have not converged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Stuck"
+    And stdout is JSON whose "action" is "hand-to-human"
+    And stdout is JSON whose "branch" is "add-greeting"
+    And stdout is JSON whose "policies" is
+      """
+      ["functions"]
+      """
 
   @sha:a6e2c1ea771d
   Scenario: A change whose work has been declared done is in AgentReview
