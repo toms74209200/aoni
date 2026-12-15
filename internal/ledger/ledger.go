@@ -48,7 +48,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	legacyApproval := filepath.Join(dir, "approval.json")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
-			entries, err := os.ReadDir(filepath.Join(dir, records))
+			entries, err := os.ReadDir(records)
 			if errors.Is(err, fs.ErrNotExist) {
 				return change.Counted{}
 			}
@@ -114,20 +114,20 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			}
 			return change.Declared{}
 		},
-		Rounds:   count("declarations"),
-		Asked:    count("questions"),
-		Answered: count("answers"),
-		Stopped:  count("stops"),
-		Directed: count("directions"),
+		Rounds:   count(filepath.Join(dir, "declarations")),
+		Asked:    count(filepath.Join(dir, "questions")),
+		Answered: count(filepath.Join(dir, "answers")),
+		Stopped:  count(filepath.Join(dir, "stops")),
+		Directed: count(filepath.Join(dir, "directions")),
 		Failures: func(round change.Round, direction change.NextDirection) change.Count {
-			return count(filepath.Join("failures", fmt.Sprintf("%d", round), fmt.Sprintf("%d", direction)))()
+			return count(filepath.Join(dir, "failures", fmt.Sprintf("%d", round), fmt.Sprintf("%d", direction)))()
 		},
-		Reviewed: count("reviews"),
+		Reviewed: count(filepath.Join(dir, "reviews")),
 		Findings: func(index change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)))
 		},
 		Resolved: func(review change.ReviewIndex) change.Count {
-			return count(filepath.Join("resolutions", fmt.Sprintf("%d", review)))()
+			return count(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review)))()
 		},
 		Settled: func(review change.ReviewIndex, index change.ResolutionIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
