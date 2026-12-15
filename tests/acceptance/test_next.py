@@ -11,6 +11,8 @@ from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_run_list, write_
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
+UPSTREAM = "owner/aoni"
+
 
 @given(parsers.parse('a git repository with no remote whose only branch is "{branch}"'), target_fixture="environment")
 def git_repository_without_remote(workspace, branch):
@@ -227,7 +229,7 @@ def gh_fails(fake_gh):
 @given(parsers.parse('a fork\'s branch "{branch}" has a merged pull request'))
 def fork_pull_request_merged(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, cross_repository=True)])
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, head="other/aoni")])
 
 
 @given(parsers.parse('a pull request of the branch "{branch}" created a day before the branch has been merged'))
@@ -352,16 +354,19 @@ def commit(workspace, environment, revision="HEAD"):
     return {"oid": oid}
 
 
-def pull_request(branch, state, commits, cross_repository=False, created=None):
-    """Makes a pull request of branch with commits, oldest first.
+def pull_request(branch, state, commits, head=UPSTREAM, created=None):
+    """Makes a pull request of branch with commits, oldest first, to UPSTREAM from the repository head.
 
-    It is created now unless created gives the time in seconds.
+    head is given as "<owner>/<name>". It is created now unless created gives the time in seconds.
     """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
+    owner, name = head.split("/")
     return {
         "state": state,
         "headRefName": branch,
         "commits": commits,
-        "isCrossRepository": cross_repository,
+        "isCrossRepository": head != UPSTREAM,
+        "headRepositoryOwner": {"id": f"U_{owner}", "login": owner},
+        "headRepository": {"id": f"R_{owner}_{name}", "name": name},
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
