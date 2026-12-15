@@ -390,3 +390,37 @@ Feature: Discussing the change in threads in HumanReview
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "PR"
+
+  @skip
+  Scenario Outline: An answer with a position or a thread in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+    Examples:
+      | input                              |
+      | the human's comment on a line      |
+      | the human's answer in thread 1     |
+      | the human's resolution of thread 1 |
+
+  @skip
+  Scenario Outline: An answer with a position or a thread in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
+
+    Examples:
+      | input                              |
+      | the human's comment on a line      |
+      | the human's answer in thread 1     |
+      | the human's resolution of thread 1 |
