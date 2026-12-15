@@ -47,6 +47,10 @@ type Ledger struct {
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
 	ReviewWorkflow func(change.StatisticIndex) change.Recording
+	EditPassed     func() change.LedgerRead
+	EditFailed     func() change.LedgerRead
+	PassEdit       func(change.EditPass) error
+	FailEdit       func(change.EditFailure) error
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
@@ -55,6 +59,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	legacyDone := filepath.Join(dir, "done")
 	legacyApproval := filepath.Join(dir, "approval.json")
 	statistics := filepath.Join(commonDir, "aoni", "statistics")
+	editPassed := filepath.Join(dir, "edit", "passed.json")
+	editFailed := filepath.Join(dir, "edit", "failed.json")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(records)
@@ -98,6 +104,28 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return change.RecordFailed{Err: err}
 		}
 		return link(target, append(data, '\n'))
+	}
+	replace := func(target string, record any) error {
+		data, err := json.Marshal(record)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		file, err := os.CreateTemp(filepath.Dir(target), ".record-*.json")
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(append(data, '\n'))
+		err = errors.Join(err, file.Close())
+		if err == nil {
+			err = os.Rename(file.Name(), target)
+		}
+		if err != nil {
+			return errors.Join(err, os.Remove(file.Name()))
+		}
+		return nil
 	}
 	return Ledger{
 		Hold: func() change.Holding {
@@ -198,6 +226,18 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		ReviewWorkflow: func(index change.StatisticIndex) change.Recording {
 			return write(filepath.Join(statistics, fmt.Sprintf("%d.json", index)), change.WorkflowReview{})
+		},
+		EditPassed: func() change.LedgerRead {
+			return read(editPassed)
+		},
+		EditFailed: func() change.LedgerRead {
+			return read(editFailed)
+		},
+		PassEdit: func(pass change.EditPass) error {
+			return replace(editPassed, pass)
+		},
+		FailEdit: func(failure change.EditFailure) error {
+			return replace(editFailed, failure)
 		},
 	}
 }
