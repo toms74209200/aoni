@@ -155,7 +155,6 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:b354bda9b834
   Scenario: Too few changes after a workflow review give no effect
     Given a git repository on the branch "add-greeting"
@@ -168,7 +167,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "effect"
 
-  @skip
   @sha:4471c8974a0e
   Scenario Outline: A merged change gives the effect of the workflow review before it
     Given a git repository on the branch "add-greeting"
@@ -189,7 +187,6 @@ Feature: Measuring the process of merged changes against its own history
       | 1 changed line each    | 17    | 1.49    | unchanged |
       | 30 changed lines each  | 30    | 30      | worse     |
 
-  @skip
   @sha:22ae8b19232f
   Scenario: A workflow review gives the effect of the one before it
     Given a git repository on the branch "add-greeting"
@@ -203,7 +200,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
     And the "effect" on stdout holds "changed-lines" from 6.47 to 2.72, unchanged
 
-  @skip
   @sha:c8e4fb8d395e
   Scenario Outline: No workflow review recorded gives no effect
     Given a git repository on the branch "add-greeting"
@@ -219,7 +215,6 @@ Feature: Measuring the process of merged changes against its own history
       | 20    | merged          |
       | 100   | review-workflow |
 
-  @skip
   @sha:c54038b3cd27
   Scenario: Two workflow reviews give the effect of the latest
     Given a git repository on the branch "add-greeting"
@@ -234,7 +229,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 3.92 to 1, improved
 
-  @skip
   @sha:fe62c13e3953
   Scenario: Only the latest 20 changes on each side give the effect
     Given a git repository on the branch "add-greeting"
@@ -249,7 +243,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 10.76 to 1, improved
 
-  @skip
   @sha:9f7428f90e4c
   Scenario: A difference with no spread on both sides is a change
     Given a git repository on the branch "add-greeting"

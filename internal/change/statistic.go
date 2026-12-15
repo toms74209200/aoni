@@ -27,6 +27,18 @@ func (WorkflowReview) MarshalJSON() ([]byte, error) {
 	return []byte(`{"review":"workflow"}`), nil
 }
 
+func changesOf(records []Statistic) []Measures {
+	changes := make([]Measures, 0, len(records))
+	for _, record := range records {
+		switch r := record.(type) {
+		case MergedChange:
+			changes = append(changes, r.Measures)
+		case WorkflowReview:
+		}
+	}
+	return changes
+}
+
 func ParseStatistic(content []byte) (Statistic, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(content, &fields); err != nil {

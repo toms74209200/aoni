@@ -20,24 +20,24 @@ func TestParseTelemetry(t *testing.T) {
 		want       Telemetry
 		wantErr    string
 	}{
-		{name: "when ParseTelemetry with no statistic then returns the change unmeasured with the first statistic next", recorded: Counted{}, statistics: []LedgerRead{}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 0, Earlier: []Measures{}}, wantErr: `<nil>`},
-		{name: "when ParseTelemetry with other changes and a workflow review then returns the change unmeasured with the other changes earlier", recorded: Counted{Entries: 3}, statistics: []LedgerRead{
+		{name: "when ParseTelemetry with no statistic then returns the change unmeasured with the first statistic next", recorded: Counted{}, statistics: []LedgerRead{}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 0, Earlier: []Statistic{}}, wantErr: `<nil>`},
+		{name: "when ParseTelemetry with other changes and a workflow review then returns the change unmeasured with them earlier in order", recorded: Counted{Entries: 3}, statistics: []LedgerRead{
 			Present{Content: []byte(`{"change":"merged-1","creation":"1111 refs/heads/merged-1@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)},
 			Present{Content: []byte(`{"review":"workflow"}`)},
 			Present{Content: []byte(`{"change":"merged-2","creation":"2222 refs/heads/merged-2@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)},
-		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 3, Earlier: []Measures{{ChangedLines: 1}, {ChangedLines: 2}}}, wantErr: `<nil>`},
+		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 3, Earlier: []Statistic{MergedChange{Change: "merged-1", Creation: "1111 refs/heads/merged-1@{1700000000 +0000}", Measures: Measures{ChangedLines: 1}}, WorkflowReview{}, MergedChange{Change: "merged-2", Creation: "2222 refs/heads/merged-2@{1700000000 +0000}", Measures: Measures{ChangedLines: 2}}}}, wantErr: `<nil>`},
 		{name: "when ParseTelemetry with an earlier branch of the name of the change then returns the change unmeasured with it earlier", recorded: Counted{Entries: 1}, statistics: []LedgerRead{
 			Present{Content: []byte(`{"change":"add-greeting","creation":"0000 refs/heads/add-greeting@{1600000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)},
-		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 1, Earlier: []Measures{{ChangedLines: 1}}}, wantErr: `<nil>`},
+		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Unmeasured{Next: 1, Earlier: []Statistic{MergedChange{Change: "add-greeting", Creation: "0000 refs/heads/add-greeting@{1600000000 +0000}", Measures: Measures{ChangedLines: 1}}}}, wantErr: `<nil>`},
 		{name: "when ParseTelemetry with the measures of the change then returns it measured with the changes before it earlier", recorded: Counted{Entries: 3}, statistics: []LedgerRead{
 			Present{Content: []byte(`{"change":"merged-1","creation":"1111 refs/heads/merged-1@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)},
 			Present{Content: []byte(`{"change":"add-greeting","creation":"0000 refs/heads/add-greeting@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)},
 			Present{Content: []byte(`{"change":"merged-2","creation":"2222 refs/heads/merged-2@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)},
-		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Measured{Next: 3, Measures: Measures{ChangedLines: 100}, Earlier: []Measures{{ChangedLines: 1}}}, wantErr: `<nil>`},
-		{name: "when ParseTelemetry with a workflow review before the measures of the change then returns it measured", recorded: Counted{Entries: 2}, statistics: []LedgerRead{
+		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Measured{Next: 3, Measures: Measures{ChangedLines: 100}, Earlier: []Statistic{MergedChange{Change: "merged-1", Creation: "1111 refs/heads/merged-1@{1700000000 +0000}", Measures: Measures{ChangedLines: 1}}}}, wantErr: `<nil>`},
+		{name: "when ParseTelemetry with a workflow review before the measures of the change then returns it measured with the review earlier", recorded: Counted{Entries: 2}, statistics: []LedgerRead{
 			Present{Content: []byte(`{"review":"workflow"}`)},
 			Present{Content: []byte(`{"change":"add-greeting","creation":"0000 refs/heads/add-greeting@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)},
-		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Measured{Next: 2, Measures: Measures{ChangedLines: 100}, Earlier: []Measures{}}, wantErr: `<nil>`},
+		}, branch: "add-greeting", created: Known{Entry: "0000 refs/heads/add-greeting@{1700000000 +0000}"}, want: Measured{Next: 2, Measures: Measures{ChangedLines: 100}, Earlier: []Statistic{WorkflowReview{}}}, wantErr: `<nil>`},
 		{name: "when ParseTelemetry with a workflow review after the measures of the change then returns it reviewed", recorded: Counted{Entries: 2}, statistics: []LedgerRead{
 			Present{Content: []byte(`{"change":"add-greeting","creation":"0000 refs/heads/add-greeting@{1700000000 +0000}","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)},
 			Present{Content: []byte(`{"review":"workflow"}`)},
@@ -74,10 +74,10 @@ func TestParseTelemetryProperties(t *testing.T) {
 	}{
 		{name: "when ParseTelemetry with other changes only then returns the change unmeasured with all of them earlier in order", property: func(lines []uint16, branch string, entry string) bool {
 			statistics := make([]LedgerRead, 0, len(lines))
-			earlier := make([]Measures, 0, len(lines))
+			earlier := make([]Statistic, 0, len(lines))
 			for i, changed := range lines {
 				statistics = append(statistics, Present{Content: fmt.Appendf(nil, `{"change":"merged-%d","creation":"%d","rounds":0,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":%d,"lead-time":0}`, i, i, changed)})
-				earlier = append(earlier, Measures{ChangedLines: Tally(changed)})
+				earlier = append(earlier, MergedChange{Change: fmt.Sprintf("merged-%d", i), Creation: fmt.Sprint(i), Measures: Measures{ChangedLines: Tally(changed)}})
 			}
 			got, err := ParseTelemetry(Counted{Entries: len(lines)}, func(index StatisticIndex) LedgerRead {
 				return statistics[index]

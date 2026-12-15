@@ -48,7 +48,8 @@ func (l Limit) MarshalJSON() ([]byte, error) {
 	return strconv.AppendFloat(nil, math.Expm1(l.Log), 'g', -1, 64), nil
 }
 
-func ParseLimits(earlier []Measures) Baseline {
+func ParseLimits(records []Statistic) Baseline {
+	earlier := changesOf(records)
 	if len(earlier) < fewestSamples {
 		return TooFew{}
 	}
@@ -58,7 +59,8 @@ func ParseLimits(earlier []Measures) Baseline {
 		for _, measures := range latest {
 			history = append(history, of(measures))
 		}
-		return limitOf(history)
+		logs := sampleOf(history)
+		return Limit{Log: logs.mean + controlSigmas*math.Sqrt(logs.variance)}
 	}
 	return Limits{
 		Rounds:       column(func(m Measures) Tally { return m.Rounds }),
@@ -69,23 +71,6 @@ func ParseLimits(earlier []Measures) Baseline {
 		ChangedLines: column(func(m Measures) Tally { return m.ChangedLines }),
 		LeadTime:     column(func(m Measures) Tally { return Tally(m.LeadTime / LeadTime(time.Minute)) }),
 	}
-}
-
-func limitOf(history []Tally) Limit {
-	logs := make([]float64, 0, len(history))
-	for _, value := range history {
-		logs = append(logs, math.Log1p(float64(value)))
-	}
-	shifted := 0.0
-	for _, logged := range logs {
-		shifted += logged - logs[0]
-	}
-	mean := logs[0] + shifted/float64(len(logs))
-	squares := 0.0
-	for _, logged := range logs {
-		squares += (logged - mean) * (logged - mean)
-	}
-	return Limit{Log: mean + controlSigmas*math.Sqrt(squares/float64(len(logs)-1))}
 }
 
 func (TooFew) Outliers(string, Measures) []Outlier {
