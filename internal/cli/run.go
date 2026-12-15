@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -147,13 +147,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
-				id, err := workingTree()
+				id, err := headTree()
 				if err != nil {
-					return 2, fmt.Errorf("cannot compute the approval hash of the working tree: %w", err)
+					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
 				}
 				tree, err := change.ParseTree(id)
 				if err != nil {
-					return 2, fmt.Errorf("git gave no approval hash of the working tree: %w", err)
+					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
 				recording := changeLedger.Approve(change.Approval{Tree: tree})
 				switch r := recording.(type) {
@@ -295,13 +295,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				id, err := workingTree()
+				id, err := headTree()
 				if err != nil {
-					return 2, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
+					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
 				}
 				tree, err := change.ParseTree(id)
 				if err != nil {
-					return 2, fmt.Errorf("git gave no hash of the working tree: %w", err)
+					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
 				diff, err := changed(created, tree)
 				if err != nil {
