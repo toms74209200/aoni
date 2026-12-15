@@ -292,7 +292,7 @@ first:
 	case 0:
 		switch questions - answers {
 		case 0:
-			halt, err := halts(stopped, directed, stop)
+			halt, err := halts(stopped, directed, stop, records)
 			if err != nil {
 				return nil, err
 			}
@@ -305,7 +305,7 @@ first:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		halt, err := halts(stopped, directed, stop)
+		halt, err := halts(stopped, directed, stop, records)
 		if err != nil {
 			return nil, err
 		}
@@ -433,7 +433,7 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
-func halts(stopped Count, directed Count, stop func(NextDirection) LedgerRead) (Halt, error) {
+func halts(stopped Count, directed Count, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
 	stops, err := entries("stops", stopped)
 	if err != nil {
 		return nil, err
@@ -442,17 +442,30 @@ func halts(stopped Count, directed Count, stop func(NextDirection) LedgerRead) (
 	if err != nil {
 		return nil, err
 	}
-	switch stops - directions {
+	direction := NextDirection(directions)
+	halt, diverged := Halt(Going{Direction: direction}), 0
+	for _, record := range records {
+		switch c := record.Convergence.(type) {
+		case Diverged:
+			if record.Direction == direction {
+				halt = Stuck{Direction: direction, Cause: c}
+				continue
+			}
+			diverged++
+		case Converging:
+		}
+	}
+	switch stops + diverged - directions {
 	case 0:
-		return Going{Direction: NextDirection(directions)}, nil
+		return halt, nil
 	case 1:
-		cause, err := ParseStop(stop(NextDirection(directions)))
+		cause, err := ParseStop(stop(direction))
 		if err != nil {
 			return nil, err
 		}
-		return Stuck{Direction: NextDirection(directions), Cause: cause}, nil
+		return Stuck{Direction: direction, Cause: cause}, nil
 	}
-	return nil, fmt.Errorf("the ledger is broken: it holds %d stops but %d directions", stops, directions)
+	return nil, fmt.Errorf("the ledger is broken: it holds %d stops and %d reviews that did not converge but %d directions", stops, diverged, directions)
 }
 
 func entries(what string, count Count) (int, error) {

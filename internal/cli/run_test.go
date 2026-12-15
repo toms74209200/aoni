@@ -686,7 +686,7 @@ func TestRun(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "main.go\x00", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: `{"findings": []}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: `{"findings": []}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Converging{}}}}},
 		{name: "when Run with review in AgentReview with a must finding then returns 0 recording it", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -701,7 +701,7 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(0), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "p", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(0), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "p", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Converging{}}}}},
 		{name: "when Run with review in AgentReview with an invalid review then returns 1 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2423,7 +2423,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, settings: "[state-machine.harness-repair]\nmax-failed-attempts = 2\n", failures: 2, recording: change.Recorded{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" failed:\nfound TODO\n"), errors.New("the failed runs of aoni guard task ran over their budget of 2; the change is in Stuck, for a human to direct through aoni answer")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, wantFailed: []any{change.NextDirection(0), change.FailedRuns{}}},
+		}, settings: "[state-machine.harness-repair]\nmax-failed-attempts = 2\n", failures: 2, recording: change.Recorded{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" failed:\nfound TODO\n"), errors.New("the failed runs of aoni guard task ran over their budget of 2; the change is in Stuck, for a human to direct through aoni answer")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, wantFailed: []any{change.NextDirection(0)}},
 		{name: "when Run with guard task in Editing with a failing check whose failed run another aoni guard task recorded first then returns 1 naming both", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -2955,8 +2955,8 @@ func TestRunGuardTaskChecks(t *testing.T) {
 						failed = []any{round, direction, failure}
 						return tt.recording
 					},
-					Stop: func(direction change.NextDirection, cause change.Cause) change.Recording {
-						failed = []any{direction, cause}
+					Stop: func(direction change.NextDirection) change.Recording {
+						failed = []any{direction}
 						return tt.recording
 					},
 				}
@@ -3402,7 +3402,6 @@ func TestRunReviewBudget(t *testing.T) {
 		topLevel     func() (string, error)
 		readSettings func(string) ([]byte, error)
 		reviewing    change.Recording
-		stopping     change.Recording
 		stderr       io.Writer
 		want         int
 		wantErr      error
@@ -3420,7 +3419,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, readSettings: func(string) ([]byte, error) {
 			return nil, errors.New("read")
-		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Nit{Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
+		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Nit{Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Converging{}}}},
 		{name: "when Run with review of a charged must finding within the budget then returns 0 recording it alone", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3433,8 +3432,8 @@ func TestRunReviewBudget(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review]\nmax-failed-attempts = 1\n"), nil
-		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
-		{name: "when Run with review of a charged must finding beyond the budget then returns 0 recording it with the stop naming its policies", args: []string{"review"}, head: func() (change.Branches, error) {
+		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Converging{}}}},
+		{name: "when Run with review of a charged must finding beyond the budget then returns 0 recording it diverged naming its policies in the same record", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -3446,7 +3445,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review]\nmax-failed-attempts = 0\n"), nil
-		}, reviewing: change.Recorded{}, stopping: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, wantStop: []any{change.NextDirection(0), change.Diverged{Policies: []string{"functions"}}}, wantStderr: "the must findings of the reviews did not converge within their budget of 5 reviews and 0 charged reviews; the change is in Stuck, for a human to direct through aoni answer\n"},
+		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Diverged{Policies: []string{"functions"}}}}, wantStderr: "the must findings of the reviews did not converge within their budget of 5 reviews and 0 charged reviews; the change is in Stuck, for a human to direct through aoni answer\n"},
 		{name: "when Run with review of a must finding after a direction then returns 0 recording it under the direction counting no review before it", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3459,7 +3458,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review]\nmax-failed-attempts = 0\n"), nil
-		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Direction: 1}}},
+		}, reviewing: change.Recorded{}, want: 0, wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Direction: 1, Convergence: change.Converging{}}}},
 		{name: "when Run with review of a must finding and no root of the repository then returns 2 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3510,45 +3509,6 @@ func TestRunReviewBudget(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("state-machine.review.max-reviews = 1\n"), nil
 		}, reviewing: change.Preempted{}, want: 1, wantErr: errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")},
-		{name: "when Run with review beyond the budget whose stop another aoni review recorded first then returns 1", args: []string{"review"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, headTree: func() (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("state-machine.review.max-reviews = 1\n"), nil
-		}, reviewing: change.Recorded{}, stopping: change.Preempted{}, want: 1, wantErr: errors.New("another aoni review recorded the stop of this change first; it is in Stuck"), wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
-		{name: "when Run with review beyond the budget whose stop cannot be recorded then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, headTree: func() (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("state-machine.review.max-reviews = 1\n"), nil
-		}, reviewing: change.Recorded{}, stopping: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot record the stop: permission denied"), wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
-		{name: "when Run with review beyond the budget whose stop is recorded in no known way then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, headTree: func() (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("state-machine.review.max-reviews = 1\n"), nil
-		}, reviewing: change.Recorded{}, stopping: nil, want: 2, wantErr: errors.New("the stop was not recorded: <nil>"), wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
 		{name: "when Run with review beyond the budget and an invalid stderr then returns 2 with the write error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3561,7 +3521,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("state-machine.review.max-reviews = 1\n"), nil
-		}, reviewing: change.Recorded{}, stopping: change.Recorded{}, stderr: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write that the change is in Stuck: invalid argument"), wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, wantStop: []any{change.NextDirection(0), change.Diverged{Policies: []string{"functions"}}}},
+		}, reviewing: change.Recorded{}, stderr: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write that the change is in Stuck: invalid argument"), wantReviews: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "functions", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: change.Diverged{Policies: []string{"functions"}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -3622,12 +3582,10 @@ func TestRunReviewBudget(t *testing.T) {
 						}
 						return tt.reviewing
 					},
-					Stop: func(direction change.NextDirection, cause change.Cause) change.Recording {
+					Stop: func(direction change.NextDirection) change.Recording {
 						unheld = unheld || !held
-						if _, recorded := tt.stopping.(change.Recorded); recorded {
-							stopped = []any{direction, cause}
-						}
-						return tt.stopping
+						stopped = []any{direction}
+						return change.Recorded{}
 					},
 				}
 			}

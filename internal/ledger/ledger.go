@@ -35,7 +35,7 @@ type Ledger struct {
 	Answer         func(change.OpenQuestion, change.Answer) change.Recording
 	Declare        func(change.Round) change.Recording
 	Fail           func(change.Round, change.NextDirection, change.FailedRun) change.Recording
-	Stop           func(change.NextDirection, change.Cause) change.Recording
+	Stop           func(change.NextDirection) change.Recording
 	Direct         func(change.NextDirection, change.Answer) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
@@ -162,15 +162,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Fail: func(round change.Round, direction change.NextDirection, failure change.FailedRun) change.Recording {
 			return link(filepath.Join(dir, "failures", fmt.Sprintf("%d", round), fmt.Sprintf("%d", direction), fmt.Sprintf("%d", failure)), nil)
 		},
-		Stop: func(direction change.NextDirection, cause change.Cause) change.Recording {
-			target := filepath.Join(dir, "stops", fmt.Sprintf("%d", direction))
-			switch c := cause.(type) {
-			case change.FailedRuns:
-				return link(target, nil)
-			case change.Diverged:
-				return write(target, c)
-			}
-			return change.RecordFailed{Err: fmt.Errorf("the stop has no cause: %v", cause)}
+		Stop: func(direction change.NextDirection) change.Recording {
+			return link(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)), nil)
 		},
 		Direct: func(direction change.NextDirection, answer change.Answer) change.Recording {
 			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", direction)), answer)

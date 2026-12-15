@@ -23,10 +23,11 @@ type Saw interface {
 type FirstRound struct{}
 
 type ReviewRecord struct {
-	Review    Review
-	Saw       Saw
-	Direction NextDirection
-	closed    []Resolution
+	Review      Review
+	Saw         Saw
+	Direction   NextDirection
+	Convergence Convergence
+	closed      []Resolution
 }
 
 type Span struct {
@@ -102,11 +103,19 @@ func (r ReviewRecord) MarshalJSON() ([]byte, error) {
 	review, reviewErr := json.Marshal(r.Review)
 	saw, sawErr := json.Marshal(r.Saw)
 	direction, directionErr := json.Marshal(r.Direction)
+	convergence, convergenceErr := json.Marshal(r.Convergence)
 	fields := map[string]json.RawMessage{"direction": direction}
-	if err := errors.Join(reviewErr, sawErr, directionErr, json.Unmarshal(review, &fields), json.Unmarshal(saw, &fields)); err != nil {
+	if err := errors.Join(reviewErr, sawErr, directionErr, convergenceErr, json.Unmarshal(review, &fields), json.Unmarshal(saw, &fields), json.Unmarshal(convergence, &fields)); err != nil {
 		return nil, fmt.Errorf("the review cannot be recorded: %w", err)
 	}
 	return json.Marshal(fields)
+}
+
+func (d Diverged) MarshalJSON() ([]byte, error) {
+	type verdict struct {
+		Policies []string `json:"policies"`
+	}
+	return json.Marshal(map[string]verdict{"diverged": {Policies: d.Policies}})
 }
 
 func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
@@ -117,7 +126,7 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 	if fields == nil {
 		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %s", content)
 	}
-	record := ReviewRecord{Saw: Unkept{}}
+	record := ReviewRecord{Saw: Unkept{}, Convergence: Converging{}}
 	recorded := reviewFields(&record.Review, latest)
 	recorded["tree"] = func(path string, value json.RawMessage) error {
 		var id string
@@ -142,7 +151,22 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 		record.Direction = NextDirection(direction)
 		return nil
 	}
-	if err := parseObject("the review", "", "the review", fields, recorded, "tree", "direction"); err != nil {
+	recorded["diverged"] = func(path string, value json.RawMessage) error {
+		var verdict map[string]json.RawMessage
+		if err := json.Unmarshal(value, &verdict); err != nil {
+			return fmt.Errorf("%s is not one JSON object: %w", path, err)
+		}
+		if verdict == nil {
+			return fmt.Errorf("%s is not one JSON object: %s", path, value)
+		}
+		var diverged Diverged
+		if err := parseObject(path, path+".", "the verdict of a review that did not converge", verdict, divergedFields(&diverged)); err != nil {
+			return err
+		}
+		record.Convergence = diverged
+		return nil
+	}
+	if err := parseObject("the review", "", "the review", fields, recorded, "tree", "direction", "diverged"); err != nil {
 		return ReviewRecord{}, err
 	}
 	return record, nil

@@ -407,7 +407,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.Charged:
 						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), cause)
 					case change.Spent:
-						return recorded(changeLedger.Stop(s.Direction, change.FailedRuns{}), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
+						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
 					}
 					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
 				}
@@ -611,24 +611,26 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction}
-				content, err := json.Marshal(record)
-				if err != nil {
-					return 2, fmt.Errorf("cannot encode the review: %w", err)
-				}
-				recordReview := func(then func() (int, error)) (int, error) {
-					recording := changeLedger.Review(s.Review, record)
-					switch r := recording.(type) {
-					case change.Recorded:
-						return then()
-					case change.Preempted:
-						return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the review: %w", r.Err)
+				recordReview := func(convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
+					record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
+					content, err := json.Marshal(record)
+					if err != nil {
+						return 2, fmt.Errorf("cannot encode the review: %w", err)
 					}
-					return 2, fmt.Errorf("the review was not recorded: %v", recording)
+					return then(content, func(after func() (int, error)) (int, error) {
+						recording := changeLedger.Review(s.Review, record)
+						switch r := recording.(type) {
+						case change.Recorded:
+							return after()
+						case change.Preempted:
+							return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
+						case change.RecordFailed:
+							return 2, fmt.Errorf("cannot record the review: %w", r.Err)
+						}
+						return 2, fmt.Errorf("the review was not recorded: %v", recording)
+					})
 				}
-				reviewed := func() (int, error) {
+				reviewed := func(content []byte, record func(func() (int, error)) (int, error)) (int, error) {
 					return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
 						if index == s.Review {
 							return change.Present{Content: content}
@@ -639,12 +641,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return change.Counted{}
 						}
 						return changeLedger.Resolved(index)
-					}, changeLedger.Settled, recordReview)
+					}, changeLedger.Settled, record)
 				}
 				musts := change.ParseMusts(review)
 				switch m := musts.(type) {
 				case change.NoMust:
-					return reviewed()
+					return recordReview(change.Converging{}, reviewed)
 				case change.MustFindings:
 					root, err := topLevel()
 					if err != nil {
@@ -661,22 +663,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					convergence := change.Converge(s.Counting.Reviews, m, budget)
 					switch c := convergence.(type) {
 					case change.Converging:
-						return reviewed()
+						return recordReview(c, reviewed)
 					case change.Diverged:
-						return recordReview(func() (int, error) {
-							recording := changeLedger.Stop(s.Counting.Direction, c)
-							switch r := recording.(type) {
-							case change.Recorded:
+						return recordReview(c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
+							return record(func() (int, error) {
 								if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
 									return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)
 								}
 								return 0, nil
-							case change.Preempted:
-								return 1, errors.New("another aoni review recorded the stop of this change first; it is in Stuck")
-							case change.RecordFailed:
-								return 2, fmt.Errorf("cannot record the stop: %w", r.Err)
-							}
-							return 2, fmt.Errorf("the stop was not recorded: %v", recording)
+							})
 						})
 					}
 					return 2, fmt.Errorf("the review was not judged against the budget of reviews: %v", convergence)
