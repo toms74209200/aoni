@@ -54,7 +54,6 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:f270ac369cd1
   Scenario: Declaring done after an approval voided by a commit moves the change to AgentReview
     Given a git repository on the branch "add-greeting"

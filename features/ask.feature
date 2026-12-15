@@ -52,7 +52,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Asking"
 
-  @skip
   @sha:05b886fb05ba
   Scenario: Asking a question after an approval voided by a commit moves the change to Asking
     Given a git repository on the branch "add-greeting"
