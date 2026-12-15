@@ -202,7 +202,7 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    commits = [commit(workspace, environment), {"oid": after}]
+    commits = [commit(workspace, environment), commit(workspace, environment, after)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
@@ -221,7 +221,7 @@ def pull_request_open_after_head_changing_tree(fake_gh, workspace, environment, 
         capture_output=True,
         text=True,
     ).stdout.strip()
-    commits = [commit(workspace, environment), {"oid": after}]
+    commits = [commit(workspace, environment), commit(workspace, environment, after)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
@@ -434,16 +434,17 @@ def gh_merge_not_run(fake_gh):
 
 
 def commit(workspace, environment, revision="HEAD"):
-    """Gives revision as gh gives a commit of a pull request."""
-    oid = subprocess.run(
-        ["git", "rev-parse", revision],
+    """Gives revision as gh gives a commit of a pull request: its sha and its committer date in UTC."""
+    oid, committed = subprocess.run(
+        ["git", "show", "-s", "--format=%H %ct", revision],
         cwd=workspace,
         env=environment,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.strip()
-    return {"oid": oid}
+    ).stdout.split()
+    committed_date = datetime.fromtimestamp(int(committed), timezone.utc)
+    return {"oid": oid, "committedDate": committed_date.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
 def changed_files(workspace, environment, revision="HEAD"):
