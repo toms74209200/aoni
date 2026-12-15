@@ -623,7 +623,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:dccdd067da11
   Scenario: A review with no findings of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
@@ -638,7 +637,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:593697eb265d
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"

@@ -227,7 +227,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "AgentReview"
 
-  @skip
   @sha:5f44ca9c7eaf
   Scenario: A change approved in the old layout of the ledger is in PR
     Given a git repository on the branch "add-greeting"
