@@ -58,23 +58,38 @@ func ParseStatistic(content []byte) (Statistic, error) {
 		return WorkflowReview{}, nil
 	}
 	var merged MergedChange
+	lacking := func(key string) error {
+		return fmt.Errorf("the statistic %s lacks %q", content, key)
+	}
+	measuredLater := func(string) error {
+		return nil
+	}
 	for _, field := range []struct {
 		key    string
 		target any
+		absent func(string) error
 	}{
-		{key: "change", target: &merged.Change},
-		{key: "creation", target: &merged.Creation},
-		{key: "rounds", target: &merged.Rounds},
-		{key: "must-findings", target: &merged.MustFindings},
-		{key: "failed-runs", target: &merged.FailedRuns},
-		{key: "stuck", target: &merged.Stuck},
-		{key: "questions", target: &merged.Questions},
-		{key: "changed-lines", target: &merged.ChangedLines},
-		{key: "lead-time", target: &merged.LeadTime},
+		{key: "change", target: &merged.Change, absent: lacking},
+		{key: "creation", target: &merged.Creation, absent: lacking},
+		{key: "rounds", target: &merged.Rounds, absent: lacking},
+		{key: "must-findings", target: &merged.MustFindings, absent: lacking},
+		{key: "failed-runs", target: &merged.FailedRuns, absent: lacking},
+		{key: "stuck", target: &merged.Stuck, absent: lacking},
+		{key: "questions", target: &merged.Questions, absent: lacking},
+		{key: "changed-lines", target: &merged.ChangedLines, absent: lacking},
+		{key: "lead-time", target: &merged.LeadTime, absent: lacking},
+		{key: "must-threads", target: &merged.MustThreads, absent: measuredLater},
+		{key: "shift-right-threads", target: &merged.ShiftRightThreads, absent: measuredLater},
 	} {
 		value, given := fields[field.key]
-		if !given || string(value) == "null" {
-			return nil, fmt.Errorf("the statistic %s lacks %q", content, field.key)
+		if !given {
+			if err := field.absent(field.key); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if string(value) == "null" {
+			return nil, lacking(field.key)
 		}
 		if err := json.Unmarshal(value, field.target); err != nil {
 			return nil, fmt.Errorf("the %q of the statistic %s is broken: %w", field.key, content, err)

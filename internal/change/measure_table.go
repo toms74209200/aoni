@@ -15,4 +15,6 @@ var measureTable = [...]measure{
 	{name: "questions", of: func(m Measures) Tally { return m.Questions }},
 	{name: "changed-lines", of: func(m Measures) Tally { return m.ChangedLines }},
 	{name: "lead-time", of: func(m Measures) Tally { return Tally(m.LeadTime / LeadTime(time.Minute)) }},
+	{name: "must-threads", of: func(m Measures) Tally { return m.MustThreads }},
+	{name: "shift-right-threads", of: func(m Measures) Tally { return m.ShiftRightThreads }},
 }

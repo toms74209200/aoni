@@ -360,7 +360,6 @@ Feature: Discussing the change in threads in HumanReview
     And stdout is empty
     And "aoni next" reports the state "PR"
 
-  @skip
   @sha:e139459de7cd
   Scenario Outline: A reply of the agent that reads the thread as a severity classifies the thread
     Given a git repository on the branch "add-greeting"
@@ -382,7 +381,6 @@ Feature: Discussing the change in threads in HumanReview
       | nit      |
       | task     |
 
-  @skip
   @sha:babd8bf39c0a
   Scenario: The human's answer in a thread corrects the severity the agent read
     Given a git repository on the branch "add-greeting"
@@ -398,7 +396,6 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open, read as nit
 
-  @skip
   @sha:91bb2460aa41
   Scenario: A reply of the agent that marks the thread shift right marks the thread
     Given a git repository on the branch "add-greeting"
@@ -413,7 +410,6 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open, marked shift right
 
-  @skip
   @sha:f7e00e9b4d38
   Scenario: The human's answer in a thread corrects the shift right the agent marked
     Given a git repository on the branch "add-greeting"
@@ -429,7 +425,6 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open, not marked shift right
 
-  @skip
   @sha:992fbe27ae7d
   Scenario Outline: A classification that is not valid leaves the thread as it was
     Given a git repository on the branch "add-greeting"
@@ -452,7 +447,6 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's answer in thread 1 but the severity blocker  |
       | answer           | the human's comment but a severity                       |
 
-  @skip
   @sha:b9a91f74a348
   Scenario: A comment of the human that marks shift right opens no thread
     Given a git repository on the branch "add-greeting"
@@ -467,7 +461,6 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists no open thread
 
-  @skip
   @sha:41579e6a4b34
   Scenario Outline: A shift right of the human that is not true or false leaves the thread as it was
     Given a git repository on the branch "add-greeting"

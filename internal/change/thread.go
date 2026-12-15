@@ -26,7 +26,7 @@ type Entry interface {
 //sumtype:decl
 type Stance interface {
 	encoding.TextMarshaler
-	Closing() Discussion
+	Closing(Classification) Discussion
 	stance()
 }
 
@@ -48,14 +48,21 @@ type Comment struct {
 	At     Position `json:"at"`
 }
 
+type ThreadAnswer struct {
+	Answer string `json:"answer"`
+	Classification
+}
+
 type Reply struct {
 	Stance  Stance `json:"stance"`
 	Grounds string `json:"grounds"`
+	Classification
 }
 
 type Resolve struct {
 	Answer string    `json:"answer"`
 	Choice Resolving `json:"choice"`
+	Classification
 }
 
 type Resolving struct{}
@@ -68,12 +75,16 @@ type Ask struct{}
 
 type OpenThread struct {
 	Comment Comment
-	Entries []Entry
+	Entries Talk
 }
 
-type ResolvedThread struct{}
+type ResolvedThread struct {
+	Classification Classification
+}
 
-type ThreadToFix struct{}
+type ThreadToFix struct {
+	Classification Classification
+}
 
 type Discussions []Discussion
 
@@ -86,17 +97,18 @@ type SettledThreads struct {
 }
 
 type ListedThread struct {
-	ID      ThreadID `json:"id"`
-	At      Position `json:"at"`
-	Entries []Entry  `json:"entries"`
+	ID      ThreadID
+	At      Position
+	Entries Talk
 }
 
-func (Answer) turn()  {}
-func (Reply) turn()   {}
-func (Resolve) turn() {}
+func (ThreadAnswer) turn() {}
+func (Reply) turn()        {}
+func (Resolve) turn()      {}
 
-func (Answer) entry() {}
-func (Reply) entry()  {}
+func (Answer) entry()       {}
+func (ThreadAnswer) entry() {}
+func (Reply) entry()        {}
 
 func (Agree) stance()    {}
 func (PushBack) stance() {}
@@ -121,20 +133,30 @@ func (Ask) MarshalText() ([]byte, error) {
 	return []byte("ask"), nil
 }
 
-func (Agree) Closing() Discussion {
-	return ThreadToFix{}
+func (Agree) Closing(classified Classification) Discussion {
+	return ThreadToFix{Classification: classified}
 }
 
-func (PushBack) Closing() Discussion {
-	return ResolvedThread{}
+func (PushBack) Closing(classified Classification) Discussion {
+	return ResolvedThread{Classification: classified}
 }
 
-func (Ask) Closing() Discussion {
-	return ResolvedThread{}
+func (Ask) Closing(classified Classification) Discussion {
+	return ResolvedThread{Classification: classified}
 }
 
 func (Resolving) MarshalText() ([]byte, error) {
 	return []byte(resolve), nil
+}
+
+func (l ListedThread) MarshalJSON() ([]byte, error) {
+	listing := struct {
+		ID      ThreadID `json:"id"`
+		At      Position `json:"at"`
+		Entries Talk     `json:"entries"`
+		Classification
+	}{ID: l.ID, At: l.At, Entries: l.Entries, Classification: l.Entries.Classification()}
+	return json.Marshal(listing)
 }
 
 func (d Discussions) Listing() []ListedThread {
@@ -142,11 +164,25 @@ func (d Discussions) Listing() []ListedThread {
 	for index, discussion := range d {
 		switch t := discussion.(type) {
 		case OpenThread:
-			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append([]Entry{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
+			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
 		case ResolvedThread, ThreadToFix:
 		}
 	}
 	return listed
+}
+
+func (d Discussions) resolved() []Classification {
+	classifications := []Classification{}
+	for _, discussion := range d {
+		switch t := discussion.(type) {
+		case ResolvedThread:
+			classifications = append(classifications, t.Classification)
+		case ThreadToFix:
+			classifications = append(classifications, t.Classification)
+		case OpenThread:
+		}
+	}
+	return classifications
 }
 
 func (d Discussions) NextThread() ThreadID {
@@ -169,6 +205,30 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 const resolve = "resolve"
 
 func ParseThreads(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
+	discussions, err := discussionsOf(review, opened, comment, said, recorded)
+	if err != nil {
+		return nil, err
+	}
+	open, fix := 0, 0
+	for _, discussion := range discussions {
+		switch discussion.(type) {
+		case OpenThread:
+			open++
+		case ThreadToFix:
+			fix++
+		case ResolvedThread:
+		}
+	}
+	switch {
+	case open > 0:
+		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
+	case fix > 0:
+		return Fixing{}, nil
+	}
+	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+}
+
+func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Discussions, error) {
 	count, err := entries(fmt.Sprintf("threads of the review %d", review), opened)
 	if err != nil {
 		return nil, err
@@ -196,7 +256,9 @@ threads:
 		if err != nil {
 			return nil, err
 		}
-		talk, closing := make([]Entry, 0, spoken), Discussion(ResolvedThread{})
+		talk, closing := make(Talk, 0, spoken), func(classified Classification) Discussion {
+			return ResolvedThread{Classification: classified}
+		}
 		for at := range EntryIndex(spoken) {
 			var record []byte
 			switch r := recorded(id, at).(type) {
@@ -214,37 +276,23 @@ threads:
 				return nil, fmt.Errorf("the ledger is broken: the entry %d of the thread %d of the review %d: %w", at, id, review, err)
 			}
 			switch t := turn.(type) {
-			case Answer:
+			case ThreadAnswer:
 				talk = append(talk, t)
 			case Reply:
-				talk, closing = append(talk, t), t.Stance.Closing()
+				talk, closing = append(talk, t), t.Stance.Closing
 			case Resolve:
 				if int(at)+1 < spoken {
 					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", spoken-int(at)-1, id, review)
 				}
-				discussions = append(discussions, closing)
+				classified := talk.Classification()
+				classified.Take(t.Classification)
+				discussions = append(discussions, closing(classified))
 				continue threads
 			}
 		}
 		discussions = append(discussions, OpenThread{Comment: opening, Entries: talk})
 	}
-	open, fix := 0, 0
-	for _, discussion := range discussions {
-		switch discussion.(type) {
-		case OpenThread:
-			open++
-		case ThreadToFix:
-			fix++
-		case ResolvedThread:
-		}
-	}
-	switch {
-	case open > 0:
-		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
-	case fix > 0:
-		return Fixing{}, nil
-	}
-	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+	return discussions, nil
 }
 
 func ParseComment(input []byte) (Comment, error) {
@@ -260,21 +308,28 @@ func ParseTurn(input []byte) (Turn, error) {
 	if err != nil {
 		return nil, err
 	}
-	keys := slices.Sorted(maps.Keys(fields))
+	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
+		_, classifies := classifying(&Classification{})[key]
+		return classifies
+	})
 	parse, known := map[string]func() (Turn, error){
 		"answer": func() (Turn, error) {
-			answer, err := answerOf(fields)
-			if err != nil {
+			var answer ThreadAnswer
+			parsers := classifying(&answer.Classification)
+			parsers["answer"] = text(&answer.Answer)
+			if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return answer, nil
 		},
 		"answer,choice": func() (Turn, error) {
-			resolution := Resolve{}
-			if err := parseObject("the entry", "", "a resolution", fields, map[string]field{
+			var resolution Resolve
+			parsers := classifying(&resolution.Classification)
+			maps.Copy(parsers, map[string]field{
 				"answer": text(&resolution.Answer),
 				"choice": chosen(resolve),
-			}); err != nil {
+			})
+			if err := parseObject("the entry", "", "a resolution", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return resolution, nil
@@ -318,7 +373,8 @@ func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 
 func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 	var reply Reply
-	if err := parseObject("the reply", "", "a reply", fields, map[string]field{
+	parsers := classifying(&reply.Classification)
+	maps.Copy(parsers, map[string]field{
 		"stance": func(path string, value json.RawMessage) error {
 			var name string
 			if err := json.Unmarshal(value, &name); err != nil {
@@ -332,7 +388,8 @@ func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 			return nil
 		},
 		"grounds": text(&reply.Grounds),
-	}); err != nil {
+	})
+	if err := parseObject("the reply", "", "a reply", fields, parsers, "severity", "shift-right"); err != nil {
 		return Reply{}, err
 	}
 	return reply, nil
