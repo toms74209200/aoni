@@ -202,7 +202,7 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    commits = [commit(workspace, environment), {"oid": after}]
+    commits = [commit(workspace, environment), commit(workspace, environment, after)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
@@ -221,7 +221,7 @@ def pull_request_open_after_head_changing_tree(fake_gh, workspace, environment, 
         capture_output=True,
         text=True,
     ).stdout.strip()
-    commits = [commit(workspace, environment), {"oid": after}]
+    commits = [commit(workspace, environment), commit(workspace, environment, after)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
@@ -418,6 +418,22 @@ def settings_file(workspace, environment, docstring):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.re(r"the (?P<which>first|last) commit of the pull request was committed (?P<minutes>\d+) minutes ago"))
+def pull_request_commit_aged(fake_gh, which, minutes):
+    """Makes gh give the first or the last commit of the pull request as committed minutes before now."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    committed = datetime.fromtimestamp(time.time() - int(minutes) * 60, timezone.utc)
+    pull_request["commits"][{"first": 0, "last": -1}[which]]["committedDate"] = committed.strftime("%Y-%m-%dT%H:%M:%SZ")
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@then("stderr names the date of the last commit of the pull request")
+def stderr_names_last_commit_date(fake_gh, result):
+    (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+    assert pull_request["commits"][-1]["committedDate"] in result.stderr
+
+
 @given('the "gh pr merge" command fails')
 def gh_pr_merge_fails(fake_gh):
     fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
@@ -434,16 +450,17 @@ def gh_merge_not_run(fake_gh):
 
 
 def commit(workspace, environment, revision="HEAD"):
-    """Gives revision as gh gives a commit of a pull request."""
-    oid = subprocess.run(
-        ["git", "rev-parse", revision],
+    """Gives revision as gh gives a commit of a pull request: its sha and its committer date in UTC."""
+    oid, committed = subprocess.run(
+        ["git", "show", "-s", "--format=%H %ct", revision],
         cwd=workspace,
         env=environment,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.strip()
-    return {"oid": oid}
+    ).stdout.split()
+    committed_date = datetime.fromtimestamp(int(committed), timezone.utc)
+    return {"oid": oid, "committedDate": committed_date.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
 def changed_files(workspace, environment, revision="HEAD"):
