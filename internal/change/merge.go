@@ -84,7 +84,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			if err != nil {
 				return nil, fmt.Errorf("cannot read the workflows: %w", err)
 			}
-			if _, err := ParseExpected(files); err != nil {
+			if err := ParseWorkflows(files); err != nil {
 				return nil, err
 			}
 			return PR{Approval: approval, Action: Wait{}}, nil
