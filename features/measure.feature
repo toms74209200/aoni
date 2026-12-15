@@ -184,6 +184,7 @@ Feature: Measuring the process of merged changes against its own history
       | after                  | lines | typical | verdict   |
       | 1 changed line each    | 1     | 1       | improved  |
       | 1 to 9 changed lines   | 10    | 4.76    | unchanged |
+      | 1 changed line each    | 17    | 1.49    | unchanged |
       | 30 changed lines each  | 30    | 30      | worse     |
 
   @skip
