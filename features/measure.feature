@@ -174,6 +174,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "rounds" of the change "add-greeting" at 2 beyond 1
 
   @skip
+  @sha:2ccad3a61c0f
   Scenario: A thread marked shift right that the human resolved as not shift right is no shift right thread
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -184,6 +185,7 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
 
   @skip
+  @sha:86ee6d9fae8e
   Scenario: A thread resolved before any reply counts as neither measure
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -195,6 +197,7 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
 
   @skip
+  @sha:0ba59a7126d5
   Scenario Outline: A record written before the threads were measured reads them as 0
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines recorded before the threads were measured

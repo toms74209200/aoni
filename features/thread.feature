@@ -453,6 +453,7 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's comment but a severity                       |
 
   @skip
+  @sha:b9a91f74a348
   Scenario: A comment of the human that marks shift right opens no thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -467,6 +468,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no open thread
 
   @skip
+  @sha:41579e6a4b34
   Scenario Outline: A shift right of the human that is not true or false leaves the thread as it was
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
