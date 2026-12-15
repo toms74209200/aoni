@@ -402,6 +402,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "branch" is "add-greeting"
 
   @skip
+  @sha:f121c68115a7
   Scenario: A change whose must findings have not converged is in Stuck and handed to a human with their policies
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -417,6 +418,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:a84229d00464
   Scenario: An abandoned change is in Abandoned with no action
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

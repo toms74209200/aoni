@@ -198,6 +198,7 @@ Feature: Recording the agreed scope of the change
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  @sha:0f9b8dce84b6
   Scenario: Agreeing on the new scope after a rescope moves the change to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

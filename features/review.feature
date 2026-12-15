@@ -1179,6 +1179,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  @sha:a5218219649e
   Scenario: A charged review beyond the budget of reviews moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.max-failed-attempts = 0
@@ -1192,6 +1193,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:700dc40e64b3
   Scenario: A review with fewer must findings than the review before is not charged
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.max-failed-attempts = 0
@@ -1205,6 +1207,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:cd43dc666070
   Scenario Outline: The budget of reviews is read from the settings of shampoo
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
@@ -1226,6 +1229,7 @@ Feature: Recording the findings of AgentReview
       | state-machine = { review = { max-reviews = 1 } }  | 1      | Stuck   |
 
   @skip
+  @sha:f6f31e3cf64c
   Scenario Outline: A budget of reviews that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
@@ -1247,6 +1251,7 @@ Feature: Recording the findings of AgentReview
       | state-machine.review = 3                         |
 
   @skip
+  @sha:afa2e610783a
   Scenario: A settings file that is not TOML is aoni's own failure when a review has a must finding
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1263,6 +1268,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:1386aa5aeb80
   Scenario: A must finding after the direction of the human starts the count of reviews again
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
