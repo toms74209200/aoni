@@ -129,7 +129,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, headTree func() (string, error)) (State, error) {
+func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
 	questions, err := entries("questions", asked)
 	if err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	default:
 		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
-	round, last, next, err := reviews(reviewed, review, resolved, resolutions, approval, headTree, rounds, questions, answers)
+	round, last, next, err := reviews(reviewed, review, resolved, resolutions, approval, legacyApproval, headTree, rounds, questions, answers)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, headTree func() (string, error), rounds int, questions int, answers int) (Round, Verdict, ReviewIndex, error) {
+func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error), rounds int, questions int, answers int) (Round, Verdict, ReviewIndex, error) {
 	count, err := entries("reviews", reviewed)
 	if err != nil {
 		return 0, nil, 0, err
@@ -251,9 +251,16 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 		case Clean:
 			if int(index)+1 < count {
 				round++
+				legacyApproval = Absent{}
 				continue
 			}
-			approved, err := approvalOf(approval(index))
+			recorded := approval(index)
+			switch recorded.(type) {
+			case Absent:
+				recorded = legacyApproval
+			case Present, Unreadable:
+			}
+			approved, err := approvalOf(recorded)
 			if err != nil {
 				return 0, nil, 0, err
 			}

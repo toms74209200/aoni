@@ -274,7 +274,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, err
 			}
 			decide := func() (int, error) {
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -417,7 +417,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))

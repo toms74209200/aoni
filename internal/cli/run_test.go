@@ -1086,6 +1086,10 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.settled[index][at]
 					},
+					LegacyApproval: func() change.LedgerRead {
+						unheld = unheld || !held
+						return change.Absent{}
+					},
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						unheld = unheld || !held
 						return tt.approval
@@ -1265,6 +1269,9 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
+					},
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
@@ -1366,6 +1373,9 @@ func TestRunHoldingTheLedger(t *testing.T) {
 					},
 					Reviewed: func() change.Count {
 						return change.Counted{}
+					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
 					},
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
@@ -1869,6 +1879,9 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
+					},
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
@@ -2175,6 +2188,9 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					},
 					Settled: func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
 						return change.Present{Content: resolutions[index][at]}
+					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
 					},
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
