@@ -52,7 +52,6 @@ Feature: Recording the approval of the change
     And the index still stages "notes.txt" as it was staged
     And "draft.txt" is still untracked
 
-  @skip
   @sha:2ae22bf13852
   Scenario: Approving leaves the branch at the commit it pointed at
     Given a git repository on the branch "add-greeting"
