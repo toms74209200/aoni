@@ -2,6 +2,7 @@ package change
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -20,10 +21,27 @@ type Unpushed struct{}
 func (PushedTo) push() {}
 func (Unpushed) push() {}
 
-func ParsePush(remote string, pushURL func(string) (string, error)) (Push, error) {
+//sumtype:decl
+type Pushing interface {
+	pushing()
+}
+
+type Pushable struct {
+	Push Push
+}
+
+type NoRepository struct {
+	Remote string
+	URL    string
+}
+
+func (Pushable) pushing()     {}
+func (NoRepository) pushing() {}
+
+func ParsePush(remote string, pushURL func(string) (string, error)) (Pushing, error) {
 	name := strings.TrimSuffix(remote, "\n")
-	if name == "" {
-		return Unpushed{}, nil
+	if name == "" || name == "." {
+		return Pushable{Push: Unpushed{}}, nil
 	}
 	url, err := pushURL(name)
 	if err != nil {
@@ -36,11 +54,11 @@ func ParsePush(remote string, pushURL func(string) (string, error)) (Push, error
 		host, path, _ = strings.Cut(rest, "/")
 	}
 	if isURL && scheme == "file" || !isURL && (!scp || strings.Contains(host, "/")) {
-		return Unpushed{}, nil
+		return Pushable{Push: Unpushed{}}, nil
 	}
 	parts := strings.Split(path, "/")
-	if len(parts) < 2 {
-		return nil, fmt.Errorf("the push URL %q of the remote %q names no owner and name of a repository", strings.TrimSuffix(url, "\n"), name)
+	if len(parts) < 2 || slices.Contains(parts[len(parts)-2:], "") {
+		return NoRepository{Remote: name, URL: strings.TrimSuffix(url, "\n")}, nil
 	}
-	return PushedTo{Owner: parts[len(parts)-2], Name: parts[len(parts)-1]}, nil
+	return Pushable{Push: PushedTo{Owner: parts[len(parts)-2], Name: parts[len(parts)-1]}}, nil
 }

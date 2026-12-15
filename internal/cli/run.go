@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -452,56 +452,65 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				switch s := state.(type) {
 				case change.PR:
-					pushed, pushErr := push(h.Name)
+					pushing, pushErr := push(h.Name)
 					if pushErr != nil {
 						err = fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", h.Name, pushErr)
 						break
 					}
-					list, readErr := pullRequests(h.Name)
-					if readErr != nil {
-						err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
-						break
-					}
-					decision, parseErr := change.ParseMerge(s.Approval, c, pushed, headCommit, func() ([]change.WorkflowFile, error) {
-						root, err := topLevel()
-						if err != nil {
-							return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+					switch p := pushing.(type) {
+					case change.NoRepository:
+						noRepository := fmt.Errorf("the push URL %q of the remote %q names no repository: its path gives no owner or no name", p.URL, p.Remote)
+						if releaseErr := held.Release(); releaseErr != nil {
+							return 2, errors.Join(noRepository, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 						}
-						return readWorkflows(root)
-					}, func() ([]byte, error) {
-						return runs(h.Name)
-					}, list)
-					if parseErr != nil {
-						err = parseErr
-						break
-					}
-					switch d := decision.(type) {
-					case change.Settled:
-						state = d.State
-					case change.MergeNow:
-						if !mergesItsPullRequest[flags.Arg(0)] {
-							break
-						}
-						root, rootErr := topLevel()
-						if rootErr != nil {
-							err = fmt.Errorf("cannot find the root of the repository: %w", rootErr)
-							break
-						}
-						settings, readErr := readSettings(root)
+						return 1, noRepository
+					case change.Pushable:
+						list, readErr := pullRequests(h.Name)
 						if readErr != nil {
-							err = fmt.Errorf("cannot read .shampoo/settings.toml: %w", readErr)
+							err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
 							break
 						}
-						method, methodErr := change.ParseMergeMethod(settings)
-						if methodErr != nil {
-							err = methodErr
+						decision, parseErr := change.ParseMerge(s.Approval, c, p.Push, headCommit, func() ([]change.WorkflowFile, error) {
+							root, err := topLevel()
+							if err != nil {
+								return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+							}
+							return readWorkflows(root)
+						}, func() ([]byte, error) {
+							return runs(h.Name)
+						}, list)
+						if parseErr != nil {
+							err = parseErr
 							break
 						}
-						if mergeErr := merge(d.Number, method); mergeErr != nil {
-							err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
-							break
+						switch d := decision.(type) {
+						case change.Settled:
+							state = d.State
+						case change.MergeNow:
+							if !mergesItsPullRequest[flags.Arg(0)] {
+								break
+							}
+							root, rootErr := topLevel()
+							if rootErr != nil {
+								err = fmt.Errorf("cannot find the root of the repository: %w", rootErr)
+								break
+							}
+							settings, readErr := readSettings(root)
+							if readErr != nil {
+								err = fmt.Errorf("cannot read .shampoo/settings.toml: %w", readErr)
+								break
+							}
+							method, methodErr := change.ParseMergeMethod(settings)
+							if methodErr != nil {
+								err = methodErr
+								break
+							}
+							if mergeErr := merge(d.Number, method); mergeErr != nil {
+								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
+								break
+							}
+							state = change.Merged{}
 						}
-						state = change.Merged{}
 					}
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged:
 				}
