@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber) error, open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -482,7 +482,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if !mergesItsPullRequest[flags.Arg(0)] {
 							break
 						}
-						if mergeErr := merge(d.Number); mergeErr != nil {
+						root, rootErr := topLevel()
+						if rootErr != nil {
+							err = fmt.Errorf("cannot find the root of the repository: %w", rootErr)
+							break
+						}
+						settings, readErr := readSettings(root)
+						if readErr != nil {
+							err = fmt.Errorf("cannot read .shampoo/settings.toml: %w", readErr)
+							break
+						}
+						method, methodErr := change.ParseMergeMethod(settings)
+						if methodErr != nil {
+							err = methodErr
+							break
+						}
+						if mergeErr := merge(d.Number, method); mergeErr != nil {
 							err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 							break
 						}

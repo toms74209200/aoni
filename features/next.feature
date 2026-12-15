@@ -1591,7 +1591,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:6f2f2a2af60e
   Scenario Outline: A change in PR whose checks have passed is merged as the settings say
     Given a git repository on the branch "add-greeting"
@@ -1617,7 +1616,6 @@ Feature: Telling the agent the state of the change
       | squash |
       | rebase |
 
-  @skip
   @sha:499c4eec6b42
   Scenario: A settings file of shampoo without a merge method merges with a merge commit
     Given a git repository on the branch "add-greeting"
@@ -1675,7 +1673,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:ff08c631c6b6
   Scenario: A change in PR with a merge method that is not one of the three reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -1696,7 +1693,6 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:550c1b4398eb
   Scenario: A change in PR with a settings file that is not TOML reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -2060,7 +2056,6 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:a879ac4bef88
   Scenario Outline: A change in PR whose merge method is not a string reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -2087,7 +2082,6 @@ Feature: Telling the agent the state of the change
       | true       |
       | ["squash"] |
 
-  @skip
   @sha:6b2322549073
   Scenario Outline: A change in PR whose orchestrator settings are not a table reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -2113,7 +2107,6 @@ Feature: Telling the agent the state of the change
       | 1                      |
       | [{ merge = "squash" }] |
 
-  @skip
   @sha:9ae5989875bc
   Scenario: A change in PR whose orchestrator settings are an inline table is merged as they say
     Given a git repository on the branch "add-greeting"
@@ -2158,7 +2151,6 @@ Feature: Telling the agent the state of the change
       | 60.5    |
       | 60.0    |
 
-  @skip
   @sha:20b1e43c27fe
   Scenario: The settings are read from the working tree, not from the branch head
     Given a git repository on the branch "add-greeting"
@@ -2183,7 +2175,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --rebase" once
 
-  @skip
   @sha:dfd6beed7679
   Scenario: A settings file deleted from the working tree is absent
     Given a git repository on the branch "add-greeting"
