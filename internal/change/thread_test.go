@@ -173,3 +173,70 @@ func TestParseTurn(t *testing.T) {
 		})
 	}
 }
+
+func TestDiscussionsNextThread(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		want        ThreadID
+	}{
+		{name: "when NextThread with no thread then returns thread 1", discussions: Discussions{}, want: 1},
+		{name: "when NextThread with threads open and resolved then returns the number after them", discussions: Discussions{ResolvedThread{}, OpenThread{}, ThreadToFix{}}, want: 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.discussions.NextThread()
+
+			if got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDiscussionsNextEntry(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		thread      ThreadID
+		want        EntryIndex
+		wantErr     error
+	}{
+		{name: "when NextEntry with an open thread of no entry then returns entry 0", discussions: Discussions{ResolvedThread{}, OpenThread{Entries: []Entry{}}}, thread: 2, want: 0, wantErr: nil},
+		{name: "when NextEntry with an open thread of entries then returns the entry after them", discussions: Discussions{OpenThread{Entries: []Entry{Reply{Stance: Ask{}, Grounds: "g"}, Answer{Answer: "a"}}}}, thread: 1, want: 2, wantErr: nil},
+		{name: "when NextEntry with a resolved thread then returns an error", discussions: Discussions{ResolvedThread{}}, thread: 1, wantErr: errors.New("the thread 1 is resolved and takes no more entries; open a new thread instead")},
+		{name: "when NextEntry with a thread to fix then returns an error", discussions: Discussions{OpenThread{}, ThreadToFix{}}, thread: 2, wantErr: errors.New("the thread 2 is resolved and takes no more entries; open a new thread instead")},
+		{name: "when NextEntry with a thread after the last then returns an error", discussions: Discussions{OpenThread{}}, thread: 2, wantErr: errors.New("the thread 2 was never opened: this round of HumanReview holds 1 threads")},
+		{name: "when NextEntry with thread 0 then returns an error", discussions: Discussions{OpenThread{}}, thread: 0, wantErr: errors.New("the thread 0 was never opened: this round of HumanReview holds 1 threads")},
+		{name: "when NextEntry with a thread in no standing then returns an error", discussions: Discussions{nil}, thread: 1, wantErr: errors.New("the thread 1 is in no standing: <nil>")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.discussions.NextEntry(tt.thread)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestTurnMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name string
+		turn any
+		want string
+	}{
+		{name: "when MarshalJSON with a comment then returns its answer and position", turn: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 1, End: 2}}, want: `{"answer":"a","at":{"file":"f","side":"old","start":1,"end":2}}`},
+		{name: "when MarshalJSON with a resolution then returns its answer with the choice to resolve", turn: Resolve{Answer: "a"}, want: `{"answer":"a","choice":"resolve"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(tt.turn)
+
+			if string(got) != tt.want || err != nil {
+				t.Errorf("got %s, %v, want %s", got, err, tt.want)
+			}
+		})
+	}
+}

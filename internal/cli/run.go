@@ -342,11 +342,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.HumanReview:
 				return answer(func(input []byte) (change.Recording, error) {
-					parsed, err := change.ParseAbandon(input)
+					remark, err := change.ParseRemark(input)
 					if err != nil {
 						return nil, err
 					}
-					return changeLedger.Direct(s.Direction, parsed), nil
+					switch r := remark.(type) {
+					case change.Abandoning:
+						return changeLedger.Direct(s.Direction, change.Direction{Answer: r.Answer, Choice: change.Abandon{}}), nil
+					case change.Commenting:
+						return changeLedger.Comment(s.Review, s.Threads.NextThread(), r.Comment), nil
+					case change.Following:
+						next, err := s.Threads.NextEntry(r.Thread)
+						if err != nil {
+							return nil, err
+						}
+						return changeLedger.Add(s.Review, r.Thread, next, r.Turn), nil
+					}
+					return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 				})
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")

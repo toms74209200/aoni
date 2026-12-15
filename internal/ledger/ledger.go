@@ -46,6 +46,8 @@ type Ledger struct {
 	Direct         func(change.NextDirection, change.Direction) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
+	Comment        func(change.ReviewIndex, change.ThreadID, change.Comment) change.Recording
+	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
@@ -229,6 +231,12 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Resolve: func(review change.ReviewIndex, index change.ResolutionIndex, resolution change.Resolution) change.Recording {
 			return write(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)), resolution)
+		},
+		Comment: func(review change.ReviewIndex, id change.ThreadID, comment change.Comment) change.Recording {
+			return write(filepath.Join(dir, "threads", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)), comment)
+		},
+		Add: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, turn change.Turn) change.Recording {
+			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), turn)
 		},
 		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)

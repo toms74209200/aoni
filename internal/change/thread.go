@@ -38,6 +38,8 @@ type Discussion interface {
 //sumtype:decl
 type Threads interface {
 	Listing() []ListedThread
+	NextThread() ThreadID
+	NextEntry(ThreadID) (EntryIndex, error)
 	threads()
 }
 
@@ -131,6 +133,10 @@ func (Ask) Closing() Discussion {
 	return ResolvedThread{}
 }
 
+func (Resolving) MarshalText() ([]byte, error) {
+	return []byte(resolve), nil
+}
+
 func (d Discussions) Listing() []ListedThread {
 	listed := []ListedThread{}
 	for index, discussion := range d {
@@ -141,6 +147,23 @@ func (d Discussions) Listing() []ListedThread {
 		}
 	}
 	return listed
+}
+
+func (d Discussions) NextThread() ThreadID {
+	return ThreadID(len(d)) + 1
+}
+
+func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
+	if id < 1 || int(id) > len(d) {
+		return 0, fmt.Errorf("the thread %d was never opened: this round of HumanReview holds %d threads", id, len(d))
+	}
+	switch t := d[id-1].(type) {
+	case OpenThread:
+		return EntryIndex(len(t.Entries)), nil
+	case ResolvedThread, ThreadToFix:
+		return 0, fmt.Errorf("the thread %d is resolved and takes no more entries; open a new thread instead", id)
+	}
+	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
 }
 
 const resolve = "resolve"
@@ -250,16 +273,7 @@ func ParseTurn(input []byte) (Turn, error) {
 			resolution := Resolve{}
 			if err := parseObject("the entry", "", "a resolution", fields, map[string]field{
 				"answer": text(&resolution.Answer),
-				"choice": func(path string, value json.RawMessage) error {
-					var name string
-					if err := json.Unmarshal(value, &name); err != nil {
-						return fmt.Errorf("%s is of the wrong type: %w", path, err)
-					}
-					if name != resolve {
-						return fmt.Errorf("%s %q is not %q", path, name, resolve)
-					}
-					return nil
-				},
+				"choice": chosen(resolve),
 			}); err != nil {
 				return nil, err
 			}
@@ -314,4 +328,17 @@ func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 		return Reply{}, err
 	}
 	return reply, nil
+}
+
+func chosen(want string) field {
+	return func(path string, value json.RawMessage) error {
+		var name string
+		if err := json.Unmarshal(value, &name); err != nil {
+			return fmt.Errorf("%s is of the wrong type: %w", path, err)
+		}
+		if name != want {
+			return fmt.Errorf("%s %q is not %q", path, name, want)
+		}
+		return nil
+	}
 }
