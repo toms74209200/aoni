@@ -53,7 +53,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		switch p := push.(type) {
 		case PushedTo:
 			counts = pullRequest.HeadRepository != nil && strings.EqualFold(pullRequest.HeadRepositoryOwner.Login, p.Owner) && strings.EqualFold(pullRequest.HeadRepository.Name, p.Name)
-		case Unpushed:
+		case Unpushed, NoRepository:
 		}
 		if !counts || pullRequest.CreatedAt.Unix() < created.At {
 			continue

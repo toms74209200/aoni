@@ -1,13 +1,10 @@
 package change
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 )
-
-var ErrNoRepository = errors.New("names no repository: its path gives no owner or no name")
 
 //sumtype:decl
 type Push interface {
@@ -21,8 +18,14 @@ type PushedTo struct {
 
 type Unpushed struct{}
 
-func (PushedTo) push() {}
-func (Unpushed) push() {}
+type NoRepository struct {
+	Remote string
+	URL    string
+}
+
+func (PushedTo) push()     {}
+func (Unpushed) push()     {}
+func (NoRepository) push() {}
 
 func ParsePush(remote string, pushURL func(string) (string, error)) (Push, error) {
 	name := strings.TrimSuffix(remote, "\n")
@@ -44,7 +47,7 @@ func ParsePush(remote string, pushURL func(string) (string, error)) (Push, error
 	}
 	parts := strings.Split(path, "/")
 	if len(parts) < 2 || slices.Contains(parts[len(parts)-2:], "") {
-		return nil, fmt.Errorf("the push URL %q of the remote %q %w", strings.TrimSuffix(url, "\n"), name, ErrNoRepository)
+		return NoRepository{Remote: name, URL: strings.TrimSuffix(url, "\n")}, nil
 	}
 	return PushedTo{Owner: parts[len(parts)-2], Name: parts[len(parts)-1]}, nil
 }

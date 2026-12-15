@@ -449,12 +449,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
+				code := 2
 				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				switch s := state.(type) {
 				case change.PR:
 					pushed, pushErr := push(h.Name)
 					if pushErr != nil {
 						err = fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", h.Name, pushErr)
+						break
+					}
+					switch p := pushed.(type) {
+					case change.NoRepository:
+						code = 1
+						err = fmt.Errorf("the push URL %q of the remote %q names no repository: its path gives no owner or no name", p.URL, p.Remote)
+					case change.PushedTo, change.Unpushed:
+					}
+					if err != nil {
 						break
 					}
 					list, readErr := pullRequests(h.Name)
@@ -506,16 +516,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged:
 				}
 				if err != nil {
-					code := 2
-					if errors.Is(err, change.ErrNoRepository) {
-						code = 1
-					}
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 					}
 					return code, err
 				}
-				code, err := command(state, changeLedger, c)
+				code, err = command(state, changeLedger, c)
 				if releaseErr := held.Release(); releaseErr != nil {
 					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}
