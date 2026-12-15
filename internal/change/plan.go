@@ -29,13 +29,31 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string)
 		case Unchecked:
 		}
 	}
+	for _, check := range checks {
+		if !pointed[check.Name] {
+			judges[check.Name] = []Judge{ByDefault{}}
+		}
+	}
+	return orderSteps(checks, judges)
+}
+
+func ParseReviewPlan(checks []Check, rules []Rule) ([]Step, error) {
+	judges := map[string][]Judge{}
+	for _, r := range rules {
+		switch rule := r.(type) {
+		case Checked:
+			judges[rule.Check] = append(judges[rule.Check], rule.Judge)
+		case Unchecked:
+		}
+	}
+	return orderSteps(checks, judges)
+}
+
+func orderSteps(checks []Check, judges map[string][]Judge) ([]Step, error) {
 	named := map[string]Check{}
 	wanted := []string{}
 	for _, check := range checks {
 		named[check.Name] = check
-		if !pointed[check.Name] {
-			judges[check.Name] = []Judge{ByDefault{}}
-		}
 		if len(judges[check.Name]) > 0 {
 			wanted = append(wanted, check.Name)
 		}
