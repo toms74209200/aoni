@@ -423,9 +423,9 @@ def gh_pr_merge_fails(fake_gh):
     fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
 
 
-@then(parsers.parse('aoni has run "gh {arguments}" once'))
+@then(parsers.parse('aoni has run "gh pr merge {arguments}" once'))
 def gh_merge_ran_once(fake_gh, arguments):
-    assert fake_merges(fake_gh) == [arguments.split()]
+    assert fake_merges(fake_gh) == [["pr", "merge", *arguments.split()]]
 
 
 @then('aoni has run no "gh pr merge"')

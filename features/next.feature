@@ -1377,7 +1377,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
-  Scenario: A change in PR whose pull request cannot be merged reports the failure
+  Scenario: A change in PR whose pull request cannot be merged reports its own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
