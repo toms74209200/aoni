@@ -1542,7 +1542,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:fc5ba6d8edd9
   Scenario: A change in PR whose expected workflows have passed is merged
     Given a git repository on the branch "add-greeting"
@@ -1563,7 +1562,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" still reports the state "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:75e692347047
   Scenario: A change in PR with no expected workflow is merged once pushed
     Given a git repository on the branch "add-greeting"
@@ -1579,7 +1577,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:804adbaf9f7c
   Scenario: The pull request that counts is the one merged
     Given a git repository on the branch "add-greeting"
@@ -1720,7 +1717,6 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:934ef167da53
   Scenario: A change in PR whose pull request cannot be merged reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -1736,7 +1732,6 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr contains "is not mergeable"
 
-  @skip
   @sha:06b6b564eb27
   Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is not merged
     Given a git repository on the branch "add-greeting"
@@ -1754,7 +1749,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "continue"
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:a7d069262159
   Scenario: A change in PR whose pull request has a commit after the branch head is not merged
     Given a git repository on the branch "add-greeting"
@@ -1772,7 +1766,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "continue"
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:0f9ac03a96dc
   Scenario: A change sent back to Editing by a commit pushed from elsewhere stays in Editing
     Given a git repository on the branch "add-greeting"
@@ -1807,7 +1800,6 @@ Feature: Telling the agent the state of the change
     Then "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:73c77f713778
   Scenario: A change that takes in a commit pushed from elsewhere that changes the tree stays in Editing
     Given a git repository on the branch "add-greeting"

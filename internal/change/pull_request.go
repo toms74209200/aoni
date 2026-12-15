@@ -13,6 +13,7 @@ type CountedPullRequest interface {
 }
 
 type OpenPullRequest struct {
+	Number  PullRequestNumber
 	Commits []CommitID
 	Changed Changed
 }
@@ -27,6 +28,8 @@ type Changed struct {
 	Paths []string
 }
 
+type PullRequestNumber int
+
 type MergedPullRequest struct{}
 
 type NoPullRequest struct{}
@@ -39,10 +42,10 @@ func (NoPullRequest) countedPullRequest()     {}
 func (OpenPullRequest) countedPullRequest()   {}
 func (ClosedPullRequest) countedPullRequest() {}
 
-func ParsePullRequest(state string, commits []CommitID, changed Changed) (PullRequest, error) {
+func ParsePullRequest(state string, number PullRequestNumber, commits []CommitID, changed Changed) (PullRequest, error) {
 	switch state {
 	case "OPEN":
-		return OpenPullRequest{Commits: commits, Changed: changed}, nil
+		return OpenPullRequest{Number: number, Commits: commits, Changed: changed}, nil
 	case "CLOSED":
 		return ClosedPullRequest{Commits: commits, Changed: changed}, nil
 	case "MERGED":

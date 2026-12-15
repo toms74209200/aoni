@@ -28,6 +28,19 @@ type countedOutcome interface {
 	counted()
 }
 
+//sumtype:decl
+type Checks interface {
+	checks()
+}
+
+type ChecksFailed struct {
+	Failures []Failure
+}
+
+type ChecksPending struct{}
+
+type ChecksPassed struct{}
+
 type Failure struct {
 	Workflow WorkflowName `json:"workflow"`
 	URL      string       `json:"url"`
@@ -37,6 +50,10 @@ func (RunPending) runOutcome()          {}
 func (RunPassed) runOutcome()           {}
 func (RunFailed) runOutcome()           {}
 func (RunAwaitingApproval) runOutcome() {}
+
+func (ChecksFailed) checks()  {}
+func (ChecksPending) checks() {}
+func (ChecksPassed) checks()  {}
 
 func (RunPending) counted() {}
 func (RunPassed) counted()  {}
@@ -54,7 +71,7 @@ func parseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	return RunFailed{URL: url}
 }
 
-func ParseWorkflowRuns(approval Approval, expected []WorkflowName, commits []CommitID, list []byte) (State, error) {
+func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte) (Checks, error) {
 	var runs []struct {
 		WorkflowName string    `json:"workflowName"`
 		HeadSha      string    `json:"headSha"`
@@ -86,19 +103,23 @@ func ParseWorkflowRuns(approval Approval, expected []WorkflowName, commits []Com
 		}
 	}
 	failures := []Failure{}
+	var checks Checks = ChecksPassed{}
 	for _, name := range expected {
 		counted, seen := latest[name]
 		if !seen {
+			checks = ChecksPending{}
 			continue
 		}
 		switch o := counted.outcome.(type) {
 		case RunFailed:
 			failures = append(failures, Failure{Workflow: name, URL: o.URL})
-		case RunPending, RunPassed:
+		case RunPending:
+			checks = ChecksPending{}
+		case RunPassed:
 		}
 	}
 	if len(failures) > 0 {
-		return Failing{Failures: failures}, nil
+		return ChecksFailed{Failures: failures}, nil
 	}
-	return PR{Approval: approval, Action: Wait{}}, nil
+	return checks, nil
 }
