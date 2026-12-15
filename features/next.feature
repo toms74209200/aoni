@@ -1,9 +1,15 @@
 Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
-  of the branch with "gh pr list --head <branch> --state all --json state".
-  As "gh pr view <branch>" does, an open pull request counts before the
-  others.
+  of the branch with
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt".
+  A pull request counts only when it is not from a fork (isCrossRepository
+  is false) and its createdAt is no earlier than the creation of the
+  branch, which aoni reads from the reflog: one of the same name from a
+  fork, or from an earlier change whose name the branch reuses, is
+  another change's. A force push or an autosquash after the pull request
+  is opened changes neither. As "gh pr view <branch>" does, an open pull
+  request counts before the others.
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -296,6 +302,36 @@ Feature: Telling the agent the state of the change
     And the review has found no findings
     And the change has been approved
     And the branch "add-greeting" has an open pull request and a newer one closed without merge
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:6dd4d3b18694
+  Scenario: A merged pull request from a fork's branch of the same name leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And a fork's branch "add-greeting" has a merged pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:8005f05f7d67
+  Scenario: A merged pull request created before the branch leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And a pull request of the branch "add-greeting" created a day before the branch has been merged
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
