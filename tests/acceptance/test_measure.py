@@ -12,6 +12,9 @@ from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, ch
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
 
 
+MEASURES = ["rounds", "must-findings", "failed-runs", "stuck", "questions", "changed-lines", "lead-time"]
+
+
 @pytest.fixture
 def merged():
     """Counts the changes merged so far, so that each takes a branch of its own."""
@@ -87,18 +90,24 @@ def branch_exists(workspace, environment, branch):
     return found.returncode == 0
 
 
-def merge(aoni_binary, workspace, environment, fake_gh, merged, lines):
-    """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch."""
+def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event=""):
+    """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch.
+
+    event names what else the change went through on the way, as for open_pull_request.
+
+    Gives what aoni next said.
+    """
     current = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     branch = f"merged-{len(merged) + 1}"
-    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines)
+    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event)
     result = run(aoni_binary, workspace, environment, ["next"])
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["state"] == "Merged", result.stdout
     merged.append(branch)
     git(workspace, environment, "switch", "-q", current)
+    return json.loads(result.stdout)
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines"))
@@ -109,10 +118,22 @@ def merged_changes_spread(aoni_binary, workspace, environment, fake_gh, merged, 
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
 
 
-@given(parsers.parse("{count:d} merged changes of {lines:d} changed lines each"))
+@given(
+    parsers.re(r"(?P<count>\d+) merged changes of (?P<lines>\d+) changed lines? each"),
+    converters={"count": int, "lines": int},
+)
 def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, count, lines):
     for _ in range(count):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+
+
+@given(
+    parsers.re(r"a merged change of (?P<lines>\d+) changed lines that (?:(?P<event>.+) and )?reviewed the workflow"),
+    converters={"lines": int},
+)
+def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
+    said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event or "")
+    assert said["action"] == "review-workflow", said
 
 
 @given(
@@ -154,3 +175,13 @@ def outliers_are(result, measure, branch, value, limit):
 def outliers_hold(result, measure, branch, value, limit):
     outliers = json.loads(result.stdout)["outliers"]
     assert any(outlier_matches(outlier, measure, branch, value, limit) for outlier in outliers), outliers
+
+
+@then(parsers.parse('the "effect" on stdout holds "{measure}" from {before} to {after}, {verdict}'))
+def effect_holds(result, measure, before, after, verdict):
+    effect = json.loads(result.stdout)["effect"]
+    assert [entry["measure"] for entry in effect] == MEASURES, effect
+    entry = next(entry for entry in effect if entry["measure"] == measure)
+    assert math.isclose(entry["before"], float(before), abs_tol=0.005), entry
+    assert math.isclose(entry["after"], float(after), abs_tol=0.005), entry
+    assert entry["verdict"] == verdict, entry

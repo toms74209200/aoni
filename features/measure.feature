@@ -49,6 +49,27 @@ Feature: Measuring the process of merged changes against its own history
   through the loop as a change like any other. Otherwise the "action" is
   "merged". A change on another branch goes on whatever the measures say.
 
+  A workflow review changes the process, so the recorded workflow review
+  splits the merged changes into those before it and those after it. aoni
+  next in Merged, when it gives "merged" or "review-workflow", gives the
+  "effect" of the latest workflow review recorded before it runs, once at
+  least 10 changes are recorded after that review, the same fewest as for a
+  limit; with fewer it gives no "effect". The changes after the review are
+  the latest 20 recorded after it, the change of the branch among them once
+  measured; the changes before it are the latest 20 recorded before it, as
+  for a limit, the change that signaled among them. Each measure is taken as
+  log(1+x), as for a limit. The "effect" holds one entry for each measure,
+  in the order above, each as {"measure", "before", "after", "verdict"}:
+  "before" and "after" are exp(m)-1 of the mean m of the logs before and
+  after, in the measure's own unit, and "verdict" compares the difference d
+  of the means, after less before, with its standard error e, the square
+  root of the sum of the sample variance of the logs over the count on each
+  side (Welch): "worse" when d is above 3e, "improved" when d is below -3e,
+  and "unchanged" otherwise, the same three deviations as a limit. With no
+  spread on both sides, e is 0 and any difference is a change. The effect
+  only reports: whatever it says, aoni next gives the same "action", and no
+  command refuses and no check fails because of it.
+
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
@@ -133,3 +154,110 @@ Feature: Measuring the process of merged changes against its own history
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:b354bda9b834
+  Scenario: Too few changes after a workflow review give no effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 8 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And stdout is JSON without "effect"
+
+  @skip
+  @sha:4471c8974a0e
+  Scenario Outline: A merged change gives the effect of the workflow review before it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of <after>
+    And the change has come to an open pull request with <lines> changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 6.47 to <typical>, <verdict>
+    And the "effect" on stdout holds "rounds" from 1 to 1, unchanged
+
+    Examples:
+      | after                  | lines | typical | verdict   |
+      | 1 changed line each    | 1     | 1       | improved  |
+      | 1 to 9 changed lines   | 10    | 4.76    | unchanged |
+      | 1 changed line each    | 17    | 1.49    | unchanged |
+      | 30 changed lines each  | 30    | 30      | worse     |
+
+  @skip
+  @sha:22ae8b19232f
+  Scenario: A workflow review gives the effect of the one before it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
+    And the "effect" on stdout holds "changed-lines" from 6.47 to 2.72, unchanged
+
+  @skip
+  @sha:c8e4fb8d395e
+  Scenario Outline: No workflow review recorded gives no effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with <lines> changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "<action>"
+    And stdout is JSON without "effect"
+
+    Examples:
+      | lines | action          |
+      | 20    | merged          |
+      | 100   | review-workflow |
+
+  @skip
+  @sha:c54038b3cd27
+  Scenario: Two workflow reviews give the effect of the latest
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 changed line each
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 3.92 to 1, improved
+
+  @skip
+  @sha:fe62c13e3953
+  Scenario: Only the latest 20 changes on each side give the effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1000 changed lines each
+    And 20 merged changes of 1 to 20 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 30 changed lines each
+    And 19 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 10.76 to 1, improved
+
+  @skip
+  @sha:9f7428f90e4c
+  Scenario: A difference with no spread on both sides is a change
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 30 changed lines each
+    And a merged change of 30 changed lines that had a must finding and reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 30 to 1, improved
