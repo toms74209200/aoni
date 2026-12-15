@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pytest_bdd import given, parsers, scenarios, then
+from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_pr_merge, fail_fake_run_list, fake_merges, write_fake_gh
 
@@ -419,6 +419,31 @@ def settings_file(workspace, environment, docstring):
         ["commit", "-q", "-m", "Add the settings"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given("the settings file changed in the working tree with")
+def settings_file_changed(workspace, docstring):
+    """Writes docstring as .shampoo/settings.toml in the working tree, leaving it uncommitted."""
+    (workspace / ".shampoo" / "settings.toml").write_text(f"{docstring}\n")
+
+
+@given("the settings file deleted from the working tree")
+def settings_file_deleted(workspace):
+    """Deletes .shampoo/settings.toml from the working tree, leaving it at the branch head."""
+    (workspace / ".shampoo" / "settings.toml").unlink()
+
+
+@when("the agent takes the last commit of the pull request into the branch")
+def last_commit_taken_in(fake_gh, workspace, environment):
+    """Fast-forwards the branch to the last commit of the pull request, as a pull of a commit pushed from elsewhere does."""
+    (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+    subprocess.run(
+        ["git", "merge", "-q", "--ff-only", pull_request["commits"][-1]["oid"]],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
 
 
 @given(parsers.re(r"the (?P<which>first|last) commit of the pull request was committed (?P<minutes>\d+) minutes ago"))
