@@ -48,7 +48,10 @@ func ParseRemark(input []byte) (Remark, error) {
 			return nil
 		}
 	}
-	keys := slices.Sorted(maps.Keys(fields))
+	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
+		_, classifies := classifying(&Classification{})[key]
+		return classifies
+	})
 	parse, known := map[string]func() (Remark, error){
 		"answer,choice": func() (Remark, error) {
 			var answer Answer
@@ -69,11 +72,13 @@ func ParseRemark(input []byte) (Remark, error) {
 		},
 		"answer,thread": func() (Remark, error) {
 			var id ThreadID
-			var answer Answer
-			if err := parseObject("the answer", "", "an answer in a thread", fields, map[string]field{
+			var answer ThreadAnswer
+			parsers := classifying(&answer.Classification)
+			maps.Copy(parsers, map[string]field{
 				"answer": text(&answer.Answer),
 				"thread": thread(&id),
-			}); err != nil {
+			})
+			if err := parseObject("the answer", "", "an answer in a thread", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: answer}, nil

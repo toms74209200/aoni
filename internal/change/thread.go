@@ -48,6 +48,11 @@ type Comment struct {
 	At     Position `json:"at"`
 }
 
+type ThreadAnswer struct {
+	Answer string `json:"answer"`
+	Classification
+}
+
 type Reply struct {
 	Stance  Stance `json:"stance"`
 	Grounds string `json:"grounds"`
@@ -92,12 +97,13 @@ type ListedThread struct {
 	Entries Talk
 }
 
-func (Answer) turn()  {}
-func (Reply) turn()   {}
-func (Resolve) turn() {}
+func (ThreadAnswer) turn() {}
+func (Reply) turn()        {}
+func (Resolve) turn()      {}
 
-func (Answer) entry() {}
-func (Reply) entry()  {}
+func (Answer) entry()       {}
+func (ThreadAnswer) entry() {}
+func (Reply) entry()        {}
 
 func (Agree) stance()    {}
 func (PushBack) stance() {}
@@ -225,7 +231,7 @@ threads:
 				return nil, fmt.Errorf("the ledger is broken: the entry %d of the thread %d of the review %d: %w", at, id, review, err)
 			}
 			switch t := turn.(type) {
-			case Answer:
+			case ThreadAnswer:
 				talk = append(talk, t)
 			case Reply:
 				talk, closing = append(talk, t), t.Stance.Closing()
@@ -277,8 +283,10 @@ func ParseTurn(input []byte) (Turn, error) {
 	})
 	parse, known := map[string]func() (Turn, error){
 		"answer": func() (Turn, error) {
-			answer, err := answerOf(fields)
-			if err != nil {
+			var answer ThreadAnswer
+			parsers := classifying(&answer.Classification)
+			parsers["answer"] = text(&answer.Answer)
+			if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return answer, nil

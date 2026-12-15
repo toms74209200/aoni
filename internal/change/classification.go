@@ -124,6 +124,8 @@ func (t Talk) Classification() Classification {
 	for _, entry := range t {
 		switch e := entry.(type) {
 		case Answer:
+		case ThreadAnswer:
+			classified.Take(e.Classification)
 		case Reply:
 			classified.Take(e.Classification)
 		}
