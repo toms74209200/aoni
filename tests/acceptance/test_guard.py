@@ -434,22 +434,6 @@ def shampoo_shapes(workspace):
         script.chmod(0o755)
 
 
-DIRECTION = {"answer": "Leave the TODO to a later change and declare the work done without the check lint"}
-
-
-@given(parsers.parse("a settings file committed on the branch with the line {line}"))
-def settings_file_with_line(workspace, environment, line):
-    """Commits line alone as .shampoo/settings.toml on the current branch."""
-    path = workspace / ".shampoo" / "settings.toml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{line}\n")
-    for args in (
-        ["add", "--", str(path)],
-        ["commit", "-q", "-m", "Add the settings"],
-    ):
-        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
 @given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))
 def declaring_done_failed(aoni_binary, workspace, environment, count):
     for _ in range(int(count)):
@@ -461,16 +445,3 @@ def declaring_done_failed(aoni_binary, workspace, environment, count):
             text=True,
         )
         assert result.returncode != 0, result.stdout
-
-
-@given("the direction of the human has been recorded")
-def direction_recorded(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "answer"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps(DIRECTION),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr

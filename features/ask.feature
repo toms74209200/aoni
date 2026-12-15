@@ -9,6 +9,33 @@ Feature: Asking a human a question the agent cannot settle
   runs of aoni guard task starts again. aoni ask in Stuck asks nothing: it
   exits 1, names Stuck on stderr, and the change stays in Stuck.
 
+  The human may instead rescope the change, as docs/design.md 4.3 has it.
+  The agent records which way the human decided in the optional "choice"
+  beside the "answer", which is still the human's own words: with no
+  "choice" the change returns to Editing, as above, and with "rescope" it
+  returns to Scoping, where aoni agree records the new scope. Any other
+  "choice", null and a value that is not a string among them, is rejected
+  with "choice" named on stderr, and the change stays in Stuck. A rescope
+  starts the counts of failed runs and of reviews again, as any direction
+  does. It removes nothing: the commits of the branch stay as they are,
+  for the agent to rework in Editing under the new commit plan, since an
+  approval binds a tree and not commits; and the ledger keeps what it
+  recorded before, the earlier decisions among them, and the measures of
+  the change, once it is merged, count its questions, reviews, failed
+  runs and stops from both sides of the rescope.
+
+  The human may also abandon the change, in Stuck and in HumanReview, and
+  the agent records it with the "choice" "abandon". The change then ends:
+  aoni next reports the state "Abandoned", with no "action" and without
+  reading the pull request, so aoni merges nothing of it, and every other
+  command exits 1, names Abandoned on stderr and records nothing. aoni
+  removes nothing and closes nothing: the branch and its commits, a pull
+  request left open and the ledger stay as they are, for the human to
+  remove as they see fit. In HumanReview, aoni answer takes only the
+  "choice" "abandon": an answer with no "choice" or with "rescope" exits
+  1, and the change stays in HumanReview, which docs/design.md 4.3 leaves
+  only through its threads, an approval or an abandon.
+
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
@@ -307,3 +334,104 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  @sha:b44ef2862174
+  Scenario: Answering in Stuck with an answer to rescope returns the change to Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer to rescope
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Scoping"
+
+  @skip
+  @sha:60e2817b2b31
+  Scenario Outline: Answering in Stuck with a choice that is not valid leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer with <choice>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "choice"
+    And "aoni next" still reports the state "Stuck"
+
+    Examples:
+      | choice                     |
+      | an unknown choice          |
+      | a null choice              |
+      | a choice of the wrong type |
+
+  @skip
+  @sha:ce95fdc5839c
+  Scenario: Answering in Stuck with an answer to abandon ends the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer to abandon
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Abandoned"
+
+  @skip
+  @sha:044dc479fff9
+  Scenario: Answering in HumanReview with an answer to abandon ends the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with an answer to abandon
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Abandoned"
+
+  @skip
+  @sha:464cdf51d7b4
+  Scenario: Answering in HumanReview with an answer to rescope leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with an answer to rescope
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  @sha:4a4dab74b0d8
+  Scenario: Answering in HumanReview with an answer without a choice leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with an answer
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  @sha:de80088318f5
+  Scenario Outline: A command on an abandoned change leaves it abandoned
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni <command>" with no input
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Abandoned"
+    And "aoni next" still reports the state "Abandoned"
+
+    Examples:
+      | command                     |
+      | agree                       |
+      | ask                         |
+      | answer                      |
+      | guard task                  |
+      | review                      |
+      | review --resolve 1 accepted |
+      | approve                     |
