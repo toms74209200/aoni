@@ -18,6 +18,46 @@ type WorkflowFile struct {
 	Content []byte
 }
 
+//sumtype:decl
+type baseFilter interface {
+	expects(changed Changed) bool
+}
+
+type anyBase struct{}
+
+type onBranches struct {
+	patterns patterns
+}
+
+type ignoringBranches struct {
+	patterns patterns
+}
+
+type onBranchesIgnoring struct {
+	on       onBranches
+	ignoring ignoringBranches
+}
+
+//sumtype:decl
+type filesFilter interface {
+	expects(changed Changed) bool
+}
+
+type anyFiles struct{}
+
+type onPaths struct {
+	patterns patterns
+}
+
+type ignoringPaths struct {
+	patterns patterns
+}
+
+type pullRequestFilters struct {
+	base  baseFilter
+	files filesFilter
+}
+
 func ParseWorkflowEntries(names []string) []WorkflowEntry {
 	entries := []WorkflowEntry{}
 	for _, suffix := range []string{".yml", ".yaml"} {
@@ -28,6 +68,57 @@ func ParseWorkflowEntries(names []string) []WorkflowEntry {
 		}
 	}
 	return entries
+}
+
+func (anyBase) expects(Changed) bool { return true }
+
+func (b onBranches) expects(changed Changed) bool {
+	return len(b.patterns.takeIn([]string{changed.Base})) > 0
+}
+
+func (b ignoringBranches) expects(changed Changed) bool {
+	return len(b.patterns.takeIn([]string{changed.Base})) == 0
+}
+
+func (b onBranchesIgnoring) expects(changed Changed) bool {
+	return b.on.expects(changed) && b.ignoring.expects(changed)
+}
+
+func (anyFiles) expects(Changed) bool { return true }
+
+func (f onPaths) expects(changed Changed) bool {
+	return len(f.patterns.takeIn(changed.Paths)) > 0
+}
+
+func (f ignoringPaths) expects(changed Changed) bool {
+	return len(f.patterns.takeIn(changed.Paths)) < len(changed.Paths)
+}
+
+func (f *pullRequestFilters) UnmarshalYAML(node *yaml.Node) error {
+	var lists struct {
+		Branches       patterns `yaml:"branches"`
+		BranchesIgnore patterns `yaml:"branches-ignore"`
+		Paths          patterns `yaml:"paths"`
+		PathsIgnore    patterns `yaml:"paths-ignore"`
+	}
+	if err := node.Decode(&lists); err != nil {
+		return err
+	}
+	switch {
+	case len(lists.Branches) > 0 && len(lists.BranchesIgnore) > 0:
+		f.base = onBranchesIgnoring{on: onBranches{patterns: lists.Branches}, ignoring: ignoringBranches{patterns: lists.BranchesIgnore}}
+	case len(lists.Branches) > 0:
+		f.base = onBranches{patterns: lists.Branches}
+	case len(lists.BranchesIgnore) > 0:
+		f.base = ignoringBranches{patterns: lists.BranchesIgnore}
+	}
+	switch {
+	case len(lists.Paths) > 0:
+		f.files = onPaths{patterns: lists.Paths}
+	case len(lists.PathsIgnore) > 0:
+		f.files = ignoringPaths{patterns: lists.PathsIgnore}
+	}
+	return nil
 }
 
 func ParseWorkflows(files []WorkflowFile, changed Changed) ([]WorkflowName, error) {
@@ -55,26 +146,13 @@ func ParseWorkflows(files []WorkflowFile, changed Changed) ([]WorkflowName, erro
 		if at < 0 {
 			continue
 		}
-		var filters struct {
-			Branches       patterns `yaml:"branches"`
-			BranchesIgnore patterns `yaml:"branches-ignore"`
-			Paths          patterns `yaml:"paths"`
-			PathsIgnore    patterns `yaml:"paths-ignore"`
-		}
+		filters := pullRequestFilters{base: anyBase{}, files: anyFiles{}}
 		if workflow.On.Kind == yaml.MappingNode {
 			if err := workflow.On.Content[2*at+1].Decode(&filters); err != nil {
 				return nil, fmt.Errorf("the filters of pull_request of the workflow %s are no lists of patterns: %w", file.Path, err)
 			}
 		}
-		base := []string{changed.Base}
-		expects := (len(filters.Branches) == 0 || len(filters.Branches.takeIn(base)) > 0) && (len(filters.BranchesIgnore) == 0 || len(filters.BranchesIgnore.takeIn(base)) == 0)
-		switch {
-		case len(filters.Paths) > 0:
-			expects = expects && len(filters.Paths.takeIn(changed.Paths)) > 0
-		case len(filters.PathsIgnore) > 0:
-			expects = expects && len(filters.PathsIgnore.takeIn(changed.Paths)) < len(changed.Paths)
-		}
-		if expects {
+		if filters.base.expects(changed) && filters.files.expects(changed) {
 			expected = append(expected, WorkflowName(cmp.Or(workflow.Name, file.Path)))
 		}
 	}
