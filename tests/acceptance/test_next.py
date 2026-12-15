@@ -550,3 +550,71 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "headRepository": {"id": f"R_{owner}_{name}", "name": name},
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+POLICY_SHAPES = {
+    "": "",
+    " for review": "review = true\n",
+    " not for review": "review = false\n",
+    " for review with an example": "review = true\nexample = '''\nfmt.Println(greeting)\n'''\n",
+    " that is not TOML": "review = true\ntext = 'unclosed\n",
+    " whose review is a string": 'review = "true"\n',
+}
+
+
+@given(
+    parsers.re(
+        r'a policy "(?P<policy>[^"]+)"'
+        r"(?P<shape>| for review| not for review| for review with an example| that is not TOML| whose review is a string)"
+    )
+)
+def policy(workspace, policy, shape):
+    """Writes .shampoo/policies/<policy>.toml in the working tree with a text and the shape named."""
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
+
+
+@then(parsers.parse('stdout is JSON without "{key}"'))
+def stdout_json_without(result, key):
+    assert key not in json.loads(result.stdout), result.stdout
+
+
+def tree_of(workspace, environment, revision):
+    return subprocess.run(
+        ["git", "rev-parse", f"{revision}^{{tree}}"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@then(parsers.parse('the "change" on stdout runs from the tree of the commit "{subject}"'))
+def change_runs_from(workspace, environment, result, subject):
+    assert json.loads(result.stdout)["change"]["from"] == tree_of(workspace, environment, f":/^{subject}$")
+
+
+@then('the "change" on stdout runs to the tree of the branch head')
+def change_runs_to_head(workspace, environment, result):
+    assert json.loads(result.stdout)["change"]["to"] == tree_of(workspace, environment, "HEAD")
+
+
+@then(parsers.parse('the "prompt" on stdout contains "{text}"'))
+def prompt_contains(result, text):
+    prompt = json.loads(result.stdout)["prompt"]
+    assert text in prompt, prompt
+
+
+@then(parsers.parse('the "prompt" on stdout does not contain "{text}"'))
+def prompt_does_not_contain(result, text):
+    prompt = json.loads(result.stdout)["prompt"]
+    assert text not in prompt, prompt
+
+
+@then('the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"')
+def prompt_contains_change(result):
+    report = json.loads(result.stdout)
+    command = f"git diff {report['change']['from']} {report['change']['to']}"
+    assert command in report["prompt"], report["prompt"]
