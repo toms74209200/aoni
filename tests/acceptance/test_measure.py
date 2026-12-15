@@ -90,8 +90,10 @@ def branch_exists(workspace, environment, branch):
     return found.returncode == 0
 
 
-def merge(aoni_binary, workspace, environment, fake_gh, merged, lines):
+def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event=""):
     """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch.
+
+    event names what else the change went through on the way, as for open_pull_request.
 
     Gives what aoni next said.
     """
@@ -99,7 +101,7 @@ def merge(aoni_binary, workspace, environment, fake_gh, merged, lines):
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     branch = f"merged-{len(merged) + 1}"
-    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines)
+    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event)
     result = run(aoni_binary, workspace, environment, ["next"])
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["state"] == "Merged", result.stdout
@@ -125,9 +127,12 @@ def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, c
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
 
 
-@given(parsers.parse("a merged change of {lines:d} changed lines that reviewed the workflow"))
-def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines):
-    said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+@given(
+    parsers.re(r"a merged change of (?P<lines>\d+) changed lines that (?:(?P<event>.+) and )?reviewed the workflow"),
+    converters={"lines": int},
+)
+def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
+    said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event or "")
     assert said["action"] == "review-workflow", said
 
 
