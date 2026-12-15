@@ -140,18 +140,24 @@ Feature: Discussing the change in threads in HumanReview
       | input that is not JSON    |
 
   @skip
-  Scenario: A reply of the agent to a thread never opened is rejected
+  Scenario Outline: A thread never opened takes no entry
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the human's comment on a line has been recorded
-    When the agent runs "aoni review --reply 2" with a reply that takes the stance agree
+    When the agent runs "aoni <command>" with <input>
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
     And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | command          | input                                 |
+      | review --reply 2 | a reply that takes the stance agree   |
+      | answer           | the human's answer in thread 2        |
+      | answer           | the human's resolution of thread 2    |
 
   @skip
   Scenario: The human's answer is added to the thread after the reply
