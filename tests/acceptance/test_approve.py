@@ -73,6 +73,6 @@ def still_untracked(workspace, environment, name):
 def last_two_commits_squashed(workspace, environment):
     for args in (
         ["reset", "-q", "--soft", "HEAD~2"],
-        ["commit", "-q", "-m", "Change greeting.txt and farewell.txt"],
+        ["commit", "-q", "-m", "Squash the last two commits"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
