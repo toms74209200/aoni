@@ -18,7 +18,7 @@ func TestParseRecordProperties(t *testing.T) {
 	}{
 		{name: "when ParseRecord with any tree then returns the review with the tree kept", property: func(id [20]byte) bool {
 			tree := Tree(fmt.Sprintf("%x", id))
-			want := ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: tree}}
+			want := ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: tree}, Listed: []Listed{}}
 			input, err := json.Marshal(map[string]any{"findings": []any{}, "tree": tree})
 			if err != nil {
 				return false
@@ -27,7 +27,7 @@ func TestParseRecordProperties(t *testing.T) {
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseRecord with the record of any kept tree then returns the record", property: func(id [20]byte, fix string, first rune) bool {
-			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}}
+			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}, Listed: []Listed{{ID: 1, Finding: Nit{Fix: string(first) + fix}, Standing: Unresolved{}}}}
 			content, err := json.Marshal(want)
 			if err != nil {
 				return false
@@ -55,9 +55,9 @@ func TestParseRecord(t *testing.T) {
 		want    ReviewRecord
 		wantErr string
 	}{
-		{name: "when ParseRecord with a review recorded before aoni kept its tree then returns it with no tree kept", content: `{"findings":[{"severity":"nit","fix":"f"}]}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Saw: Unkept{}}, wantErr: `<nil>`},
-		{name: "when ParseRecord with a tree then returns it kept", content: `{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, wantErr: `<nil>`},
-		{name: "when ParseRecord with a must finding that repeats a must finding of the latest review then returns it", content: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}}}, Saw: Unkept{}}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a review recorded before aoni kept its tree then returns it with no tree kept", content: `{"findings":[{"severity":"nit","fix":"f"}]}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Saw: Unkept{}, Listed: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a tree then returns it kept", content: `{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Listed: []Listed{}}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a must finding that repeats a must finding of the latest review then returns it", content: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}}}, Saw: Unkept{}, Listed: []Listed{{ID: 1, Finding: Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}, Standing: Unresolved{}}}}, wantErr: `<nil>`},
 		{name: "when ParseRecord with a must finding that repeats in the first round then returns an error naming it", content: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
 		{name: "when ParseRecord with a tree that is not an object id then returns an error naming it", content: `{"findings":[],"tree":"t"}`, latest: FirstRound{}, wantErr: `tree: "t" is not a hex object id of 40 or 64 digits`},
 		{name: "when ParseRecord with a tree that is a number then returns an error naming it", content: `{"findings":[],"tree":1}`, latest: FirstRound{}, wantErr: `tree is of the wrong type: `},
@@ -120,27 +120,6 @@ func TestSpanProperties(t *testing.T) {
 
 			if err != nil {
 				t.Error(err)
-			}
-		})
-	}
-}
-
-func TestListing(t *testing.T) {
-	tests := []struct {
-		name   string
-		latest Latest
-		want   []Listed
-	}{
-		{name: "when Listing with the first round then returns no findings", latest: FirstRound{}, want: []Listed{}},
-		{name: "when Listing with a review of a must and a nit finding then returns both unsettled by their ids", latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, Saw: Unkept{}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}},
-		{name: "when Listing with a finding settled twice then returns it with the last settlement", latest: ReviewRecord{Review: Review{Findings: []Finding{Imo{Alternative: "a"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Resolutions: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}}, want: []Listed{{ID: 1, Finding: Imo{Alternative: "a"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tt.latest.Listing()
-
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("got %#v, want %#v", got, tt.want)
 			}
 		})
 	}

@@ -317,17 +317,16 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			if err != nil {
 				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
 			}
-			if int(resolution.ID) > len(recorded.Review.Findings) {
-				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d settles the finding %d, but the review holds %d findings to settle", at, index, resolution.ID, len(recorded.Review.Findings))
+			if int(resolution.ID) > len(recorded.Listed) {
+				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d settles the finding %d, but the review holds %d findings to settle", at, index, resolution.ID, len(recorded.Listed))
 			}
-			recorded.Resolutions = append(recorded.Resolutions, resolution)
+			recorded.Listed[resolution.ID-1].Standing = resolution.Settlement
 		}
 		latest = recorded
-		listed := recorded.Listing()
-		for _, l := range listed {
+		for _, l := range recorded.Listed {
 			switch l.Standing.(type) {
 			case Unresolved:
-				last = Unsettled{Review: index, Next: ResolutionIndex(settled), Listed: listed}
+				last = Unsettled{Review: index, Next: ResolutionIndex(settled), Listed: recorded.Listed}
 			case Accepted, Declined:
 			}
 		}
