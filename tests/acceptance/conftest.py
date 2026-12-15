@@ -85,9 +85,19 @@ GITHUB = json.loads((Path(__file__).parent / "github.json").read_text())
 arguments = sys.argv[1:]
 if GITHUB["failure"]:
     sys.exit(GITHUB["failure"])
+if arguments[:2] == ["pr", "merge"] and len(arguments) == 4 and arguments[3] in ("--merge", "--squash", "--rebase"):
+    if GITHUB["merge_failure"]:
+        sys.exit(GITHUB["merge_failure"])
+    opened = [p for p in GITHUB["pull_requests"] if str(p["number"]) == arguments[2] and p["state"] == "OPEN"]
+    if not opened:
+        sys.exit(f"no open pull request {{arguments[2]}}")
+    opened[0]["state"] = "MERGED"
+    GITHUB["merges"].append(arguments)
+    (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
+    sys.exit(0)
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
-    known = {{"state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files"}}
+    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"]:
@@ -109,7 +119,9 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
 
     It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
-    add_fake_run adds one. It fails with failure on stderr when failure is given, and on any other call.
+    add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase` of an open pull
+    request by marking it merged and recording the call, which fake_merges gives. It fails with failure
+    on stderr when failure is given, and on any other call.
     """
     gh = directory / "gh"
     gh.write_text(FAKE_GH.format(python=sys.executable))
@@ -119,6 +131,8 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
         "failure": failure,
         "runs": [],
         "run_failure": "",
+        "merges": [],
+        "merge_failure": "",
     }
     (directory / "github.json").write_text(json.dumps(github))
 
@@ -136,6 +150,18 @@ def fail_fake_run_list(directory, failure):
     github = json.loads((directory / "github.json").read_text())
     github["run_failure"] = failure
     (directory / "github.json").write_text(json.dumps(github))
+
+
+def fail_fake_pr_merge(directory, failure):
+    """Makes `gh pr merge` of the fake gh fail with failure, keeping what it answered before."""
+    github = json.loads((directory / "github.json").read_text())
+    github["merge_failure"] = failure
+    (directory / "github.json").write_text(json.dumps(github))
+
+
+def fake_merges(directory):
+    """Gives the arguments of each `gh pr merge` the fake gh has answered, oldest first."""
+    return json.loads((directory / "github.json").read_text())["merges"]
 
 
 @pytest.fixture(autouse=True)

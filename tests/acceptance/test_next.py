@@ -236,7 +236,7 @@ def no_pull_request(fake_gh, branch):
 def pull_requests_open_and_newer_closed(fake_gh, workspace, environment, branch):
     """Lists the pull requests newest first, as gh pr list orders them."""
     commits = [commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits), pull_request(branch, "OPEN", commits)])
+    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits, number=2), pull_request(branch, "OPEN", commits)])
 
 
 @given('the "gh" command fails')
@@ -411,8 +411,8 @@ def changed_files(workspace, environment, revision="HEAD"):
     ).stdout.split()
 
 
-def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=()):
-    """Makes a pull request of branch with commits, oldest first, to base of UPSTREAM from the repository head.
+def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=(), number=1):
+    """Makes the pull request number of branch with commits, oldest first, to base of UPSTREAM from the repository head.
 
     head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
     paths it changes, as gh gives them.
@@ -420,6 +420,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
     return {
+        "number": number,
         "state": state,
         "headRefName": branch,
         "baseRefName": base,
