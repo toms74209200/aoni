@@ -83,7 +83,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And stdout is JSON whose "action" is "merged"
 
-  @skip
   @sha:0cfdfbddf481
   Scenario: An abandoned change draws no limit
     Given a git repository on the branch "add-greeting"

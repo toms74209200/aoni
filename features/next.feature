@@ -416,7 +416,6 @@ Feature: Telling the agent the state of the change
       ["functions"]
       """
 
-  @skip
   @sha:a84229d00464
   Scenario: An abandoned change is in Abandoned with no action
     Given a git repository on the branch "add-greeting"
