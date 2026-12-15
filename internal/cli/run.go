@@ -13,11 +13,27 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
 		return 2, err
+	}
+	squashed := func(created change.Known, then func() (int, error)) (int, error) {
+		log, err := subjects(created)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the commits of the branch since its creation: %w", err)
+		}
+		listed, err := change.ParseSubjects(log)
+		if err != nil {
+			return 2, fmt.Errorf("git gave no commits of the branch: %w", err)
+		}
+		switch s := change.ParseSquash(listed).(type) {
+		case change.Unsquashed:
+			return 1, fmt.Errorf("the commit %s %q on the branch is left to squash; the change moves into PR once git rebase --autosquash squashes it", s.Subject.Commit, s.Subject.Line)
+		case change.Squashed:
+		}
+		return then()
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Known) (int, error){
 		"next": func(state change.State, _ ledger.Ledger, _ change.Known) (int, error) {
@@ -168,7 +184,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, created change.Known) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				id, err := headTree()
@@ -179,16 +195,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
-				switch r := recording.(type) {
-				case change.Recorded:
-					return 0, nil
-				case change.Preempted:
-					return 1, errors.New("another aoni approve recorded the approval of this change first; it is in PR")
-				case change.RecordFailed:
-					return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-				}
-				return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+				return squashed(created, func() (int, error) {
+					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, errors.New("another aoni approve recorded the approval of this change first; it is in PR")
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+				})
 			case change.Scoping:
 				return 1, errors.New("the scope of this change is not agreed; aoni approve leaves HumanReview only")
 			case change.Editing:
@@ -301,8 +319,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return 1, err
 			}
-			decide := func() (int, error) {
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+			decide := func(reviews change.Count, findings func(change.ReviewIndex) change.LedgerRead, resolved func(change.ReviewIndex) change.Count, settled func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead, record func(func() (int, error)) (int, error)) (int, error) {
+				done := func() (int, error) {
+					return 0, nil
+				}
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -334,21 +355,25 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch change.ParseRequirement(rules, diff).(type) {
 					case change.Always:
-						return 0, nil
+						return record(done)
 					case change.Never:
 					}
-					recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
-					switch r := recording.(type) {
-					case change.Recorded:
-						return 0, nil
-					case change.Preempted:
-						return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-					}
-					return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+					return squashed(created, func() (int, error) {
+						return record(func() (int, error) {
+							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
+							switch r := recording.(type) {
+							case change.Recorded:
+								return 0, nil
+							case change.Preempted:
+								return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+							}
+							return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+						})
+					})
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged:
-					return 0, nil
+					return record(done)
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
 			}
@@ -360,16 +385,32 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 1, err
 					}
-					recording := changeLedger.Resolve(review, next, a.Resolution)
-					switch r := recording.(type) {
-					case change.Recorded:
-						return decide()
-					case change.Preempted:
-						return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the resolution: %w", r.Err)
+					content, err := json.Marshal(a.Resolution)
+					if err != nil {
+						return 2, fmt.Errorf("cannot encode the resolution: %w", err)
 					}
-					return 2, fmt.Errorf("the resolution was not recorded: %v", recording)
+					return decide(changeLedger.Reviewed(), changeLedger.Findings, func(index change.ReviewIndex) change.Count {
+						if index == review {
+							return change.Counted{Entries: int(next) + 1}
+						}
+						return changeLedger.Resolved(index)
+					}, func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
+						if index == review && at == next {
+							return change.Present{Content: content}
+						}
+						return changeLedger.Settled(index, at)
+					}, func(then func() (int, error)) (int, error) {
+						recording := changeLedger.Resolve(review, next, a.Resolution)
+						switch r := recording.(type) {
+						case change.Recorded:
+							return then()
+						case change.Preempted:
+							return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
+						case change.RecordFailed:
+							return 2, fmt.Errorf("cannot record the resolution: %w", r.Err)
+						}
+						return 2, fmt.Errorf("the resolution was not recorded: %v", recording)
+					})
 				case change.Scoping:
 					return 1, errors.New("the scope of this change is not agreed; aoni review --resolve settles findings in AgentReview only")
 				case change.Editing:
@@ -396,16 +437,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 1, err
 				}
-				recording := changeLedger.Review(s.Review, review)
-				switch r := recording.(type) {
-				case change.Recorded:
-					return decide()
-				case change.Preempted:
-					return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
-				case change.RecordFailed:
-					return 2, fmt.Errorf("cannot record the review: %w", r.Err)
-				}
-				return 2, fmt.Errorf("the review was not recorded: %v", recording)
+				return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
+					if index == s.Review {
+						return change.Present{Content: input}
+					}
+					return changeLedger.Findings(index)
+				}, func(index change.ReviewIndex) change.Count {
+					if index == s.Review {
+						return change.Counted{}
+					}
+					return changeLedger.Resolved(index)
+				}, changeLedger.Settled, func(then func() (int, error)) (int, error) {
+					recording := changeLedger.Review(s.Review, review)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return then()
+					case change.Preempted:
+						return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the review: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the review was not recorded: %v", recording)
+				})
 			case change.Scoping:
 				return 1, errors.New("the scope of this change is not agreed; aoni review leaves AgentReview only")
 			case change.Editing:
