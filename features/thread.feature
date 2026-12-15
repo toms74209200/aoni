@@ -340,6 +340,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "PR"
 
   @skip
+  @sha:12cc83af31b6
   Scenario: Replying in a thread in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
@@ -349,6 +350,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:59c55fd2571c
   Scenario: Replying in a thread in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -360,6 +362,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:62d839bee76b
   Scenario: Replying in a thread in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -371,6 +374,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  @sha:1cc177bc5c0c
   Scenario: Replying in a thread in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -381,6 +385,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:284ed02b7950
   Scenario: Replying in a thread that sent the change back to Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -397,6 +402,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:5c4e44106bc9
   Scenario: Replying in a thread in AgentReview leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -409,6 +415,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:381e756df4ca
   Scenario: Replying in a thread in PR leaves the change in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -423,6 +430,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" still reports the state "PR"
 
   @skip
+  @sha:6e871829477a
   Scenario Outline: An answer with a position or a thread in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -440,6 +448,7 @@ Feature: Discussing the change in threads in HumanReview
       | the human's resolution of thread 1 |
 
   @skip
+  @sha:45b7b3d467fd
   Scenario Outline: An answer with a position or a thread in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
