@@ -293,6 +293,14 @@ func ParseTurn(input []byte) (Turn, error) {
 	return parse()
 }
 
+func ParseReply(input []byte) (Reply, error) {
+	fields, err := parseFields("reply", input)
+	if err != nil {
+		return Reply{}, err
+	}
+	return replyOf(fields)
+}
+
 func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 	var comment Comment
 	if err := parseObject("the comment", "", "a comment", fields, map[string]field{

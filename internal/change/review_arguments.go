@@ -19,17 +19,33 @@ type ResolveFinding struct {
 	Resolution Resolution
 }
 
+type ReplyInThread struct {
+	Thread ThreadID
+}
+
 func (ReadFindings) reviewArguments()   {}
 func (ResolveFinding) reviewArguments() {}
+func (ReplyInThread) reviewArguments()  {}
 
 func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	flags := flag.NewFlagSet("aoni review", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	resolve := flags.Bool("resolve", false, "settle a finding of the latest review")
+	reply := flags.Int("reply", 0, "reply in a thread of HumanReview")
 	if err := flags.Parse(args); err != nil {
 		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined]: %w", err)
 	}
+	given := map[string]bool{}
+	flags.Visit(func(set *flag.Flag) {
+		given[set.Name] = true
+	})
 	switch {
+	case given["reply"] && (*resolve || flags.NArg() > 0):
+		return nil, errors.New("usage: aoni review --reply <thread>: a thread is needed, and nothing more")
+	case given["reply"] && *reply < 1:
+		return nil, fmt.Errorf("the thread %d names no thread: threads count from 1", *reply)
+	case given["reply"]:
+		return ReplyInThread{Thread: ThreadID(*reply)}, nil
 	case !*resolve && flags.NArg() == 0:
 		return ReadFindings{}, nil
 	case !*resolve:

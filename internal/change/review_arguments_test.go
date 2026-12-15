@@ -57,6 +57,12 @@ func TestParseReviewArguments(t *testing.T) {
 		{name: "when ParseReviewArguments with no resolution then returns an error", args: []string{"--resolve", "1"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
 		{name: "when ParseReviewArguments with no id then returns an error", args: []string{"--resolve", "accepted"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
 		{name: "when ParseReviewArguments with an argument after the resolution then returns an error", args: []string{"--resolve", "1", "accepted", "now"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
+		{name: "when ParseReviewArguments with --reply 1 then returns ReplyInThread of the first thread", args: []string{"--reply", "1"}, want: ReplyInThread{Thread: 1}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --reply 3 then returns ReplyInThread of the third thread", args: []string{"--reply", "3"}, want: ReplyInThread{Thread: 3}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --reply 0 then returns an error naming the thread", args: []string{"--reply", "0"}, wantErr: `the thread 0 names no thread: threads count from 1`},
+		{name: "when ParseReviewArguments with --reply of a thread that is not a number then returns an error", args: []string{"--reply", "one"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined]: invalid value "one" for flag -reply: `},
+		{name: "when ParseReviewArguments with --reply and an argument after the thread then returns an error", args: []string{"--reply", "1", "agree"}, wantErr: `usage: aoni review --reply <thread>: a thread is needed, and nothing more`},
+		{name: "when ParseReviewArguments with --reply and --resolve then returns an error", args: []string{"--resolve", "--reply", "1"}, wantErr: `usage: aoni review --reply <thread>: a thread is needed, and nothing more`},
 		{name: "when ParseReviewArguments with an unknown flag then returns an error", args: []string{"--settle", "1", "accepted"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined]: flag provided but not defined: -settle`},
 	}
 	for _, tt := range tests {

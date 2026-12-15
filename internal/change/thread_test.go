@@ -240,3 +240,31 @@ func TestTurnMarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestParseReply(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Reply
+		wantErr string
+	}{
+		{name: "when ParseReply with a stance that agrees then returns the reply", input: `{"stance":"agree","grounds":"g"}`, want: Reply{Stance: Agree{}, Grounds: "g"}, wantErr: `<nil>`},
+		{name: "when ParseReply with a stance that pushes back then returns the reply", input: `{"stance":"push-back","grounds":"h"}`, want: Reply{Stance: PushBack{}, Grounds: "h"}, wantErr: `<nil>`},
+		{name: "when ParseReply with a stance that asks then returns the reply", input: `{"stance":"ask","grounds":"i"}`, want: Reply{Stance: Ask{}, Grounds: "i"}, wantErr: `<nil>`},
+		{name: "when ParseReply with input that is not JSON then returns an error", input: `stance: agree`, wantErr: `the reply is not one JSON object: `},
+		{name: "when ParseReply with no stance then returns an error", input: `{"grounds":"g"}`, wantErr: `the reply lacks "stance"`},
+		{name: "when ParseReply with no grounds then returns an error", input: `{"stance":"agree"}`, wantErr: `the reply lacks "grounds"`},
+		{name: "when ParseReply with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty or null`},
+		{name: "when ParseReply with the stance resolve then returns an error", input: `{"stance":"resolve","grounds":"g"}`, wantErr: `stance "resolve" is none of "agree", "push-back" and "ask"`},
+		{name: "when ParseReply with a choice to resolve then returns an error naming it", input: `{"stance":"agree","grounds":"g","choice":"resolve"}`, wantErr: `choice is not a field of a reply`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReply([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

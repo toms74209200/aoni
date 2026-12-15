@@ -725,6 +725,35 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --resolve settles findings in AgentReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
+			case change.ReplyInThread:
+				switch s := state.(type) {
+				case change.HumanReview:
+					input, err := io.ReadAll(stdin)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the reply: %w", err)
+					}
+					reply, err := change.ParseReply(input)
+					if err != nil {
+						return 1, err
+					}
+					next, err := s.Threads.NextEntry(a.Thread)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.Add(s.Review, a.Thread, next, reply)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, fmt.Errorf("another aoni answer or aoni review --reply recorded an entry of the thread %d first; run aoni next to see the thread as it stands", a.Thread)
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the reply: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the reply was not recorded: %v", recording)
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
+				}
+				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
 			}
 			switch s := state.(type) {
