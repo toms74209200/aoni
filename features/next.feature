@@ -2094,9 +2094,10 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
     Examples:
-      | orchestrator |
-      | "squash"     |
-      | 1            |
+      | orchestrator           |
+      | "squash"               |
+      | 1                      |
+      | [{ merge = "squash" }] |
 
   @skip
   Scenario: A change in PR whose orchestrator settings are an inline table is merged as they say
