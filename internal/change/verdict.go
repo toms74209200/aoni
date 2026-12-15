@@ -26,10 +26,15 @@ type Unsettled struct {
 
 type Clean struct{}
 
+type Approved struct {
+	Approval Approval
+}
+
 func (Unreviewed) verdict() {}
 func (SentBack) verdict()   {}
 func (Unsettled) verdict()  {}
 func (Clean) verdict()      {}
+func (Approved) verdict()   {}
 
 func (Unreviewed) awaiting() {}
 func (Unsettled) awaiting()  {}

@@ -909,7 +909,7 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: change.Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
 		{name: "when Run with approve in HumanReview whose branch head has no tree then returns 2 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1086,7 +1086,7 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.settled[index][at]
 					},
-					Approval: func() change.LedgerRead {
+					Approval: func(change.ReviewIndex) change.LedgerRead {
 						unheld = unheld || !held
 						return tt.approval
 					},
@@ -1132,10 +1132,10 @@ func TestRun(t *testing.T) {
 						}
 						return tt.recording
 					},
-					Approve: func(approval change.Approval) change.Recording {
+					Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
-							recorded[[3]string{dir, branch, creation.Entry}] = approval
+							recorded[[3]string{dir, branch, creation.Entry}] = map[change.ReviewIndex]change.Approval{review: approval}
 						}
 						return tt.recording
 					},
@@ -1265,7 +1265,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Approval: func() change.LedgerRead {
+					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
 					Record: func(change.Decisions) change.Recording {
@@ -1367,7 +1367,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Approval: func() change.LedgerRead {
+					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
 				}
@@ -1869,7 +1869,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Approval: func() change.LedgerRead {
+					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
 					Declare: func(change.Round) change.Recording {
@@ -1921,7 +1921,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		approving    change.Recording
 		want         int
 		wantErr      error
-		wantApproval []change.Approval
+		wantApproval map[change.ReviewIndex]change.Approval
 	}{
 		{name: "when Run with review with no findings of a change only to the files of a never rule then returns 0 approving the tree of the branch head", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
@@ -1937,7 +1937,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(created change.Known, tree change.Tree) (string, error) {
 			return map[[2]string]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "go.sum\x00"}[[2]string{string(created.Start), string(tree)}], nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
 		{name: "when Run with review settling the last finding of a change only to the files of a never rule then returns 0 approving the tree of the branch head", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -1952,7 +1952,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
 		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -2136,7 +2136,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var approvals []change.Approval
+			approvals := map[change.ReviewIndex]change.Approval{}
 			reviews := tt.reviews
 			resolutions := map[change.ReviewIndex][][]byte{}
 			held, unheld := false, false
@@ -2176,7 +2176,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					Settled: func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
 						return change.Present{Content: resolutions[index][at]}
 					},
-					Approval: func() change.LedgerRead {
+					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
 					Review: func(_ change.ReviewIndex, review change.Review) change.Recording {
@@ -2191,10 +2191,10 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 						resolutions[index] = append(resolutions[index], content)
 						return change.ParseRecording(err, nil)
 					},
-					Approve: func(approval change.Approval) change.Recording {
+					Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 						unheld = unheld || !held
 						if _, recorded := tt.approving.(change.Recorded); recorded {
-							approvals = append(approvals, approval)
+							approvals[review] = approval
 						}
 						return tt.approving
 					},

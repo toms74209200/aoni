@@ -155,7 +155,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				recording := changeLedger.Approve(change.Approval{Tree: tree})
+				recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
@@ -273,8 +273,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return 1, err
 			}
-			decide := func() (int, error) {
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval(), headTree)
+			decide := func(clean change.ReviewIndex) (int, error) {
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -312,7 +312,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 0, nil
 				case change.Never:
 				}
-				recording := changeLedger.Approve(change.Approval{Tree: tree})
+				recording := changeLedger.Approve(clean, change.Approval{Tree: tree})
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
@@ -334,7 +334,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					recording := changeLedger.Resolve(review, next, a.Resolution)
 					switch r := recording.(type) {
 					case change.Recorded:
-						return decide()
+						return decide(review)
 					case change.Preempted:
 						return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
 					case change.RecordFailed:
@@ -368,7 +368,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				recording := changeLedger.Review(s.Review, review)
 				switch r := recording.(type) {
 				case change.Recorded:
-					return decide()
+					return decide(s.Review)
 				case change.Preempted:
 					return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
 				case change.RecordFailed:
@@ -416,7 +416,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval(), headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
