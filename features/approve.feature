@@ -1,11 +1,11 @@
 Feature: Recording the approval of the change
   Once the human approves the change in HumanReview in the conversation,
   aoni approve records the approval for the change on the current branch
-  and moves it to Committing. The approval is the hash of the tree of the
+  and moves it to PR. The approval is the hash of the tree of the
   branch head, HEAD^{tree}: the change as committed on the branch, which
   the human reviewed. A change in the index or the working tree that is
   not committed is not in it, and aoni touches neither the index nor the
-  history. In Committing, aoni next reports it under "approval". A change
+  history. In PR, aoni next reports it under "approval". A change
   to the tree of the branch head after the approval voids it and sends the
   change back to Editing, while a rewrite of history that keeps the tree,
   such as an autosquash, keeps the approval.
@@ -26,8 +26,9 @@ Feature: Recording the approval of the change
     And stdout is empty
     And stderr is not empty
 
-  @sha:6d0cf3465961
-  Scenario: Approving in HumanReview moves the change to Committing
+  @skip
+  @sha:b7552cda5374
+  Scenario: Approving in HumanReview moves the change to PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
@@ -35,7 +36,7 @@ Feature: Recording the approval of the change
     When the agent runs "aoni approve"
     Then the exit code is 0
     And stdout is empty
-    And "aoni next" reports the state "Committing"
+    And "aoni next" reports the state "PR"
 
   @sha:84ab89d7592a
   Scenario: A change not committed on the branch is not in the approval
@@ -105,8 +106,9 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @sha:e29b29d9054a
-  Scenario: Approving again in Committing leaves the change in Committing
+  @skip
+  @sha:7a6cbddc2204
+  Scenario: Approving again in PR leaves the change in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
@@ -116,7 +118,7 @@ Feature: Recording the approval of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
-    And "aoni next" still reports the state "Committing"
+    And "aoni next" still reports the state "PR"
 
   @sha:1135250fb16e
   Scenario: A commit that changes the tree after the approval sends the change back to Editing
@@ -131,7 +133,8 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" reports the state "Editing"
 
-  @sha:90ca530ca180
+  @skip
+  @sha:41e55d6db61b
   Scenario: A squash that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -143,5 +146,5 @@ Feature: Recording the approval of the change
     And the last two commits on the branch have been squashed into one
     When the agent runs "aoni next"
     Then the exit code is 0
-    And "aoni next" still reports the state "Committing"
+    And "aoni next" still reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head

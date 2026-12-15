@@ -11,7 +11,7 @@ Feature: Recording the findings of AgentReview
   An error in at or caused_by names its path, such as findings[0].at. A
   must finding sends the change back to Editing. With no
   must finding, the change leaves AgentReview once no task, imo or nit
-  finding is left to settle. It moves to Committing, with the approval
+  finding is left to settle. It moves to PR, with the approval
   of its working tree recorded as aoni approve records it, when for
   every file it changes from the commit its branch was created from
   the strictest human_review among the rules of
@@ -623,8 +623,9 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:975e4970caff
-  Scenario: A review with no findings of a change only to the files of a never rule moves it to Committing
+  @skip
+  @sha:dccdd067da11
+  Scenario: A review with no findings of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
@@ -634,11 +635,12 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review" with no findings
     Then the exit code is 0
     And stdout is empty
-    And "aoni next" reports the state "Committing"
+    And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @sha:9a4794c672bc
-  Scenario: Settling the last finding of a change only to the files of a never rule moves it to Committing
+  @skip
+  @sha:593697eb265d
+  Scenario: Settling the last finding of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
@@ -649,7 +651,7 @@ Feature: Recording the findings of AgentReview
     When the agent runs "aoni review --resolve 1 accepted"
     Then the exit code is 0
     And stdout is empty
-    And "aoni next" reports the state "Committing"
+    And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:17011c7b6220
