@@ -53,6 +53,18 @@ Feature: Recording the approval of the change
     And the index still stages "notes.txt" as it was staged
     And "draft.txt" is still untracked
 
+  @skip
+  Scenario: Approving leaves the branch at the commit it pointed at
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the commit the branch points at is recorded
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And the branch still points at the recorded commit
+
   @sha:5ae993c5d9ea
   Scenario: Approving in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
