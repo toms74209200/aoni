@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), list []byte) (State, error) {
+func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), list []byte) (State, error) {
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -84,10 +84,15 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			if err != nil {
 				return nil, fmt.Errorf("cannot read the workflows: %w", err)
 			}
-			if err := ParseWorkflows(files); err != nil {
+			expected, err := ParseWorkflows(files)
+			if err != nil {
 				return nil, err
 			}
-			return PR{Approval: approval, Action: Wait{}}, nil
+			runList, err := runs()
+			if err != nil {
+				return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
+			}
+			return ParseWorkflowRuns(approval, expected, commits, runList)
 		}
 	}
 	return PR{Approval: approval, Action: OpenPR{}}, nil

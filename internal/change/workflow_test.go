@@ -35,19 +35,29 @@ func TestParseWorkflows(t *testing.T) {
 	tests := []struct {
 		name    string
 		files   []WorkflowFile
+		want    []WorkflowName
 		wantErr string
 	}{
-		{name: "when ParseWorkflows with no workflows then returns no error", files: nil, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with workflows of YAML then returns no error", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}, {Path: ".github/workflows/audit.yaml", Content: []byte("name: audit\non:\n  pull_request:\n    branches: [main]\n")}}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with a file that is not YAML then returns an error naming its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}, {Path: ".github/workflows/broken.yml", Content: []byte("on: [pull_request\n")}}, wantErr: `the workflow .github/workflows/broken.yml is no workflow of YAML: `},
-		{name: "when ParseWorkflows with a list instead of a workflow then returns an error naming its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("- pull_request\n")}}, wantErr: `the workflow .github/workflows/build.yml is no workflow of YAML: `},
+		{name: "when ParseWorkflows with no workflows then returns no names", files: nil, want: []WorkflowName{}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on of pull_request then returns its name", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, want: []WorkflowName{"build"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on of another event then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non: push\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on as a list naming pull_request then returns its name", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: [push, pull_request]\n")}}, want: []WorkflowName{"build"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on as a list leaving out pull_request then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non: [push, workflow_dispatch]\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on as a mapping keyed by pull_request with filters then returns its name", files: []WorkflowFile{{Path: ".github/workflows/audit.yaml", Content: []byte("name: audit\non:\n  pull_request:\n    branches: [main]\n")}}, want: []WorkflowName{"audit"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with on as a mapping holding pull_request as a value then returns no names", files: []WorkflowFile{{Path: ".github/workflows/release.yml", Content: []byte("name: release\non:\n  push: pull_request\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with no on then returns no names", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with no name then returns its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("on: pull_request\n")}}, want: []WorkflowName{".github/workflows/build.yml"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with workflows then returns their names in their order", files: []WorkflowFile{{Path: ".github/workflows/lint.yml", Content: []byte("name: lint\non: pull_request\n")}, {Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}, want: []WorkflowName{"lint", "build"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with a file that is not YAML then returns an error naming its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}, {Path: ".github/workflows/broken.yml", Content: []byte("on: [pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/broken.yml is no workflow of YAML: `},
+		{name: "when ParseWorkflows with a list instead of a workflow then returns an error naming its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("- pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/build.yml is no workflow of YAML: `},
+		{name: "when ParseWorkflows with a name that is a list then returns an error naming its path", files: []WorkflowFile{{Path: ".github/workflows/build.yml", Content: []byte("name: [a]\non: pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/build.yml is no workflow of YAML: `},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ParseWorkflows(tt.files)
+			got, err := ParseWorkflows(tt.files)
 
-			if !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
-				t.Errorf("got %v, want %v", err, tt.wantErr)
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

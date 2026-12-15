@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -35,6 +35,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Approval change.Tree   `json:"approval"`
 					Action   change.Action `json:"action"`
 				}{state, s.Approval.Tree, s.Action}
+			case change.Failing:
+				report = struct {
+					State    change.State     `json:"state"`
+					Action   change.Action    `json:"action"`
+					Failures []change.Failure `json:"failures"`
+				}{state, change.FixPR{}, s.Failures}
 			case change.Scoping, change.Editing, change.Asking, change.HumanReview, change.Merged:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
@@ -71,7 +77,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni agree leaves Scoping only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni agree leaves Scoping only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
@@ -110,7 +116,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni ask leaves Scoping and Editing only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni ask leaves Scoping and Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
@@ -144,7 +150,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; no question is open; aoni answer leaves Asking only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking only")
@@ -180,7 +186,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, fmt.Errorf("a question asked in %s is open; aoni approve waits for aoni answer", s.From)
 			case change.AgentReview:
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni approve leaves HumanReview only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is already approved and in PR; aoni approve leaves HumanReview only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only")
@@ -272,7 +278,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is already declared done and it is in AgentReview; aoni guard task leaves Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni guard task leaves Editing only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni guard task leaves Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni guard task leaves Editing only")
@@ -330,7 +336,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
 					}
 					return 2, fmt.Errorf("the approval was not recorded: %v", recording)
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Merged:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Merged:
 					return 0, nil
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
@@ -361,7 +367,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
 				case change.HumanReview:
 					return 1, errors.New("the change is in HumanReview, as no finding of its latest review is left to settle; aoni review --resolve settles findings in AgentReview only")
-				case change.PR:
+				case change.PR, change.Failing:
 					return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
 				case change.Merged:
 					return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
@@ -397,7 +403,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
-			case change.PR:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni review leaves AgentReview only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
@@ -451,8 +457,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
 						}
 						return readWorkflows(root)
+					}, func() ([]byte, error) {
+						return runs(h.Name)
 					}, list)
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Merged:
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Merged:
 				}
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {

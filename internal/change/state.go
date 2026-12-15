@@ -56,6 +56,10 @@ type PR struct {
 	Action   Action
 }
 
+type Failing struct {
+	Failures []Failure
+}
+
 type Merged struct{}
 
 type FromScoping struct{}
@@ -70,6 +74,7 @@ func (Asking) state()      {}
 func (AgentReview) state() {}
 func (HumanReview) state() {}
 func (PR) state()          {}
+func (Failing) state()     {}
 func (Merged) state()      {}
 
 func (FromScoping) askedFrom() {}
@@ -97,6 +102,10 @@ func (HumanReview) MarshalText() ([]byte, error) {
 
 func (PR) MarshalText() ([]byte, error) {
 	return []byte("PR"), nil
+}
+
+func (Failing) MarshalText() ([]byte, error) {
+	return []byte(FromEditing{}.String()), nil
 }
 
 func (Merged) MarshalText() ([]byte, error) {
