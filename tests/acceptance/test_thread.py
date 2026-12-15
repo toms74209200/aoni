@@ -30,6 +30,14 @@ HUMAN_ANSWER = {"answer": "The first argument is what I meant"}
 
 RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
+SEVERITY_STANCES = {"must": "agree", "nit": "agree"}
+
+SHIFT_RIGHT_REPLY = {
+    "stance": "push-back",
+    "grounds": "No decision recorded in Scoping says which name to greet with, so this line follows the first argument",
+    "shift-right": True,
+}
+
 COMMENT_FLAWS = {
     "no file": {**COMMENT, "at": {key: value for key, value in COMMENT["at"].items() if key != "file"}},
     "no side": {**COMMENT, "at": {key: value for key, value in COMMENT["at"].items() if key != "side"}},
@@ -39,6 +47,7 @@ COMMENT_FLAWS = {
     "an unknown key in its position": {**COMMENT, "at": {**COMMENT["at"], "column": 1}},
     "an empty answer": {**COMMENT, "answer": ""},
     "thread 1 beside its position": {**COMMENT, "thread": 1},
+    "a severity": {**COMMENT, "severity": "must"},
 }
 
 REPLY_FLAWS = {
@@ -49,6 +58,12 @@ REPLY_FLAWS = {
     "the stance resolve": json.dumps({"stance": "resolve", "grounds": REPLIES["agree"]["grounds"]}),
     "a choice to resolve": json.dumps({**REPLIES["agree"], "choice": "resolve"}),
     "input that is not JSON": "\n".join(f"{key}: {value}" for key, value in REPLIES["agree"].items()),
+    "the severity blocker": json.dumps({**REPLIES["push-back"], "severity": "blocker"}),
+    "a shift right that is not true or false": json.dumps({**REPLIES["push-back"], "shift-right": "yes"}),
+}
+
+ANSWER_FLAWS = {
+    "the severity blocker": {**HUMAN_ANSWER, "severity": "blocker"},
 }
 
 
@@ -73,6 +88,17 @@ def open_threads(aoni_binary, workspace, environment):
     return json.loads(result.stdout)["threads"]
 
 
+def reply_reading(severity):
+    """The agent's reply that reads the thread as severity, agreeing to fix a must or a nit and pushing back otherwise."""
+    return {**REPLIES[SEVERITY_STANCES.get(severity, "push-back")], "severity": severity}
+
+
+def open_thread(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert [listed["id"] for listed in threads] == [thread], threads
+    return threads[0]
+
+
 def thread_of(comment, thread, *replies):
     return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *replies]}
 
@@ -93,6 +119,22 @@ def other_comment_recorded(aoni_binary, workspace, environment):
 def reply_recorded(aoni_binary, workspace, environment, thread, stance):
     result = run_aoni(
         aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(REPLIES[stance])
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the agent's reply to thread {thread:d} that reads it as {severity} has been recorded"))
+def reply_reading_recorded(aoni_binary, workspace, environment, thread, severity):
+    result = run_aoni(
+        aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(reply_reading(severity))
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the agent's reply to thread {thread:d} that marks it shift right has been recorded"))
+def reply_marking_shift_right_recorded(aoni_binary, workspace, environment, thread):
+    result = run_aoni(
+        aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(SHIFT_RIGHT_REPLY)
     )
     assert result.returncode == 0, result.stderr
 
@@ -133,6 +175,51 @@ def run_with_reply(aoni_binary, workspace, environment, arguments, stance):
 @when(parsers.parse('the agent runs "aoni {arguments}" with a reply but {flaw}'), target_fixture="result")
 def run_with_flawed_reply(aoni_binary, workspace, environment, arguments, flaw):
     return run_aoni(aoni_binary, workspace, environment, arguments.split(), REPLY_FLAWS[flaw])
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a reply that reads the thread as {severity}'),
+    target_fixture="result",
+)
+def run_with_reply_reading(aoni_binary, workspace, environment, arguments, severity):
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(reply_reading(severity)))
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a reply that marks the thread shift right'),
+    target_fixture="result",
+)
+def run_with_reply_marking_shift_right(aoni_binary, workspace, environment, arguments):
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(SHIFT_RIGHT_REPLY))
+
+
+@when(
+    parsers.parse(
+        'the agent runs "aoni {arguments}" with the human\'s answer in thread {thread:d} that reads it as {severity}'
+    ),
+    target_fixture="result",
+)
+def run_with_answer_reading(aoni_binary, workspace, environment, arguments, thread, severity):
+    answer = in_thread({**HUMAN_ANSWER, "severity": severity}, thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(answer))
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the human\'s answer in thread {thread:d} that unmarks shift right'),
+    target_fixture="result",
+)
+def run_with_answer_unmarking_shift_right(aoni_binary, workspace, environment, arguments, thread):
+    answer = in_thread({**HUMAN_ANSWER, "shift-right": False}, thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(answer))
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the human\'s answer in thread {thread:d} but {flaw}'),
+    target_fixture="result",
+)
+def run_with_flawed_answer(aoni_binary, workspace, environment, arguments, thread, flaw):
+    answer = in_thread(ANSWER_FLAWS[flaw], thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(answer))
 
 
 @when(
@@ -188,3 +275,21 @@ def next_lists_comment_reply_and_answer(aoni_binary, workspace, environment, thr
 def next_lists_no_open_thread(aoni_binary, workspace, environment):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [], threads
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, read as {severity}'))
+def next_lists_thread_read_as(aoni_binary, workspace, environment, thread, severity):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert listed.get("severity") == severity, listed
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, marked shift right'))
+def next_lists_thread_marked_shift_right(aoni_binary, workspace, environment, thread):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert listed.get("shift-right") is True, listed
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, not marked shift right'))
+def next_lists_thread_not_marked_shift_right(aoni_binary, workspace, environment, thread):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert listed.get("shift-right") is False, listed

@@ -65,6 +65,27 @@ Feature: Discussing the change in threads in HumanReview
   neither hold back the approval nor send the change back to Editing
   again.
 
+  The agent classifies what each thread concludes (docs/design.md 4.5), as
+  the reviewer gives each finding its severity: a reply may carry, beside
+  its stance and grounds, a "severity", one of "must", "imo", "nit" and
+  "task", and a "shift-right", true when the thread started a design
+  discussion that the recorded decisions do not cover. The agent reads the
+  decisions, so the agent marks it. The human corrects either through aoni
+  answer: an answer in a thread, or the resolution of one, may carry a
+  "severity" or a "shift-right" too. A thread is classified by the latest
+  "severity" given in it, and marked by the latest "shift-right", whoever
+  gave it; only the human resolves, so the human has the last word. A
+  severity other than the four, a "shift-right" that is not true or false,
+  and either of them on a comment that opens a thread are rejected as
+  input that is not valid. In HumanReview aoni next lists, on each open
+  thread, its "severity" once one is given and its "shift-right" once one
+  is given, as the review screen shows "read as must". Neither is required:
+  a thread the human resolves before any reply has no one else to classify
+  it, and the human is not asked to, so it counts as neither. A thread
+  classified "task" becomes an issue as an accepted task finding does: the
+  agent adds it to the task source. aoni opens no issue, as it sends no
+  review content off the machine.
+
   @sha:f0188577ed4c
   Scenario: A comment of the human on lines of the diff opens a thread
     Given a git repository on the branch "add-greeting"
@@ -338,6 +359,93 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario Outline: A reply of the agent that reads the thread as a severity classifies the thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that reads the thread as <severity>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, read as <severity>
+
+    Examples:
+      | severity |
+      | must     |
+      | imo      |
+      | nit      |
+      | task     |
+
+  @skip
+  Scenario: The human's answer in a thread corrects the severity the agent read
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as must has been recorded
+    When the agent runs "aoni answer" with the human's answer in thread 1 that reads it as nit
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, read as nit
+
+  @skip
+  Scenario: A reply of the agent that marks the thread shift right marks the thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that marks the thread shift right
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, marked shift right
+
+  @skip
+  Scenario: The human's answer in a thread corrects the shift right the agent marked
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that marks it shift right has been recorded
+    When the agent runs "aoni answer" with the human's answer in thread 1 that unmarks shift right
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, not marked shift right
+
+  @skip
+  Scenario Outline: A classification that is not valid leaves the thread as it was
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni <command>" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | command          | input                                                    |
+      | review --reply 1 | a reply but the severity blocker                         |
+      | review --reply 1 | a reply but a shift right that is not true or false      |
+      | answer           | the human's answer in thread 1 but the severity blocker  |
+      | answer           | the human's comment but a severity                       |
 
   @sha:12cc83af31b6
   Scenario: Replying in a thread in Scoping leaves the change in Scoping
