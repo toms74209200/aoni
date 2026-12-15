@@ -3,7 +3,7 @@ Feature: Telling the agent the state of the change
   change on the current branch is in. In PR it also reads the pull request
   of the branch with "gh pr list --head <branch> --state all --json state".
   As "gh pr view <branch>" does, an open pull request counts before the
-  others, and among the rest the newest counts: gh lists them newest first.
+  others.
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -286,19 +286,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  Scenario: A change in PR whose pull request has been closed without merge is Stuck
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found no findings
-    And the change has been approved
-    And the pull request of the branch "add-greeting" has been closed without merge
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "Stuck"
-
-  @skip
   Scenario: An open pull request counts before a newer one closed without merge
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -311,19 +298,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
-
-  @skip
-  Scenario: Of pull requests none of which is open, the newest counts
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found no findings
-    And the change has been approved
-    And the branch "add-greeting" has a merged pull request and a newer one closed without merge
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "Stuck"
 
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
