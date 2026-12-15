@@ -364,6 +364,35 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  Scenario: A merged pull request from the fork the branch is pushed to makes the change Merged
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to the fork "agent/aoni"
+    And a pull request of the branch "add-greeting" from the fork "agent/aoni" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+  @skip
+  Scenario: A merged pull request from another fork of the same branch name leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to the fork "agent/aoni"
+    And a pull request of the branch "add-greeting" from the fork "other/aoni" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
   @sha:4ec71702d86d
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
     Given a git repository on the branch "add-greeting"

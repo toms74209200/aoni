@@ -232,6 +232,28 @@ def fork_pull_request_merged(fake_gh, workspace, environment, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, head="other/aoni")])
 
 
+@given(parsers.parse('the branch "{branch}" has been pushed to the fork "{fork}"'))
+def branch_pushed_to_fork(workspace, environment, branch, fork):
+    """Leaves the repository as `git push -u fork <branch>` to github.com/<fork> leaves it, with no real remote.
+
+    The remote "fork" holds the branch, and its HEAD names "master" as its default branch.
+    """
+    for args in (
+        ["remote", "add", "fork", f"https://github.com/{fork}.git"],
+        ["update-ref", "refs/remotes/fork/master", "refs/heads/master"],
+        ["symbolic-ref", "refs/remotes/fork/HEAD", "refs/remotes/fork/master"],
+        ["update-ref", f"refs/remotes/fork/{branch}", f"refs/heads/{branch}"],
+        ["branch", "-q", f"--set-upstream-to=fork/{branch}", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('a pull request of the branch "{branch}" from the fork "{fork}" has been merged'))
+def pull_request_from_fork_merged(fake_gh, workspace, environment, branch, fork):
+    commits = [commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, head=fork)])
+
+
 @given(parsers.parse('a pull request of the branch "{branch}" created a day before the branch has been merged'))
 def earlier_pull_request_merged(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment)]
