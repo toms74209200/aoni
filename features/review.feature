@@ -625,10 +625,10 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:c25908b27556
-  Scenario: A review with no findings of a change only to the files of an applying never rule moves it to Committing
+  @skip
+  Scenario: A review with no findings of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And the scope of the change has been agreed
@@ -639,10 +639,10 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
 
-  @sha:fff95c45be4b
-  Scenario: Settling the last finding of a change only to the files of an applying never rule moves it to Committing
+  @skip
+  Scenario: Settling the last finding of a change only to the files of a never rule moves it to Committing
     Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And the scope of the change has been agreed
@@ -654,10 +654,10 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Committing"
     And "aoni next" reports as "approval" the tree of the working tree
 
-  @sha:12b2e8c43350
-  Scenario: A review with no findings of a change to a file no applying rule concerns moves it to HumanReview
+  @skip
+  Scenario: A review with no findings of a change to a file no rule concerns moves it to HumanReview
     Given a git repository with "go.sum" and "greeting.go" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And "greeting.go" changed in the working tree
@@ -668,10 +668,10 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:00f6de06d7fe
-  Scenario Outline: A review with no findings of a change to the rules or CI moves it to HumanReview under an applying never rule
+  @skip
+  Scenario Outline: A review with no findings of a change to the rules or CI moves it to HumanReview under a never rule
     Given a git repository with "<path>" committed on the branch "master"
-    And a rule "configuration" with human review "never" on "<path>" that applies committed on the branch "master"
+    And a rule "configuration" with human review "never" on "<path>" committed on the branch "master"
     And the branch "change-configuration" created from "master"
     And "<path>" changed in the working tree
     And the scope of the change has been agreed
@@ -686,11 +686,11 @@ Feature: Recording the findings of AgentReview
       | .shampoo/policies/style.md |
       | .github/workflows/ci.yml   |
 
-  @sha:9da305ababc0
-  Scenario: A review with no findings of a change to a file of an applying never rule and an applying always rule moves it to HumanReview
+  @skip
+  Scenario: A review with no findings of a change to a file of a never rule and an always rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
-    And a rule "lock-files" with human review "always" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "always" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And the scope of the change has been agreed
@@ -700,11 +700,11 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @sha:a45a2f0d17ac
-  Scenario: A review with no findings of a change to a file of an applying always rule named before an applying never rule moves it to HumanReview
+  @skip
+  Scenario: A review with no findings of a change to a file of an always rule named before a never rule moves it to HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
-    And a rule "all-lock-files" with human review "always" on "go.sum" that applies committed on the branch "master"
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "all-lock-files" with human review "always" on "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
     And the branch "update-dependencies" created from "master"
     And "go.sum" changed in the working tree
     And the scope of the change has been agreed

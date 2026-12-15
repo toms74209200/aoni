@@ -243,3 +243,26 @@ def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, sever
 @given("the record of the checks that ran has been removed")
 def record_of_checks_removed(workspace):
     (workspace / ".git" / "checks-ran").unlink()
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" with human review "(?P<human_review>[^"]+)" on "(?P<path>[^"]+)" '
+        r'committed on the branch "(?P<branch>[^"]+)"'
+    )
+)
+def rule_without_check_committed(workspace, environment, rule, human_review, path, branch):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'Changes to {path} need no human review.')}\n"
+        f"unchecked = {json.dumps(f'Whether changes to {path} need human review is decided by its paths alone.')}\n"
+        f"paths = [{json.dumps(path)}]\n"
+        f"human_review = {json.dumps(human_review)}\n"
+    )
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
