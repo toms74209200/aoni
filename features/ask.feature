@@ -31,10 +31,12 @@ Feature: Asking a human a question the agent cannot settle
   command exits 1, names Abandoned on stderr and records nothing. aoni
   removes nothing and closes nothing: the branch and its commits, a pull
   request left open and the ledger stay as they are, for the human to
-  remove as they see fit. In HumanReview, aoni answer takes only the
-  "choice" "abandon": an answer with no "choice" or with "rescope" exits
-  1, and the change stays in HumanReview, which docs/design.md 4.3 leaves
-  only through its threads, an approval or an abandon.
+  remove as they see fit. In HumanReview, aoni answer takes the "choice"
+  "abandon", and the human's comments, answers and resolutions of the
+  threads (thread.feature); an answer with none of them, or with
+  "rescope", exits 1, and the change stays in HumanReview, which
+  docs/design.md 4.3 leaves only through its threads, an approval or an
+  abandon.
 
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about

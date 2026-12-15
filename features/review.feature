@@ -51,7 +51,9 @@ Feature: Recording the findings of AgentReview
   of the latest review under "findings", each with its "id", its
   position in the review counted from 1, and with its "resolution" once
   settled. The agent that did the work settles a task, imo or nit finding
-  with aoni review --resolve <id> accepted|declined. A new review in
+  with aoni review --resolve <id> accepted|declined. In HumanReview it
+  replies in a thread of the human with aoni review --reply <thread>
+  (thread.feature). A new review in
   AgentReview supersedes the latest one, as in shampoo: its findings take
   the place of the findings of the latest review and their settlements,
   whether they were settled or not.

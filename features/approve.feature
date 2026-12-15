@@ -8,7 +8,8 @@ Feature: Recording the approval of the change
   history. In PR, aoni next reports it under "approval". A change
   to the tree of the branch head after the approval voids it and sends the
   change back to Editing, while a rewrite of history that keeps the tree,
-  such as an autosquash, keeps the approval.
+  such as an autosquash, keeps the approval. While a thread of the round
+  of HumanReview is open, aoni approve is refused (thread.feature).
 
   The PR shows no commit of a fix made during review. A commit on the
   branch since its creation whose subject starts with "fixup!" or
