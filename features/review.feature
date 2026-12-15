@@ -14,10 +14,28 @@ Feature: Recording the findings of AgentReview
   finding is left to settle. It moves to PR, with the approval
   of its working tree recorded as aoni approve records it, when for
   every file it changes from the commit its branch was created from
-  the strictest human_review among the rules of
+  the strictest human_review among the applying rules of
   .shampoo/rules/<rule>.toml that concern the file is "never";
   otherwise it moves to HumanReview. A rule concerns the files of its
-  paths. A file no rule concerns counts as "always". Files under
+  paths. A file no applying rule concerns counts as "always".
+  A rule's human_review applies only while the rule applies. A rule
+  without a check, as unchecked, applies by its paths alone. A rule with
+  a check applies while its check, run on the change when the change
+  leaves AgentReview, is judged "applies" by the rule's judge, as in
+  docs/design.md 4.7; any judgment but "applies" and "workflow-failure",
+  such as "not-applies", means the rule does not apply, and its files are
+  left to the other rules. So a rule "dependency-updates" with
+  human_review "never" whose check exits 0 on a minor bump of go.sum,
+  mapped to "applies", and 1 on a major one, mapped to "not-applies",
+  sends a minor bump to PR and a major one to HumanReview; and a rule
+  "dependency-bump" with human_review "always" whose check finds it
+  applies only on a major bump sends a major bump to HumanReview and
+  leaves a minor one to a "never" rule, so that it moves to PR.
+  A check judged "workflow-failure", directly or through "other", such as
+  one that exits 2 or whose command the shell cannot find (127), tells
+  nothing about its rule: the files its rule concerns count as "always",
+  whatever its human_review, so the change moves to HumanReview, where a
+  human sees it, as nothing loosens human review without a human. Files under
   .shampoo/ or .github/ always move the change to HumanReview, whatever
   rule concerns them. aoni reads the rules in the order of their names,
   as shampoo does, and the order does not change the requirement.
@@ -782,3 +800,126 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review with no findings of a change under a never rule whose check finds it applies moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: A review with no findings of a change under a never rule whose check finds it does not apply moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: Settling the last finding of a change under a never rule whose check finds it does not apply moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review with no findings of a change under an always rule whose check finds it applies moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-bump" with human review "always" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review with no findings of a change under an always rule whose check finds it does not apply moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-bump" with human review "always" on "go.sum" that does not apply committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: Settling the last finding of a change under an always rule whose check finds it does not apply moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-bump" with human review "always" on "go.sum" that does not apply committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario Outline: A review with no findings of a change under a never rule whose check misbehaves after the work was declared done moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" whose check exits 0 on its first run and <code> after committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+    Examples:
+      | code |
+      | 2    |
+      | 127  |
+
+  @skip
+  Scenario Outline: A review with no findings of a change under an always rule whose check misbehaves after the work was declared done moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-bump" with human review "always" on "go.sum" whose check exits 0 on its first run and <code> after committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+    Examples:
+      | code |
+      | 2    |
+      | 127  |
