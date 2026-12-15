@@ -1,4 +1,4 @@
-Feature: Declaring the work of the change done
+Feature: Checking the work of the change
   aoni guard task runs every check configured in .shampoo/checks/<name>.toml,
   each with its command run through a shell from the root of the
   repository, and moves the change on the current branch from Editing to
@@ -47,6 +47,25 @@ Feature: Declaring the work of the change done
   not TOML are aoni's own failure, and the change stays in Editing. In
   Stuck, aoni guard task runs no check: it exits 1, names Stuck on stderr,
   and the change stays in Stuck.
+
+  aoni guard edit runs the checks on every edit, as shampoo guard edit
+  does, for the hook that runs after every tool call. In Editing it judges
+  the rules whose transitions include edit and, with paths, only when one
+  of them covers what changed, matched as aoni guard task matches them; a
+  check that no rule points to does not run on an edit. What changed is
+  the working tree, untracked files included, against the tree of the
+  last edit check that passed, or against the commit at HEAD before any
+  passed: committed work is checked when the work is declared done. With
+  nothing changed it runs no check. A tree unchanged since a failed edit
+  check gets the same report again without running the check. It reports
+  as aoni guard task does: exit 0 on pass, 1 with the violation on stderr
+  for the agent, and 2 when a check misbehaves, for the human; stdout is
+  empty. An edit check never moves the change and is not counted among
+  the failed runs, as shampoo charges the violations at edit only to the
+  rules' budgets at edit, which aoni does not count yet. Outside Editing,
+  and on a branch that holds no change, aoni guard edit runs no check,
+  prints nothing and exits 0, since shampoo's edit hook never refuses a
+  tool call for the phase of the work.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -802,3 +821,4 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
