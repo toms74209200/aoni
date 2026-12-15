@@ -382,6 +382,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
 
   @skip
+  @sha:faa2fcffc0fc
   Scenario: A change whose checks have failed beyond the budget is in Stuck and handed to a human
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

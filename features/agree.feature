@@ -181,6 +181,7 @@ Feature: Recording the agreed scope of the change
       | [true] |
 
   @skip
+  @sha:9f2d0c3293b5
   Scenario: Agreeing on a change in Stuck leaves it in Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
