@@ -1,0 +1,2 @@
+command = "scripts/brief.sh scripts/check-fixup-commits.sh"
+size = "small"

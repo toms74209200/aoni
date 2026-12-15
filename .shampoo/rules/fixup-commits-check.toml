@@ -1,0 +1,5 @@
+rule = "The fixup-commit check passes a branch of ordinary commits and fails one holding a fixup!, squash! or amend! commit, naming it (scripts/test-check-fixup-commits.sh)."
+check = "fixup-commits-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/check-fixup-commits.sh", "scripts/test-check-fixup-commits.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
