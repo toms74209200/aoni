@@ -48,6 +48,15 @@ Feature: Recording the findings of AgentReview
   the place of the findings of the latest review and their settlements,
   whether they were settled or not.
 
+  aoni review records, with the findings, the tree of the branch head it
+  reviewed, from which the change of the next round runs. A must finding
+  may name in "repeats" the id of a must finding of the latest review
+  that it finds left unfixed, as the prompt of aoni next asks in a later
+  round. A "repeats" on a finding other than must, or one that names no
+  must finding of the latest review, as in the first round, where there
+  is no latest review, is rejected with its path, such as
+  findings[0].repeats, and the change stays in AgentReview.
+
   The move to PR under a "never" rule is refused as aoni approve refuses
   it: while a commit on the branch since its creation has a subject that
   starts with "fixup!" or "squash!", aoni review and aoni review --resolve
@@ -432,6 +441,68 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 1
     And stdout is empty
     And stderr contains "findings[0].caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity |
+      | task     |
+      | imo      |
+      | nit      |
+
+  @skip
+  Scenario: A must finding that repeats a must finding of the latest review sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding that repeats the finding 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: Reviewing the first round with a must finding that repeats leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding that repeats the finding 1
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].repeats"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing with a must finding that repeats a finding other than must leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding that repeats the finding 2
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].repeats"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: Reviewing with repeats on a finding other than must leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding that repeats the finding 1
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].repeats"
     And "aoni next" still reports the state "AgentReview"
 
     Examples:

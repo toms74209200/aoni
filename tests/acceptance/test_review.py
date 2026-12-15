@@ -160,6 +160,15 @@ def review_with_finding_caused_by(aoni_binary, workspace, environment, severity,
 
 
 @when(
+    parsers.re(rf'the agent runs "aoni review" with an? {SEVERITY} finding that repeats the finding (?P<finding_id>\d+)'),
+    target_fixture="result",
+)
+def review_with_finding_that_repeats(aoni_binary, workspace, environment, severity, finding_id):
+    finding = {**FINDINGS[severity], "repeats": int(finding_id)}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
     'the agent runs "aoni review" with a task finding, an imo finding and a nit finding',
     target_fixture="result",
 )
