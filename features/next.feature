@@ -48,13 +48,14 @@ Feature: Telling the agent the state of the change
 
   For each expected workflow, the run that counts is the latest run of
   that name on a commit of the pull request, a run whose conclusion is
-  action_required aside. When the run that counts of any expected workflow is completed
-  with a conclusion other than success, neutral or skipped, the checks
-  fail and the change goes back to Editing: the "action" is "fix-pr", and
-  the "failures" give the "workflow" and the "url" of each such run, in
-  the order of the workflow files, the .yml files by name and then the
-  .yaml files by name. Otherwise, while an expected workflow has no run
-  that counts or its run is not completed, the "action" is "wait".
+  action_required aside. When the run that counts of any expected
+  workflow is completed with a conclusion other than success, neutral or
+  skipped, the checks fail and the change goes back to Editing: the
+  "action" is "fix-pr", and the "failures" give the "workflow" and the
+  "url" of each such run, in the order of the workflow files, the .yml
+  files by name and then the .yaml files by name. Otherwise, while an
+  expected workflow has no run that counts or its run is not completed,
+  the "action" is "wait".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
