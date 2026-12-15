@@ -403,6 +403,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "AgentReview"
 
   @skip
+  @sha:21c2fb450608
   Scenario: A change in AgentReview is told to review its change against the policies marked for review
     Given a git repository on the branch "add-greeting"
     And a policy "tests" for review
@@ -428,6 +429,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON without "requirements"
 
   @skip
+  @sha:a3740fe35f84
   Scenario: A change in AgentReview is told the severities of findings and their fields
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -447,6 +449,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:f5bce9a847c7
   Scenario: A change in AgentReview is told the requirements on the review
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -468,6 +471,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:598d79674459
   Scenario: The change of the first round runs from the commit the branch was created from to the branch head
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -481,6 +485,7 @@ Feature: Telling the agent the state of the change
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:706723c360fe
   Scenario: The prompt of the first round carries the review
     Given a git repository on the branch "add-greeting"
     And a policy "tests" for review
@@ -503,6 +508,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout does not contain "repeats"
 
   @skip
+  @sha:7fc899767dfd
   Scenario: The change of a later round runs from the tree of the latest review
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -520,6 +526,7 @@ Feature: Telling the agent the state of the change
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:9b4c5294b513
   Scenario: The prompt of a later round carries the findings of the latest review
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -540,6 +547,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "repeats"
 
   @skip
+  @sha:bbbc7ab4b913
   Scenario: The prompt of a later round carries the settlements of the latest review
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -561,6 +569,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "accepted"
 
   @skip
+  @sha:14b6a624be80
   Scenario: A change in AgentReview whose findings await settlement is not told to review
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
@@ -575,6 +584,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON without "prompt"
 
   @skip
+  @sha:d112a18e60b0
   Scenario Outline: A change in AgentReview with a policy aoni cannot read reports its own failure
     Given a git repository on the branch "add-greeting"
     And a policy "functions" <shape>
@@ -591,6 +601,7 @@ Feature: Telling the agent the state of the change
       | whose review is a string |
 
   @skip
+  @sha:d48c29d9e845
   Scenario: A change in AgentReview whose requirements on the review are not a table reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
