@@ -158,8 +158,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 0, nil
 		},
 		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
-			switch s := state.(type) {
-			case change.Scoping:
+			agree := func(record func(change.Decisions) change.Recording) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the decisions: %w", err)
@@ -168,7 +167,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 1, err
 				}
-				recording := changeLedger.Record(decisions)
+				recording := record(decisions)
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
@@ -178,6 +177,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)
 				}
 				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Scoping:
+				switch a := s.Agreeing.(type) {
+				case change.FirstScope:
+					return agree(changeLedger.Record)
+				case change.Rescoped:
+					return agree(func(decisions change.Decisions) change.Recording {
+						return changeLedger.Rescope(a.Direction, decisions)
+					})
+				}
+				return 2, fmt.Errorf("the scope of this change is agreed in no way: %v", s.Agreeing)
 			case change.Editing:
 				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
 			case change.Asking:
@@ -237,16 +248,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
-			answer := func(record func(change.Answer) change.Recording) (int, error) {
+			answer := func(record func([]byte) (change.Recording, error)) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the answer: %w", err)
 				}
-				answer, err := change.ParseAnswer(input)
+				recording, err := record(input)
 				if err != nil {
 					return 1, err
 				}
-				recording := record(answer)
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
@@ -259,12 +269,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			switch s := state.(type) {
 			case change.Asking:
-				return answer(func(a change.Answer) change.Recording {
-					return changeLedger.Answer(s.Question, a)
+				return answer(func(input []byte) (change.Recording, error) {
+					parsed, err := change.ParseAnswer(input)
+					if err != nil {
+						return nil, err
+					}
+					return changeLedger.Answer(s.Question, parsed), nil
 				})
 			case change.Stuck:
-				return answer(func(a change.Answer) change.Recording {
-					return changeLedger.Direct(s.Direction, a)
+				return answer(func(input []byte) (change.Recording, error) {
+					parsed, err := change.ParseDirection(input)
+					if err != nil {
+						return nil, err
+					}
+					return changeLedger.Direct(s.Direction, parsed), nil
 				})
 			case change.Scoping, change.Editing:
 				return 1, errors.New("no question is open; aoni answer leaves Asking and Stuck only")
@@ -454,7 +472,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				done := func() (int, error) {
 					return 0, nil
 				}
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Stops, reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Direction, changeLedger.Rescoped, changeLedger.Stops, reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -723,7 +741,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Stops, changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Direction, changeLedger.Rescoped, changeLedger.Stops, changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				switch s := state.(type) {
 				case change.PR:
 					pushing, pushErr := push(h.Name)

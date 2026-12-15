@@ -22,6 +22,8 @@ type Ledger struct {
 	Answered       func() change.Count
 	Stopped        func() change.Count
 	Directed       func() change.Count
+	Direction      func(change.NextDirection) change.LedgerRead
+	Rescoped       func(change.NextDirection) change.LedgerRead
 	Stops          func(change.NextDirection) change.LedgerRead
 	Failures       func(change.Round, change.NextDirection) change.Count
 	Reviewed       func() change.Count
@@ -31,12 +33,13 @@ type Ledger struct {
 	Approval       func(change.ReviewIndex) change.LedgerRead
 	LegacyApproval func() change.LedgerRead
 	Record         func(change.Decisions) change.Recording
+	Rescope        func(change.NextDirection, change.Decisions) change.Recording
 	Ask            func(change.NextQuestion, change.Question) change.Recording
 	Answer         func(change.OpenQuestion, change.Answer) change.Recording
 	Declare        func(change.Round) change.Recording
 	Fail           func(change.Round, change.NextDirection, change.FailedRun) change.Recording
 	Stop           func(change.NextDirection) change.Recording
-	Direct         func(change.NextDirection, change.Answer) change.Recording
+	Direct         func(change.NextDirection, change.Direction) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
@@ -125,6 +128,12 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Answered: count(filepath.Join(dir, "answers")),
 		Stopped:  count(filepath.Join(dir, "stops")),
 		Directed: count(filepath.Join(dir, "directions")),
+		Direction: func(direction change.NextDirection) change.LedgerRead {
+			return read(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", direction)))
+		},
+		Rescoped: func(direction change.NextDirection) change.LedgerRead {
+			return read(filepath.Join(dir, "rescopes", fmt.Sprintf("%d.json", direction)))
+		},
 		Stops: func(direction change.NextDirection) change.LedgerRead {
 			return read(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)))
 		},
@@ -150,6 +159,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Record: func(decisions change.Decisions) change.Recording {
 			return write(path, decisions)
 		},
+		Rescope: func(direction change.NextDirection, decisions change.Decisions) change.Recording {
+			return write(filepath.Join(dir, "rescopes", fmt.Sprintf("%d.json", direction)), decisions)
+		},
 		Ask: func(next change.NextQuestion, question change.Question) change.Recording {
 			return write(filepath.Join(dir, "questions", fmt.Sprintf("%d.json", next)), question)
 		},
@@ -165,8 +177,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Stop: func(direction change.NextDirection) change.Recording {
 			return link(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)), nil)
 		},
-		Direct: func(direction change.NextDirection, answer change.Answer) change.Recording {
-			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", direction)), answer)
+		Direct: func(next change.NextDirection, direction change.Direction) change.Recording {
+			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", next)), direction)
 		},
 		Review: func(index change.ReviewIndex, review change.ReviewRecord) change.Recording {
 			return write(filepath.Join(dir, "reviews", fmt.Sprintf("%d.json", index)), review)
