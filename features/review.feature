@@ -1178,7 +1178,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
 
-  @skip
   @sha:a5218219649e
   Scenario: A charged review beyond the budget of reviews moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1192,7 +1191,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:700dc40e64b3
   Scenario: A review with fewer must findings than the review before is not charged
     Given a git repository on the branch "add-greeting"
@@ -1206,7 +1204,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:cd43dc666070
   Scenario Outline: The budget of reviews is read from the settings of shampoo
     Given a git repository on the branch "add-greeting"
@@ -1267,7 +1264,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:1386aa5aeb80
   Scenario: A must finding after the direction of the human starts the count of reviews again
     Given a git repository on the branch "add-greeting"

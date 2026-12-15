@@ -135,11 +135,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Reviewed:
 				}
 			case change.Stuck:
-				report = struct {
-					State  change.State  `json:"state"`
-					Action change.Action `json:"action"`
-					Branch string        `json:"branch"`
-				}{state, change.HandToHuman{}, branch}
+				switch c := s.Cause.(type) {
+				case change.FailedRuns:
+					report = struct {
+						State  change.State  `json:"state"`
+						Action change.Action `json:"action"`
+						Branch string        `json:"branch"`
+					}{state, change.HandToHuman{}, branch}
+				case change.Diverged:
+					report = struct {
+						State    change.State  `json:"state"`
+						Action   change.Action `json:"action"`
+						Branch   string        `json:"branch"`
+						Policies []string      `json:"policies"`
+					}{state, change.HandToHuman{}, branch, c.Policies}
+				}
 			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
@@ -181,7 +191,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
 			case change.Stuck:
-				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni agree leaves Scoping only")
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni agree leaves Scoping only", s.Cause)
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -222,7 +232,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
 			case change.Stuck:
-				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni ask leaves Scoping and Editing only")
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni ask leaves Scoping and Editing only", s.Cause)
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -305,7 +315,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only")
 			case change.Stuck:
-				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni approve leaves HumanReview only")
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni approve leaves HumanReview only", s.Cause)
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -397,7 +407,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.Charged:
 						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), cause)
 					case change.Spent:
-						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
+						return recorded(changeLedger.Stop(s.Direction, change.FailedRuns{}), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
 					}
 					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
 				}
@@ -431,7 +441,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni guard task leaves Editing only")
 			case change.Stuck:
-				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer")
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni guard task waits for the direction of a human through aoni answer", s.Cause)
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -444,7 +454,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				done := func() (int, error) {
 					return 0, nil
 				}
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Stops, reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -578,7 +588,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Merged:
 					return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
 				case change.Stuck:
-					return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --resolve settles findings in AgentReview only")
+					return 1, fmt.Errorf("%s and it is in Stuck; aoni review --resolve settles findings in AgentReview only", s.Cause)
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
@@ -601,22 +611,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}}
+				record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction}
 				content, err := json.Marshal(record)
 				if err != nil {
 					return 2, fmt.Errorf("cannot encode the review: %w", err)
 				}
-				return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
-					if index == s.Review {
-						return change.Present{Content: content}
-					}
-					return changeLedger.Findings(index)
-				}, func(index change.ReviewIndex) change.Count {
-					if index == s.Review {
-						return change.Counted{}
-					}
-					return changeLedger.Resolved(index)
-				}, changeLedger.Settled, func(then func() (int, error)) (int, error) {
+				recordReview := func(then func() (int, error)) (int, error) {
 					recording := changeLedger.Review(s.Review, record)
 					switch r := recording.(type) {
 					case change.Recorded:
@@ -627,7 +627,61 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, fmt.Errorf("cannot record the review: %w", r.Err)
 					}
 					return 2, fmt.Errorf("the review was not recorded: %v", recording)
-				})
+				}
+				reviewed := func() (int, error) {
+					return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
+						if index == s.Review {
+							return change.Present{Content: content}
+						}
+						return changeLedger.Findings(index)
+					}, func(index change.ReviewIndex) change.Count {
+						if index == s.Review {
+							return change.Counted{}
+						}
+						return changeLedger.Resolved(index)
+					}, changeLedger.Settled, recordReview)
+				}
+				musts := change.ParseMusts(review)
+				switch m := musts.(type) {
+				case change.NoMust:
+					return reviewed()
+				case change.MustFindings:
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					settings, err := readSettings(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					budget, err := change.ParseReviewBudget(settings)
+					if err != nil {
+						return 2, err
+					}
+					convergence := change.Converge(s.Counting.Reviews, m, budget)
+					switch c := convergence.(type) {
+					case change.Converging:
+						return reviewed()
+					case change.Diverged:
+						return recordReview(func() (int, error) {
+							recording := changeLedger.Stop(s.Counting.Direction, c)
+							switch r := recording.(type) {
+							case change.Recorded:
+								if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
+									return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)
+								}
+								return 0, nil
+							case change.Preempted:
+								return 1, errors.New("another aoni review recorded the stop of this change first; it is in Stuck")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record the stop: %w", r.Err)
+							}
+							return 2, fmt.Errorf("the stop was not recorded: %v", recording)
+						})
+					}
+					return 2, fmt.Errorf("the review was not judged against the budget of reviews: %v", convergence)
+				}
+				return 2, fmt.Errorf("the must findings of the review were not counted: %v", musts)
 			case change.Scoping:
 				return 1, errors.New("the scope of this change is not agreed; aoni review leaves AgentReview only")
 			case change.Editing:
@@ -641,7 +695,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
 			case change.Stuck:
-				return 1, errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review leaves AgentReview only")
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni review leaves AgentReview only", s.Cause)
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
@@ -674,7 +728,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Stops, changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
 				switch s := state.(type) {
 				case change.PR:
 					pushing, pushErr := push(h.Name)

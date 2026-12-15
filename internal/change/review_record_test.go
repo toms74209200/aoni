@@ -26,8 +26,8 @@ func TestParseRecordProperties(t *testing.T) {
 			got, err := ParseRecord(input, FirstRound{})
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
-		{name: "when ParseRecord with the record of any kept tree then returns the record", property: func(id [20]byte, fix string, first rune) bool {
-			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}}
+		{name: "when ParseRecord with the record of any kept tree under any direction then returns the record", property: func(id [20]byte, fix string, first rune, direction uint16) bool {
+			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}, Direction: NextDirection(direction)}
 			content, err := json.Marshal(want)
 			if err != nil {
 				return false
@@ -59,6 +59,9 @@ func TestParseRecord(t *testing.T) {
 		{name: "when ParseRecord with a tree then returns it kept", content: `{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, wantErr: `<nil>`},
 		{name: "when ParseRecord with a must finding that repeats a must finding of the latest review then returns it", content: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}}}, Saw: Unkept{}}, wantErr: `<nil>`},
 		{name: "when ParseRecord with a must finding that repeats in the first round then returns an error naming it", content: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
+		{name: "when ParseRecord with a direction then returns the review made under it", content: `{"direction":3,"findings":[]}`, latest: FirstRound{}, want: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Unkept{}, Direction: 3}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a negative direction then returns an error naming it", content: `{"direction":-1,"findings":[]}`, latest: FirstRound{}, wantErr: `direction is -1, not a direction from 0`},
+		{name: "when ParseRecord with a direction that is a string then returns an error naming it", content: `{"direction":"1","findings":[]}`, latest: FirstRound{}, wantErr: `direction is of the wrong type: `},
 		{name: "when ParseRecord with a tree that is not an object id then returns an error naming it", content: `{"findings":[],"tree":"t"}`, latest: FirstRound{}, wantErr: `tree: "t" is not a hex object id of 40 or 64 digits`},
 		{name: "when ParseRecord with a tree that is a number then returns an error naming it", content: `{"findings":[],"tree":1}`, latest: FirstRound{}, wantErr: `tree is of the wrong type: `},
 		{name: "when ParseRecord with a tree but no findings then returns an error naming the findings", content: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, latest: FirstRound{}, wantErr: `the review lacks "findings"`},
@@ -84,8 +87,9 @@ func TestReviewRecordMarshalJSON(t *testing.T) {
 		want    string
 		wantErr string
 	}{
-		{name: "when MarshalJSON with a kept tree then returns the findings with the tree", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, want: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, wantErr: `<nil>`},
-		{name: "when MarshalJSON with no tree kept then returns the findings alone", record: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Unkept{}}, want: `{"findings":[]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a kept tree then returns the findings with the tree", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 1}}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, want: `{"direction":0,"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f","repeats":1}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with no tree kept then returns the findings with the direction alone", record: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Unkept{}}, want: `{"direction":0,"findings":[]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a later direction then returns the findings with the direction", record: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Unkept{}, Direction: 2}, want: `{"direction":2,"findings":[]}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with a finding of no severity then returns an error", record: ReviewRecord{Review: Review{Findings: []Finding{nil}}, Saw: Unkept{}}, want: ``, wantErr: `the review cannot be recorded: json: error calling MarshalJSON for type *change.Review: the finding <nil> has no severity`},
 	}
 	for _, tt := range tests {
