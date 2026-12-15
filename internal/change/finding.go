@@ -2,6 +2,7 @@ package change
 
 //sumtype:decl
 type Finding interface {
+	Severity() string
 	finding()
 }
 

@@ -8,21 +8,15 @@ import (
 
 type FindingID int
 
-//sumtype:decl
-type Settleable interface {
-	Severity() string
-	settleable()
-}
-
 type Listed struct {
 	ID       FindingID
-	Finding  Settleable
+	Finding  Finding
 	Standing Standing
 }
 
-func (Task) settleable() {}
-func (Imo) settleable()  {}
-func (Nit) settleable()  {}
+func (Must) Severity() string {
+	return "must"
+}
 
 func (Task) Severity() string {
 	return "task"

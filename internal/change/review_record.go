@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 //sumtype:decl
 type Latest interface {
 	Musts() []FindingID
+	Listing() []Listed
+	Span(created Tree, head Tree) Span
 	latest()
 }
 
@@ -22,6 +25,12 @@ type FirstRound struct{}
 type ReviewRecord struct {
 	Review Review
 	Saw    Saw
+	closed []Resolution
+}
+
+type Span struct {
+	From Tree `json:"from"`
+	To   Tree `json:"to"`
 }
 
 type Kept struct {
@@ -50,6 +59,42 @@ func (r ReviewRecord) Musts() []FindingID {
 		}
 	}
 	return musts
+}
+
+func (FirstRound) Listing() []Listed {
+	return []Listed{}
+}
+
+func (r ReviewRecord) Listing() []Listed {
+	listed := make([]Listed, 0, len(r.Review.Findings))
+	for i, finding := range r.Review.Findings {
+		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
+	}
+	for _, resolution := range r.closed {
+		listed[resolution.ID-1].Standing = resolution.Settlement
+	}
+	return listed
+}
+
+func (r ReviewRecord) Settle(resolution Resolution) (ReviewRecord, error) {
+	if int(resolution.ID) > len(r.Review.Findings) {
+		return ReviewRecord{}, fmt.Errorf("settles the finding %d, but the review holds %d findings to settle", resolution.ID, len(r.Review.Findings))
+	}
+	r.closed = append(slices.Clip(r.closed), resolution)
+	return r, nil
+}
+
+func (FirstRound) Span(created Tree, head Tree) Span {
+	return Span{From: created, To: head}
+}
+
+func (r ReviewRecord) Span(created Tree, head Tree) Span {
+	switch s := r.Saw.(type) {
+	case Kept:
+		return Span{From: s.Tree, To: head}
+	case Unkept:
+	}
+	return Span{From: created, To: head}
 }
 
 func (r ReviewRecord) MarshalJSON() ([]byte, error) {

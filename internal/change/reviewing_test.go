@@ -1,0 +1,75 @@
+//go:build small
+
+package change
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestParseReviewing(t *testing.T) {
+	tests := []struct {
+		name         string
+		review       AgentReview
+		branch       string
+		created      Known
+		root         func() (string, error)
+		policies     []PolicyFile
+		policiesErr  error
+		readSettings func(string) ([]byte, error)
+		treeOf       func(Hash) (string, error)
+		headTree     func() (string, error)
+		want         Reviewing
+		wantErr      string
+	}{
+		{name: "when ParseReviewing with a later round then returns the policies for review, the requirements and the change since the latest review", review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, branch: "add-greeting", created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policies: []PolicyFile{{Name: "tests", Content: []byte("review = true")}, {Name: "naming"}}, readSettings: func(string) ([]byte, error) { return []byte("[state-machine.review.requirements]\nmodel = \"m\""), nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return strings.Repeat("b", 40), nil }, want: Reviewing{Review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, Branch: "add-greeting", Policies: []string{"tests"}, Requirements: map[string]any{"model": "m"}, Change: Span{From: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", To: Tree(strings.Repeat("b", 40))}}, wantErr: `<nil>`},
+		{name: "when ParseReviewing with no root then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "", errors.New("no repository") }, wantErr: `cannot find the root of the repository: no repository`},
+		{name: "when ParseReviewing with unreadable policies then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policiesErr: errors.New("denied"), wantErr: `cannot read the policies: denied`},
+		{name: "when ParseReviewing with a policy that is not TOML then returns an error naming it", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policies: []PolicyFile{{Name: "tests", Content: []byte("review = ")}}, wantErr: `.shampoo/policies/tests.toml is not TOML`},
+		{name: "when ParseReviewing with unreadable settings then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, errors.New("denied") }, wantErr: `cannot read .shampoo/settings.toml: denied`},
+		{name: "when ParseReviewing with requirements that are not a table then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return []byte("[state-machine.review]\nrequirements = 1"), nil }, wantErr: `[state-machine.review] requirements of .shampoo/settings.toml is not a table`},
+		{name: "when ParseReviewing with no tree of the creation then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(Hash) (string, error) { return "", errors.New("bad object") }, wantErr: `cannot read the tree of the commit the branch was created from: bad object`},
+		{name: "when ParseReviewing with a tree of the creation that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(Hash) (string, error) { return "t", nil }, wantErr: `git gave no tree of the commit the branch was created from: "t" is not a hex object id`},
+		{name: "when ParseReviewing with no tree of the head then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "", errors.New("no HEAD") }, wantErr: `cannot read the tree of the branch head: no HEAD`},
+		{name: "when ParseReviewing with a tree of the head that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "t", nil }, wantErr: `git gave no tree of the branch head: "t" is not a hex object id`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReviewing(tt.review, tt.branch, tt.created, tt.root, func(string) ([]PolicyFile, error) { return tt.policies, tt.policiesErr }, tt.readSettings, tt.treeOf, tt.headTree)
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %s", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestReviewingMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name      string
+		reviewing Reviewing
+		want      map[string]bool
+		wantErr   string
+	}{
+		{name: "when MarshalJSON with the first round then returns the review action with a prompt naming the branch, the policies, the change, the severities and aoni review", reviewing: Reviewing{Review: AgentReview{Latest: FirstRound{}}, Branch: "add-greeting", Policies: []string{"functions", "tests"}, Change: Span{From: "f", To: "t"}}, want: map[string]bool{`{"state":"AgentReview","action":"review","findings":[],"branch":"add-greeting","policies":["functions","tests"],"severities":[{"severity":"must","fields":["policy","at","evidence","fix"]},{"severity":"task","fields":["title","cases"]},{"severity":"imo","fields":["alternative","tradeoff"]},{"severity":"nit","fields":["fix"]}],"change":{"from":"f","to":"t"},"prompt":"Review the change on branch add-greeting against the policies functions, tests, each held in .shampoo/policies/\u003cid\u003e.toml.\n\nThe change to review is ` + "`git diff f t`" + `.\n\nGive each`: true, `- imo (alternative, tradeoff): another design\n`: true, "| aoni review`": true, "repeats": false, "requirements": false, "latest review": false}, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a later round then returns the findings of the latest review in the prompt with the instruction on repeats", reviewing: Reviewing{Review: AgentReview{Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}, Nit{Fix: "n"}}}, Saw: Unkept{}, closed: []Resolution{{ID: 2, Settlement: Accepted{}}}}}, Branch: "b", Policies: []string{}, Requirements: map[string]any{"model": "m"}, Change: Span{From: "f", To: "t"}}, want: map[string]bool{`"findings":[{"at":[{"commit":"c"}],"evidence":"e","fix":"f","id":1,"policy":"p","severity":"must"},{"fix":"n","id":2,"resolution":"accepted","severity":"nit"}]`: true, `"requirements":{"model":"m"}`: true, `It is the change since the latest review`: true, `with \"repeats\": \u003cits id\u003e`: true, `The latest review's findings: [{\"at\":[{\"commit\":\"c\"}],\"evidence\":\"e\",\"fix\":\"f\",\"id\":1,\"policy\":\"p\",\"severity\":\"must\"},{\"fix\":\"n\",\"id\":2,\"resolution\":\"accepted\",\"severity\":\"nit\"}]`: true}, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a finding of the latest review that cannot be listed then returns an error", reviewing: Reviewing{Review: AgentReview{Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "g.go", Line: 1}}}}}, Saw: Unkept{}}}}, want: map[string]bool{"{": false}, wantErr: `the findings of the latest review cannot be listed: json: error calling MarshalJSON for type *change.Listed: the finding 1 cannot be listed: json: error calling MarshalJSON for type *change.FileLine: the line 1 of "g.go" is on no side`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.reviewing.MarshalJSON()
+
+			for fragment, contained := range tt.want {
+				if strings.Contains(string(got), fragment) != contained {
+					t.Errorf("got %s, want it to contain %q: %v", got, fragment, contained)
+				}
+			}
+			if !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %v, want %s", err, tt.wantErr)
+			}
+		})
+	}
+}

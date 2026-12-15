@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -35,17 +35,26 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return then()
 	}
-	commands := map[string]func(change.State, ledger.Ledger, change.Known) (int, error){
-		"next": func(state change.State, _ ledger.Ledger, _ change.Known) (int, error) {
+	commands := map[string]func(change.State, ledger.Ledger, change.Known, string) (int, error){
+		"next": func(state change.State, _ ledger.Ledger, created change.Known, branch string) (int, error) {
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
 			switch s := state.(type) {
 			case change.AgentReview:
-				report = struct {
-					State    change.State    `json:"state"`
-					Findings []change.Listed `json:"findings"`
-				}{state, s.Awaiting.Findings()}
+				switch a := s.Awaiting.(type) {
+				case change.Unsettled:
+					report = struct {
+						State    change.State    `json:"state"`
+						Findings []change.Listed `json:"findings"`
+					}{state, a.Findings()}
+				case change.Unreviewed:
+					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, readSettings, treeOf, headTree)
+					if err != nil {
+						return 2, err
+					}
+					report = reviewing
+				}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -75,7 +84,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
+		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Scoping:
 				input, err := io.ReadAll(stdin)
@@ -111,7 +120,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
+		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
 			ask := func(next change.NextQuestion) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -150,7 +159,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known) (int, error) {
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Asking:
 				input, err := io.ReadAll(stdin)
@@ -184,7 +193,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger, created change.Known) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				id, err := headTree()
@@ -222,7 +231,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"guard": func(state change.State, changeLedger ledger.Ledger, created change.Known) (int, error) {
+		"guard": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
 				root, err := topLevel()
@@ -314,7 +323,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"review": func(state change.State, changeLedger ledger.Ledger, created change.Known) (int, error) {
+		"review": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
 			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
 			if err != nil {
 				return 1, err
@@ -632,7 +641,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, err
 				}
-				code, err := command(state, changeLedger, c)
+				code, err := command(state, changeLedger, c, h.Name)
 				if releaseErr := held.Release(); releaseErr != nil {
 					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}
