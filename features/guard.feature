@@ -54,6 +54,20 @@ Feature: Declaring the work of the change done
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
+  @skip
+  Scenario: Declaring done after an approval voided by a commit moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
   @sha:62378aa1cf51
   Scenario: Declaring done with every check passing moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
