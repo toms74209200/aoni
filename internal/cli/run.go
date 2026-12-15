@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -423,7 +424,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	subcommands := map[string][]string{"guard": {"task"}}
 	parsesItsArguments := map[string]bool{"review": true}
-	mergesItsPullRequest := map[string]bool{"next": true}
+	settlesItsPullRequest := map[string]bool{"next": true}
 	command, known := commands[flags.Arg(0)]
 	if !known || !parsesItsArguments[flags.Arg(0)] && !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")
@@ -483,24 +484,36 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							err = parseErr
 							break
 						}
+						settings := func() (change.Settings, error) {
+							root, err := topLevel()
+							if err != nil {
+								return change.Settings{}, fmt.Errorf("cannot find the root of the repository: %w", err)
+							}
+							content, err := readSettings(root)
+							if err != nil {
+								return change.Settings{}, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							}
+							return change.ParseSettings(content)
+						}
 						switch d := decision.(type) {
 						case change.Settled:
 							state = d.State
+						case change.Waiting:
+							state = change.PR{Approval: d.Approval, Action: change.Wait{}}
+							if !settlesItsPullRequest[flags.Arg(0)] {
+								break
+							}
+							parsed, settingsErr := settings()
+							if settingsErr != nil {
+								err = settingsErr
+								break
+							}
+							err = d.Within(h.Name, now(), parsed.MaxWait)
 						case change.MergeNow:
-							if !mergesItsPullRequest[flags.Arg(0)] {
+							if !settlesItsPullRequest[flags.Arg(0)] {
 								break
 							}
-							root, rootErr := topLevel()
-							if rootErr != nil {
-								err = fmt.Errorf("cannot find the root of the repository: %w", rootErr)
-								break
-							}
-							settings, readErr := readSettings(root)
-							if readErr != nil {
-								err = fmt.Errorf("cannot read .shampoo/settings.toml: %w", readErr)
-								break
-							}
-							parsed, settingsErr := change.ParseSettings(settings)
+							parsed, settingsErr := settings()
 							if settingsErr != nil {
 								err = settingsErr
 								break

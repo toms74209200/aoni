@@ -21,8 +21,14 @@ type MergeNow struct {
 	Number PullRequestNumber
 }
 
+type Waiting struct {
+	Approval Approval
+	Since    time.Time
+}
+
 func (Settled) decision()  {}
 func (MergeNow) decision() {}
+func (Waiting) decision()  {}
 
 func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), list []byte) (Decision, error) {
 	var pullRequests []struct {
@@ -36,7 +42,8 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		} `json:"headRepository"`
 		CreatedAt time.Time `json:"createdAt"`
 		Commits   []struct {
-			OID string `json:"oid"`
+			OID           string    `json:"oid"`
+			CommittedDate time.Time `json:"committedDate"`
 		} `json:"commits"`
 		BaseRefName string `json:"baseRefName"`
 		Files       []struct {
@@ -59,18 +66,20 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			continue
 		}
 		commits := make([]CommitID, 0, len(pullRequest.Commits))
+		var latest time.Time
 		for _, commit := range pullRequest.Commits {
 			oid, err := ParseCommitID(commit.OID)
 			if err != nil {
 				return nil, fmt.Errorf("gh gave no commit of a pull request: %w", err)
 			}
 			commits = append(commits, oid)
+			latest = commit.CommittedDate
 		}
 		changed := Changed{Base: pullRequest.BaseRefName, Paths: make([]string, 0, len(pullRequest.Files))}
 		for _, file := range pullRequest.Files {
 			changed.Paths = append(changed.Paths, file.Path)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, changed)
+		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
@@ -90,13 +99,14 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	var commits []CommitID
 	var changed Changed
 	var passed Decision
+	var pending Waiting
 	switch c := counted.(type) {
 	case NoPullRequest:
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
-		commits, changed, passed = c.Commits, c.Changed, MergeNow{Number: c.Number}
+		commits, changed, passed, pending = c.Commits, c.Changed, MergeNow{Number: c.Number}, Waiting{Approval: approval, Since: c.Latest}
 	case ClosedPullRequest:
-		commits, changed, passed = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}
+		commits, changed, passed, pending = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -133,8 +143,15 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	case ChecksFailed:
 		return Settled{State: Failing(c)}, nil
 	case ChecksPending:
-		return Settled{State: PR{Approval: approval, Action: Wait{}}}, nil
+		return pending, nil
 	case ChecksPassed:
 	}
 	return passed, nil
+}
+
+func (w Waiting) Within(branch string, now time.Time, limit MaxWait) error {
+	if now.Sub(w.Since) >= time.Duration(limit) {
+		return fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(limit)/time.Minute)
+	}
+	return nil
 }
