@@ -63,11 +63,11 @@ Feature: Measuring the process of merged changes against its own history
   "before" and "after" are exp(m)-1 of the mean m of the logs before and
   after, in the measure's own unit, and "verdict" compares the difference d
   of the means, after less before, with its standard error e, the square
-  root of the sum of the variance of the logs over the count on each side
-  (Welch): "worse" when d is above 3e, "improved" when d is below -3e, and
-  "unchanged" otherwise, the same three deviations as a limit. With no
-  spread on both sides, e is 0 and any difference is a change. The effect only
-  reports: whatever it says, aoni next gives the same "action", and no
+  root of the sum of the sample variance of the logs over the count on each
+  side (Welch): "worse" when d is above 3e, "improved" when d is below -3e,
+  and "unchanged" otherwise, the same three deviations as a limit. With no
+  spread on both sides, e is 0 and any difference is a change. The effect
+  only reports: whatever it says, aoni next gives the same "action", and no
   command refuses and no check fails because of it.
 
   @sha:9589c3192d63
