@@ -24,21 +24,20 @@ type Ledger struct {
 	Findings   func(change.ReviewIndex) change.LedgerRead
 	Resolved   func(change.ReviewIndex) change.Count
 	Settled    func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
-	Approval   func() change.LedgerRead
+	Approval   func(change.ReviewIndex) change.LedgerRead
 	Record     func(change.Decisions) change.Recording
 	Ask        func(change.NextQuestion, change.Question) change.Recording
 	Answer     func(change.OpenQuestion, change.Answer) change.Recording
 	Declare    func(change.Round) change.Recording
 	Review     func(change.ReviewIndex, change.Review) change.Recording
 	Resolve    func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
-	Approve    func(change.Approval) change.Recording
+	Approve    func(change.ReviewIndex, change.Approval) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
 	legacyDone := filepath.Join(dir, "done")
-	approved := filepath.Join(dir, "approval.json")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(filepath.Join(dir, records))
@@ -120,8 +119,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Settled: func(review change.ReviewIndex, index change.ResolutionIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
 		},
-		Approval: func() change.LedgerRead {
-			return read(approved)
+		Approval: func(review change.ReviewIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)))
 		},
 		Record: func(decisions change.Decisions) change.Recording {
 			return write(path, decisions)
@@ -141,8 +140,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Resolve: func(review change.ReviewIndex, index change.ResolutionIndex, resolution change.Resolution) change.Recording {
 			return write(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)), resolution)
 		},
-		Approve: func(approval change.Approval) change.Recording {
-			return write(approved, approval)
+		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
+			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)
 		},
 	}
 }

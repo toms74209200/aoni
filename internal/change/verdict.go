@@ -24,12 +24,19 @@ type Unsettled struct {
 	Listed []Listed
 }
 
-type Clean struct{}
+type Clean struct {
+	Review ReviewIndex
+}
+
+type Approved struct {
+	Approval Approval
+}
 
 func (Unreviewed) verdict() {}
 func (SentBack) verdict()   {}
 func (Unsettled) verdict()  {}
 func (Clean) verdict()      {}
+func (Approved) verdict()   {}
 
 func (Unreviewed) awaiting() {}
 func (Unsettled) awaiting()  {}

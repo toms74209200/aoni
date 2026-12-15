@@ -155,7 +155,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				recording := changeLedger.Approve(change.Approval{Tree: tree})
+				recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
 				switch r := recording.(type) {
 				case change.Recorded:
 					return 0, nil
@@ -274,54 +274,55 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, err
 			}
 			decide := func() (int, error) {
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval(), headTree)
+				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
 				if err != nil {
 					return 2, err
 				}
-				switch reviewed.(type) {
+				switch h := reviewed.(type) {
 				case change.HumanReview:
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					ruleFiles, err := readRules(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+					}
+					rules, err := change.ParseRules(ruleFiles)
+					if err != nil {
+						return 2, err
+					}
+					id, err := headTree()
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+					}
+					tree, err := change.ParseTree(id)
+					if err != nil {
+						return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+					}
+					diff, err := changed(created, tree)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
+					}
+					switch change.ParseRequirement(rules, diff).(type) {
+					case change.Always:
+						return 0, nil
+					case change.Never:
+					}
+					recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing")
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the approval was not recorded: %v", recording)
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.Committing:
 					return 0, nil
 				}
-				root, err := topLevel()
-				if err != nil {
-					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-				}
-				ruleFiles, err := readRules(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-				}
-				rules, err := change.ParseRules(ruleFiles)
-				if err != nil {
-					return 2, err
-				}
-				id, err := headTree()
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-				}
-				tree, err := change.ParseTree(id)
-				if err != nil {
-					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
-				}
-				diff, err := changed(created, tree)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
-				}
-				switch change.ParseRequirement(rules, diff).(type) {
-				case change.Always:
-					return 0, nil
-				case change.Never:
-				}
-				recording := changeLedger.Approve(change.Approval{Tree: tree})
-				switch r := recording.(type) {
-				case change.Recorded:
-					return 0, nil
-				case change.Preempted:
-					return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in Committing")
-				case change.RecordFailed:
-					return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-				}
-				return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
 			}
 			switch a := arguments.(type) {
 			case change.ResolveFinding:
@@ -416,7 +417,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval(), headTree)
+				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, headTree)
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
