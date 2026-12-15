@@ -37,7 +37,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And "aoni next" reports the state "Committing"
 
-  @skip
   @sha:84ab89d7592a
   Scenario: A change not committed on the branch is not in the approval
     Given a git repository on the branch "add-greeting"
