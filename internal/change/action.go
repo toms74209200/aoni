@@ -14,9 +14,12 @@ type Wait struct{}
 
 type FixPR struct{}
 
-func (OpenPR) action() {}
-func (Wait) action()   {}
-func (FixPR) action()  {}
+type MergedPR struct{}
+
+func (OpenPR) action()   {}
+func (Wait) action()     {}
+func (FixPR) action()    {}
+func (MergedPR) action() {}
 
 func (OpenPR) MarshalText() ([]byte, error) {
 	return []byte("open-pr"), nil
@@ -28,4 +31,8 @@ func (Wait) MarshalText() ([]byte, error) {
 
 func (FixPR) MarshalText() ([]byte, error) {
 	return []byte("fix-pr"), nil
+}
+
+func (MergedPR) MarshalText() ([]byte, error) {
+	return []byte("merged"), nil
 }

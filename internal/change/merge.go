@@ -3,11 +3,28 @@ package change
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), list []byte) (State, error) {
+//sumtype:decl
+type Decision interface {
+	decision()
+}
+
+type Settled struct {
+	State State
+}
+
+type MergeNow struct {
+	Number PullRequestNumber
+}
+
+func (Settled) decision()  {}
+func (MergeNow) decision() {}
+
+func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), list []byte) (Decision, error) {
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -25,6 +42,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		Files       []struct {
 			Path string `json:"path"`
 		} `json:"files"`
+		Number PullRequestNumber `json:"number"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
@@ -52,13 +70,13 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		for _, file := range pullRequest.Files {
 			changed.Paths = append(changed.Paths, file.Path)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, commits, changed)
+		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, changed)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
 		switch p := parsed.(type) {
 		case MergedPullRequest:
-			return Merged{}, nil
+			return Settled{State: Merged{}}, nil
 		case OpenPullRequest:
 			if _, open := counted.(OpenPullRequest); !open {
 				counted = p
@@ -71,13 +89,14 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	var commits []CommitID
 	var changed Changed
+	var passed Decision
 	switch c := counted.(type) {
 	case NoPullRequest:
-		return PR{Approval: approval, Action: OpenPR{}}, nil
+		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
-		commits, changed = c.Commits, c.Changed
+		commits, changed, passed = c.Commits, c.Changed, MergeNow{Number: c.Number}
 	case ClosedPullRequest:
-		commits, changed = c.Commits, c.Changed
+		commits, changed, passed = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -87,22 +106,31 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
-	for _, commit := range commits {
-		if commit == head {
-			files, err := workflows()
-			if err != nil {
-				return nil, fmt.Errorf("cannot read the workflows: %w", err)
-			}
-			expected, err := ParseWorkflows(files, changed)
-			if err != nil {
-				return nil, err
-			}
-			runList, err := runs()
-			if err != nil {
-				return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
-			}
-			return ParseWorkflowRuns(approval, expected, commits, runList)
-		}
+	if !slices.Contains(commits, head) {
+		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	}
-	return PR{Approval: approval, Action: OpenPR{}}, nil
+	files, err := workflows()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the workflows: %w", err)
+	}
+	expected, err := ParseWorkflows(files, changed)
+	if err != nil {
+		return nil, err
+	}
+	runList, err := runs()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
+	}
+	checks, err := ParseWorkflowRuns(expected, commits, runList)
+	if err != nil {
+		return nil, err
+	}
+	switch c := checks.(type) {
+	case ChecksFailed:
+		return Settled{State: Failing(c)}, nil
+	case ChecksPending:
+		return Settled{State: PR{Approval: approval, Action: Wait{}}}, nil
+	case ChecksPassed:
+	}
+	return passed, nil
 }

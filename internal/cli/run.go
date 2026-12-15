@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Push, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber) error, open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), stdin io.Reader, stdout io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -41,7 +41,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Action   change.Action    `json:"action"`
 					Failures []change.Failure `json:"failures"`
 				}{state, change.FixPR{}, s.Failures}
-			case change.Scoping, change.Editing, change.Asking, change.HumanReview, change.Merged:
+			case change.Merged:
+				report = struct {
+					State  change.State  `json:"state"`
+					Action change.Action `json:"action"`
+				}{state, change.MergedPR{}}
+			case change.Scoping, change.Editing, change.Asking, change.HumanReview:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
@@ -451,7 +456,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
 						break
 					}
-					state, err = change.ParseMerge(s.Approval, c, pushed, headCommit, func() ([]change.WorkflowFile, error) {
+					decision, parseErr := change.ParseMerge(s.Approval, c, pushed, headCommit, func() ([]change.WorkflowFile, error) {
 						root, err := topLevel()
 						if err != nil {
 							return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
@@ -460,6 +465,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}, func() ([]byte, error) {
 						return runs(h.Name)
 					}, list)
+					if parseErr != nil {
+						err = parseErr
+						break
+					}
+					switch d := decision.(type) {
+					case change.Settled:
+						state = d.State
+					case change.MergeNow:
+						if mergeErr := merge(d.Number); mergeErr != nil {
+							err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
+							break
+						}
+						state = change.Merged{}
+					}
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Merged:
 				}
 				if err != nil {
