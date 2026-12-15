@@ -1236,7 +1236,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
-    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
 
     Examples:
       | line                                             |
@@ -1262,7 +1262,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
-    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
 
   @sha:1386aa5aeb80
   Scenario: A must finding after the direction of the human starts the count of reviews again

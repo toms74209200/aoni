@@ -681,6 +681,20 @@ def next_still_reports(aoni_binary, workspace, environment, state):
     assert json.loads(result.stdout)["state"] == state
 
 
+@then(parsers.parse('"aoni next" still reports the state "{state}" once the settings file is removed'))
+def next_still_reports_without_settings(aoni_binary, workspace, environment, state):
+    (workspace / ".shampoo" / "settings.toml").unlink()
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == state
+
+
 @then(parsers.parse('"aoni next" reports the state "{state}"'))
 def next_reports(aoni_binary, workspace, environment, state):
     result = subprocess.run(
