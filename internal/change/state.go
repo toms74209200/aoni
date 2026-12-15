@@ -283,20 +283,17 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		if err != nil {
 			return nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
-		latest = recorded
-		listed := make([]Listed, 0, len(recorded.Review.Findings))
 		last := Verdict(Clean{Review: index})
-		for i, finding := range recorded.Review.Findings {
-			switch f := finding.(type) {
+		for _, finding := range recorded.Review.Findings {
+			switch finding.(type) {
 			case Must:
 				last = SentBack{}
 			case Task, Imo, Nit:
-				listed = append(listed, Listed{ID: FindingID(i + 1), Finding: f.(Settleable), Standing: Unresolved{}})
 			}
 		}
 		switch last.(type) {
 		case SentBack:
-			seen = append(seen, last)
+			seen, latest = append(seen, last), recorded
 			continue
 		case Unreviewed, Unsettled, Clean, Approved:
 		}
@@ -320,11 +317,13 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			if err != nil {
 				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
 			}
-			if int(resolution.ID) > len(listed) {
-				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d settles the finding %d, but the review holds %d findings to settle", at, index, resolution.ID, len(listed))
+			if int(resolution.ID) > len(recorded.Review.Findings) {
+				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d settles the finding %d, but the review holds %d findings to settle", at, index, resolution.ID, len(recorded.Review.Findings))
 			}
-			listed[resolution.ID-1].Standing = resolution.Settlement
+			recorded.Resolutions = append(recorded.Resolutions, resolution)
 		}
+		latest = recorded
+		listed := recorded.Listing()
 		for _, l := range listed {
 			switch l.Standing.(type) {
 			case Unresolved:

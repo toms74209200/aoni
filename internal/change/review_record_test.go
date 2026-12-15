@@ -98,3 +98,23 @@ func TestReviewRecordMarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestListing(t *testing.T) {
+	tests := []struct {
+		name   string
+		latest ReviewRecord
+		want   []Listed
+	}{
+		{name: "when Listing with a review of a must and a nit finding then returns both unsettled by their ids", latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, Saw: Unkept{}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}},
+		{name: "when Listing with a finding settled twice then returns it with the last settlement", latest: ReviewRecord{Review: Review{Findings: []Finding{Imo{Alternative: "a"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Resolutions: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}}, want: []Listed{{ID: 1, Finding: Imo{Alternative: "a"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.latest.Listing()
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}

@@ -20,8 +20,9 @@ type Saw interface {
 type FirstRound struct{}
 
 type ReviewRecord struct {
-	Review Review
-	Saw    Saw
+	Review      Review
+	Saw         Saw
+	Resolutions []Resolution
 }
 
 type Kept struct {
@@ -50,6 +51,17 @@ func (r ReviewRecord) Musts() []FindingID {
 		}
 	}
 	return musts
+}
+
+func (r ReviewRecord) Listing() []Listed {
+	listed := make([]Listed, 0, len(r.Review.Findings))
+	for i, finding := range r.Review.Findings {
+		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
+	}
+	for _, resolution := range r.Resolutions {
+		listed[resolution.ID-1].Standing = resolution.Settlement
+	}
+	return listed
 }
 
 func (r ReviewRecord) MarshalJSON() ([]byte, error) {
