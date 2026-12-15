@@ -338,3 +338,55 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario: Replying in a thread in Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: Replying in a thread that sent the change back to Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance push-back
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: Replying in a thread in AgentReview leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Replying in a thread in PR leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "PR"
