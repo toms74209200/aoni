@@ -1226,7 +1226,7 @@ Feature: Recording the findings of AgentReview
       | state-machine = { review = { max-reviews = 1 } }  | 1      | Stuck   |
 
   @skip
-  @sha:f6f31e3cf64c
+  @sha:0d7aa1fc626a
   Scenario Outline: A budget of reviews that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
@@ -1248,7 +1248,7 @@ Feature: Recording the findings of AgentReview
       | state-machine.review = 3                         |
 
   @skip
-  @sha:afa2e610783a
+  @sha:5a143f74bab9
   Scenario: A settings file that is not TOML is aoni's own failure when a review has a must finding
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
