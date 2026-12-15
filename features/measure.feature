@@ -146,6 +146,7 @@ Feature: Measuring the process of merged changes against its own history
       | was created a day before | lead-time     | 1440  | 0     |
 
   @skip
+  @sha:f9ab116b5b97
   Scenario Outline: A change with threads beyond what no merged change has had reviews the workflow
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -162,6 +163,7 @@ Feature: Measuring the process of merged changes against its own history
       | had a thread marked shift right                          | shift-right-threads | 1     | 0     |
 
   @skip
+  @sha:9c9c4e8e8685
   Scenario: A thread read as must that the human resolved as nit is no must thread
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -239,6 +241,7 @@ Feature: Measuring the process of merged changes against its own history
       | 30 changed lines each  | 30    | 30      | worse     |
 
   @skip
+  @sha:fb86316b7957
   Scenario: A merged change gives the effect on its threads
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
