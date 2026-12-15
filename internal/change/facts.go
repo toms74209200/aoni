@@ -16,6 +16,10 @@ type Facts struct {
 	Review         func(ReviewIndex) LedgerRead
 	Resolutions    func(ReviewIndex) Count
 	Resolution     func(ReviewIndex, ResolutionIndex) LedgerRead
+	Threads        func(ReviewIndex) Count
+	Thread         func(ReviewIndex, ThreadID) LedgerRead
+	Entries        func(ReviewIndex, ThreadID) Count
+	Entry          func(ReviewIndex, ThreadID, EntryIndex) LedgerRead
 	Approval       func(ReviewIndex) LedgerRead
 	LegacyApproval func() LedgerRead
 }

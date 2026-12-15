@@ -98,6 +98,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					report = reviewing
 				}
+			case change.HumanReview:
+				report = struct {
+					State   change.State          `json:"state"`
+					Threads []change.ListedThread `json:"threads"`
+				}{state, s.Threads.Listing()}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -193,7 +198,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Policies []string      `json:"policies"`
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
-			case change.Scoping, change.Editing, change.Asking, change.HumanReview, change.Abandoned:
+			case change.Scoping, change.Editing, change.Asking, change.Abandoned:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
@@ -848,7 +853,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
 				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:

@@ -76,6 +76,7 @@ type HumanReview struct {
 	Review    ReviewIndex
 	Skip      Skip
 	Direction NextDirection
+	Threads   Threads
 }
 
 type PR struct {
@@ -203,12 +204,12 @@ func (FromScoping) Review(Verdict, ReviewIndex, Latest, Counting) (State, error)
 
 func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest, counting Counting) (State, error) {
 	switch l := last.(type) {
-	case Unreviewed, SentBack:
+	case Unreviewed, SentBack, Fixing:
 		return AgentReview{Review: next, Awaiting: Unreviewed{}, Latest: latest, Counting: counting}, nil
 	case Unsettled:
 		return AgentReview{Review: next, Awaiting: l, Latest: latest, Counting: counting}, nil
 	case Clean:
-		return HumanReview{Review: l.Review, Skip: f.Skip, Direction: counting.Direction}, nil
+		return HumanReview{Review: l.Review, Skip: f.Skip, Direction: counting.Direction, Threads: l.Threads}, nil
 	case Approved:
 		return PR{Approval: l.Approval, Action: OpenPR{}}, nil
 	}
@@ -246,7 +247,15 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	default:
 		return nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
-	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution)
+	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, func(review ReviewIndex) (Verdict, error) {
+		return ParseThreads(review, facts.Threads(review), func(id ThreadID) LedgerRead {
+			return facts.Thread(review, id)
+		}, func(id ThreadID) Count {
+			return facts.Entries(review, id)
+		}, func(id ThreadID, at EntryIndex) LedgerRead {
+			return facts.Entry(review, id, at)
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -268,14 +277,14 @@ first:
 				return read
 			}
 			break first
-		case Unreviewed, SentBack, Unsettled, Approved:
+		case Unreviewed, SentBack, Unsettled, Approved, Fixing:
 		}
 	}
 	round, last := Round(0), Verdict(Unreviewed{})
 	for index, verdict := range seen {
 		last = verdict
 		switch v := verdict.(type) {
-		case SentBack:
+		case SentBack, Fixing:
 			round++
 		case Clean:
 			if index+1 < len(seen) {
@@ -353,7 +362,7 @@ first:
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) ([]Verdict, Latest, []ReviewRecord, error) {
+func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, discussed func(ReviewIndex) (Verdict, error)) ([]Verdict, Latest, []ReviewRecord, error) {
 	count, err := entries("reviews", reviewed)
 	if err != nil {
 		return nil, nil, nil, err
@@ -376,7 +385,10 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			return nil, nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
 		latest, records = recorded, append(records, recorded)
-		last := Verdict(Clean{Review: index})
+		last, err := discussed(index)
+		if err != nil {
+			return nil, nil, nil, err
+		}
 		for _, finding := range recorded.Review.Findings {
 			switch finding.(type) {
 			case Must:
@@ -388,7 +400,7 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		case SentBack:
 			seen = append(seen, last)
 			continue
-		case Unreviewed, Unsettled, Clean, Approved:
+		case Unreviewed, Unsettled, Clean, Approved, Fixing:
 		}
 		settled, err := entries(fmt.Sprintf("resolutions of the review %d", index), resolved(index))
 		if err != nil {

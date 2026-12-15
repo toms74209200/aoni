@@ -25,8 +25,11 @@ type Unsettled struct {
 }
 
 type Clean struct {
-	Review ReviewIndex
+	Review  ReviewIndex
+	Threads Threads
 }
+
+type Fixing struct{}
 
 type Approved struct {
 	Approval Approval
@@ -37,6 +40,7 @@ func (SentBack) verdict()   {}
 func (Unsettled) verdict()  {}
 func (Clean) verdict()      {}
 func (Approved) verdict()   {}
+func (Fixing) verdict()     {}
 
 func (Unreviewed) awaiting() {}
 func (Unsettled) awaiting()  {}

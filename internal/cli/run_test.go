@@ -4,6 +4,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,6 +59,9 @@ func TestRun(t *testing.T) {
 		findings      []change.LedgerRead
 		resolved      []change.Count
 		settled       [][]change.LedgerRead
+		threads       map[change.ReviewIndex]change.Count
+		thread        map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead
+		said          map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead
 		approval      change.LedgerRead
 		statistics    change.Count
 		statistic     []change.LedgerRead
@@ -611,7 +615,20 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\"}\n", wantErr: nil, wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[]}\n", wantErr: nil, wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview with a thread open then returns 0 listing the thread with its entries", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, threads: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, thread: map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead{0: {1: change.Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"old","start":2,"end":3}}`)}}}, said: map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead{0: {1: {change.Present{Content: []byte(`{"stance":"ask","grounds":"g"}`)}}}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[{\"id\":1,\"at\":{\"file\":\"f\",\"side\":\"old\",\"start\":2,\"end\":3},\"entries\":[{\"answer\":\"a\"},{\"stance\":\"ask\",\"grounds\":\"g\"}]}]}\n", wantErr: nil, wantLedger: nil},
 		{name: "when Run with agree on a change branch in HumanReview then returns 1 naming the state recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2050,6 +2067,22 @@ func TestRun(t *testing.T) {
 			held, unheld := false, false
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(index change.ReviewIndex) change.Count {
+						unheld = unheld || !held
+						return cmp.Or(tt.threads[index], change.Count(change.Counted{}))
+					},
+					Thread: func(index change.ReviewIndex, id change.ThreadID) change.LedgerRead {
+						unheld = unheld || !held
+						return tt.thread[index][id]
+					},
+					Entries: func(index change.ReviewIndex, id change.ThreadID) change.Count {
+						unheld = unheld || !held
+						return change.Counted{Entries: len(tt.said[index][id])}
+					},
+					Entry: func(index change.ReviewIndex, id change.ThreadID, at change.EntryIndex) change.LedgerRead {
+						unheld = unheld || !held
+						return tt.said[index][id][at]
+					},
 					Hold: func() change.Holding {
 						held = true
 						return change.Held{Release: func() error {
@@ -2363,6 +2396,9 @@ func TestRunWithFailingStdio(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: func() change.Holding {
 						return change.Held{Release: func() error {
 							return nil
@@ -2478,6 +2514,9 @@ func TestRunHoldingTheLedger(t *testing.T) {
 			var stdout bytes.Buffer
 			open := func(string, string, change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: tt.hold,
 					Read: func() change.LedgerRead {
 						return tt.read
@@ -3103,6 +3142,9 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			declared, held, unheld := false, false, false
 			open := func(string, string, change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: func() change.Holding {
 						held = true
 						return change.Held{Release: func() error {
@@ -3421,6 +3463,9 @@ func TestRunGuardEditChecks(t *testing.T) {
 			held, unheld := false, false
 			open := func(string, string, change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: func() change.Holding {
 						held = true
 						return change.Held{Release: func() error {
@@ -3809,6 +3854,9 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			held, unheld := false, false
 			open := func(string, string, change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: func() change.Holding {
 						held = true
 						return change.Held{Release: func() error {
@@ -4042,6 +4090,9 @@ func TestRunReviewBudget(t *testing.T) {
 			held, unheld := false, false
 			open := func(string, string, change.Known) ledger.Ledger {
 				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Hold: func() change.Holding {
 						held = true
 						return change.Held{Release: func() error {

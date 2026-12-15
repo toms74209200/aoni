@@ -30,6 +30,10 @@ type Ledger struct {
 	Findings       func(change.ReviewIndex) change.LedgerRead
 	Resolved       func(change.ReviewIndex) change.Count
 	Settled        func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
+	Threads        func(change.ReviewIndex) change.Count
+	Thread         func(change.ReviewIndex, change.ThreadID) change.LedgerRead
+	Entries        func(change.ReviewIndex, change.ThreadID) change.Count
+	Entry          func(change.ReviewIndex, change.ThreadID, change.EntryIndex) change.LedgerRead
 	Approval       func(change.ReviewIndex) change.LedgerRead
 	LegacyApproval func() change.LedgerRead
 	Record         func(change.Decisions) change.Recording
@@ -177,6 +181,18 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Settled: func(review change.ReviewIndex, index change.ResolutionIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
+		},
+		Threads: func(review change.ReviewIndex) change.Count {
+			return count(filepath.Join(dir, "threads", fmt.Sprintf("%d", review)))()
+		},
+		Thread: func(review change.ReviewIndex, id change.ThreadID) change.LedgerRead {
+			return read(filepath.Join(dir, "threads", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)))
+		},
+		Entries: func(review change.ReviewIndex, id change.ThreadID) change.Count {
+			return count(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id)))()
+		},
+		Entry: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)))
 		},
 		Approval: func(review change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)))
