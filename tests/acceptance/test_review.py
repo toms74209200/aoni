@@ -277,7 +277,7 @@ def rule_whose_check_misbehaves_after_first_run_committed(workspace, environment
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
-        f"rule = {json.dumps(f'Changes to {path} need no human review.')}\n"
+        f"rule = {json.dumps(f'Changes to {path} follow the review of the rule.')}\n"
         f"check = {json.dumps(rule)}\n"
         f"paths = [{json.dumps(path)}]\n"
         f"human_review = {json.dumps(human_review)}\n"
