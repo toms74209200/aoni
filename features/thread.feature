@@ -36,8 +36,8 @@ Feature: Discussing the change in threads in HumanReview
   new one instead.
 
   Outside HumanReview there is no thread. aoni review --reply is refused in
-  every other state, as Editing, AgentReview and PR, even when the change
-  was sent back to Editing from a thread. In Asking and Stuck aoni answer
+  every other state, as Scoping, Asking, Stuck, Editing, AgentReview and
+  PR, even when the change was sent back to Editing from a thread. In Asking and Stuck aoni answer
   reads the answer to the question and the direction of the human, which
   hold no "at" and no "thread": an answer with either is rejected. Both
   refuse as the commands refuse outside their states: they exit 1 with
@@ -338,6 +338,37 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario: Replying in a thread in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  Scenario: Replying in a thread in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Replying in a thread in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
 
   @skip
   Scenario: Replying in a thread in Editing leaves the change in Editing
