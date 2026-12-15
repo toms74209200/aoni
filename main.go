@@ -9,11 +9,12 @@ import (
 	"github.com/toms74209200/aoni/internal/git"
 	"github.com/toms74209200/aoni/internal/github"
 	"github.com/toms74209200/aoni/internal/ledger"
+	"github.com/toms74209200/aoni/internal/settings"
 	"github.com/toms74209200/aoni/internal/workflow"
 )
 
 func main() {
-	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, git.HeadTree, git.HeadCommit, git.Push, github.PullRequests, github.Runs, github.Merge, ledger.Open, check.Read, check.ReadRules, git.Changed, check.Run, workflow.Read, os.Stdin, os.Stdout)
+	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, git.HeadTree, git.HeadCommit, git.Push, github.PullRequests, github.Runs, github.Merge, settings.Read, ledger.Open, check.Read, check.ReadRules, git.Changed, check.Run, workflow.Read, os.Stdin, os.Stdout)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 	}
