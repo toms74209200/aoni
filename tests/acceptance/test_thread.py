@@ -48,6 +48,7 @@ COMMENT_FLAWS = {
     "an empty answer": {**COMMENT, "answer": ""},
     "thread 1 beside its position": {**COMMENT, "thread": 1},
     "a severity": {**COMMENT, "severity": "must"},
+    "a shift right": {**COMMENT, "shift-right": True},
 }
 
 REPLY_FLAWS = {
@@ -64,6 +65,11 @@ REPLY_FLAWS = {
 
 ANSWER_FLAWS = {
     "the severity blocker": {**HUMAN_ANSWER, "severity": "blocker"},
+    "a shift right that is not true or false": {**HUMAN_ANSWER, "shift-right": "yes"},
+}
+
+RESOLUTION_FLAWS = {
+    "a shift right that is not true or false": {**RESOLUTION, "shift-right": "yes"},
 }
 
 
@@ -228,6 +234,15 @@ def run_with_flawed_answer(aoni_binary, workspace, environment, arguments, threa
 )
 def run_with_answer_in_thread(aoni_binary, workspace, environment, arguments, thread):
     return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(in_thread(HUMAN_ANSWER, thread)))
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the human\'s resolution of thread {thread:d} but {flaw}'),
+    target_fixture="result",
+)
+def run_with_flawed_resolution(aoni_binary, workspace, environment, arguments, thread, flaw):
+    resolution = in_thread(RESOLUTION_FLAWS[flaw], thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(resolution))
 
 
 @when(
