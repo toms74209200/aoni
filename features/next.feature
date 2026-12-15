@@ -13,7 +13,11 @@ Feature: Telling the agent the state of the change
   trailing "/" and then ".git" are removed. The host is not read, since
   gh may talk to a GitHub other than github.com. A URL with no host, as a
   local path or a "file://" URL is, names no repository of GitHub, and git
-  then counts as naming no push remote. A pull request counts only when it
+  then counts as naming no push remote. A URL with a host whose path
+  gives no owner or no name, as "git@github.com:aoni.git",
+  "https://github.com//aoni.git" or "https://github.com/agent//" does,
+  is the workspace's fault, not aoni's: aoni next exits 1, with nothing on
+  stdout and the URL on stderr. A pull request counts only when it
   is from that repository (the "login" of headRepositoryOwner and the
   "name" of headRepository, compared without case, as GitHub ignores
   case), be it a fork or upstream itself, or, while git names no push
@@ -564,6 +568,28 @@ Feature: Telling the agent the state of the change
       | url                            |
       | /srv/git/agent/aoni.git        |
       | file:///srv/git/agent/aoni.git |
+
+  @skip
+  Scenario Outline: A push URL that names no repository is the workspace's fault
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has been pushed to "<url>"
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<url>"
+
+    Examples:
+      | url                          |
+      | https://github.com//aoni.git |
+      | https://github.com/agent//   |
+      | git@github.com:aoni.git      |
+      | https://github.com/aoni.git  |
 
   @sha:4ec71702d86d
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
