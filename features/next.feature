@@ -25,8 +25,8 @@ Feature: Telling the agent the state of the change
   same name from another fork, from upstream itself while the branch is
   pushed to a fork, or from an earlier change whose name the branch
   reuses, is another change's. A force push or an autosquash after the
-  pull request is opened changes neither. As "gh pr view <branch>" does, an open pull
-  request counts before the others.
+  pull request is opened changes neither. As "gh pr view <branch>" does,
+  an open pull request counts before the others.
 
   In PR, aoni next also tells the agent what to do, as shampoo next does.
   The branch head is pushed when it is among the commits of the pull
@@ -537,18 +537,23 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  Scenario: A merged pull request from upstream makes the change Merged when the branch is pushed to a local path
+  Scenario Outline: A merged pull request from upstream makes the change Merged when the branch is pushed to a local path
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
-    And the branch "add-greeting" has been pushed to "/srv/git/agent/aoni.git"
+    And the branch "add-greeting" has been pushed to "<url>"
     And the pull request of the branch "add-greeting" has been merged
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
+
+    Examples:
+      | url                            |
+      | /srv/git/agent/aoni.git        |
+      | file:///srv/git/agent/aoni.git |
 
   @skip
   @sha:4ec71702d86d
