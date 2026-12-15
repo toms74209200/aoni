@@ -11,66 +11,6 @@ import (
 	"time"
 )
 
-func TestLimitOf(t *testing.T) {
-	tests := []struct {
-		name    string
-		history []Tally
-		want    Limit
-	}{
-		{name: "when limitOf with 1 to 10 then returns the limit of 29.38", history: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, want: Limit{Log: 3.413681280777807}},
-		{name: "when limitOf with 1 to 20 then returns the limit of 70.63", history: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limit{Log: 4.271560974296456}},
-		{name: "when limitOf with zeros only then returns the limit of zero", history: []Tally{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, want: Limit{Log: 0}},
-		{name: "when limitOf with ones only then returns the limit of one with no spread", history: []Tally{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, want: Limit{Log: math.Log1p(1)}},
-		{name: "when limitOf with one value far above the rest then returns a limit three deviations above the mean of the logs", history: []Tally{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1000}, want: Limit{Log: 6.629090409520692}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := limitOf(tt.history)
-
-			if got != tt.want {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestLimitOfProperties(t *testing.T) {
-	tests := []struct {
-		name     string
-		property any
-	}{
-		{name: "when limitOf with alike values then returns the log of the value with no spread", property: func(value uint16, more uint8) bool {
-			history := []Tally{Tally(value), Tally(value)}
-			for range more {
-				history = append(history, Tally(value))
-			}
-			return limitOf(history) == Limit{Log: math.Log1p(float64(value))}
-		}},
-		{name: "when limitOf with at most 10 values then returns a limit none of them lies beyond", property: func(first uint16, second uint16, rest []uint16) bool {
-			history := []Tally{Tally(first), Tally(second)}
-			for _, value := range rest[:min(len(rest), 8)] {
-				history = append(history, Tally(value))
-			}
-			limit := limitOf(history)
-			for _, value := range history {
-				if math.Log1p(float64(value)) > limit.Log {
-					return false
-				}
-			}
-			return true
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := quick.Check(tt.property, nil)
-
-			if err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}
-
 func TestParseLimits(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -80,6 +20,8 @@ func TestParseLimits(t *testing.T) {
 		{name: "when ParseLimits with no earlier change then returns too few", lines: []Tally{}, want: TooFew{}},
 		{name: "when ParseLimits with 9 earlier changes then returns too few", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9}, want: TooFew{}},
 		{name: "when ParseLimits with 10 earlier changes then returns the limits drawn from them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, want: Limits{ChangedLines: Limit{Log: 3.413681280777807}}},
+		{name: "when ParseLimits with 20 earlier changes then returns the limits drawn from all of them", lines: []Tally{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
+		{name: "when ParseLimits with 12 earlier changes one far above the rest then returns a limit three deviations above the mean of the logs", lines: []Tally{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1000}, want: Limits{ChangedLines: Limit{Log: 6.629090409520692}}},
 		{name: "when ParseLimits with 30 earlier changes then returns the limits drawn from the latest 20", lines: []Tally{1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, want: Limits{ChangedLines: Limit{Log: 4.271560974296456}}},
 	}
 	for _, tt := range tests {
@@ -118,6 +60,20 @@ func TestParseLimitsProperties(t *testing.T) {
 				ChangedLines: Limit{Log: math.Log1p(float64(lines))},
 				LeadTime:     Limit{Log: math.Log1p(float64(minutes))},
 			}
+		}},
+		{name: "when ParseLimits with 10 earlier changes then returns limits none of them lies beyond", property: func(values [10]Measures, branch string) bool {
+			earlier := make([]Measures, 0, len(values))
+			for _, measures := range values {
+				measures.LeadTime = measures.LeadTime / LeadTime(time.Minute) * LeadTime(time.Minute)
+				earlier = append(earlier, measures)
+			}
+			limits := ParseLimits(earlier)
+			for _, measures := range earlier {
+				if len(limits.Outliers(branch, measures)) > 0 {
+					return false
+				}
+			}
+			return true
 		}},
 		{name: "when ParseLimits with alike earlier changes then returns limits a change at their mean is within", property: func(alike Measures, branch string, more uint8) bool {
 			alike.LeadTime = alike.LeadTime / LeadTime(time.Minute) * LeadTime(time.Minute)
