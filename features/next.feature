@@ -457,6 +457,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:5c7923de049e
   Scenario Outline: A merged pull request from the fork the branch is pushed to by any URL makes the change Merged
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -479,6 +480,7 @@ Feature: Telling the agent the state of the change
       | https://git.example.com/agent/aoni.git |
 
   @skip
+  @sha:753b16809c82
   Scenario: A merged pull request from the fork the branch is pushed to makes the change Merged whatever the case of its name
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -493,6 +495,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
+  @sha:e9bd4f3136a6
   Scenario: A merged pull request from upstream makes the change Merged when the branch is pushed to upstream
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -507,6 +510,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
+  @sha:29a6ec4779d0
   Scenario: A merged pull request from upstream leaves the change in PR when the branch is pushed to a fork
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -522,6 +526,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:1f228b48970c
   Scenario: A merged pull request whose head repository has been deleted leaves the change in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -537,6 +542,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:016d7fd9f292
   Scenario Outline: A merged pull request from upstream makes the change Merged when the branch is pushed to a local path
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
