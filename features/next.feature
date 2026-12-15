@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -56,6 +56,20 @@ Feature: Telling the agent the state of the change
   files by name and then the .yaml files by name. Otherwise, while an
   expected workflow has no run that counts or its run is not completed,
   the "action" is "wait".
+
+  When every expected workflow has passed, as it has when none is
+  expected, aoni merges the pull request that counts as shampoo does, with
+  "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
+  is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
+  .shampoo/settings.toml gives it, "merge" while the file or the key is
+  absent. The other keys of the file are shampoo's, and aoni ignores them.
+  A file that is not TOML, a "merge" that is none of the three, and a
+  failing "gh pr merge" are aoni's own failure. Once merged, the change is
+  Merged and the "action" is "merged". aoni merges only the approved tree,
+  which is the tree of the branch head: while a commit of the pull request
+  comes after the branch head, as one pushed from elsewhere does, aoni
+  does not merge, and the change goes back to Editing with the
+  "action" "continue".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
