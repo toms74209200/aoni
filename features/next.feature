@@ -283,7 +283,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:cbf258bad8a2
   Scenario: A change in PR whose branch has no pull request yet stays in PR
     Given a git repository on the branch "add-greeting"
@@ -298,7 +297,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:5018b0d5ace4
   Scenario: An open pull request counts before a newer one closed without merge
     Given a git repository on the branch "add-greeting"
