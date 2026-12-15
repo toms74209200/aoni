@@ -38,7 +38,12 @@ Feature: Telling the agent the state of the change
   The branch head is pushed when it is among the commits of the pull
   request that counts. While it is not, or no pull request counts, the
   "action" is "open-pr": the agent pushes the branch and opens the pull
-  request if there is none.
+  request if there is none. Once it is pushed, while a commit of the pull
+  request that counts comes after the branch head, as one pushed from
+  elsewhere does, the change goes back to Editing with the "action"
+  "continue" before the checks are read, whatever they are: running,
+  failed, passed, or none expected. The agent takes that commit in before
+  anything is merged.
 
   Once it is pushed, aoni reads the checks of the pull request as shampoo
   does, with
@@ -99,9 +104,8 @@ Feature: Telling the agent the state of the change
   failing "gh pr merge" are aoni's own failure. Once merged, the change is
   Merged and the "action" is "merged". aoni merges only the approved tree,
   which is the tree of the branch head: while a commit of the pull request
-  comes after the branch head, as one pushed from elsewhere does, aoni
-  does not merge, and the change goes back to Editing with the
-  "action" "continue".
+  comes after the branch head, aoni does not merge, as the change has gone
+  back to Editing before the checks are read.
 
   aoni reads .shampoo/settings.toml from the working tree, as shampoo
   does, not from the branch head: a change to the file that is not
@@ -641,8 +645,9 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @sha:82a282a97783
-  Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
+  @skip
+  @sha:06b600174320
+  Scenario: A change in PR whose branch head is an earlier commit of its pull request goes back to Editing while its checks run
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
@@ -654,8 +659,8 @@ Feature: Telling the agent the state of the change
     And the workflow "build" is running in the run 1 on the last commit of the pull request
     When the agent runs "aoni next"
     Then the exit code is 0
-    And stdout is JSON whose "state" is "PR"
-    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
 
   @sha:d38d58bf42a9
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
@@ -1756,6 +1761,39 @@ Feature: Telling the agent the state of the change
     And the change has been approved
     And the pull request of the branch "add-greeting" is open with a commit after the branch head
     And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:d541ca717866
+  Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing though its checks failed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" has concluded "failure" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+
+  @skip
+  @sha:b66e4498e60f
+  Scenario: A change in PR with no expected workflow whose pull request has a commit after the branch head goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
