@@ -52,6 +52,20 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Asking"
 
+  @skip
+  Scenario: Asking a question after an approval voided by a commit moves the change to Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni ask" with a question
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Asking"
+
   @sha:acc18ce301c3
   Scenario: Answering a question asked in Scoping returns the change to Scoping
     Given a git repository on the branch "add-greeting"
