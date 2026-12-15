@@ -456,7 +456,6 @@ Feature: Recording the findings of AgentReview
       | imo      |
       | nit      |
 
-  @skip
   @sha:c0d78e755088
   Scenario: A must finding that repeats a must finding of the latest review sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -471,7 +470,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:a0a9db03e84b
   Scenario: Reviewing the first round with a must finding that repeats leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -484,7 +482,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings[0].repeats"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:968c44e7afc8
   Scenario: Reviewing with a must finding that repeats a finding other than must leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -500,7 +497,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings[0].repeats"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:20d21ac07dc9
   Scenario Outline: Reviewing with repeats on a finding other than must leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
