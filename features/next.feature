@@ -467,7 +467,6 @@ Feature: Telling the agent the state of the change
       {"model": "claude-opus-5-5", "reviewer": "a subagent that did not do the work"}
       """
 
-  @skip
   @sha:598d79674459
   Scenario: The change of the first round runs from the commit the branch was created from to the branch head
     Given a git repository on the branch "add-greeting"
@@ -503,7 +502,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "aoni review"
     And the "prompt" on stdout does not contain "repeats"
 
-  @skip
   @sha:7fc899767dfd
   Scenario: The change of a later round runs from the tree of the latest review
     Given a git repository on the branch "add-greeting"
@@ -541,7 +539,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "Spell greeting in the help"
     And the "prompt" on stdout contains "repeats"
 
-  @skip
   @sha:bbbc7ab4b913
   Scenario: The prompt of a later round carries the settlements of the latest review
     Given a git repository on the branch "add-greeting"
