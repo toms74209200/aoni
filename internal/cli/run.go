@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -493,6 +493,65 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
+		"guard edit": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+			switch state.(type) {
+			case change.Editing:
+				id, err := workingTree()
+				if err != nil {
+					return 2, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
+				}
+				tree, err := change.ParseTree(id)
+				if err != nil {
+					return 2, fmt.Errorf("git gave no hash of the working tree: %w", err)
+				}
+				edit, err := change.ParseEdit(tree, changeLedger.EditPassed(), changeLedger.EditFailed(), headTree, changedSince)
+				if err != nil {
+					return 2, err
+				}
+				switch e := edit.(type) {
+				case change.Unedited:
+					return 0, nil
+				case change.Refailed:
+					return 1, errors.New(e.Report)
+				case change.Edited:
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					checks, rules, err := configured(root)
+					if err != nil {
+						return 2, err
+					}
+					steps, err := change.ParsePlan(checks, rules, change.OnEdit, e.Changed)
+					if err != nil {
+						return 2, err
+					}
+					outcome, err := ran(root, steps)
+					if err != nil {
+						return 2, err
+					}
+					switch o := outcome.(type) {
+					case change.Passed:
+						if err := changeLedger.PassEdit(change.EditPass{Tree: tree}); err != nil {
+							return 2, fmt.Errorf("cannot record the edit check that passed: %w", err)
+						}
+						return 0, nil
+					case change.Failed:
+						if err := changeLedger.FailEdit(change.EditFailure{Tree: tree, Report: o.Err.Error()}); err != nil {
+							return 2, errors.Join(o.Err, fmt.Errorf("cannot record the failed edit check: %w", err))
+						}
+						return 1, o.Err
+					case change.Misbehaved:
+						return 2, o.Err
+					}
+					return 2, fmt.Errorf("the edit checks came to no outcome: %v", outcome)
+				}
+				return 2, fmt.Errorf("the edit was not read: %v", edit)
+			case change.Scoping, change.Asking, change.AgentReview, change.HumanReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+				return 0, nil
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, _ string) (int, error) {
 			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
 			if err != nil {
@@ -758,6 +817,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	parsesItsArguments := map[string]bool{"review": true}
 	settlesItsPullRequest := map[string]bool{"next": true}
+	actsInEditingOnly := map[string]bool{"guard edit": true}
 	words := flags.Args()
 	if parsesItsArguments[flags.Arg(0)] {
 		words = words[:1]
@@ -765,7 +825,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|review|approve")
 	}
 	branches, err := head()
 	if err != nil {
@@ -792,6 +852,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:
+					if actsInEditingOnly[name] {
+						break
+					}
 					pushing, pushErr := push(h.Name)
 					if pushErr != nil {
 						err = fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", h.Name, pushErr)
@@ -889,6 +952,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:
 		where = "a detached HEAD"
+	}
+	if actsInEditingOnly[name] {
+		return 0, nil
 	}
 	return 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
 }
