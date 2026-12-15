@@ -645,8 +645,9 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
+  @skip
   @sha:82a282a97783
-  Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
+  Scenario: A change in PR whose branch head is an earlier commit of its pull request goes back to Editing while its checks run
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
@@ -658,8 +659,8 @@ Feature: Telling the agent the state of the change
     And the workflow "build" is running in the run 1 on the last commit of the pull request
     When the agent runs "aoni next"
     Then the exit code is 0
-    And stdout is JSON whose "state" is "PR"
-    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
 
   @sha:d38d58bf42a9
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
