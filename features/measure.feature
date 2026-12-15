@@ -145,7 +145,6 @@ Feature: Measuring the process of merged changes against its own history
       | asked a question         | questions     | 1     | 0     |
       | was created a day before | lead-time     | 1440  | 0     |
 
-  @skip
   @sha:f9ab116b5b97
   Scenario Outline: A change with threads beyond what no merged change has had reviews the workflow
     Given a git repository on the branch "add-greeting"
@@ -162,7 +161,6 @@ Feature: Measuring the process of merged changes against its own history
       | had a thread read as nit that the human resolved as must | must-threads        | 1     | 0     |
       | had a thread marked shift right                          | shift-right-threads | 1     | 0     |
 
-  @skip
   @sha:9c9c4e8e8685
   Scenario: A thread read as must that the human resolved as nit is no must thread
     Given a git repository on the branch "add-greeting"
@@ -173,7 +171,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "rounds" of the change "add-greeting" at 2 beyond 1
 
-  @skip
   @sha:2ccad3a61c0f
   Scenario: A thread marked shift right that the human resolved as not shift right is no shift right thread
     Given a git repository on the branch "add-greeting"
@@ -184,7 +181,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
 
-  @skip
   @sha:86ee6d9fae8e
   Scenario: A thread resolved before any reply counts as neither measure
     Given a git repository on the branch "add-greeting"
@@ -196,7 +192,6 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "must-threads" at 0
     And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
 
-  @skip
   @sha:0ba59a7126d5
   Scenario Outline: A record written before the threads were measured reads them as 0
     Given a git repository on the branch "add-greeting"
@@ -279,7 +274,6 @@ Feature: Measuring the process of merged changes against its own history
       | 1 changed line each    | 17    | 1.49    | unchanged |
       | 30 changed lines each  | 30    | 30      | worse     |
 
-  @skip
   @sha:fb86316b7957
   Scenario: A merged change gives the effect on its threads
     Given a git repository on the branch "add-greeting"
