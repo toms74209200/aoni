@@ -823,6 +823,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -839,6 +840,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:cb5bd07e0515
   Scenario: The check of a rule whose paths miss the edit does not run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -853,6 +855,7 @@ Feature: Checking the work of the change
     And the check "spelling" has run once
 
   @skip
+  @sha:d4d9ceb816f1
   Scenario: A failing edit check sends the work back to the agent
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -867,6 +870,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:38a9af088cac
   Scenario Outline: A failing or misbehaving edit check is not counted as a failed run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -887,6 +891,7 @@ Feature: Checking the work of the change
       | 2    | 2    |
 
   @skip
+  @sha:3886c8b4fac6
   Scenario: An edit is checked on what changed since the last edit check that passed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -901,6 +906,7 @@ Feature: Checking the work of the change
     And the check "lint" has run once
 
   @skip
+  @sha:fc1e5b1026c3
   Scenario: A change committed before any edit check passed is not checked on an edit
     Given a git repository with "README.md" committed on the branch "master"
     And a check "lint" that records that it ran
@@ -915,6 +921,7 @@ Feature: Checking the work of the change
     And the check "lint" has not run
 
   @skip
+  @sha:1ec220b05e42
   Scenario: A tree unchanged since a failed edit check gets the same report without running the check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -929,6 +936,7 @@ Feature: Checking the work of the change
     And the check "lint" has run once
 
   @skip
+  @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
     And a check "lint" that records that it ran
@@ -942,6 +950,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:1f9e32489ea6
   Scenario: An edit in AgentReview runs no check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -957,6 +966,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:dc63c2d24e02
   Scenario: An edit in Stuck runs no check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -972,6 +982,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  @sha:8af040428ad1
   Scenario: An edit on the default branch runs no check
     Given a clone of a repository whose default branch is "trunk"
     And a check "lint" that records that it ran
