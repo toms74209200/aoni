@@ -121,6 +121,62 @@ Feature: Telling the agent the state of the change
   again when the tree of the branch head is the approved one, and it stays
   in Editing, its approval void, when it is not.
 
+  In AgentReview, while no review of the round is recorded, aoni next
+  tells the agent to have the change reviewed, as shampoo next does with
+  its review action. The "action" is "review", and beside the "findings"
+  aoni next gives the "branch"; the "policies", the ids of the policies
+  marked for review; the "severities", must, task, imo and nit in this
+  order, each as {"severity", "fields"} with the fields aoni review asks
+  of it; the "requirements", the table
+  [state-machine.review.requirements] of .shampoo/settings.toml passed
+  through unchanged, as shampoo passes it, and absent while the table is;
+  the "change", {"from", "to"}, two trees for "git diff"; and the
+  "prompt", which the agent gives unchanged to the reviewing agent it
+  launches under the requirements. A round starts with each declaration
+  of done. Once a review of the round is recorded and its findings await
+  settlement, aoni next gives the "findings" alone, with no "action" and
+  no "prompt".
+
+  The change of the first round runs from the tree of the commit the
+  branch was created from to the tree of the branch head, the tree an
+  approval binds: what is not committed is not reviewed. aoni review
+  records, with the findings, the tree of the branch head it reviewed,
+  and the change of a later round runs from that tree of the latest
+  review to the tree of the branch head: trees, not commits, as agents
+  remake commits. A latest review recorded before aoni kept its tree
+  leaves the change running from the commit the branch was created from.
+  In a later round, "findings" lists the findings of the latest review,
+  as aoni next lists them while they await settlement, each with its
+  "resolution" once settled.
+
+  The prompt follows the one of shampoo next. It names the branch, the
+  policies marked for review and the files that hold them, the command
+  "git diff <from> <to>" of the change, each severity with its fields and
+  what it is for, and how to record all the findings at once with
+  "aoni review". In a later round it also says that the change is the one
+  since the latest review, asks whether the must findings of that review
+  are fixed, carries its findings as "findings" lists them, and tells the
+  reviewer to record a must finding left unfixed again with
+  "repeats": <its id>.
+
+  aoni differs from shampoo where it lacks what shampoo has. A must
+  finding cannot be disputed in aoni, so the prompt carries no dispute
+  and no instruction to settle one. The prompt names the files of the
+  policies, .shampoo/policies/<id>.toml, rather than "shampoo policies",
+  as aoni runs no command of shampoo. aoni review takes the four
+  severities, so aoni next gives all four, and it ignores the
+  "severities" of [state-machine.review], as it ignores the keys of the
+  settings it does not read.
+
+  aoni reads the policies, .shampoo/policies/*.toml, in AgentReview alone,
+  from the working tree and in the order of their names, as shampoo
+  does. A policy is marked for review when its "review" is true; one
+  whose "review" is false or absent is not. aoni accepts every shape
+  shampoo accepts there: it acts on "review", and accepts and ignores
+  "text" and "example". A policy file that is not TOML, a "review" that is
+  not a boolean, and a [state-machine.review.requirements] that is not a
+  table are aoni's own failure.
+
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -345,6 +401,221 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "AgentReview"
+
+  @skip
+  @sha:21c2fb450608
+  Scenario: A change in AgentReview is told to review its change against the policies marked for review
+    Given a git repository on the branch "add-greeting"
+    And a policy "tests" for review
+    And a policy "naming" not for review
+    And a policy "layout"
+    And a policy "functions" for review with an example
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON whose "action" is "review"
+    And stdout is JSON whose "branch" is "add-greeting"
+    And stdout is JSON whose "policies" is
+      """
+      ["functions", "tests"]
+      """
+    And stdout is JSON whose "findings" is
+      """
+      []
+      """
+    And stdout is JSON without "requirements"
+
+  @skip
+  @sha:a3740fe35f84
+  Scenario: A change in AgentReview is told the severities of findings and their fields
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "severities" is
+      """
+      [
+        {"severity": "must", "fields": ["policy", "at", "evidence", "fix"]},
+        {"severity": "task", "fields": ["title", "cases"]},
+        {"severity": "imo", "fields": ["alternative", "tradeoff"]},
+        {"severity": "nit", "fields": ["fix"]}
+      ]
+      """
+
+  @skip
+  @sha:f5bce9a847c7
+  Scenario: A change in AgentReview is told the requirements on the review
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review.requirements]
+      model = "claude-opus-5-5"
+      reviewer = "a subagent that did not do the work"
+      """
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review"
+    And stdout is JSON whose "requirements" is
+      """
+      {"model": "claude-opus-5-5", "reviewer": "a subagent that did not do the work"}
+      """
+
+  @skip
+  @sha:598d79674459
+  Scenario: The change of the first round runs from the commit the branch was created from to the branch head
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "notes.txt" changed in the working tree
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the "change" on stdout runs from the tree of the commit "Initial commit"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  @sha:706723c360fe
+  Scenario: The prompt of the first round carries the review
+    Given a git repository on the branch "add-greeting"
+    And a policy "tests" for review
+    And a policy "naming" not for review
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the "prompt" on stdout contains "add-greeting"
+    And the "prompt" on stdout contains "functions"
+    And the "prompt" on stdout contains "tests"
+    And the "prompt" on stdout does not contain "naming"
+    And the "prompt" on stdout contains ".shampoo/policies/"
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "policy, at, evidence, fix"
+    And the "prompt" on stdout contains "alternative, tradeoff"
+    And the "prompt" on stdout contains "aoni review"
+    And the "prompt" on stdout does not contain "repeats"
+
+  @skip
+  @sha:7fc899767dfd
+  Scenario: The change of a later round runs from the tree of the latest review
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON whose "action" is "review"
+    And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  @sha:9b4c5294b513
+  Scenario: The prompt of a later round carries the findings of the latest review
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review"
+    And "aoni next" lists the must finding with id 1 unsettled
+    And "aoni next" lists the nit finding with id 2 unsettled
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "greet wraps fmt.Println and is called once"
+    And the "prompt" on stdout contains "Spell greeting in the help"
+    And the "prompt" on stdout contains "repeats"
+
+  @skip
+  @sha:bbbc7ab4b913
+  Scenario: The prompt of a later round carries the settlements of the latest review
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON whose "action" is "review"
+    And "aoni next" lists the nit finding with id 1 settled as accepted
+    And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "prompt" on stdout contains "Spell greeting in the help"
+    And the "prompt" on stdout contains "accepted"
+
+  @skip
+  @sha:14b6a624be80
+  Scenario: A change in AgentReview whose findings await settlement is not told to review
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON without "action"
+    And stdout is JSON without "prompt"
+
+  @skip
+  @sha:d112a18e60b0
+  Scenario Outline: A change in AgentReview with a policy aoni cannot read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" <shape>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | shape                    |
+      | that is not TOML         |
+      | whose review is a string |
+
+  @skip
+  @sha:d48c29d9e845
+  Scenario: A change in AgentReview whose requirements on the review are not a table reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review]
+      requirements = "claude-opus-5-5"
+      """
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
 
   @sha:5f44ca9c7eaf
   Scenario: A change approved in the old layout of the ledger is in PR
