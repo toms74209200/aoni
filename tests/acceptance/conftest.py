@@ -730,6 +730,11 @@ def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
 
 
+@then(parsers.parse('stdout is JSON without "{key}"'))
+def stdout_json_without(result, key):
+    assert key not in json.loads(result.stdout), result.stdout
+
+
 def commit(workspace, environment, revision="HEAD"):
     """Gives revision as gh gives a commit of a pull request: its sha and its committer date in UTC."""
     oid, committed = subprocess.run(

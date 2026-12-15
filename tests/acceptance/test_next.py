@@ -518,11 +518,6 @@ def policy(workspace, policy, shape):
     path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
 
 
-@then(parsers.parse('stdout is JSON without "{key}"'))
-def stdout_json_without(result, key):
-    assert key not in json.loads(result.stdout), result.stdout
-
-
 def tree_of(workspace, environment, revision):
     return subprocess.run(
         ["git", "rev-parse", f"{revision}^{{tree}}"],
