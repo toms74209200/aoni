@@ -1327,6 +1327,32 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  Scenario Outline: A change in PR with an empty workflow pattern reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on:
+        pull_request:
+          <filter>: ['']
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | filter   |
+      | branches |
+      | paths    |
+
+  @skip
   @sha:3ce26c87b942
   Scenario: A change in PR with a workflow pattern that is not a regular expression reports its own failure
     Given a git repository on the branch "add-greeting"
