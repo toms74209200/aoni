@@ -194,7 +194,7 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), after])])
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), {"oid": after}])])
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
