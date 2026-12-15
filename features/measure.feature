@@ -173,6 +173,42 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "rounds" of the change "add-greeting" at 2 beyond 1
 
+  @skip
+  Scenario: A thread marked shift right that the human resolved as not shift right is no shift right thread
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it had a thread marked shift right that the human resolved as not shift right
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
+
+  @skip
+  Scenario: A thread resolved before any reply counts as neither measure
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it had a thread the human resolved before any reply
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the measures recorded for the change "add-greeting" hold "must-threads" at 0
+    And the measures recorded for the change "add-greeting" hold "shift-right-threads" at 0
+
+  @skip
+  Scenario Outline: A record written before the threads were measured reads them as 0
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines recorded before the threads were measured
+    And the change has come to an open pull request with 1 changed line after it <event>
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout hold "<measure>" of the change "add-greeting" at 1 beyond 0
+
+    Examples:
+      | event                           | measure             |
+      | had a thread read as must       | must-threads        |
+      | had a thread marked shift right | shift-right-threads |
+
   @sha:9180098f8e15
   Scenario: Only the latest 20 merged changes draw the limit
     Given a git repository on the branch "add-greeting"
