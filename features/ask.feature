@@ -396,6 +396,18 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "HumanReview"
 
   @skip
+  Scenario: Answering in HumanReview with an answer without a choice leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with an answer
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
   Scenario Outline: A command on an abandoned change leaves it abandoned
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
