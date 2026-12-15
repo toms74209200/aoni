@@ -353,7 +353,43 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
 					}
-					switch change.ParseRequirement(rules, diff).(type) {
+					files, err := readChecks(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+					}
+					checks, err := change.ParseChecks(files)
+					if err != nil {
+						return 2, err
+					}
+					rulings := []change.Ruling{}
+					for _, r := range rules {
+						switch rule := r.(type) {
+						case change.Unchecked:
+							rulings = append(rulings, change.ByPaths{Rule: rule})
+						case change.Checked:
+							rulings = append(rulings, func() change.Ruling {
+								configured := slices.IndexFunc(checks, func(check change.Check) bool { return check.Name == rule.Check })
+								if configured < 0 {
+									return change.Unrun{Rule: rule}
+								}
+								exited, err := runCheck(root, checks[configured].Command)
+								if err != nil {
+									return change.Unrun{Rule: rule}
+								}
+								switch j := rule.Judge.(type) {
+								case change.ByCommand:
+									verdict, err := runCheck(root, j.Command)
+									if err != nil {
+										return change.Unrun{Rule: rule}
+									}
+									return change.ByCheck{Rule: rule, Exited: verdict}
+								case change.ByExit, change.ByDefault:
+								}
+								return change.ByCheck{Rule: rule, Exited: exited}
+							}())
+						}
+					}
+					switch change.ParseRequirement(rulings, diff).(type) {
 					case change.Always:
 						return record(done)
 					case change.Never:

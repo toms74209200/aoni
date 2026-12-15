@@ -647,6 +647,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -682,6 +684,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -699,6 +703,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -716,6 +722,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -769,6 +777,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -804,6 +814,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -821,6 +833,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -838,6 +852,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
 		}, headTree: func() (string, error) {
@@ -2785,7 +2801,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return tt.subjects, nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, nil, tt.readRules, tt.changed, subjects, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return nil, nil }, tt.readRules, tt.changed, subjects, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, released, recorded only while held", got, err, approvals, held, unheld, tt.want, tt.wantErr, tt.wantApproval)
