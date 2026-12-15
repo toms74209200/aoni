@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_run_list, write_fake_gh
+from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_pr_merge, fail_fake_run_list, fake_merges, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -384,6 +384,34 @@ def workflow_concluded(fake_gh, workspace, environment, workflow, conclusion, nu
 @given('the "gh run list" command fails')
 def gh_run_list_fails(fake_gh):
     fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
+
+
+@given(parsers.parse('a settings file committed on the branch with'))
+def settings_file(workspace, environment, docstring):
+    """Commits docstring as .shampoo/settings.toml on the current branch."""
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{docstring}\n")
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given('the "gh pr merge" command fails')
+def gh_pr_merge_fails(fake_gh):
+    fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
+
+
+@then(parsers.parse('aoni has run "gh {arguments}" once'))
+def gh_merge_ran_once(fake_gh, arguments):
+    assert fake_merges(fake_gh) == [arguments.split()]
+
+
+@then('aoni has run no "gh pr merge"')
+def gh_merge_not_run(fake_gh):
+    assert fake_merges(fake_gh) == []
 
 
 def commit(workspace, environment, revision="HEAD"):
