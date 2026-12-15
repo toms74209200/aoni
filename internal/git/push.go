@@ -7,7 +7,7 @@ import (
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func Push(branch string) (change.Push, error) {
+func Push(branch string) (change.Pushing, error) {
 	ref := exec.Command("git", "for-each-ref", "--format=%(push:remotename)", "refs/heads/"+branch)
 	ref.Stderr = os.Stderr
 	remote, err := ref.Output()
