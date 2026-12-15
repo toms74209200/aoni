@@ -17,9 +17,7 @@ Feature: Recording the findings of AgentReview
   the strictest human_review among the rules of
   .shampoo/rules/<rule>.toml that concern the file is "never";
   otherwise it moves to HumanReview. A rule concerns the files of its
-  paths, and its human_review is their requirement. A file no rule
-  concerns counts as "always". The requirement rests on the paths and
-  human_review of the rules alone: no check runs at review. Files under
+  paths. A file no rule concerns counts as "always". Files under
   .shampoo/ or .github/ always move the change to HumanReview, whatever
   rule concerns them. aoni reads the rules in the order of their names,
   as shampoo does, and the order does not change the requirement.
