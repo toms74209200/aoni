@@ -24,7 +24,9 @@ type Unsettled struct {
 	Listed []Listed
 }
 
-type Clean struct{}
+type Clean struct {
+	Review ReviewIndex
+}
 
 type Approved struct {
 	Approval Approval

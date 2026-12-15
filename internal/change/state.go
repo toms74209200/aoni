@@ -122,7 +122,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	case Unsettled:
 		return AgentReview{Review: next, Awaiting: l}, nil
 	case Clean:
-		return HumanReview{Review: next - 1}, nil
+		return HumanReview(l), nil
 	case Approved:
 		return Committing(l), nil
 	}
@@ -151,27 +151,9 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	default:
 		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
-	round, last, next, err := reviews(reviewed, review, resolved, resolutions, approval)
+	round, last, next, err := reviews(reviewed, review, resolved, resolutions, approval, headTree)
 	if err != nil {
 		return nil, err
-	}
-	switch l := last.(type) {
-	case Approved:
-		if rounds-int(round) == 1 && questions == answers {
-			id, err := headTree()
-			if err != nil {
-				return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-			}
-			tree, err := ParseTree(id)
-			if err != nil {
-				return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
-			}
-			if tree == l.Approval.Tree {
-				break
-			}
-		}
-		round, last = round+1, Unreviewed{}
-	case Unreviewed, SentBack, Unsettled, Clean:
 	}
 	from, err := agreed(decisions, round)
 	if err != nil {
@@ -195,7 +177,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead) (Round, Verdict, ReviewIndex, error) {
+func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, headTree func() (string, error)) (Round, Verdict, ReviewIndex, error) {
 	count, err := entries("reviews", reviewed)
 	if err != nil {
 		return 0, nil, 0, err
@@ -218,7 +200,7 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 			return 0, nil, 0, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
 		listed := make([]Listed, 0, len(recorded.Findings))
-		last = Clean{}
+		last = Clean{Review: index}
 		for i, finding := range recorded.Findings {
 			switch f := finding.(type) {
 			case Must:
@@ -277,6 +259,18 @@ func reviews(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(
 			}
 			switch a := approved.(type) {
 			case Approval:
+				id, err := headTree()
+				if err != nil {
+					return 0, nil, 0, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+				}
+				tree, err := ParseTree(id)
+				if err != nil {
+					return 0, nil, 0, fmt.Errorf("git gave no tree of the branch head: %w", err)
+				}
+				if tree != a.Tree {
+					round, last = round+1, Unreviewed{}
+					continue
+				}
 				last = Approved{Approval: a}
 			case Unapproved:
 			}
