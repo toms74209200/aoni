@@ -98,6 +98,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					report = reviewing
 				}
+			case change.HumanReview:
+				report = struct {
+					State   change.State          `json:"state"`
+					Threads []change.ListedThread `json:"threads"`
+				}{state, s.Threads.Listing()}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -193,7 +198,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Policies []string      `json:"policies"`
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
-			case change.Scoping, change.Editing, change.Asking, change.HumanReview, change.Abandoned:
+			case change.Scoping, change.Editing, change.Asking, change.Abandoned:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
@@ -337,11 +342,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.HumanReview:
 				return answer(func(input []byte) (change.Recording, error) {
-					parsed, err := change.ParseAbandon(input)
+					remark, err := change.ParseRemark(input)
 					if err != nil {
 						return nil, err
 					}
-					return changeLedger.Direct(s.Direction, parsed), nil
+					switch r := remark.(type) {
+					case change.Abandoning:
+						return changeLedger.Direct(s.Direction, change.Direction{Answer: r.Answer, Choice: change.Abandon{}}), nil
+					case change.Commenting:
+						return changeLedger.Comment(s.Review, s.Threads.NextThread(), r.Comment), nil
+					case change.Following:
+						next, err := s.Threads.NextEntry(r.Thread)
+						if err != nil {
+							return nil, err
+						}
+						return changeLedger.Add(s.Review, r.Thread, next, r.Turn), nil
+					}
+					return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 				})
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
@@ -355,6 +372,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
+				switch s.Threads.(type) {
+				case change.OpenThreads:
+					return 1, errors.New("a thread of this round of HumanReview is open; aoni approve waits until aoni answer resolves every thread")
+				case change.SettledThreads:
+				}
 				id, err := headTree()
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
@@ -703,6 +725,35 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --resolve settles findings in AgentReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
+			case change.ReplyInThread:
+				switch s := state.(type) {
+				case change.HumanReview:
+					input, err := io.ReadAll(stdin)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the reply: %w", err)
+					}
+					reply, err := change.ParseReply(input)
+					if err != nil {
+						return 1, err
+					}
+					next, err := s.Threads.NextEntry(a.Thread)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.Add(s.Review, a.Thread, next, reply)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, fmt.Errorf("another aoni answer or aoni review --reply recorded an entry of the thread %d first; run aoni next to see the thread as it stands", a.Thread)
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the reply: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the reply was not recorded: %v", recording)
+				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
+				}
+				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
 			}
 			switch s := state.(type) {
@@ -848,7 +899,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
 				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:

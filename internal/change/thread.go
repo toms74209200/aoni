@@ -1,0 +1,352 @@
+package change
+
+import (
+	"encoding"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+type ThreadID int
+
+type EntryIndex int
+
+//sumtype:decl
+type Turn interface {
+	turn()
+}
+
+//sumtype:decl
+type Entry interface {
+	entry()
+}
+
+//sumtype:decl
+type Stance interface {
+	encoding.TextMarshaler
+	Closing() Discussion
+	stance()
+}
+
+//sumtype:decl
+type Discussion interface {
+	discussion()
+}
+
+//sumtype:decl
+type Threads interface {
+	Listing() []ListedThread
+	NextThread() ThreadID
+	NextEntry(ThreadID) (EntryIndex, error)
+	threads()
+}
+
+type Comment struct {
+	Answer string   `json:"answer"`
+	At     Position `json:"at"`
+}
+
+type Reply struct {
+	Stance  Stance `json:"stance"`
+	Grounds string `json:"grounds"`
+}
+
+type Resolve struct {
+	Answer string    `json:"answer"`
+	Choice Resolving `json:"choice"`
+}
+
+type Resolving struct{}
+
+type Agree struct{}
+
+type PushBack struct{}
+
+type Ask struct{}
+
+type OpenThread struct {
+	Comment Comment
+	Entries []Entry
+}
+
+type ResolvedThread struct{}
+
+type ThreadToFix struct{}
+
+type Discussions []Discussion
+
+type OpenThreads struct {
+	Discussions
+}
+
+type SettledThreads struct {
+	Discussions
+}
+
+type ListedThread struct {
+	ID      ThreadID `json:"id"`
+	At      Position `json:"at"`
+	Entries []Entry  `json:"entries"`
+}
+
+func (Answer) turn()  {}
+func (Reply) turn()   {}
+func (Resolve) turn() {}
+
+func (Answer) entry() {}
+func (Reply) entry()  {}
+
+func (Agree) stance()    {}
+func (PushBack) stance() {}
+func (Ask) stance()      {}
+
+func (OpenThread) discussion()     {}
+func (ResolvedThread) discussion() {}
+func (ThreadToFix) discussion()    {}
+
+func (OpenThreads) threads()    {}
+func (SettledThreads) threads() {}
+
+func (Agree) MarshalText() ([]byte, error) {
+	return []byte("agree"), nil
+}
+
+func (PushBack) MarshalText() ([]byte, error) {
+	return []byte("push-back"), nil
+}
+
+func (Ask) MarshalText() ([]byte, error) {
+	return []byte("ask"), nil
+}
+
+func (Agree) Closing() Discussion {
+	return ThreadToFix{}
+}
+
+func (PushBack) Closing() Discussion {
+	return ResolvedThread{}
+}
+
+func (Ask) Closing() Discussion {
+	return ResolvedThread{}
+}
+
+func (Resolving) MarshalText() ([]byte, error) {
+	return []byte(resolve), nil
+}
+
+func (d Discussions) Listing() []ListedThread {
+	listed := []ListedThread{}
+	for index, discussion := range d {
+		switch t := discussion.(type) {
+		case OpenThread:
+			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append([]Entry{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
+		case ResolvedThread, ThreadToFix:
+		}
+	}
+	return listed
+}
+
+func (d Discussions) NextThread() ThreadID {
+	return ThreadID(len(d)) + 1
+}
+
+func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
+	if id < 1 || int(id) > len(d) {
+		return 0, fmt.Errorf("the thread %d was never opened: this round of HumanReview holds %d threads", id, len(d))
+	}
+	switch t := d[id-1].(type) {
+	case OpenThread:
+		return EntryIndex(len(t.Entries)), nil
+	case ResolvedThread, ThreadToFix:
+		return 0, fmt.Errorf("the thread %d is resolved and takes no more entries; open a new thread instead", id)
+	}
+	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
+}
+
+const resolve = "resolve"
+
+func ParseThreads(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
+	count, err := entries(fmt.Sprintf("threads of the review %d", review), opened)
+	if err != nil {
+		return nil, err
+	}
+	discussions := make(Discussions, 0, count)
+threads:
+	for index := range count {
+		id := ThreadID(index + 1)
+		var content []byte
+		switch r := comment(id).(type) {
+		case Present:
+			content = r.Content
+		case Absent:
+			return nil, fmt.Errorf("the ledger is broken: it counts %d threads of the review %d but holds no thread %d", count, review, id)
+		case Unreadable:
+			return nil, fmt.Errorf("cannot read the thread %d of the review %d in the ledger: %w", id, review, r.Err)
+		default:
+			return nil, fmt.Errorf("the thread %d of the review %d in the ledger was not read: %v", id, review, r)
+		}
+		opening, err := ParseComment(content)
+		if err != nil {
+			return nil, fmt.Errorf("the ledger is broken: the thread %d of the review %d: %w", id, review, err)
+		}
+		spoken, err := entries(fmt.Sprintf("entries of the thread %d of the review %d", id, review), said(id))
+		if err != nil {
+			return nil, err
+		}
+		talk, closing := make([]Entry, 0, spoken), Discussion(ResolvedThread{})
+		for at := range EntryIndex(spoken) {
+			var record []byte
+			switch r := recorded(id, at).(type) {
+			case Present:
+				record = r.Content
+			case Absent:
+				return nil, fmt.Errorf("the ledger is broken: it counts %d entries of the thread %d of the review %d but holds no entry %d", spoken, id, review, at)
+			case Unreadable:
+				return nil, fmt.Errorf("cannot read the entry %d of the thread %d of the review %d in the ledger: %w", at, id, review, r.Err)
+			default:
+				return nil, fmt.Errorf("the entry %d of the thread %d of the review %d in the ledger was not read: %v", at, id, review, r)
+			}
+			turn, err := ParseTurn(record)
+			if err != nil {
+				return nil, fmt.Errorf("the ledger is broken: the entry %d of the thread %d of the review %d: %w", at, id, review, err)
+			}
+			switch t := turn.(type) {
+			case Answer:
+				talk = append(talk, t)
+			case Reply:
+				talk, closing = append(talk, t), t.Stance.Closing()
+			case Resolve:
+				if int(at)+1 < spoken {
+					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", spoken-int(at)-1, id, review)
+				}
+				discussions = append(discussions, closing)
+				continue threads
+			}
+		}
+		discussions = append(discussions, OpenThread{Comment: opening, Entries: talk})
+	}
+	open, fix := 0, 0
+	for _, discussion := range discussions {
+		switch discussion.(type) {
+		case OpenThread:
+			open++
+		case ThreadToFix:
+			fix++
+		case ResolvedThread:
+		}
+	}
+	switch {
+	case open > 0:
+		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
+	case fix > 0:
+		return Fixing{}, nil
+	}
+	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+}
+
+func ParseComment(input []byte) (Comment, error) {
+	fields, err := parseFields("comment", input)
+	if err != nil {
+		return Comment{}, err
+	}
+	return commentOf(fields)
+}
+
+func ParseTurn(input []byte) (Turn, error) {
+	fields, err := parseFields("entry of the thread", input)
+	if err != nil {
+		return nil, err
+	}
+	keys := slices.Sorted(maps.Keys(fields))
+	parse, known := map[string]func() (Turn, error){
+		"answer": func() (Turn, error) {
+			answer, err := answerOf(fields)
+			if err != nil {
+				return nil, err
+			}
+			return answer, nil
+		},
+		"answer,choice": func() (Turn, error) {
+			resolution := Resolve{}
+			if err := parseObject("the entry", "", "a resolution", fields, map[string]field{
+				"answer": text(&resolution.Answer),
+				"choice": chosen(resolve),
+			}); err != nil {
+				return nil, err
+			}
+			return resolution, nil
+		},
+		"grounds,stance": func() (Turn, error) {
+			reply, err := replyOf(fields)
+			if err != nil {
+				return nil, err
+			}
+			return reply, nil
+		},
+	}[strings.Join(keys, ",")]
+	if !known {
+		return nil, fmt.Errorf("the entry of the thread holds the keys %q, but it takes an \"answer\", an \"answer\" with the \"choice\" %q, or a \"stance\" with its \"grounds\"", keys, resolve)
+	}
+	return parse()
+}
+
+func ParseReply(input []byte) (Reply, error) {
+	fields, err := parseFields("reply", input)
+	if err != nil {
+		return Reply{}, err
+	}
+	return replyOf(fields)
+}
+
+func commentOf(fields map[string]json.RawMessage) (Comment, error) {
+	var comment Comment
+	if err := parseObject("the comment", "", "a comment", fields, map[string]field{
+		"answer": text(&comment.Answer),
+		"at": func(path string, value json.RawMessage) error {
+			at, err := parsePosition(path, value)
+			comment.At = at
+			return err
+		},
+	}); err != nil {
+		return Comment{}, err
+	}
+	return comment, nil
+}
+
+func replyOf(fields map[string]json.RawMessage) (Reply, error) {
+	var reply Reply
+	if err := parseObject("the reply", "", "a reply", fields, map[string]field{
+		"stance": func(path string, value json.RawMessage) error {
+			var name string
+			if err := json.Unmarshal(value, &name); err != nil {
+				return fmt.Errorf("%s is of the wrong type: %w", path, err)
+			}
+			stance, known := map[string]Stance{"agree": Agree{}, "push-back": PushBack{}, "ask": Ask{}}[name]
+			if !known {
+				return fmt.Errorf("%s %q is none of \"agree\", \"push-back\" and \"ask\"", path, name)
+			}
+			reply.Stance = stance
+			return nil
+		},
+		"grounds": text(&reply.Grounds),
+	}); err != nil {
+		return Reply{}, err
+	}
+	return reply, nil
+}
+
+func chosen(want string) field {
+	return func(path string, value json.RawMessage) error {
+		var name string
+		if err := json.Unmarshal(value, &name); err != nil {
+			return fmt.Errorf("%s is of the wrong type: %w", path, err)
+		}
+		if name != want {
+			return fmt.Errorf("%s %q is not %q", path, name, want)
+		}
+		return nil
+	}
+}

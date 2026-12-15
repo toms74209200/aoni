@@ -71,19 +71,6 @@ func ParseDirection(input []byte) (Direction, error) {
 	return Direction{Answer: answer, Choice: choice}, nil
 }
 
-func ParseAbandon(input []byte) (Direction, error) {
-	direction, err := ParseDirection(input)
-	if err != nil {
-		return Direction{}, err
-	}
-	switch direction.Choice.(type) {
-	case Abandon:
-		return direction, nil
-	case Redirect, Rescope:
-	}
-	return Direction{}, fmt.Errorf("the change is in HumanReview, where aoni answer takes only an answer whose %q is %q", choiceKey, abandon)
-}
-
 func parseChoice(value json.RawMessage) (Choice, error) {
 	if value == nil {
 		return Redirect{}, nil

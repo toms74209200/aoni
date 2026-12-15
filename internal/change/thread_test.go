@@ -1,0 +1,270 @@
+//go:build small
+
+package change
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestParseThreads(t *testing.T) {
+	tests := []struct {
+		name     string
+		review   ReviewIndex
+		opened   Count
+		comments map[ThreadID]LedgerRead
+		said     map[ThreadID][]LedgerRead
+		counted  map[ThreadID]Count
+		want     Verdict
+		wantErr  error
+	}{
+		{name: "when ParseThreads with no thread then returns Clean of the review with no thread settled", review: 2, opened: Counted{}, want: Clean{Review: 2, Threads: SettledThreads{Discussions: Discussions{}}}},
+		{name: "when ParseThreads with a comment alone then returns Clean with the thread open", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":2}}`)}}, want: Clean{Review: 1, Threads: OpenThreads{Discussions: Discussions{OpenThread{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}}, Entries: []Entry{}}}}}},
+		{name: "when ParseThreads with a reply and an answer after the comment then returns the thread open with them in order", review: 0, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"old","start":3,"end":3}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"push-back","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"b"}`)}}}, want: Clean{Review: 0, Threads: OpenThreads{Discussions: Discussions{OpenThread{Comment: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 3, End: 3}}, Entries: []Entry{Reply{Stance: PushBack{}, Grounds: "g"}, Answer{Answer: "b"}}}}}}},
+		{name: "when ParseThreads with the only thread resolved after an agreeing reply then returns Fixing", review: 0, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"agree","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Fixing{}},
+		{name: "when ParseThreads with the only thread resolved after a reply that asks then returns Clean with the thread resolved", review: 0, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"ask","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Clean{Review: 0, Threads: SettledThreads{Discussions: Discussions{ResolvedThread{}}}}},
+		{name: "when ParseThreads with the only thread resolved with no reply then returns Clean with the thread resolved", review: 0, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Clean{Review: 0, Threads: SettledThreads{Discussions: Discussions{ResolvedThread{}}}}},
+		{name: "when ParseThreads with a thread resolved after an agreement and a later push-back then returns Clean with the thread resolved", review: 0, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"agree","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"b"}`)}, Present{Content: []byte(`{"stance":"push-back","grounds":"h"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Clean{Review: 0, Threads: SettledThreads{Discussions: Discussions{ResolvedThread{}}}}},
+		{name: "when ParseThreads with a thread to fix beside an open one then returns Clean with the threads open", review: 0, opened: Counted{Entries: 2}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}, 2: Present{Content: []byte(`{"answer":"c","at":{"file":"g","side":"old","start":2,"end":4}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"agree","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Clean{Review: 0, Threads: OpenThreads{Discussions: Discussions{ThreadToFix{}, OpenThread{Comment: Comment{Answer: "c", At: Position{File: "g", Side: OldSide{}, Start: 2, End: 4}}, Entries: []Entry{}}}}}},
+		{name: "when ParseThreads with a thread to fix beside one resolved then returns Fixing", review: 0, opened: Counted{Entries: 2}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}, 2: Present{Content: []byte(`{"answer":"c","at":{"file":"g","side":"old","start":2,"end":4}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}, 2: {Present{Content: []byte(`{"stance":"agree","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, want: Fixing{}},
+		{name: "when ParseThreads with threads that cannot be counted then returns the error", review: 3, opened: Uncountable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot count the threads of the review 3 in the ledger: permission denied")},
+		{name: "when ParseThreads with a thread counted but absent then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Absent{}}, wantErr: errors.New("the ledger is broken: it counts 1 threads of the review 1 but holds no thread 1")},
+		{name: "when ParseThreads with a thread that cannot be read then returns the error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Unreadable{Err: errors.New("permission denied")}}, wantErr: errors.New("cannot read the thread 1 of the review 1 in the ledger: permission denied")},
+		{name: "when ParseThreads with a thread not read then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{}, wantErr: errors.New("the thread 1 of the review 1 in the ledger was not read: <nil>")},
+		{name: "when ParseThreads with a comment that does not parse then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a"}`)}}, wantErr: errors.New(`the ledger is broken: the thread 1 of the review 1: the comment lacks "at"`)},
+		{name: "when ParseThreads with a thread whose entries cannot be counted then returns the error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, counted: map[ThreadID]Count{1: Uncountable{Err: errors.New("permission denied")}}, wantErr: errors.New("cannot count the entries of the thread 1 of the review 1 in the ledger: permission denied")},
+		{name: "when ParseThreads with an entry counted but absent then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Absent{}}}, wantErr: errors.New("the ledger is broken: it counts 1 entries of the thread 1 of the review 1 but holds no entry 0")},
+		{name: "when ParseThreads with an entry that cannot be read then returns the error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Unreadable{Err: errors.New("permission denied")}}}, wantErr: errors.New("cannot read the entry 0 of the thread 1 of the review 1 in the ledger: permission denied")},
+		{name: "when ParseThreads with an entry not read then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {nil}}, wantErr: errors.New("the entry 0 of the thread 1 of the review 1 in the ledger was not read: <nil>")},
+		{name: "when ParseThreads with an entry that does not parse then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"understood","grounds":"g"}`)}}}, wantErr: errors.New(`the ledger is broken: the entry 0 of the thread 1 of the review 1: stance "understood" is none of "agree", "push-back" and "ask"`)},
+		{name: "when ParseThreads with an entry after the resolution then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}, Present{Content: []byte(`{"answer":"b"}`)}}}, wantErr: errors.New("the ledger is broken: it records 1 entries of the thread 1 of the review 1 after its resolution")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseThreads(tt.review, tt.opened, func(id ThreadID) LedgerRead {
+				return tt.comments[id]
+			}, func(id ThreadID) Count {
+				return cmp.Or(tt.counted[id], Count(Counted{Entries: len(tt.said[id])}))
+			}, func(id ThreadID, at EntryIndex) LedgerRead {
+				return tt.said[id][at]
+			})
+
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDiscussionsListing(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		want        []ListedThread
+	}{
+		{name: "when Listing with no thread then returns an empty list", discussions: Discussions{}, want: []ListedThread{}},
+		{name: "when Listing with threads resolved then returns an empty list", discussions: Discussions{ResolvedThread{}, ThreadToFix{}}, want: []ListedThread{}},
+		{name: "when Listing with an open thread after resolved ones then returns it numbered by its place with the comment first", discussions: Discussions{ResolvedThread{}, ThreadToFix{}, OpenThread{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}}, Entries: []Entry{Reply{Stance: Ask{}, Grounds: "g"}}}}, want: []ListedThread{{ID: 3, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}, Entries: []Entry{Answer{Answer: "a"}, Reply{Stance: Ask{}, Grounds: "g"}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.discussions.Listing()
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestListedThreadMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name    string
+		listed  ListedThread
+		want    string
+		wantErr string
+	}{
+		{name: "when MarshalJSON with a thread on the new side then returns its id, position and entries", listed: ListedThread{ID: 1, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}, Entries: []Entry{Answer{Answer: "a"}, Reply{Stance: Agree{}, Grounds: "g"}, Reply{Stance: PushBack{}, Grounds: "h"}, Reply{Stance: Ask{}, Grounds: "i"}}}, want: `{"id":1,"at":{"file":"f","side":"new","start":1,"end":2},"entries":[{"answer":"a"},{"stance":"agree","grounds":"g"},{"stance":"push-back","grounds":"h"},{"stance":"ask","grounds":"i"}]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a thread on the old side then returns the side old", listed: ListedThread{ID: 2, At: Position{File: "f", Side: OldSide{}, Start: 3, End: 3}, Entries: []Entry{Answer{Answer: "a"}}}, want: `{"id":2,"at":{"file":"f","side":"old","start":3,"end":3},"entries":[{"answer":"a"}]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a position on no side then returns an error", listed: ListedThread{ID: 1, At: Position{File: "f", Start: 1, End: 2}, Entries: []Entry{}}, want: ``, wantErr: `json: error calling MarshalJSON for type *change.Position: the lines 1 to 2 of "f" are on no side: <nil>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(tt.listed)
+
+			if string(got) != tt.want || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseComment(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Comment
+		wantErr string
+	}{
+		{name: "when ParseComment with an answer on lines of the new side then returns it", input: `{"answer":"a","at":{"file":"f","side":"new","start":2,"end":5}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 2, End: 5}}, wantErr: `<nil>`},
+		{name: "when ParseComment with an answer on one line of the old side then returns it", input: `{"answer":"a","at":{"file":"f","side":"old","start":4,"end":4}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 4, End: 4}}, wantErr: `<nil>`},
+		{name: "when ParseComment with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the comment is not one JSON object: `},
+		{name: "when ParseComment with no position then returns an error", input: `{"answer":"a"}`, wantErr: `the comment lacks "at"`},
+		{name: "when ParseComment with an empty answer then returns an error", input: `{"answer":"","at":{"file":"f","side":"new","start":1,"end":1}}`, wantErr: `answer is empty or null`},
+		{name: "when ParseComment with an unknown key then returns an error naming it", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1},"thread":1}`, wantErr: `thread is not a field of a comment`},
+		{name: "when ParseComment with a position that is not an object then returns an error", input: `{"answer":"a","at":[1]}`, wantErr: `at is not one JSON object: `},
+		{name: "when ParseComment with a null position then returns an error", input: `{"answer":"a","at":null}`, wantErr: `at is not one JSON object: null`},
+		{name: "when ParseComment with a position of no file then returns an error", input: `{"answer":"a","at":{"side":"new","start":1,"end":1}}`, wantErr: `at lacks "file"`},
+		{name: "when ParseComment with a position of an empty file then returns an error", input: `{"answer":"a","at":{"file":"","side":"new","start":1,"end":1}}`, wantErr: `at.file is empty or null`},
+		{name: "when ParseComment with a position of no side then returns an error", input: `{"answer":"a","at":{"file":"f","start":1,"end":1}}`, wantErr: `at lacks "side"`},
+		{name: "when ParseComment with a side other than old and new then returns an error", input: `{"answer":"a","at":{"file":"f","side":"both","start":1,"end":1}}`, wantErr: `at.side "both" is neither "old" nor "new"`},
+		{name: "when ParseComment with a side that is not a string then returns an error", input: `{"answer":"a","at":{"file":"f","side":1,"start":1,"end":1}}`, wantErr: `at.side is of the wrong type: `},
+		{name: "when ParseComment with a first line of 0 then returns an error", input: `{"answer":"a","at":{"file":"f","side":"new","start":0,"end":1}}`, wantErr: `at.start is 0, not a line number from 1`},
+		{name: "when ParseComment with a last line of 0 then returns an error", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":0}}`, wantErr: `at.end is 0, not a line number from 1`},
+		{name: "when ParseComment with a last line before the first then returns an error", input: `{"answer":"a","at":{"file":"f","side":"new","start":2,"end":1}}`, wantErr: `at.end 1 is before at.start 2`},
+		{name: "when ParseComment with a line that is not a number then returns an error", input: `{"answer":"a","at":{"file":"f","side":"new","start":"1","end":1}}`, wantErr: `at.start is of the wrong type: `},
+		{name: "when ParseComment with an unknown key in the position then returns an error naming it", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1,"column":1}}`, wantErr: `at.column is not a field of a position`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseComment([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseTurn(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Turn
+		wantErr string
+	}{
+		{name: "when ParseTurn with an answer then returns the answer", input: `{"answer":"a"}`, want: Answer{Answer: "a"}, wantErr: `<nil>`},
+		{name: "when ParseTurn with an answer choosing to resolve then returns the resolution", input: `{"answer":"a","choice":"resolve"}`, want: Resolve{Answer: "a"}, wantErr: `<nil>`},
+		{name: "when ParseTurn with a reply that agrees then returns the reply", input: `{"stance":"agree","grounds":"g"}`, want: Reply{Stance: Agree{}, Grounds: "g"}, wantErr: `<nil>`},
+		{name: "when ParseTurn with a reply that pushes back then returns the reply", input: `{"stance":"push-back","grounds":"g"}`, want: Reply{Stance: PushBack{}, Grounds: "g"}, wantErr: `<nil>`},
+		{name: "when ParseTurn with a reply that asks then returns the reply", input: `{"stance":"ask","grounds":"g"}`, want: Reply{Stance: Ask{}, Grounds: "g"}, wantErr: `<nil>`},
+		{name: "when ParseTurn with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the entry of the thread is not one JSON object: `},
+		{name: "when ParseTurn with keys of no entry then returns an error naming them", input: `{"answer":"a","thread":1}`, wantErr: `the entry of the thread holds the keys ["answer" "thread"], but it takes an "answer", an "answer" with the "choice" "resolve", or a "stance" with its "grounds"`},
+		{name: "when ParseTurn with an empty answer then returns an error", input: `{"answer":""}`, wantErr: `the "answer" of the answer is empty or null`},
+		{name: "when ParseTurn with a choice other than resolve then returns an error", input: `{"answer":"a","choice":"abandon"}`, wantErr: `choice "abandon" is not "resolve"`},
+		{name: "when ParseTurn with a choice that is not a string then returns an error", input: `{"answer":"a","choice":1}`, wantErr: `choice is of the wrong type: `},
+		{name: "when ParseTurn with a resolution of an empty answer then returns an error", input: `{"answer":"","choice":"resolve"}`, wantErr: `answer is empty or null`},
+		{name: "when ParseTurn with a stance other than the three then returns an error", input: `{"stance":"resolve","grounds":"g"}`, wantErr: `stance "resolve" is none of "agree", "push-back" and "ask"`},
+		{name: "when ParseTurn with a stance that is not a string then returns an error", input: `{"stance":true,"grounds":"g"}`, wantErr: `stance is of the wrong type: `},
+		{name: "when ParseTurn with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty or null`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseTurn([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDiscussionsNextThread(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		want        ThreadID
+	}{
+		{name: "when NextThread with no thread then returns thread 1", discussions: Discussions{}, want: 1},
+		{name: "when NextThread with threads open and resolved then returns the number after them", discussions: Discussions{ResolvedThread{}, OpenThread{}, ThreadToFix{}}, want: 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.discussions.NextThread()
+
+			if got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDiscussionsNextEntry(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		thread      ThreadID
+		want        EntryIndex
+		wantErr     error
+	}{
+		{name: "when NextEntry with an open thread of no entry then returns entry 0", discussions: Discussions{ResolvedThread{}, OpenThread{Entries: []Entry{}}}, thread: 2, want: 0, wantErr: nil},
+		{name: "when NextEntry with an open thread of entries then returns the entry after them", discussions: Discussions{OpenThread{Entries: []Entry{Reply{Stance: Ask{}, Grounds: "g"}, Answer{Answer: "a"}}}}, thread: 1, want: 2, wantErr: nil},
+		{name: "when NextEntry with a resolved thread then returns an error", discussions: Discussions{ResolvedThread{}}, thread: 1, wantErr: errors.New("the thread 1 is resolved and takes no more entries; open a new thread instead")},
+		{name: "when NextEntry with a thread to fix then returns an error", discussions: Discussions{OpenThread{}, ThreadToFix{}}, thread: 2, wantErr: errors.New("the thread 2 is resolved and takes no more entries; open a new thread instead")},
+		{name: "when NextEntry with a thread after the last then returns an error", discussions: Discussions{OpenThread{}}, thread: 2, wantErr: errors.New("the thread 2 was never opened: this round of HumanReview holds 1 threads")},
+		{name: "when NextEntry with thread 0 then returns an error", discussions: Discussions{OpenThread{}}, thread: 0, wantErr: errors.New("the thread 0 was never opened: this round of HumanReview holds 1 threads")},
+		{name: "when NextEntry with a thread in no standing then returns an error", discussions: Discussions{nil}, thread: 1, wantErr: errors.New("the thread 1 is in no standing: <nil>")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.discussions.NextEntry(tt.thread)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestTurnMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name string
+		turn any
+		want string
+	}{
+		{name: "when MarshalJSON with a comment then returns its answer and position", turn: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 1, End: 2}}, want: `{"answer":"a","at":{"file":"f","side":"old","start":1,"end":2}}`},
+		{name: "when MarshalJSON with a resolution then returns its answer with the choice to resolve", turn: Resolve{Answer: "a"}, want: `{"answer":"a","choice":"resolve"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(tt.turn)
+
+			if string(got) != tt.want || err != nil {
+				t.Errorf("got %s, %v, want %s", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseReply(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Reply
+		wantErr string
+	}{
+		{name: "when ParseReply with a stance that agrees then returns the reply", input: `{"stance":"agree","grounds":"g"}`, want: Reply{Stance: Agree{}, Grounds: "g"}, wantErr: `<nil>`},
+		{name: "when ParseReply with a stance that pushes back then returns the reply", input: `{"stance":"push-back","grounds":"h"}`, want: Reply{Stance: PushBack{}, Grounds: "h"}, wantErr: `<nil>`},
+		{name: "when ParseReply with a stance that asks then returns the reply", input: `{"stance":"ask","grounds":"i"}`, want: Reply{Stance: Ask{}, Grounds: "i"}, wantErr: `<nil>`},
+		{name: "when ParseReply with input that is not JSON then returns an error", input: `stance: agree`, wantErr: `the reply is not one JSON object: `},
+		{name: "when ParseReply with no stance then returns an error", input: `{"grounds":"g"}`, wantErr: `the reply lacks "stance"`},
+		{name: "when ParseReply with no grounds then returns an error", input: `{"stance":"agree"}`, wantErr: `the reply lacks "grounds"`},
+		{name: "when ParseReply with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty or null`},
+		{name: "when ParseReply with the stance resolve then returns an error", input: `{"stance":"resolve","grounds":"g"}`, wantErr: `stance "resolve" is none of "agree", "push-back" and "ask"`},
+		{name: "when ParseReply with a choice to resolve then returns an error naming it", input: `{"stance":"agree","grounds":"g","choice":"resolve"}`, wantErr: `choice is not a field of a reply`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReply([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

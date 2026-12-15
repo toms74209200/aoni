@@ -59,26 +59,3 @@ func TestDirectionMarshalJSON(t *testing.T) {
 		})
 	}
 }
-
-func TestParseAbandon(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    Direction
-		wantErr string
-	}{
-		{name: "when ParseAbandon with the choice to abandon then returns an abandon", input: `{"answer": "a", "choice": "abandon"}`, want: Direction{Answer: Answer{Answer: "a"}, Choice: Abandon{}}, wantErr: `<nil>`},
-		{name: "when ParseAbandon with an answer and no choice then returns an error naming HumanReview", input: `{"answer": "a"}`, wantErr: `the change is in HumanReview, where aoni answer takes only an answer whose "choice" is "abandon"`},
-		{name: "when ParseAbandon with the choice to rescope then returns an error naming HumanReview", input: `{"answer": "a", "choice": "rescope"}`, wantErr: `the change is in HumanReview, where aoni answer takes only an answer whose "choice" is "abandon"`},
-		{name: "when ParseAbandon with an unknown choice then returns an error naming the choice", input: `{"answer": "a", "choice": "restart"}`, wantErr: `the "choice" of the answer is "restart", which is not one of "abandon", "rescope"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseAbandon([]byte(tt.input))
-
-			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
-				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
-			}
-		})
-	}
-}
