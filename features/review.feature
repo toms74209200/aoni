@@ -14,18 +14,15 @@ Feature: Recording the findings of AgentReview
   finding is left to settle. It moves to Committing, with the approval
   of its working tree recorded as aoni approve records it, when for
   every file it changes from the commit its branch was created from
-  the strictest human_review among the applying rules of
+  the strictest human_review among the rules of
   .shampoo/rules/<rule>.toml that concern the file is "never";
-  otherwise it moves to HumanReview. A file no applying rule concerns
-  counts as "always". A rule concerns the files of its paths, and
-  applies when the judge of the rule maps the exit code of its check,
-  .shampoo/checks/<check>.toml, run once after the checks it needs, to
-  "applies". A rule whose check or judge exits with a code mapped to
-  "workflow-failure", directly or through "other", misbehaved and does
-  not apply: it is told to the human on stderr, with the rule and what
-  it printed. Files under .shampoo/ or .github/ always move the change
-  to HumanReview, whatever rule concerns them. aoni reads the rules in the order of their names, as
-  shampoo does, and the order does not change the requirement.
+  otherwise it moves to HumanReview. A rule concerns the files of its
+  paths, and its human_review is their requirement. A file no rule
+  concerns counts as "always". The requirement rests on the paths and
+  human_review of the rules alone: no check runs at review. Files under
+  .shampoo/ or .github/ always move the change to HumanReview, whatever
+  rule concerns them. aoni reads the rules in the order of their names,
+  as shampoo does, and the order does not change the requirement.
   In AgentReview, aoni next lists the findings
   of the latest review under "findings", each with its "id", its
   position in the review counted from 1, and with its "resolution" once
