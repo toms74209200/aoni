@@ -55,6 +55,8 @@ type PR struct {
 	Approval Approval
 }
 
+type Merged struct{}
+
 type FromScoping struct{}
 
 type FromEditing struct {
@@ -67,6 +69,7 @@ func (Asking) state()      {}
 func (AgentReview) state() {}
 func (HumanReview) state() {}
 func (PR) state()          {}
+func (Merged) state()      {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -93,6 +96,10 @@ func (HumanReview) MarshalText() ([]byte, error) {
 
 func (PR) MarshalText() ([]byte, error) {
 	return []byte("PR"), nil
+}
+
+func (Merged) MarshalText() ([]byte, error) {
+	return []byte("Merged"), nil
 }
 
 func (FromScoping) String() string {
