@@ -6,7 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"slices"
+	"strings"
 	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
@@ -34,6 +34,49 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.Squashed:
 		}
 		return then()
+	}
+	configured := func(root string) ([]change.Check, []change.Rule, error) {
+		files, err := readChecks(root)
+		if err != nil {
+			return nil, nil, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+		}
+		checks, err := change.ParseChecks(files)
+		if err != nil {
+			return nil, nil, err
+		}
+		ruleFiles, err := readRules(root)
+		if err != nil {
+			return nil, nil, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+		}
+		rules, err := change.ParseRules(ruleFiles)
+		if err != nil {
+			return nil, nil, err
+		}
+		return checks, rules, nil
+	}
+	ran := func(root string, steps []change.Step) (change.Outcome, error) {
+		judged := []change.Judged{}
+		for _, step := range steps {
+			exited, err := runCheck(root, step.Check.Command)
+			if err != nil {
+				return nil, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
+			}
+			for _, judge := range step.Judges {
+				switch j := judge.(type) {
+				case change.ByDefault:
+					judged = append(judged, change.DefaultJudged{Check: step.Check.Name, Exited: exited})
+				case change.ByExit:
+					judged = append(judged, change.ExitJudged{Check: step.Check.Name, Judge: j, Exited: exited})
+				case change.ByCommand:
+					verdict, err := runCheck(root, j.Command)
+					if err != nil {
+						return nil, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
+					}
+					judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Verdict: verdict})
+				}
+			}
+		}
+		return change.ParseRuns(judged), nil
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
@@ -351,26 +394,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"guard": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
+		"guard task": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
 				root, err := topLevel()
 				if err != nil {
 					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 				}
-				files, err := readChecks(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-				}
-				checks, err := change.ParseChecks(files)
-				if err != nil {
-					return 2, err
-				}
-				ruleFiles, err := readRules(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-				}
-				rules, err := change.ParseRules(ruleFiles)
+				checks, rules, err := configured(root)
 				if err != nil {
 					return 2, err
 				}
@@ -390,26 +421,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				judged := []change.Judged{}
-				for _, step := range steps {
-					exited, err := runCheck(root, step.Check.Command)
-					if err != nil {
-						return 2, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
-					}
-					for _, judge := range step.Judges {
-						switch j := judge.(type) {
-						case change.ByDefault:
-							judged = append(judged, change.DefaultJudged{Check: step.Check.Name, Exited: exited})
-						case change.ByExit:
-							judged = append(judged, change.ExitJudged{Check: step.Check.Name, Judge: j, Exited: exited})
-						case change.ByCommand:
-							verdict, err := runCheck(root, j.Command)
-							if err != nil {
-								return 2, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
-							}
-							judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Verdict: verdict})
-						}
-					}
+				outcome, err := ran(root, steps)
+				if err != nil {
+					return 2, err
 				}
 				failed := func(code int, cause error) (int, error) {
 					content, err := readSettings(root)
@@ -443,7 +457,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
 				}
-				switch o := change.ParseRuns(judged).(type) {
+				switch o := outcome.(type) {
 				case change.Failed:
 					return failed(1, o.Err)
 				case change.Misbehaved:
@@ -742,11 +756,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
-	subcommands := map[string][]string{"guard": {"task"}}
 	parsesItsArguments := map[string]bool{"review": true}
 	settlesItsPullRequest := map[string]bool{"next": true}
-	command, known := commands[flags.Arg(0)]
-	if !known || !parsesItsArguments[flags.Arg(0)] && !slices.Equal(flags.Args()[1:], subcommands[flags.Arg(0)]) {
+	words := flags.Args()
+	if parsesItsArguments[flags.Arg(0)] {
+		words = words[:1]
+	}
+	name := strings.Join(words, " ")
+	command, known := commands[name]
+	if !known {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|review|approve")
 	}
 	branches, err := head()
@@ -821,7 +839,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							state = d.State
 						case change.Waiting:
 							state = change.PR{Approval: d.Approval, Action: change.Wait{}}
-							if !settlesItsPullRequest[flags.Arg(0)] {
+							if !settlesItsPullRequest[name] {
 								break
 							}
 							parsed, settingsErr := settings()
@@ -831,7 +849,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							}
 							err = d.Within(h.Name, now(), parsed.MaxWait)
 						case change.MergeNow:
-							if !settlesItsPullRequest[flags.Arg(0)] {
+							if !settlesItsPullRequest[name] {
 								break
 							}
 							parsed, settingsErr := settings()
