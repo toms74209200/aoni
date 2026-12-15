@@ -12,13 +12,15 @@ type Tally int
 type LeadTime time.Duration
 
 type Measures struct {
-	Rounds       Tally    `json:"rounds"`
-	MustFindings Tally    `json:"must-findings"`
-	FailedRuns   Tally    `json:"failed-runs"`
-	Stuck        Tally    `json:"stuck"`
-	Questions    Tally    `json:"questions"`
-	ChangedLines Tally    `json:"changed-lines"`
-	LeadTime     LeadTime `json:"lead-time"`
+	Rounds            Tally    `json:"rounds"`
+	MustFindings      Tally    `json:"must-findings"`
+	FailedRuns        Tally    `json:"failed-runs"`
+	Stuck             Tally    `json:"stuck"`
+	Questions         Tally    `json:"questions"`
+	ChangedLines      Tally    `json:"changed-lines"`
+	LeadTime          LeadTime `json:"lead-time"`
+	MustThreads       Tally    `json:"must-threads"`
+	ShiftRightThreads Tally    `json:"shift-right-threads"`
 }
 
 func (l LeadTime) MarshalJSON() ([]byte, error) {
@@ -68,7 +70,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 	if err != nil {
 		return Measures{}, err
 	}
-	musts, diverged, latest := 0, 0, Latest(FirstRound{})
+	musts, diverged, latest, mustThreads, shiftedRight := 0, 0, Latest(FirstRound{}), 0, 0
 	for index := range ReviewIndex(reviews) {
 		var content []byte
 		switch r := facts.Review(index).(type) {
@@ -91,6 +93,28 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		case Diverged:
 			diverged++
 		case Converging:
+		}
+		discussions, err := discussionsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
+			return facts.Thread(index, id)
+		}, func(id ThreadID) Count {
+			return facts.Entries(index, id)
+		}, func(id ThreadID, at EntryIndex) LedgerRead {
+			return facts.Entry(index, id, at)
+		})
+		if err != nil {
+			return Measures{}, err
+		}
+		for _, classified := range discussions.resolved() {
+			switch classified.Severity.(type) {
+			case ReadAsMust:
+				mustThreads++
+			case Unread, ReadAsImo, ReadAsNit, ReadAsTask:
+			}
+			switch classified.ShiftRight.(type) {
+			case ShiftedRight:
+				shiftedRight++
+			case Unmarked, NotShiftedRight:
+			}
 		}
 	}
 	stops, err := entries("stops", facts.Stops())
@@ -124,12 +148,14 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		return Measures{}, fmt.Errorf("git gave no lines changed since the branch was created: %w", err)
 	}
 	return Measures{
-		Rounds:       Tally(rounds),
-		MustFindings: Tally(musts),
-		FailedRuns:   Tally(failed),
-		Stuck:        Tally(stops + diverged),
-		Questions:    Tally(questions),
-		ChangedLines: lines,
-		LeadTime:     LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
+		Rounds:            Tally(rounds),
+		MustFindings:      Tally(musts),
+		FailedRuns:        Tally(failed),
+		Stuck:             Tally(stops + diverged),
+		Questions:         Tally(questions),
+		ChangedLines:      lines,
+		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
+		MustThreads:       Tally(mustThreads),
+		ShiftRightThreads: Tally(shiftedRight),
 	}, nil
 }

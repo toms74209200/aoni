@@ -86,11 +86,13 @@ func ParseRemark(input []byte) (Remark, error) {
 		"answer,choice,thread": func() (Remark, error) {
 			var id ThreadID
 			var resolution Resolve
-			if err := parseObject("the answer", "", "a resolution of a thread", fields, map[string]field{
+			parsers := classifying(&resolution.Classification)
+			maps.Copy(parsers, map[string]field{
 				"answer": text(&resolution.Answer),
 				"choice": chosen(resolve),
 				"thread": thread(&id),
-			}); err != nil {
+			})
+			if err := parseObject("the answer", "", "a resolution of a thread", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: resolution}, nil

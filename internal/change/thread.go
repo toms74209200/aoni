@@ -26,7 +26,7 @@ type Entry interface {
 //sumtype:decl
 type Stance interface {
 	encoding.TextMarshaler
-	Closing() Discussion
+	Closing(Classification) Discussion
 	stance()
 }
 
@@ -62,6 +62,7 @@ type Reply struct {
 type Resolve struct {
 	Answer string    `json:"answer"`
 	Choice Resolving `json:"choice"`
+	Classification
 }
 
 type Resolving struct{}
@@ -77,9 +78,13 @@ type OpenThread struct {
 	Entries Talk
 }
 
-type ResolvedThread struct{}
+type ResolvedThread struct {
+	Classification Classification
+}
 
-type ThreadToFix struct{}
+type ThreadToFix struct {
+	Classification Classification
+}
 
 type Discussions []Discussion
 
@@ -128,16 +133,16 @@ func (Ask) MarshalText() ([]byte, error) {
 	return []byte("ask"), nil
 }
 
-func (Agree) Closing() Discussion {
-	return ThreadToFix{}
+func (Agree) Closing(classified Classification) Discussion {
+	return ThreadToFix{Classification: classified}
 }
 
-func (PushBack) Closing() Discussion {
-	return ResolvedThread{}
+func (PushBack) Closing(classified Classification) Discussion {
+	return ResolvedThread{Classification: classified}
 }
 
-func (Ask) Closing() Discussion {
-	return ResolvedThread{}
+func (Ask) Closing(classified Classification) Discussion {
+	return ResolvedThread{Classification: classified}
 }
 
 func (Resolving) MarshalText() ([]byte, error) {
@@ -164,6 +169,20 @@ func (d Discussions) Listing() []ListedThread {
 		}
 	}
 	return listed
+}
+
+func (d Discussions) resolved() []Classification {
+	classifications := []Classification{}
+	for _, discussion := range d {
+		switch t := discussion.(type) {
+		case ResolvedThread:
+			classifications = append(classifications, t.Classification)
+		case ThreadToFix:
+			classifications = append(classifications, t.Classification)
+		case OpenThread:
+		}
+	}
+	return classifications
 }
 
 func (d Discussions) NextThread() ThreadID {
@@ -237,7 +256,9 @@ threads:
 		if err != nil {
 			return nil, err
 		}
-		talk, closing := make(Talk, 0, spoken), Discussion(ResolvedThread{})
+		talk, closing := make(Talk, 0, spoken), func(classified Classification) Discussion {
+			return ResolvedThread{Classification: classified}
+		}
 		for at := range EntryIndex(spoken) {
 			var record []byte
 			switch r := recorded(id, at).(type) {
@@ -258,12 +279,14 @@ threads:
 			case ThreadAnswer:
 				talk = append(talk, t)
 			case Reply:
-				talk, closing = append(talk, t), t.Stance.Closing()
+				talk, closing = append(talk, t), t.Stance.Closing
 			case Resolve:
 				if int(at)+1 < spoken {
 					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", spoken-int(at)-1, id, review)
 				}
-				discussions = append(discussions, closing)
+				classified := talk.Classification()
+				classified.Take(t.Classification)
+				discussions = append(discussions, closing(classified))
 				continue threads
 			}
 		}
@@ -300,11 +323,13 @@ func ParseTurn(input []byte) (Turn, error) {
 			return answer, nil
 		},
 		"answer,choice": func() (Turn, error) {
-			resolution := Resolve{}
-			if err := parseObject("the entry", "", "a resolution", fields, map[string]field{
+			var resolution Resolve
+			parsers := classifying(&resolution.Classification)
+			maps.Copy(parsers, map[string]field{
 				"answer": text(&resolution.Answer),
 				"choice": chosen(resolve),
-			}); err != nil {
+			})
+			if err := parseObject("the entry", "", "a resolution", fields, parsers, "severity", "shift-right"); err != nil {
 				return nil, err
 			}
 			return resolution, nil
