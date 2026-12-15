@@ -1143,3 +1143,14 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: Reviewing in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" still reports the state "Stuck"

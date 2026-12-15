@@ -179,3 +179,14 @@ Feature: Recording the agreed scope of the change
       | 1      |
       | null   |
       | [true] |
+
+  @skip
+  Scenario: Agreeing on a change in Stuck leaves it in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" still reports the state "Stuck"
