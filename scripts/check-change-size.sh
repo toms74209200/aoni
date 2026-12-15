@@ -16,16 +16,18 @@ count() {
 	echo "$lines"
 }
 
+production_limit=300
+all_limit=500
 production=$(count ':!*_test.go') || exit 2
 all=$(count) || exit 2
 echo "change-size: $production production lines, $all Go lines with tests, changed since $short"
 status=0
-if [ "$production" -gt 300 ]; then
-	echo "FAIL change-size: $production production lines, over 300: split the task (.shampoo/tasks.md)"
+if [ "$production" -gt "$production_limit" ]; then
+	echo "FAIL change-size: $production production lines, over $production_limit: split the task (.shampoo/tasks.md)"
 	status=1
 fi
-if [ "$all" -gt 500 ]; then
-	echo "FAIL change-size: $all Go lines with tests, over 500: split the task (.shampoo/tasks.md)"
+if [ "$all" -gt "$all_limit" ]; then
+	echo "FAIL change-size: $all Go lines with tests, over $all_limit: split the task (.shampoo/tasks.md)"
 	status=1
 fi
 exit $status
