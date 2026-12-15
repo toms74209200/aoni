@@ -174,13 +174,32 @@ def approval_in_old_layout(workspace, environment):
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
-def pull_request_merged(fake_gh, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED")])
+def pull_request_merged(fake_gh, workspace, environment, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN")])
+def pull_request_open(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits)])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open with a commit after the branch head'))
+def pull_request_open_after_head(fake_gh, workspace, environment, branch):
+    after = subprocess.run(
+        ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Pushed from elsewhere"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), after])])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
+def pull_request_open_before_head(fake_gh, workspace, environment, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment, "HEAD~")])])
 
 
 @given(parsers.parse('the branch "{branch}" has no pull request'))
@@ -189,9 +208,10 @@ def no_pull_request(fake_gh, branch):
 
 
 @given(parsers.parse('the branch "{branch}" has an open pull request and a newer one closed without merge'))
-def pull_requests_open_and_newer_closed(fake_gh, branch):
+def pull_requests_open_and_newer_closed(fake_gh, workspace, environment, branch):
     """Lists the pull requests newest first, as gh pr list orders them."""
-    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED"), pull_request(branch, "OPEN")])
+    commits = [commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits), pull_request(branch, "OPEN", commits)])
 
 
 @given('the "gh" command fails')
@@ -200,21 +220,40 @@ def gh_fails(fake_gh):
 
 
 @given(parsers.parse('a fork\'s branch "{branch}" has a merged pull request'))
-def fork_pull_request_merged(fake_gh, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", cross_repository=True)])
+def fork_pull_request_merged(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, cross_repository=True)])
 
 
 @given(parsers.parse('a pull request of the branch "{branch}" created a day before the branch has been merged'))
-def earlier_pull_request_merged(fake_gh, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", created=time.time() - 24 * 60 * 60)])
+def earlier_pull_request_merged(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", commits, created=time.time() - 24 * 60 * 60)])
 
 
-def pull_request(branch, state, cross_repository=False, created=None):
-    """Makes a pull request of branch, created now unless created gives the time in seconds."""
+def commit(workspace, environment, revision="HEAD"):
+    """Gives revision as gh gives a commit of a pull request."""
+    oid = subprocess.run(
+        ["git", "rev-parse", revision],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return {"oid": oid}
+
+
+def pull_request(branch, state, commits, cross_repository=False, created=None):
+    """Makes a pull request of branch with commits, oldest first.
+
+    It is created now unless created gives the time in seconds.
+    """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     return {
         "state": state,
         "headRefName": branch,
+        "commits": commits,
         "isCrossRepository": cross_repository,
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
