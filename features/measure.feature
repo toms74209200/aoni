@@ -214,3 +214,17 @@ Feature: Measuring the process of merged changes against its own history
       | lines | action          |
       | 20    | merged          |
       | 100   | review-workflow |
+
+  @skip
+  Scenario: Two workflow reviews give the effect of the latest
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 changed line each
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 3.92 to 1, improved
