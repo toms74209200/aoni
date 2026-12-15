@@ -187,10 +187,4 @@ def gh_fails(fake_gh):
 
 
 def pull_request(branch, state):
-    return {
-        "number": 1,
-        "state": state,
-        "headRefName": branch,
-        "baseRefName": "master",
-        "url": "https://github.com/example/greeting/pull/1",
-    }
+    return {"state": state, "headRefName": branch}
