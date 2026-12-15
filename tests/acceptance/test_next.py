@@ -188,7 +188,7 @@ def pull_request_merged(fake_gh, workspace, environment, branch):
 @given(parsers.parse('the pull request of the branch "{branch}" is open'))
 def pull_request_open(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits)])
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open with a commit after the branch head'))
@@ -201,12 +201,14 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment), {"oid": after}])])
+    commits = [commit(workspace, environment), {"oid": after}]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
 def pull_request_open_before_head(fake_gh, workspace, environment, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment, "HEAD~")])])
+    commits = [commit(workspace, environment, "HEAD~")]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
 
 
 @given(parsers.parse('the branch "{branch}" has no pull request'))
@@ -376,16 +378,31 @@ def commit(workspace, environment, revision="HEAD"):
     return {"oid": oid}
 
 
-def pull_request(branch, state, commits, head=UPSTREAM, created=None):
-    """Makes a pull request of branch with commits, oldest first, to UPSTREAM from the repository head.
+def changed_files(workspace, environment, revision="HEAD"):
+    """Gives the paths that revision changes since it left master, as gh gives the files of a pull request."""
+    return subprocess.run(
+        ["git", "diff", "--name-only", f"master...{revision}"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
 
-    head is given as "<owner>/<name>". It is created now unless created gives the time in seconds.
+
+def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=()):
+    """Makes a pull request of branch with commits, oldest first, to base of UPSTREAM from the repository head.
+
+    head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
+    paths it changes, as gh gives them.
     """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
     return {
         "state": state,
         "headRefName": branch,
+        "baseRefName": base,
+        "files": [{"path": path, "additions": 1, "deletions": 0} for path in files],
         "commits": commits,
         "isCrossRepository": head != UPSTREAM,
         "headRepositoryOwner": {"id": f"U_{owner}", "login": owner},
