@@ -2,6 +2,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -71,6 +72,50 @@ def aoni_binary(request, tmp_path_factory):
     bin_path = tmp_path_factory.mktemp("bin") / "aoni"
     subprocess.run(["go", "build", "-o", str(bin_path), "."], cwd=REPO_ROOT, check=True)
     return bin_path
+
+
+FAKE_GH = """#!{python}
+import json
+import sys
+
+PULL_REQUESTS = {pull_requests}
+FAILURE = {failure}
+
+arguments = sys.argv[1:]
+if FAILURE:
+    sys.exit(f"{{FAILURE}}")
+options = dict(zip(arguments[2::2], arguments[3::2]))
+if arguments[:2] != ["pr", "list"] or options.get("--state") != "all" or "--json" not in options:
+    sys.exit(f"unexpected gh call: {{arguments}}")
+fields = options["--json"].split(",")
+known = {{"state", "headRefName"}}
+if not set(fields) <= known:
+    sys.exit(f"Unknown JSON field: {{sorted(set(fields) - known)}}")
+found = [p for p in PULL_REQUESTS if p["headRefName"] == options.get("--head")]
+print(json.dumps([{{field: p[field] for field in fields}} for p in found]))
+"""
+
+
+def write_fake_gh(directory, pull_requests=(), failure=""):
+    """Writes a gh that answers `gh pr list --head <branch> --state all --json <fields>` from pull_requests.
+
+    It fails with failure on stderr when failure is given, and on any other call.
+    """
+    gh = directory / "gh"
+    gh.write_text(
+        FAKE_GH.format(python=sys.executable, pull_requests=repr(list(pull_requests)), failure=repr(failure))
+    )
+    gh.chmod(0o755)
+
+
+@pytest.fixture(autouse=True)
+def fake_gh(tmp_path, monkeypatch):
+    """Puts first on PATH a fake gh that knows no pull request, so that no scenario reaches GitHub."""
+    directory = tmp_path / "fake-bin"
+    directory.mkdir()
+    write_fake_gh(directory)
+    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
+    return directory
 
 
 @pytest.fixture

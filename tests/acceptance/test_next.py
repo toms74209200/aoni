@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import ANSWER, REPO_ROOT
+from conftest import ANSWER, REPO_ROOT, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -169,3 +169,22 @@ def approval_in_old_layout(workspace, environment):
     (approval,) = (directory / "approvals").iterdir()
     approval.rename(directory / "approval.json")
     (directory / "approvals").rmdir()
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
+def pull_request_merged(fake_gh, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED")])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open'))
+def pull_request_open(fake_gh, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN")])
+
+
+@given('the "gh" command fails')
+def gh_fails(fake_gh):
+    write_fake_gh(fake_gh, failure="HTTP 502: Bad Gateway (https://api.github.com/graphql)")
+
+
+def pull_request(branch, state):
+    return {"state": state, "headRefName": branch}
