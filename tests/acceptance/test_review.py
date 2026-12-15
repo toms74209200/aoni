@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, run_review
+from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, run_review
 
 scenarios(str(REPO_ROOT / "features" / "review.feature"))
 
@@ -226,3 +226,16 @@ def rule_whose_check_misbehaves_after_first_run_committed(workspace, environment
         ["commit", "-q", "-m", f"Add the rule {rule}"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
+def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
+    result = subprocess.run(
+        [str(aoni_binary), "agree"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**AGREED_DECISIONS, "skip_human_review": json.loads(value)}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr

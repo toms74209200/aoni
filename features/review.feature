@@ -18,6 +18,13 @@ Feature: Recording the findings of AgentReview
   .shampoo/rules/<rule>.toml that concern the file is "never";
   otherwise it moves to HumanReview. A rule concerns the files of its
   paths. A file no applying rule concerns counts as "always".
+  A rule's human_review "agreed" reads as "never" when aoni agree
+  recorded skip_human_review true for the change, and as "always"
+  otherwise, as in docs/design.md 4.7; "always" and "never" read as they
+  are, whatever was agreed. So the skip lowers only "agreed": it moves to
+  PR a change whose files fall only under "agreed" or "never" rules, and
+  leaves to HumanReview a file of an "always" rule, a file no applying
+  rule concerns, and the files under .shampoo/ or .github/.
   A rule's human_review applies only while the rule applies. A rule
   without a check, as unchecked, applies by its paths alone. A rule with
   a check applies while its check, run on the change when the change
@@ -1006,3 +1013,159 @@ Feature: Recording the findings of AgentReview
       | code |
       | 2    |
       | 127  |
+
+  @skip
+  @sha:8f63a0383d02
+  Scenario Outline: A review with no findings of a change only to the files of a rule lowered by the skip moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "<human_review>" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+    Examples:
+      | human_review |
+      | agreed       |
+      | never        |
+
+  @skip
+  @sha:403dca0b831c
+  Scenario: Settling the last finding of a change only to the files of an agreed rule with human review skipped moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:7540889f3c05
+  Scenario: A review with no findings of a change only to the files of an agreed rule with human review not skipped moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review false
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:2e2825302540
+  Scenario: A review with no findings of a change only to the files of an agreed rule with no skip agreed moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:4eb14f12d51e
+  Scenario: A review with no findings of a change only to the files of an always rule with human review skipped moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "always" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:970346537d03
+  Scenario: A review with no findings of a change to a file of an agreed rule and an always rule with human review skipped moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "always" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:ea09feec0b4b
+  Scenario: A review with no findings of a change to a file no rule concerns with human review skipped moves it to HumanReview
+    Given a git repository with "go.sum" and "greeting.go" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed in the working tree
+    And "greeting.go" changed in the working tree
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:15a389044067
+  Scenario Outline: A review with no findings of a change to the rules or CI under an agreed rule with human review skipped moves it to HumanReview
+    Given a git repository with "<path>" committed on the branch "master"
+    And a rule "configuration" with human review "agreed" on "<path>" committed on the branch "master"
+    And the branch "change-configuration" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "<path>" changed in the working tree
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+    Examples:
+      | path                       |
+      | .shampoo/policies/style.md |
+      | .github/workflows/ci.yml   |
+
+  @skip
+  @sha:d97b178157e5
+  Scenario: A review with no findings of a change under an agreed rule whose check finds it applies with human review skipped moves it to PR
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:ea34bcaf5f96
+  Scenario: A review with no findings of a change under an agreed rule whose check finds it does not apply with human review skipped moves it to HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"

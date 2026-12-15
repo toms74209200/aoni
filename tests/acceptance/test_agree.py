@@ -110,3 +110,19 @@ def run_aoni_with_empty_item(aoni_binary, workspace, environment, arguments, key
         capture_output=True,
         text=True,
     )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions and skip_human_review {value}'),
+    target_fixture="result",
+)
+def run_aoni_with_skip_human_review(aoni_binary, workspace, environment, arguments, value):
+    decisions = {**AGREED_DECISIONS, "skip_human_review": json.loads(value)}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(decisions),
+        capture_output=True,
+        text=True,
+    )
