@@ -3,7 +3,6 @@ package change
 import (
 	"math"
 	"strconv"
-	"time"
 )
 
 const (
@@ -20,15 +19,7 @@ type Baseline interface {
 
 type TooFew struct{}
 
-type Limits struct {
-	Rounds       Limit
-	MustFindings Limit
-	FailedRuns   Limit
-	Stuck        Limit
-	Questions    Limit
-	ChangedLines Limit
-	LeadTime     Limit
-}
+type Limits [len(measureTable)]Limit
 
 type Limit struct {
 	Log float64
@@ -62,15 +53,11 @@ func ParseLimits(records []Statistic) Baseline {
 		logs := sampleOf(history)
 		return Limit{Log: logs.mean + controlSigmas*math.Sqrt(logs.variance)}
 	}
-	return Limits{
-		Rounds:       column(func(m Measures) Tally { return m.Rounds }),
-		MustFindings: column(func(m Measures) Tally { return m.MustFindings }),
-		FailedRuns:   column(func(m Measures) Tally { return m.FailedRuns }),
-		Stuck:        column(func(m Measures) Tally { return m.Stuck }),
-		Questions:    column(func(m Measures) Tally { return m.Questions }),
-		ChangedLines: column(func(m Measures) Tally { return m.ChangedLines }),
-		LeadTime:     column(func(m Measures) Tally { return Tally(m.LeadTime / LeadTime(time.Minute)) }),
+	var limits Limits
+	for i, measure := range measureTable {
+		limits[i] = column(measure.of)
 	}
+	return limits
 }
 
 func (TooFew) Outliers(string, Measures) []Outlier {
@@ -79,21 +66,10 @@ func (TooFew) Outliers(string, Measures) []Outlier {
 
 func (l Limits) Outliers(branch string, measures Measures) []Outlier {
 	outliers := []Outlier{}
-	for _, measured := range []struct {
-		name  string
-		value Tally
-		limit Limit
-	}{
-		{name: "rounds", value: measures.Rounds, limit: l.Rounds},
-		{name: "must-findings", value: measures.MustFindings, limit: l.MustFindings},
-		{name: "failed-runs", value: measures.FailedRuns, limit: l.FailedRuns},
-		{name: "stuck", value: measures.Stuck, limit: l.Stuck},
-		{name: "questions", value: measures.Questions, limit: l.Questions},
-		{name: "changed-lines", value: measures.ChangedLines, limit: l.ChangedLines},
-		{name: "lead-time", value: Tally(measures.LeadTime / LeadTime(time.Minute)), limit: l.LeadTime},
-	} {
-		if math.Log1p(float64(measured.value)) > measured.limit.Log {
-			outliers = append(outliers, Outlier{Change: branch, Measure: measured.name, Value: measured.value, Limit: measured.limit})
+	for i, measure := range measureTable {
+		value := measure.of(measures)
+		if math.Log1p(float64(value)) > l[i].Log {
+			outliers = append(outliers, Outlier{Change: branch, Measure: measure.name, Value: value, Limit: l[i]})
 		}
 	}
 	return outliers
