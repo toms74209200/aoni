@@ -500,12 +500,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								err = fmt.Errorf("cannot read .shampoo/settings.toml: %w", readErr)
 								break
 							}
-							method, methodErr := change.ParseMergeMethod(settings)
-							if methodErr != nil {
-								err = methodErr
+							parsed, settingsErr := change.ParseSettings(settings)
+							if settingsErr != nil {
+								err = settingsErr
 								break
 							}
-							if mergeErr := merge(d.Number, method); mergeErr != nil {
+							if mergeErr := merge(d.Number, parsed.Merge); mergeErr != nil {
 								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 								break
 							}
