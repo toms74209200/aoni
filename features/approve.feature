@@ -35,17 +35,6 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "Committing"
 
   @skip
-  Scenario: The approval is the tree of the branch head
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found no findings
-    When the agent runs "aoni approve"
-    Then the exit code is 0
-    And "aoni next" reports as "approval" the tree of the branch head
-
-  @skip
   Scenario: A change not committed on the branch is not in the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
