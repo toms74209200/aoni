@@ -50,6 +50,7 @@ Feature: Measuring the process of merged changes against its own history
   "merged". A change on another branch goes on whatever the measures say.
 
   @skip
+  @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
     And 9 merged changes of 1 to 9 changed lines
@@ -60,6 +61,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
 
   @skip
+  @sha:a34f3cc52caa
   Scenario: A change within the limits is merged
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -70,6 +72,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
 
   @skip
+  @sha:a61c779fd94d
   Scenario: A change beyond the limit of a measure reviews the workflow
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -81,6 +84,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
 
   @skip
+  @sha:ed6c6041f7b9
   Scenario Outline: A change beyond what no merged change has needed reviews the workflow
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -100,6 +104,7 @@ Feature: Measuring the process of merged changes against its own history
       | was created a day before | lead-time     | 1440  | 0     |
 
   @skip
+  @sha:9180098f8e15
   Scenario: Only the latest 20 merged changes draw the limit
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1000 changed lines each
@@ -111,6 +116,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 70.63
 
   @skip
+  @sha:18b718b67a81
   Scenario: A change signals once
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -122,6 +128,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
 
   @skip
+  @sha:1f59cb8070eb
   Scenario: A change beyond a limit stops no other change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
