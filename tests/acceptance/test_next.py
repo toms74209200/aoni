@@ -199,6 +199,16 @@ def gh_fails(fake_gh):
     write_fake_gh(fake_gh, failure="HTTP 502: Bad Gateway (https://api.github.com/graphql)")
 
 
+@given(parsers.parse('a fork\'s branch "{branch}" has a merged pull request'))
+def fork_pull_request_merged(fake_gh, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", cross_repository=True)])
+
+
+@given(parsers.parse('a pull request of the branch "{branch}" created a day before the branch has been merged'))
+def earlier_pull_request_merged(fake_gh, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", created=time.time() - 24 * 60 * 60)])
+
+
 def pull_request(branch, state, cross_repository=False, created=None):
     """Makes a pull request of branch, created now unless created gives the time in seconds."""
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
