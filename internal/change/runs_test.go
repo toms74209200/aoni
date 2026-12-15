@@ -9,7 +9,7 @@ import (
 	"testing/quick"
 )
 
-func TestParseRunOutcome(t *testing.T) {
+func Test_parseRunOutcome(t *testing.T) {
 	tests := []struct {
 		name       string
 		status     string
@@ -17,18 +17,18 @@ func TestParseRunOutcome(t *testing.T) {
 		url        string
 		want       RunOutcome
 	}{
-		{name: "when ParseRunOutcome with a run in progress then returns RunPending", status: "in_progress", conclusion: "", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPending{}},
-		{name: "when ParseRunOutcome with a queued run then returns RunPending", status: "queued", conclusion: "", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPending{}},
-		{name: "when ParseRunOutcome with a success then returns RunPassed", status: "completed", conclusion: "success", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
-		{name: "when ParseRunOutcome with a neutral conclusion then returns RunPassed", status: "completed", conclusion: "neutral", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
-		{name: "when ParseRunOutcome with a skipped run then returns RunPassed", status: "completed", conclusion: "skipped", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
-		{name: "when ParseRunOutcome with a failure then returns RunFailed with its url", status: "completed", conclusion: "failure", url: "https://github.com/octo/greeting/actions/runs/1", want: RunFailed{URL: "https://github.com/octo/greeting/actions/runs/1"}},
-		{name: "when ParseRunOutcome with a cancelled run then returns RunFailed with its url", status: "completed", conclusion: "cancelled", url: "https://github.com/octo/greeting/actions/runs/1", want: RunFailed{URL: "https://github.com/octo/greeting/actions/runs/1"}},
-		{name: "when ParseRunOutcome with a run awaiting approval then returns RunAwaitingApproval", status: "completed", conclusion: "action_required", url: "https://github.com/octo/greeting/actions/runs/1", want: RunAwaitingApproval{}},
+		{name: "when parseRunOutcome with a run in progress then returns RunPending", status: "in_progress", conclusion: "", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPending{}},
+		{name: "when parseRunOutcome with a queued run then returns RunPending", status: "queued", conclusion: "", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPending{}},
+		{name: "when parseRunOutcome with a success then returns RunPassed", status: "completed", conclusion: "success", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
+		{name: "when parseRunOutcome with a neutral conclusion then returns RunPassed", status: "completed", conclusion: "neutral", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
+		{name: "when parseRunOutcome with a skipped run then returns RunPassed", status: "completed", conclusion: "skipped", url: "https://github.com/octo/greeting/actions/runs/1", want: RunPassed{}},
+		{name: "when parseRunOutcome with a failure then returns RunFailed with its url", status: "completed", conclusion: "failure", url: "https://github.com/octo/greeting/actions/runs/1", want: RunFailed{URL: "https://github.com/octo/greeting/actions/runs/1"}},
+		{name: "when parseRunOutcome with a cancelled run then returns RunFailed with its url", status: "completed", conclusion: "cancelled", url: "https://github.com/octo/greeting/actions/runs/1", want: RunFailed{URL: "https://github.com/octo/greeting/actions/runs/1"}},
+		{name: "when parseRunOutcome with a run awaiting approval then returns RunAwaitingApproval", status: "completed", conclusion: "action_required", url: "https://github.com/octo/greeting/actions/runs/1", want: RunAwaitingApproval{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseRunOutcome(tt.status, tt.conclusion, tt.url)
+			got := parseRunOutcome(tt.status, tt.conclusion, tt.url)
 
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %#v, want %#v", got, tt.want)

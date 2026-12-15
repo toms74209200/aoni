@@ -42,7 +42,7 @@ func (RunPending) counted() {}
 func (RunPassed) counted()  {}
 func (RunFailed) counted()  {}
 
-func ParseRunOutcome(status string, conclusion string, url string) RunOutcome {
+func parseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	switch {
 	case conclusion == "action_required":
 		return RunAwaitingApproval{}
@@ -76,7 +76,7 @@ func ParseWorkflowRuns(approval Approval, expected []WorkflowName, commits []Com
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no commit of a run: %w", err)
 		}
-		outcome, counts := ParseRunOutcome(run.Status, run.Conclusion, run.URL).(countedOutcome)
+		outcome, counts := parseRunOutcome(run.Status, run.Conclusion, run.URL).(countedOutcome)
 		if !counts {
 			continue
 		}
