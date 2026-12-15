@@ -108,6 +108,7 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "Committing"
 
   @skip
+  @sha:1135250fb16e
   Scenario: A commit that changes the tree after the approval sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -121,6 +122,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:90ca530ca180
   Scenario: A squash that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
