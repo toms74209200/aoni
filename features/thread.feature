@@ -57,6 +57,7 @@ Feature: Discussing the change in threads in HumanReview
   again.
 
   @skip
+  @sha:f0188577ed4c
   Scenario: A comment of the human on lines of the diff opens a thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -70,6 +71,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open with the human's comment alone
 
   @skip
+  @sha:ba2c492b3abd
   Scenario Outline: A comment of the human that is not valid opens no thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -94,6 +96,7 @@ Feature: Discussing the change in threads in HumanReview
       | an empty answer                  |
 
   @skip
+  @sha:19e48c1acc38
   Scenario: A comment of the human with a position in an open thread is rejected
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -109,6 +112,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open with the human's comment alone
 
   @skip
+  @sha:46e0327c2b50
   Scenario Outline: A reply of the agent with one stance and grounds is added to the thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -129,6 +133,7 @@ Feature: Discussing the change in threads in HumanReview
       | ask       |
 
   @skip
+  @sha:e0aa1884065c
   Scenario Outline: A reply of the agent that is not valid leaves the thread as it was
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -154,6 +159,7 @@ Feature: Discussing the change in threads in HumanReview
       | input that is not JSON    |
 
   @skip
+  @sha:56449d3faa5f
   Scenario Outline: A thread never opened takes no entry
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -174,6 +180,7 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's resolution of thread 2    |
 
   @skip
+  @sha:33f2749842b1
   Scenario: The human's answer is added to the thread after the reply
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -189,6 +196,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open with the human's comment, the reply that takes the stance push-back and the human's answer
 
   @skip
+  @sha:4df508be4e33
   Scenario: Approving while a thread is open leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -205,6 +213,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
 
   @skip
+  @sha:40f92d52b3a0
   Scenario Outline: Resolving the last thread with no agreeing reply leaves the change in HumanReview for approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -225,6 +234,7 @@ Feature: Discussing the change in threads in HumanReview
       | ask       |
 
   @skip
+  @sha:66e9ee0dec73
   Scenario: Resolving the last thread after an agreeing reply returns the change to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -239,6 +249,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:60a5d5ae99f5
   Scenario: A thread whose last reply pushes back after an agreement is not to be fixed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -256,6 +267,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "PR"
 
   @skip
+  @sha:cd79487e3ac7
   Scenario: Resolving a thread to be fixed while another is open keeps the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -272,6 +284,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 2 open with the human's comment on another line alone
 
   @skip
+  @sha:89d02397f0dc
   Scenario Outline: A resolved thread takes no more entries
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -295,6 +308,7 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's resolution of thread 1    |
 
   @skip
+  @sha:0670d239e052
   Scenario: Back in HumanReview after the fix, a new round starts with no thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -313,6 +327,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no open thread
 
   @skip
+  @sha:65d0ea95ffe8
   Scenario: The resolved threads of an earlier round do not hold back the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
