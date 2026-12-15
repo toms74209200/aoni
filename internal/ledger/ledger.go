@@ -14,30 +14,32 @@ import (
 )
 
 type Ledger struct {
-	Hold       func() change.Holding
-	Read       func() change.LedgerRead
-	LegacyDone func() change.Declaration
-	Rounds     func() change.Count
-	Asked      func() change.Count
-	Answered   func() change.Count
-	Reviewed   func() change.Count
-	Findings   func(change.ReviewIndex) change.LedgerRead
-	Resolved   func(change.ReviewIndex) change.Count
-	Settled    func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
-	Approval   func(change.ReviewIndex) change.LedgerRead
-	Record     func(change.Decisions) change.Recording
-	Ask        func(change.NextQuestion, change.Question) change.Recording
-	Answer     func(change.OpenQuestion, change.Answer) change.Recording
-	Declare    func(change.Round) change.Recording
-	Review     func(change.ReviewIndex, change.Review) change.Recording
-	Resolve    func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
-	Approve    func(change.ReviewIndex, change.Approval) change.Recording
+	Hold           func() change.Holding
+	Read           func() change.LedgerRead
+	LegacyDone     func() change.Declaration
+	Rounds         func() change.Count
+	Asked          func() change.Count
+	Answered       func() change.Count
+	Reviewed       func() change.Count
+	Findings       func(change.ReviewIndex) change.LedgerRead
+	Resolved       func(change.ReviewIndex) change.Count
+	Settled        func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
+	Approval       func(change.ReviewIndex) change.LedgerRead
+	LegacyApproval func() change.LedgerRead
+	Record         func(change.Decisions) change.Recording
+	Ask            func(change.NextQuestion, change.Question) change.Recording
+	Answer         func(change.OpenQuestion, change.Answer) change.Recording
+	Declare        func(change.Round) change.Recording
+	Review         func(change.ReviewIndex, change.Review) change.Recording
+	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
+	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
 	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
 	path := filepath.Join(dir, "decisions.json")
 	legacyDone := filepath.Join(dir, "done")
+	legacyApproval := filepath.Join(dir, "approval.json")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(filepath.Join(dir, records))
@@ -121,6 +123,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Approval: func(review change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)))
+		},
+		LegacyApproval: func() change.LedgerRead {
+			return read(legacyApproval)
 		},
 		Record: func(decisions change.Decisions) change.Recording {
 			return write(path, decisions)
