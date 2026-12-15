@@ -67,8 +67,9 @@ Feature: Recording the findings of AgentReview
 
   aoni counts the reviews of the change as shampoo counts them before it
   gives up on must findings that do not converge. A review is charged when
-  it has as many must findings as the review before it, or more. A review
-  with a must finding moves the change to Stuck, in place of Editing, and
+  it has as many must findings as the review before it among the reviews
+  counted, as below, or more. A review with a must finding moves the
+  change to Stuck, in place of Editing, and
   names Stuck on stderr, when it comes beyond "max-reviews" reviews, or
   when it is charged and the charged reviews then number more than
   "max-failed-attempts", both under [state-machine.review] of
