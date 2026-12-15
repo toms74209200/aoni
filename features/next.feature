@@ -359,12 +359,14 @@ Feature: Telling the agent the state of the change
   @sha:af0c9c67ad1b
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
     Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
@@ -374,12 +376,14 @@ Feature: Telling the agent the state of the change
   @sha:8eed4f9c57ca
   Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
     Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" is running in the run 1 on the last commit of the pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
@@ -389,12 +393,14 @@ Feature: Telling the agent the state of the change
   @sha:c6f091262278
   Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
     Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" is open with the commit before the branch head as its last
+    And the workflow "build" has concluded "failure" in the run 1 on the last commit of the pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
