@@ -2,10 +2,10 @@ Feature: Recording the approval of the change
   Once the human approves the change in HumanReview in the conversation,
   aoni approve records the approval for the change on the current branch
   and moves it to Committing. The approval is the hash of the tree of the
-  working tree, untracked files included and .gitignore followed, which
-  aoni computes in an index of its own, touching neither the index nor
-  the history. Files already tracked stay in the approval even when they
-  match .gitignore. In Committing, aoni next reports it under "approval".
+  branch head, HEAD^{tree}: the change as committed on the branch, which
+  the human reviewed. A change in the index or the working tree that is
+  not committed is not in it, and aoni touches neither the index nor the
+  history. In Committing, aoni next reports it under "approval".
 
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
