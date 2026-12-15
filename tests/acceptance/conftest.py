@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -77,35 +78,64 @@ def aoni_binary(request, tmp_path_factory):
 FAKE_GH = """#!{python}
 import json
 import sys
+from pathlib import Path
 
-PULL_REQUESTS = {pull_requests}
-FAILURE = {failure}
+GITHUB = json.loads((Path(__file__).parent / "github.json").read_text())
 
 arguments = sys.argv[1:]
-if FAILURE:
-    sys.exit(f"{{FAILURE}}")
+if GITHUB["failure"]:
+    sys.exit(GITHUB["failure"])
 options = dict(zip(arguments[2::2], arguments[3::2]))
-if arguments[:2] != ["pr", "list"] or options.get("--state") != "all" or "--json" not in options:
+if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
+    known = {{"state", "headRefName", "isCrossRepository", "createdAt", "commits"}}
+    found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
+elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
+    if GITHUB["run_failure"]:
+        sys.exit(GITHUB["run_failure"])
+    known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "databaseId"}}
+    runs = sorted(GITHUB["runs"], key=lambda run: run["createdAt"], reverse=True)
+    found = [r for r in runs if r["headBranch"] == options["--branch"]][: int(options.get("--limit", "20"))]
+else:
     sys.exit(f"unexpected gh call: {{arguments}}")
 fields = options["--json"].split(",")
-known = {{"state", "headRefName", "isCrossRepository", "createdAt", "commits"}}
 if not set(fields) <= known:
     sys.exit(f"Unknown JSON field: {{sorted(set(fields) - known)}}")
-found = [p for p in PULL_REQUESTS if p["headRefName"] == options.get("--head")]
-print(json.dumps([{{field: p[field] for field in fields}} for p in found]))
+print(json.dumps([{{field: item[field] for field in fields}} for item in found]))
 """
 
 
 def write_fake_gh(directory, pull_requests=(), failure=""):
     """Writes a gh that answers `gh pr list --head <branch> --state all --json <fields>` from pull_requests.
 
-    It fails with failure on stderr when failure is given, and on any other call.
+    It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
+    of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
+    add_fake_run adds one. It fails with failure on stderr when failure is given, and on any other call.
     """
     gh = directory / "gh"
-    gh.write_text(
-        FAKE_GH.format(python=sys.executable, pull_requests=repr(list(pull_requests)), failure=repr(failure))
-    )
+    gh.write_text(FAKE_GH.format(python=sys.executable))
     gh.chmod(0o755)
+    github = {
+        "pull_requests": list(pull_requests),
+        "failure": failure,
+        "runs": [],
+        "run_failure": "",
+    }
+    (directory / "github.json").write_text(json.dumps(github))
+
+
+def add_fake_run(directory, run):
+    """Adds run to the runs the fake gh lists, created a second after the run added before it."""
+    github = json.loads((directory / "github.json").read_text())
+    created = datetime.fromtimestamp(time.time() + len(github["runs"]), timezone.utc)
+    github["runs"].append({**run, "createdAt": created.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    (directory / "github.json").write_text(json.dumps(github))
+
+
+def fail_fake_run_list(directory, failure):
+    """Makes `gh run list` of the fake gh fail with failure, keeping what it answered before."""
+    github = json.loads((directory / "github.json").read_text())
+    github["run_failure"] = failure
+    (directory / "github.json").write_text(json.dumps(github))
 
 
 @pytest.fixture(autouse=True)
