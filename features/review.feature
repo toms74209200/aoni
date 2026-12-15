@@ -624,7 +624,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "HumanReview"
 
   @skip
-  @sha:975e4970caff
+  @sha:dccdd067da11
   Scenario: A review with no findings of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
@@ -639,7 +639,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  @sha:9a4794c672bc
+  @sha:593697eb265d
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"

@@ -27,7 +27,7 @@ Feature: Recording the approval of the change
     And stderr is not empty
 
   @skip
-  @sha:6d0cf3465961
+  @sha:b7552cda5374
   Scenario: Approving in HumanReview moves the change to PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -107,7 +107,7 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "AgentReview"
 
   @skip
-  @sha:e29b29d9054a
+  @sha:7a6cbddc2204
   Scenario: Approving again in PR leaves the change in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -134,7 +134,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "Editing"
 
   @skip
-  @sha:90ca530ca180
+  @sha:41e55d6db61b
   Scenario: A squash that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

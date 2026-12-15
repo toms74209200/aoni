@@ -228,7 +228,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "AgentReview"
 
   @skip
-  @sha:bb091cd5da8a
+  @sha:5f44ca9c7eaf
   Scenario: A change approved in the old layout of the ledger is in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
