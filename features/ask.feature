@@ -335,7 +335,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
 
-  @skip
   @sha:b44ef2862174
   Scenario: Answering in Stuck with an answer to rescope returns the change to Scoping
     Given a git repository on the branch "add-greeting"
@@ -346,7 +345,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Scoping"
 
-  @skip
   @sha:60e2817b2b31
   Scenario Outline: Answering in Stuck with a choice that is not valid leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
@@ -387,7 +385,6 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And "aoni next" reports the state "Abandoned"
 
-  @skip
   @sha:464cdf51d7b4
   Scenario: Answering in HumanReview with an answer to rescope leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
@@ -400,7 +397,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:4a4dab74b0d8
   Scenario: Answering in HumanReview with an answer without a choice leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
