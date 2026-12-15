@@ -228,3 +228,17 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 3.92 to 1, improved
+
+  @skip
+  Scenario: Only the latest 20 changes on each side give the effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1000 changed lines each
+    And 20 merged changes of 1 to 20 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 30 changed lines each
+    And 19 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 10.76 to 1, improved
