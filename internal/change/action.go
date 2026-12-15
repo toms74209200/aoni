@@ -57,3 +57,11 @@ func (ToReview) MarshalText() ([]byte, error) {
 func (HandToHuman) MarshalText() ([]byte, error) {
 	return []byte("hand-to-human"), nil
 }
+
+type ReviewWorkflow struct{}
+
+func (ReviewWorkflow) action() {}
+
+func (ReviewWorkflow) MarshalText() ([]byte, error) {
+	return []byte("review-workflow"), nil
+}

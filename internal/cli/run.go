@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -36,7 +36,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		return then()
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Known, string) (int, error){
-		"next": func(state change.State, _ ledger.Ledger, created change.Known, branch string) (int, error) {
+		"next": func(state change.State, changeLedger ledger.Ledger, created change.Known, branch string) (int, error) {
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
@@ -73,10 +73,62 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Action change.Action `json:"action"`
 				}{state, change.Continue{}}
 			case change.Merged:
-				report = struct {
+				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				if err != nil {
+					return 2, err
+				}
+				merged := struct {
 					State  change.State  `json:"state"`
 					Action change.Action `json:"action"`
 				}{state, change.MergedPR{}}
+				report = merged
+				recorded := func(recording change.Recording, what string, then func() (any, int, error)) (any, int, error) {
+					switch r := recording.(type) {
+					case change.Recorded:
+						return then()
+					case change.Preempted:
+						return nil, 1, fmt.Errorf("another aoni next recorded a statistic in the place of %s first; run aoni next again", what)
+					case change.RecordFailed:
+						return nil, 2, fmt.Errorf("cannot record %s: %w", what, r.Err)
+					}
+					return nil, 2, fmt.Errorf("%s was not recorded: %v", what, recording)
+				}
+				signal := func(measured change.Measured) (any, int, error) {
+					outliers := change.ParseLimits(measured.Earlier).Outliers(branch, measured.Measures)
+					if len(outliers) == 0 {
+						return merged, 0, nil
+					}
+					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
+						return struct {
+							State    change.State     `json:"state"`
+							Action   change.Action    `json:"action"`
+							Outliers []change.Outlier `json:"outliers"`
+						}{state, change.ReviewWorkflow{}, outliers}, 0, nil
+					})
+				}
+				switch t := telemetry.(type) {
+				case change.Measured:
+					signalled, code, err := signal(t)
+					if err != nil {
+						return code, err
+					}
+					report = signalled
+				case change.Unmeasured:
+					measures, err := change.ParseMeasures(changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Failures, changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Asked(), func() (string, error) {
+						return changedLines(created)
+					}, created, now())
+					if err != nil {
+						return 2, err
+					}
+					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures}), "the measures of the change", func() (any, int, error) {
+						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Earlier: t.Earlier})
+					})
+					if err != nil {
+						return code, err
+					}
+					report = signalled
+				case change.Reviewed:
+				}
 			case change.Stuck:
 				report = struct {
 					State  change.State  `json:"state"`
