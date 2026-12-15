@@ -271,18 +271,8 @@ def fork_pull_request_merged(fake_gh, workspace, environment, branch):
 
 @given(parsers.parse('the branch "{branch}" has been pushed to the fork "{fork}"'))
 def branch_pushed_to_fork(workspace, environment, branch, fork):
-    """Leaves the repository as `git push -u fork <branch>` to github.com/<fork> leaves it, with no real remote.
-
-    The remote "fork" holds the branch, and its HEAD names "master" as its default branch.
-    """
-    for args in (
-        ["remote", "add", "fork", f"https://github.com/{fork}.git"],
-        ["update-ref", "refs/remotes/fork/master", "refs/heads/master"],
-        ["symbolic-ref", "refs/remotes/fork/HEAD", "refs/remotes/fork/master"],
-        ["update-ref", f"refs/remotes/fork/{branch}", f"refs/heads/{branch}"],
-        ["branch", "-q", f"--set-upstream-to=fork/{branch}", branch],
-    ):
-        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    """Leaves the repository as `git push -u fork <branch>` to github.com/<fork> leaves it, with no real remote."""
+    push_branch(workspace, environment, branch, "fork", f"https://github.com/{fork}.git")
 
 
 @given(parsers.parse('a pull request of the branch "{branch}" from the fork "{fork}" has been merged'))
@@ -473,6 +463,21 @@ def changed_files(workspace, environment, revision="HEAD"):
         capture_output=True,
         text=True,
     ).stdout.split()
+
+
+def push_branch(workspace, environment, branch, remote, url):
+    """Leaves the repository as `git push -u <remote> <branch>` to url leaves it, with no real remote.
+
+    The remote holds the branch, and its HEAD names "master" as its default branch.
+    """
+    for args in (
+        ["remote", "add", remote, url],
+        ["update-ref", f"refs/remotes/{remote}/master", "refs/heads/master"],
+        ["symbolic-ref", f"refs/remotes/{remote}/HEAD", f"refs/remotes/{remote}/master"],
+        ["update-ref", f"refs/remotes/{remote}/{branch}", f"refs/heads/{branch}"],
+        ["branch", "-q", f"--set-upstream-to={remote}/{branch}", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
 def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=(), number=1):
