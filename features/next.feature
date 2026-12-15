@@ -217,7 +217,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @skip
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -228,7 +227,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "AgentReview"
 
-  @skip
   @sha:bb091cd5da8a
   Scenario: A change approved in the old layout of the ledger is in Committing
     Given a git repository on the branch "add-greeting"
