@@ -50,6 +50,7 @@ type AgentReview struct {
 
 type HumanReview struct {
 	Review ReviewIndex
+	Skip   Skip
 }
 
 type PR struct {
@@ -69,6 +70,7 @@ type FromScoping struct{}
 
 type FromEditing struct {
 	Round Round
+	Skip  Skip
 }
 
 func (Scoping) state()     {}
@@ -140,14 +142,14 @@ func (FromScoping) Review(Verdict, ReviewIndex, Latest) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (FromEditing) Review(last Verdict, next ReviewIndex, latest Latest) (State, error) {
+func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest) (State, error) {
 	switch l := last.(type) {
 	case Unreviewed, SentBack:
 		return AgentReview{Review: next, Awaiting: Unreviewed{}, Latest: latest}, nil
 	case Unsettled:
 		return AgentReview{Review: next, Awaiting: l, Latest: latest}, nil
 	case Clean:
-		return HumanReview(l), nil
+		return HumanReview{Review: l.Review, Skip: f.Skip}, nil
 	case Approved:
 		return PR{Approval: l.Approval, Action: OpenPR{}}, nil
 	}
@@ -343,10 +345,11 @@ func agreed(decisions LedgerRead, round Round) (AskedFrom, error) {
 	case Unreadable:
 		return nil, fmt.Errorf("cannot read the ledger: %w", r.Err)
 	case Present:
-		if _, err := ParseDecisions(r.Content); err != nil {
+		parsed, err := ParseDecisions(r.Content)
+		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: %w", err)
 		}
-		return FromEditing{Round: round}, nil
+		return FromEditing{Round: round, Skip: parsed.Skip}, nil
 	}
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }

@@ -395,7 +395,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						case change.ByPaths, change.ByCheck:
 						}
 					}
-					switch change.ParseRequirement(rulings, diff).(type) {
+					switch change.ParseRequirement(rulings, diff, h.Skip).(type) {
 					case change.Always:
 						return record(done)
 					case change.Never:

@@ -7,44 +7,82 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"slices"
 	"testing"
 	"testing/quick"
 )
 
 func TestParseRequirementProperties(t *testing.T) {
+	skips := map[bool]Skip{true: Skipped{}, false: Unskipped{}}
 	tests := []struct {
 		name     string
 		property any
 	}{
-		{name: "when ParseRequirement with a changed file under .shampoo or .github beside files of a never rule then returns Always", property: func(names []string, file string, github bool) bool {
+		{name: "when ParseRequirement with a changed file under .shampoo or .github beside files of a never rule then returns Always", property: func(names []string, file string, github bool, skipped bool) bool {
 			protected := map[bool]string{false: ".shampoo/", true: ".github/"}[github] + file
 			diff := protected + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff) == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Never", property: func(first string, names []string) bool {
+		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Never", property: func(first string, names []string, skipped bool) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff) == Requirement(Never{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Never{})
 		}},
-		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Never", property: func(code int, first string) bool {
+		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Never", property: func(code int, first string, skipped bool) bool {
 			rule := Checked{HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00") == Requirement(Never{})
+			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Never{})
 		}},
-		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to workflow-failure then returns Always", property: func(code int, first string) bool {
+		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to workflow-failure then returns Always", property: func(code int, first string, skipped bool) bool {
 			rule := Checked{HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: WorkflowFailure{}}, Other: Applies{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00") == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Never", property: func(code int, first string) bool {
+		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Never", property: func(code int, first string, skipped bool) bool {
 			rule := Checked{HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, "x"+first+"\x00") == Requirement(Never{})
+			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Never{})
 		}},
-		{name: "when ParseRequirement with a never rule whose check did not run then returns Always", property: func(first string) bool {
-			return ParseRequirement([]Ruling{Unrun{Rule: Checked{HumanReview: Never{}}}}, "x"+first+"\x00") == Requirement(Always{})
+		{name: "when ParseRequirement with a never rule whose check did not run then returns Always", property: func(first string, skipped bool) bool {
+			return ParseRequirement([]Ruling{Unrun{Rule: Checked{HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns with the skip then returns Never", property: func(first string, names []string) bool {
+			diff := "x" + first + "\x00"
+			for _, name := range names {
+				diff += "x" + name + "\x00"
+			}
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Never{})
+		}},
+		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns without the skip then returns Always", property: func(first string, names []string) bool {
+			diff := "x" + first + "\x00"
+			for _, name := range names {
+				diff += "x" + name + "\x00"
+			}
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Unskipped{}) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with a changed file under .shampoo or .github beside files of an agreed rule with the skip then returns Always", property: func(names []string, file string, github bool) bool {
+			diff := map[bool]string{false: ".shampoo/", true: ".github/"}[github] + file + "\x00"
+			for _, name := range names {
+				diff += "x" + name + "\x00"
+			}
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to applies with the skip then returns Never", property: func(code int, first string) bool {
+			rule := Checked{HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
+			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}) == Requirement(Never{})
+		}},
+		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to not-applies with the skip then returns Always", property: func(code int, first string) bool {
+			rule := Checked{HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
+			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with an agreed rule beside an always rule on the same files with the skip then returns Always", property: func(first string) bool {
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}, ByPaths{Rule: Unchecked{HumanReview: Always{}}}}, "x"+first+"\x00", Skipped{}) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with a changed file no agreed rule concerns with the skip then returns Always", property: func(first string) bool {
+			rule := Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Agreed{}}
+			return ParseRequirement([]Ruling{ByPaths{Rule: rule}}, "go.sum\x00x"+first+"\x00", Skipped{}) == Requirement(Always{})
 		}},
 	}
 	for _, tt := range tests {
@@ -83,10 +121,10 @@ func TestParseRequirement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseRequirement(tt.rulings, tt.diff)
+			got := []Requirement{ParseRequirement(tt.rulings, tt.diff, Skipped{}), ParseRequirement(tt.rulings, tt.diff, Unskipped{})}
 
-			if got != tt.want {
-				t.Errorf("got %#v, want %#v", got, tt.want)
+			if !slices.Equal(got, []Requirement{tt.want, tt.want}) {
+				t.Errorf("got %#v, want %#v under either skip", got, tt.want)
 			}
 		})
 	}

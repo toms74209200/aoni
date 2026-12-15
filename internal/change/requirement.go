@@ -17,9 +17,18 @@ type Never struct{}
 func (Always) requirement() {}
 func (Never) requirement()  {}
 
+//sumtype:decl
+type Demand interface{ demand() }
+
+type Agreed struct{}
+
+func (Always) demand() {}
+func (Agreed) demand() {}
+func (Never) demand()  {}
+
 type concern struct {
 	paths       []*regexp.Regexp
-	humanReview Requirement
+	humanReview Demand
 }
 
 //sumtype:decl
@@ -109,7 +118,7 @@ func parseRuling(rule Checked, named map[string]Check, checked map[string]Attemp
 	return Unrun{Rule: rule, Err: fmt.Errorf("the check %q did not run", rule.Check)}
 }
 
-func ParseRequirement(rulings []Ruling, diff string) Requirement {
+func ParseRequirement(rulings []Ruling, diff string, skip Skip) Requirement {
 	changed := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
 	if len(changed) == 0 {
 		return Always{}
@@ -140,6 +149,13 @@ func ParseRequirement(rulings []Ruling, diff string) Requirement {
 			switch c.humanReview.(type) {
 			case Always:
 				return Always{}
+			case Agreed:
+				switch skip.(type) {
+				case Unskipped:
+					return Always{}
+				case Skipped:
+					concerned = true
+				}
 			case Never:
 				concerned = true
 			}
