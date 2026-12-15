@@ -1,7 +1,6 @@
 package change
 
 import (
-	"encoding"
 	"fmt"
 
 	"github.com/BurntSushi/toml"
@@ -9,7 +8,7 @@ import (
 
 //sumtype:decl
 type MergeMethod interface {
-	encoding.TextMarshaler
+	Flag() string
 	mergeMethod()
 }
 
@@ -23,16 +22,16 @@ func (MergeCommit) mergeMethod() {}
 func (SquashMerge) mergeMethod() {}
 func (RebaseMerge) mergeMethod() {}
 
-func (MergeCommit) MarshalText() ([]byte, error) {
-	return []byte("merge"), nil
+func (MergeCommit) Flag() string {
+	return "--merge"
 }
 
-func (SquashMerge) MarshalText() ([]byte, error) {
-	return []byte("squash"), nil
+func (SquashMerge) Flag() string {
+	return "--squash"
 }
 
-func (RebaseMerge) MarshalText() ([]byte, error) {
-	return []byte("rebase"), nil
+func (RebaseMerge) Flag() string {
+	return "--rebase"
 }
 
 func ParseMergeMethod(settings []byte) (MergeMethod, error) {

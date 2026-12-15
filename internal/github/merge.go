@@ -9,11 +9,7 @@ import (
 )
 
 func Merge(number change.PullRequestNumber, method change.MergeMethod) error {
-	name, err := method.MarshalText()
-	if err != nil {
-		return err
-	}
-	command := exec.Command("gh", "pr", "merge", strconv.Itoa(int(number)), "--"+string(name))
+	command := exec.Command("gh", "pr", "merge", strconv.Itoa(int(number)), method.Flag())
 	command.Stderr = os.Stderr
 	return command.Run()
 }

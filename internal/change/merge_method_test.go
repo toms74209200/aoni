@@ -44,22 +44,22 @@ func TestParseMergeMethod(t *testing.T) {
 	}
 }
 
-func TestMergeMethodMarshalText(t *testing.T) {
+func TestMergeMethodFlag(t *testing.T) {
 	tests := []struct {
 		name   string
 		method MergeMethod
 		want   string
 	}{
-		{name: "when MarshalText with MergeCommit then returns merge", method: MergeCommit{}, want: "merge"},
-		{name: "when MarshalText with SquashMerge then returns squash", method: SquashMerge{}, want: "squash"},
-		{name: "when MarshalText with RebaseMerge then returns rebase", method: RebaseMerge{}, want: "rebase"},
+		{name: "when Flag with MergeCommit then returns --merge", method: MergeCommit{}, want: "--merge"},
+		{name: "when Flag with SquashMerge then returns --squash", method: SquashMerge{}, want: "--squash"},
+		{name: "when Flag with RebaseMerge then returns --rebase", method: RebaseMerge{}, want: "--rebase"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.method.MarshalText()
+			got := tt.method.Flag()
 
-			if string(got) != tt.want || err != nil {
-				t.Errorf("got %q, %v, want %q, <nil>", got, err, tt.want)
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
 	}
