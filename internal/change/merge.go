@@ -25,8 +25,8 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
 	}
-	counted := -1
-	for i, pullRequest := range pullRequests {
+	var counted CountedPullRequest = NoPullRequest{}
+	for _, pullRequest := range pullRequests {
 		counts := !pullRequest.IsCrossRepository
 		switch p := push.(type) {
 		case PushedTo:
@@ -36,15 +36,39 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		if !counts || pullRequest.CreatedAt.Unix() < created.At {
 			continue
 		}
-		if pullRequest.State == "MERGED" {
-			return Merged{}, nil
+		commits := make([]CommitID, 0, len(pullRequest.Commits))
+		for _, commit := range pullRequest.Commits {
+			oid, err := ParseCommitID(commit.OID)
+			if err != nil {
+				return nil, fmt.Errorf("gh gave no commit of a pull request: %w", err)
+			}
+			commits = append(commits, oid)
 		}
-		if counted < 0 || pullRequest.State == "OPEN" && pullRequests[counted].State != "OPEN" {
-			counted = i
+		parsed, err := ParsePullRequest(pullRequest.State, commits)
+		if err != nil {
+			return nil, fmt.Errorf("gh gave no pull request: %w", err)
+		}
+		switch p := parsed.(type) {
+		case MergedPullRequest:
+			return Merged{}, nil
+		case OpenPullRequest:
+			if _, open := counted.(OpenPullRequest); !open {
+				counted = p
+			}
+		case ClosedPullRequest:
+			if _, none := counted.(NoPullRequest); none {
+				counted = p
+			}
 		}
 	}
-	if counted < 0 {
+	var commits []CommitID
+	switch c := counted.(type) {
+	case NoPullRequest:
 		return PR{Approval: approval, Action: OpenPR{}}, nil
+	case OpenPullRequest:
+		commits = c.Commits
+	case ClosedPullRequest:
+		commits = c.Commits
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -54,12 +78,8 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
-	for _, commit := range pullRequests[counted].Commits {
-		oid, err := ParseCommitID(commit.OID)
-		if err != nil {
-			return nil, fmt.Errorf("gh gave no commit of a pull request: %w", err)
-		}
-		if oid == head {
+	for _, commit := range commits {
+		if commit == head {
 			return PR{Approval: approval, Action: Wait{}}, nil
 		}
 	}
