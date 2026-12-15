@@ -22,6 +22,7 @@ func TestParseDecisionsProperties(t *testing.T) {
 				DoneWhen:   []string{string(first) + doneWhen},
 				Approach:   string(first) + approach,
 				CommitPlan: []string{string(first) + commitPlan, string(first)},
+				Skip:       Unskipped{},
 			}
 			input, err := json.Marshal(map[string]any{"scope": want.Scope, "done_when": want.DoneWhen, "approach": want.Approach, "commit_plan": want.CommitPlan})
 			if err != nil {
@@ -38,6 +39,22 @@ func TestParseDecisionsProperties(t *testing.T) {
 			}
 			_, err = ParseDecisions(input)
 			return fmt.Sprint(err) == fmt.Sprintf("the decisions hold the unknown key %q", key)
+		}},
+		{name: "when ParseDecisions with the decisions it returned marshalled then returns them again", property: func(skip bool) bool {
+			input, err := json.Marshal(map[string]any{"scope": "s", "done_when": []string{"d"}, "approach": "a", "commit_plan": []string{"c"}, "skip_human_review": skip})
+			if err != nil {
+				return false
+			}
+			want, err := ParseDecisions(input)
+			if err != nil {
+				return false
+			}
+			again, err := json.Marshal(want)
+			if err != nil {
+				return false
+			}
+			got, err := ParseDecisions(again)
+			return err == nil && reflect.DeepEqual(got, want)
 		}},
 	}
 	for _, tt := range tests {
@@ -58,7 +75,13 @@ func TestParseDecisions(t *testing.T) {
 		want    Decisions
 		wantErr string
 	}{
-		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d1", "d2"}, Approach: "a", CommitPlan: []string{"c"}}},
+		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d1", "d2"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with skip_human_review true then returns the skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": true}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Skipped{}}},
+		{name: "when ParseDecisions with skip_human_review false then returns no skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": false}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with skip_human_review a string then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": "true"}`, wantErr: `the decision "skip_human_review" is neither true nor false: "true"`},
+		{name: "when ParseDecisions with skip_human_review a number then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": 1}`, wantErr: `the decision "skip_human_review" is neither true nor false: 1`},
+		{name: "when ParseDecisions with skip_human_review null then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": null}`, wantErr: `the decision "skip_human_review" is neither true nor false: null`},
+		{name: "when ParseDecisions with skip_human_review a list then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": [true]}`, wantErr: `the decision "skip_human_review" is neither true nor false: [true]`},
 		{name: "when ParseDecisions with no input then returns an error", input: ``, wantErr: `the decisions are not one JSON object: `},
 		{name: "when ParseDecisions with input that is not JSON then returns an error", input: `scope: s`, wantErr: `the decisions are not one JSON object: `},
 		{name: "when ParseDecisions with a JSON array then returns an error", input: `[{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}]`, wantErr: `the decisions are not one JSON object: `},

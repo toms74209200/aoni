@@ -12,7 +12,31 @@ type Decisions struct {
 	DoneWhen   []string `json:"done_when"`
 	Approach   string   `json:"approach"`
 	CommitPlan []string `json:"commit_plan"`
+	Skip       Skip     `json:"skip_human_review"`
 }
+
+//sumtype:decl
+type Skip interface {
+	json.Marshaler
+	skip()
+}
+
+type Skipped struct{}
+
+type Unskipped struct{}
+
+func (Skipped) skip()   {}
+func (Unskipped) skip() {}
+
+func (Skipped) MarshalJSON() ([]byte, error) {
+	return []byte("true"), nil
+}
+
+func (Unskipped) MarshalJSON() ([]byte, error) {
+	return []byte("false"), nil
+}
+
+const skipKey = "skip_human_review"
 
 func ParseDecisions(input []byte) (Decisions, error) {
 	var fields map[string]json.RawMessage
@@ -30,7 +54,7 @@ func ParseDecisions(input []byte) (Decisions, error) {
 		"commit_plan": &decisions.CommitPlan,
 	}
 	for _, key := range slices.Sorted(maps.Keys(fields)) {
-		if _, known := targets[key]; !known {
+		if _, known := targets[key]; !known && key != skipKey {
 			return Decisions{}, fmt.Errorf("the decisions hold the unknown key %q", key)
 		}
 	}
@@ -56,5 +80,24 @@ func ParseDecisions(input []byte) (Decisions, error) {
 			return Decisions{}, fmt.Errorf("the decision %q holds an empty or null value", decision.key)
 		}
 	}
+	skip, err := parseSkip(fields[skipKey])
+	if err != nil {
+		return Decisions{}, err
+	}
+	decisions.Skip = skip
 	return decisions, nil
+}
+
+func parseSkip(value json.RawMessage) (Skip, error) {
+	if value == nil {
+		return Unskipped{}, nil
+	}
+	var skip *bool
+	if err := json.Unmarshal(value, &skip); err != nil || skip == nil {
+		return nil, fmt.Errorf("the decision %q is neither true nor false: %s", skipKey, value)
+	}
+	if *skip {
+		return Skipped{}, nil
+	}
+	return Unskipped{}, nil
 }

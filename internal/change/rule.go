@@ -97,19 +97,19 @@ type Checked struct {
 	Transitions []Transition
 	Paths       []*regexp.Regexp
 	Judge       Judge
-	HumanReview Requirement
+	HumanReview Demand
 }
 
 type Unchecked struct {
 	Paths       []*regexp.Regexp
-	HumanReview Requirement
+	HumanReview Demand
 }
 
 func (Checked) rule()   {}
 func (Unchecked) rule() {}
 
 func ParseRules(files []RuleFile) ([]Rule, error) {
-	requirements := map[string]Requirement{"always": Always{}, "agreed": Always{}, "never": Never{}}
+	requirements := map[string]Demand{"always": Always{}, "agreed": Agreed{}, "never": Never{}}
 	judgments := map[string]Judgment{"applies": Applies{}, "not-applies": NotApplies{}, "task-failure": TaskFailure{}, "workflow-failure": WorkflowFailure{}, "budget": Charges{}}
 	transitions := []Transition{OnEdit, OnTask, OnPR, OnMilestone}
 	rules := make([]Rule, 0, len(files))
@@ -128,7 +128,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the configuration of the rule %q is not TOML in the shape of a rule: %w", file.Name, err)
 		}
-		humanReview := Requirement(Always{})
+		humanReview := Demand(Always{})
 		if meta.IsDefined("human_review") {
 			requirement, known := requirements[fields.HumanReview]
 			if !known {
