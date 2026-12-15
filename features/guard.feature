@@ -26,8 +26,27 @@ Feature: Declaring the work of the change done
   "other". A code mapped to "workflow-failure", directly or through
   "other", means the judge misbehaved and is told to the human, with what
   the judge printed. aoni does not count
-  budgets yet: a judgment of "budget" sends nothing back, and a rule's
-  budget, stop and exceptions, like a check's size, are read and ignored.
+  a rule's budgets yet: a judgment of "budget" sends nothing back, and a
+  rule's budget, stop and exceptions, like a check's size, are read and
+  ignored.
+
+  aoni counts instead the failed runs of aoni guard task in Editing, as
+  shampoo counts failed attempts before it hands the task to a human. A
+  run fails when a check or a judge sends the work back or misbehaves, as
+  shampoo charges both violations and workflow failures. The count starts
+  again with a run that moves the change to AgentReview, and with the
+  direction of the human recorded in Stuck. The limit is
+  "max-failed-attempts" under [state-machine.harness-repair] of
+  .shampoo/settings.toml, 3 while the file or the key is absent, as in
+  shampoo. A failed run that brings the count over the limit moves the
+  change to Stuck and names Stuck on stderr. aoni reads the settings from
+  the working tree when a run fails, as aoni next reads them: the table in
+  any shape of TOML, beside other keys it ignores. A
+  "max-failed-attempts" that is negative or not an integer, a
+  [state-machine.harness-repair] that is not a table, and a file that is
+  not TOML are aoni's own failure, and the change stays in Editing. In
+  Stuck, aoni guard task runs no check: it exits 1, names Stuck on stderr,
+  and the change stays in Stuck.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -584,3 +603,214 @@ Feature: Declaring the work of the change done
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:3b6ba4d49ae0
+  Scenario: A failed run within the budget of failed runs keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 2 times
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:acb1f30410fa
+  Scenario: A failed run beyond the budget of failed runs moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 3 times
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:0bd8e69640a6
+  Scenario: A misbehaving check counts as a failed run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 2
+    And declaring done has failed 3 times
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:4876e52e126e
+  Scenario Outline: A judge sending the work back or misbehaving counts as a failed run
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "<output>" and exits <judge>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 3 times
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "<output>"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | output         | judge | code |
+      | too low        | 1     | 1    |
+      | cannot measure | 2     | 2    |
+
+  @skip
+  @sha:3f9bb4aaa661
+  Scenario Outline: The budget of failed runs is 3 while the settings have no max-failed-attempts
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed <failed> times
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | line                           | failed | state   |
+      | [orchestrator]                 | 2      | Editing |
+      | [orchestrator]                 | 3      | Stuck   |
+      | [state-machine.harness-repair] | 2      | Editing |
+      | [state-machine.harness-repair] | 3      | Stuck   |
+
+  @skip
+  @sha:3fee18b0be4a
+  Scenario: The budget of failed runs is read from the settings of shampoo
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "squash"
+
+      [state-machine.harness-repair]
+      max-failed-attempts = 1
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:79a4e6d54e78
+  Scenario Outline: The budget of failed runs is read from the settings in any shape of TOML
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | line                                                             |
+      | state-machine.harness-repair.max-failed-attempts = 1             |
+      | state-machine = { harness-repair = { max-failed-attempts = 1 } } |
+
+  @skip
+  @sha:9b2e84053d56
+  Scenario Outline: A budget of failed runs aoni cannot read is its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "harness-repair"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                    |
+      | state-machine.harness-repair.max-failed-attempts = -1   |
+      | state-machine.harness-repair.max-failed-attempts = 1.5  |
+      | state-machine.harness-repair.max-failed-attempts = "3"  |
+      | state-machine.harness-repair = 3                        |
+
+  @skip
+  @sha:1f160e80c548
+  Scenario: A settings file that is not TOML is aoni's own failure when a run fails
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.harness-repair
+      max-failed-attempts = 1
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:9aca4593e100
+  Scenario: A run moving the change to AgentReview starts the count of failed runs again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.harness-repair]
+      max-failed-attempts = 1
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 1 time
+    And a check "lint" that exits 0
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And a check "lint" that prints "found TODO" and exits 1
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:739afae875cb
+  Scenario: The direction of the human starts the count of failed runs again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.harness-repair]
+      max-failed-attempts = 1
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And declaring done has failed 2 times
+    And the direction of the human has been recorded
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:575df19da8a0
+  Scenario: Declaring done in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And a check "lint" that exits 0
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" still reports the state "Stuck"

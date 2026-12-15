@@ -296,6 +296,29 @@ def work_declared_done(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given("the checks of the change have failed beyond the budget")
+def checks_failed_beyond_budget(aoni_binary, workspace, environment):
+    """Moves the change from Editing to Stuck: a budget of no failed run, and a check "lint" that fails once."""
+    settings = workspace / ".shampoo" / "settings.toml"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text("[state-machine.harness-repair]\nmax-failed-attempts = 0\n")
+    script = workspace / "scripts" / "lint.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text("#!/bin/sh\necho 'found TODO'\nexit 1\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / "lint.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text('command = "scripts/lint.sh"\n')
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "task"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stderr
+
+
 @given("the review has found no findings")
 def review_found_no_findings(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -449,6 +472,19 @@ def rule_with_check_exit_committed(workspace, environment, rule, human_review, p
         ["switch", "-q", branch],
         ["add", "-A"],
         ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('a settings file committed on the branch with'))
+def settings_file(workspace, environment, docstring):
+    """Commits docstring as .shampoo/settings.toml on the current branch."""
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{docstring}\n")
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 

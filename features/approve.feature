@@ -218,3 +218,15 @@ Feature: Recording the approval of the change
     And stdout is empty
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:9a9dca415efc
+  Scenario: Approving in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" still reports the state "Stuck"
