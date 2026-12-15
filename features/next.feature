@@ -1450,6 +1450,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:00522d7edd9b
   Scenario: A change in PR whose checks have waited longer than the maximum wait reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1469,6 +1470,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
 
   @skip
+  @sha:48297cd48afd
   Scenario: A change in PR whose checks have waited less than the maximum wait waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1486,6 +1488,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:4655fd58f856
   Scenario: A change in PR whose expected workflow has had no run for longer than the maximum wait reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1504,6 +1507,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
 
   @skip
+  @sha:d4cbdd2695cd
   Scenario: The wait is measured from the last commit of the pull request
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1521,6 +1525,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  @sha:359b25b3febd
   Scenario Outline: A change in PR waits less than the maximum wait the settings give
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1548,6 +1553,7 @@ Feature: Telling the agent the state of the change
       | 120     | 61      |
 
   @skip
+  @sha:d22ceb2fe103
   Scenario Outline: A change in PR that has waited the maximum wait the settings give reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1577,6 +1583,7 @@ Feature: Telling the agent the state of the change
       | 120     | 121     |
 
   @skip
+  @sha:546dbbc45494
   Scenario: A change in PR whose maximum wait is zero reports its own failure while it waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1600,6 +1607,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "longer than [orchestrator] max-wait-minutes (0)"
 
   @skip
+  @sha:2b443fbaaf92
   Scenario: A change in PR whose checks have failed after the maximum wait goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1625,6 +1633,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:e46fda5fe651
   Scenario: A change in PR whose checks have passed after the maximum wait is merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -1642,6 +1651,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:e92c9d0d0b3f
   Scenario: A change in PR with a negative maximum wait reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1662,6 +1672,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:15876f1d0f0e
   Scenario: A change in PR with a maximum wait that is not an integer reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
