@@ -76,3 +76,24 @@ def last_two_commits_squashed(workspace, environment):
         ["commit", "-q", "-m", "Squash the last two commits"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+def branch_head(workspace, environment):
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@given("the commit the branch points at is recorded", target_fixture="recorded_head")
+def branch_head_recorded(workspace, environment):
+    return branch_head(workspace, environment)
+
+
+@then("the branch still points at the recorded commit")
+def branch_still_points_at_recorded(workspace, environment, recorded_head):
+    assert branch_head(workspace, environment) == recorded_head
