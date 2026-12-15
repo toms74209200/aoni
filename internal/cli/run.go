@@ -35,8 +35,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return then()
 	}
-	commands := map[string]func(change.State, ledger.Ledger, change.Known, string) (int, error){
-		"next": func(state change.State, changeLedger ledger.Ledger, created change.Known, branch string) (int, error) {
+	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
+		"next": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
@@ -157,7 +157,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
+		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
 			agree := func(record func(change.Decisions) change.Recording) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -208,7 +208,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
+		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
 			ask := func(next change.NextQuestion) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -251,7 +251,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Known, _ string) (int, error) {
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
 			answer := func(record func([]byte) (change.Recording, error)) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -309,7 +309,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				id, err := headTree()
@@ -351,7 +351,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"guard": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
+		"guard": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
 				root, err := topLevel()
@@ -479,16 +479,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"review": func(state change.State, changeLedger ledger.Ledger, created change.Known, _ string) (int, error) {
+		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, _ string) (int, error) {
 			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
 			if err != nil {
 				return 1, err
 			}
-			decide := func(reviews change.Count, findings func(change.ReviewIndex) change.LedgerRead, resolved func(change.ReviewIndex) change.Count, settled func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead, record func(func() (int, error)) (int, error)) (int, error) {
+			decide := func(facts change.Facts, record func(func() (int, error)) (int, error)) (int, error) {
 				done := func() (int, error) {
 					return 0, nil
 				}
-				reviewed, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Direction, changeLedger.Rescoped, changeLedger.Stops, reviews, findings, resolved, settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				reviewed, err := change.ParseState(facts, headTree)
 				if err != nil {
 					return 2, err
 				}
@@ -587,17 +587,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, fmt.Errorf("cannot encode the resolution: %w", err)
 					}
-					return decide(changeLedger.Reviewed(), changeLedger.Findings, func(index change.ReviewIndex) change.Count {
+					resolved := facts
+					resolved.Resolutions = func(index change.ReviewIndex) change.Count {
 						if index == review {
 							return change.Counted{Entries: int(next) + 1}
 						}
-						return changeLedger.Resolved(index)
-					}, func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
+						return facts.Resolutions(index)
+					}
+					resolved.Resolution = func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
 						if index == review && at == next {
 							return change.Present{Content: content}
 						}
-						return changeLedger.Settled(index, at)
-					}, func(then func() (int, error)) (int, error) {
+						return facts.Resolution(index, at)
+					}
+					return decide(resolved, func(then func() (int, error)) (int, error) {
 						recording := changeLedger.Resolve(review, next, a.Resolution)
 						switch r := recording.(type) {
 						case change.Recorded:
@@ -667,17 +670,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					})
 				}
 				reviewed := func(content []byte, record func(func() (int, error)) (int, error)) (int, error) {
-					return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
+					recorded := facts
+					recorded.Reviews = func() change.Count {
+						return change.Counted{Entries: int(s.Review) + 1}
+					}
+					recorded.Review = func(index change.ReviewIndex) change.LedgerRead {
 						if index == s.Review {
 							return change.Present{Content: content}
 						}
-						return changeLedger.Findings(index)
-					}, func(index change.ReviewIndex) change.Count {
+						return facts.Review(index)
+					}
+					recorded.Resolutions = func(index change.ReviewIndex) change.Count {
 						if index == s.Review {
 							return change.Counted{}
 						}
-						return changeLedger.Resolved(index)
-					}, changeLedger.Settled, record)
+						return facts.Resolutions(index)
+					}
+					return decide(recorded, record)
 				}
 				musts := change.ParseMusts(review)
 				switch m := musts.(type) {
@@ -761,7 +770,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				state, err := change.ParseState(changeLedger.Read(), changeLedger.LegacyDone(), changeLedger.Rounds(), changeLedger.Asked(), changeLedger.Answered(), changeLedger.Stopped(), changeLedger.Directed(), changeLedger.Direction, changeLedger.Rescoped, changeLedger.Stops, changeLedger.Reviewed(), changeLedger.Findings, changeLedger.Resolved, changeLedger.Settled, changeLedger.Approval, changeLedger.LegacyApproval(), headTree)
+				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:
 					pushing, pushErr := push(h.Name)
@@ -844,7 +854,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, err
 				}
-				code, err := command(state, changeLedger, c, h.Name)
+				code, err := command(state, changeLedger, facts, c, h.Name)
 				if releaseErr := held.Release(); releaseErr != nil {
 					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}

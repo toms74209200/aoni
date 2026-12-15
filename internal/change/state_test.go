@@ -150,26 +150,90 @@ func TestParseStateProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when ParseState with as many answers as questions then returns Scoping with the next question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, Counted{}, nil, nil, nil, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Facts{Decisions: func() LedgerRead {
+				return Absent{}
+			}, LegacyDone: func() Declaration {
+				return Undeclared{}
+			}, Declarations: func() Count {
+				return Counted{}
+			}, Questions: func() Count {
+				return Counted{Entries: int(answers)}
+			}, Answers: func() Count {
+				return Counted{Entries: int(answers)}
+			}, Stops: func() Count {
+				return Counted{}
+			}, Directions: func() Count {
+				return Counted{}
+			}, Reviews: func() Count {
+				return Counted{}
+			}}, nil)
 			return err == nil && reflect.DeepEqual(got, Scoping{Next: NextQuestion(answers), Agreeing: FirstScope{}})
 		}},
 		{name: "when ParseState with one question more than answers then returns Asking with the open question after the answers", property: func(answers uint16) bool {
-			got, err := ParseState(Absent{}, Undeclared{}, Counted{}, Counted{Entries: int(answers) + 1}, Counted{Entries: int(answers)}, Counted{}, Counted{}, nil, nil, nil, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Facts{Decisions: func() LedgerRead {
+				return Absent{}
+			}, LegacyDone: func() Declaration {
+				return Undeclared{}
+			}, Declarations: func() Count {
+				return Counted{}
+			}, Questions: func() Count {
+				return Counted{Entries: int(answers) + 1}
+			}, Answers: func() Count {
+				return Counted{Entries: int(answers)}
+			}, Stops: func() Count {
+				return Counted{}
+			}, Directions: func() Count {
+				return Counted{}
+			}, Reviews: func() Count {
+				return Counted{}
+			}}, nil)
 			return err == nil && reflect.DeepEqual(got, Asking{From: FromScoping{Agreeing: FirstScope{}}, Question: OpenQuestion(answers)})
 		}},
 		{name: "when ParseState with recorded decisions, the work declared done and as many answers as questions then returns AgentReview", property: func(answers uint16) bool {
-			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Declared{}, Counted{}, Counted{Entries: int(answers)}, Counted{Entries: int(answers)}, Counted{}, Counted{}, nil, nil, nil, Counted{}, nil, nil, nil, nil, nil, nil)
+			got, err := ParseState(Facts{Decisions: func() LedgerRead {
+				return Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+			}, LegacyDone: func() Declaration {
+				return Declared{}
+			}, Declarations: func() Count {
+				return Counted{}
+			}, Questions: func() Count {
+				return Counted{Entries: int(answers)}
+			}, Answers: func() Count {
+				return Counted{Entries: int(answers)}
+			}, Stops: func() Count {
+				return Counted{}
+			}, Directions: func() Count {
+				return Counted{}
+			}, Reviews: func() Count {
+				return Counted{}
+			}}, nil)
 			return err == nil && reflect.DeepEqual(got, AgentReview{Awaiting: Unreviewed{}, Latest: FirstRound{}, Counting: Counting{Reviews: []Review{}}})
 		}},
 		{name: "when ParseState with every review but the last sending the work back and every round declared done then returns AgentReview after the last review", property: func(sentBack uint8) bool {
-			got, err := ParseState(Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, Undeclared{}, Counted{Entries: int(sentBack) + 1}, Counted{}, Counted{}, Counted{}, Counted{}, nil, nil, nil, Counted{Entries: int(sentBack) + 1}, func(index ReviewIndex) LedgerRead {
+			got, err := ParseState(Facts{Decisions: func() LedgerRead {
+				return Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+			}, LegacyDone: func() Declaration {
+				return Undeclared{}
+			}, Declarations: func() Count {
+				return Counted{Entries: int(sentBack) + 1}
+			}, Questions: func() Count {
+				return Counted{}
+			}, Answers: func() Count {
+				return Counted{}
+			}, Stops: func() Count {
+				return Counted{}
+			}, Directions: func() Count {
+				return Counted{}
+			}, Reviews: func() Count {
+				return Counted{Entries: int(sentBack) + 1}
+			}, Review: func(index ReviewIndex) LedgerRead {
 				return map[bool]LedgerRead{
 					true:  Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"c"}],"evidence":"e","fix":"f"}]}`)},
 					false: Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)},
 				}[int(index) < int(sentBack)]
-			}, func(ReviewIndex) Count {
+			}, Resolutions: func(ReviewIndex) Count {
 				return Counted{}
-			}, nil, nil, nil, nil)
+			}}, nil)
 			reviews := []Review{}
 			for range sentBack {
 				reviews = append(reviews, Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}})
@@ -327,21 +391,39 @@ func TestParseState(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseState(tt.decisions, tt.legacyDone, tt.declarations, tt.asked, tt.answered, tt.stopped, tt.directed, func(index NextDirection) LedgerRead {
-				return tt.directions[index]
-			}, func(index NextDirection) LedgerRead {
-				return tt.rescoped[index]
-			}, func(NextDirection) LedgerRead {
+			got, err := ParseState(Facts{Decisions: func() LedgerRead {
+				return tt.decisions
+			}, LegacyDone: func() Declaration {
+				return tt.legacyDone
+			}, Declarations: func() Count {
+				return tt.declarations
+			}, Questions: func() Count {
+				return tt.asked
+			}, Answers: func() Count {
+				return tt.answered
+			}, Stops: func() Count {
+				return tt.stopped
+			}, Stop: func(NextDirection) LedgerRead {
 				return tt.stop
-			}, tt.reviewed, func(index ReviewIndex) LedgerRead {
+			}, Directions: func() Count {
+				return tt.directed
+			}, Direction: func(index NextDirection) LedgerRead {
+				return tt.directions[index]
+			}, Rescope: func(index NextDirection) LedgerRead {
+				return tt.rescoped[index]
+			}, Reviews: func() Count {
+				return tt.reviewed
+			}, Review: func(index ReviewIndex) LedgerRead {
 				return tt.recorded[index]
-			}, func(index ReviewIndex) Count {
+			}, Resolutions: func(index ReviewIndex) Count {
 				return tt.resolved[index]
-			}, func(index ReviewIndex, at ResolutionIndex) LedgerRead {
+			}, Resolution: func(index ReviewIndex, at ResolutionIndex) LedgerRead {
 				return tt.settled[index][at]
-			}, func(index ReviewIndex) LedgerRead {
+			}, Approval: func(index ReviewIndex) LedgerRead {
 				return map[ReviewIndex]LedgerRead{ReviewIndex(len(tt.recorded)) - 1: tt.approval}[index]
-			}, tt.legacy, tt.headTree)
+			}, LegacyApproval: func() LedgerRead {
+				return tt.legacy
+			}}, tt.headTree)
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
