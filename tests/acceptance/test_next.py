@@ -181,6 +181,17 @@ def pull_request_open(fake_gh, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN")])
 
 
+@given(parsers.parse('the branch "{branch}" has no pull request'))
+def no_pull_request(fake_gh, branch):
+    write_fake_gh(fake_gh, [])
+
+
+@given(parsers.parse('the branch "{branch}" has an open pull request and a newer one closed without merge'))
+def pull_requests_open_and_newer_closed(fake_gh, branch):
+    """Lists the pull requests newest first, as gh pr list orders them."""
+    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED"), pull_request(branch, "OPEN")])
+
+
 @given('the "gh" command fails')
 def gh_fails(fake_gh):
     write_fake_gh(fake_gh, failure="HTTP 502: Bad Gateway (https://api.github.com/graphql)")
