@@ -152,6 +152,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
 
   @skip
+  @sha:baca8b0a81aa
   Scenario Outline: Agreeing with skip_human_review records the scope
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions and skip_human_review <value>
@@ -165,6 +166,7 @@ Feature: Recording the agreed scope of the change
       | false |
 
   @skip
+  @sha:f6d22af67dec
   Scenario Outline: Agreeing with skip_human_review that is not a boolean leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions and skip_human_review <value>
