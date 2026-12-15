@@ -215,53 +215,54 @@ func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest, count
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
 
-func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count, asked Count, answered Count, stopped Count, directed Count, direction func(NextDirection) LedgerRead, rescoped func(NextDirection) LedgerRead, stop func(NextDirection) LedgerRead, reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, approval func(ReviewIndex) LedgerRead, legacyApproval LedgerRead, headTree func() (string, error)) (State, error) {
-	questions, err := entries("questions", asked)
+func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
+	questions, err := entries("questions", facts.Questions())
 	if err != nil {
 		return nil, err
 	}
-	answers, err := entries("answers", answered)
+	answers, err := entries("answers", facts.Answers())
 	if err != nil {
 		return nil, err
 	}
-	directions, err := entries("directions", directed)
+	directions, err := entries("directions", facts.Directions())
 	if err != nil {
 		return nil, err
 	}
-	chosen, err := choicesOf(directions, direction)
+	chosen, err := choicesOf(directions, facts.Direction)
 	if err != nil {
 		return nil, err
 	}
-	rounds, err := entries("rounds declared done", declarations)
+	rounds, err := entries("rounds declared done", facts.Declarations())
 	if err != nil {
 		return nil, err
 	}
-	switch r := legacyDone.(type) {
+	done := facts.LegacyDone()
+	switch r := done.(type) {
 	case Declared:
 		rounds++
 	case Undeclared:
 	case Unknowable:
 		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	default:
-		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
+		return nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
-	seen, latest, records, err := verdicts(reviewed, review, resolved, resolutions)
+	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution)
 	if err != nil {
 		return nil, err
 	}
-	recorded := approval
+	recorded := facts.Approval
 first:
 	for _, verdict := range seen {
 		switch v := verdict.(type) {
 		case Clean:
 			recorded = func(index ReviewIndex) LedgerRead {
-				read := approval(index)
+				read := facts.Approval(index)
 				if index != v.Review {
 					return read
 				}
 				switch read.(type) {
 				case Absent:
-					return legacyApproval
+					return facts.LegacyApproval()
 				case Present, Unreadable:
 				}
 				return read
@@ -308,7 +309,7 @@ first:
 		}
 	}
 	next := ReviewIndex(len(seen))
-	from, err := agreed(decisions, chosen, rescoped, round)
+	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +317,7 @@ first:
 	case 0:
 		switch questions - answers {
 		case 0:
-			halt, err := halts(stopped, chosen, stop, records)
+			halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
 			if err != nil {
 				return nil, err
 			}
@@ -329,7 +330,7 @@ first:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		halt, err := halts(stopped, chosen, stop, records)
+		halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
 		if err != nil {
 			return nil, err
 		}
