@@ -240,11 +240,6 @@ def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, sever
     assert findings == [{"id": int(finding_id), **FINDINGS[severity]}], findings
 
 
-@given("the record of the checks that ran has been removed")
-def record_of_checks_removed(workspace):
-    (workspace / ".git" / "checks-ran").unlink()
-
-
 @given(
     parsers.re(
         r'a rule "(?P<rule>[^"]+)" with human review "(?P<human_review>[^"]+)" on "(?P<path>[^"]+)" '
