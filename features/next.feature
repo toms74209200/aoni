@@ -421,6 +421,232 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "open-pr"
 
+  @skip
+  Scenario: A change in PR whose expected workflow has no run yet waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose expected workflow has failed goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  Scenario: A change in PR reports every expected workflow that has failed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "lint" on pull requests in "lint.yaml" committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "lint" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" has concluded "timed_out" in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/2"},
+        {"workflow": "lint", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  Scenario: A change in PR whose expected workflow was skipped or neutral has not failed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "lint" on pull requests committed on the branch
+    And a workflow "test" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "skipped" in the run 1 on the branch head
+    And the workflow "lint" has concluded "neutral" in the run 2 on the branch head
+    And the workflow "test" is running in the run 3 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose failed workflow is running again waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose failed workflow is running again on an earlier commit waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the commit before the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A run that waits for approval leaves the failed run before it counting
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" has concluded "action_required" in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  Scenario: A failed run on a commit outside the pull request does not count
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on a commit outside the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A failed workflow that does not run on pull requests is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "release" on pushes committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A failed workflow without a name is reported by its path
+    Given a git repository on the branch "add-greeting"
+    And a workflow with no name on pull requests in "build.yml" committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow ".github/workflows/build.yml" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": ".github/workflows/build.yml", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
+  Scenario: A change in PR whose runs cannot be read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the "gh run list" command fails
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: A change in PR with a workflow file that is not YAML reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "broken.yml" that is not YAML committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
