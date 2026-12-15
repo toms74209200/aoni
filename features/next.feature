@@ -4,12 +4,12 @@ Feature: Telling the agent the state of the change
   of the branch with
   "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt".
   A pull request counts only when it is not from a fork (isCrossRepository
-  is false) and was created no earlier than the branch, as the reflog of
-  the branch tells (createdAt): one of the same name from a fork, or from
-  an earlier change whose name the branch reuses, is another change's. A
-  force push or an autosquash after the pull request is opened changes
-  neither. As "gh pr view <branch>" does, an open pull request counts
-  before the others.
+  is false) and its createdAt is no earlier than the creation of the
+  branch, which aoni reads from the reflog: one of the same name from a
+  fork, or from an earlier change whose name the branch reuses, is
+  another change's. A force push or an autosquash after the pull request
+  is opened changes neither. As "gh pr view <branch>" does, an open pull
+  request counts before the others.
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
