@@ -420,19 +420,6 @@ def gh_run_list_fails(fake_gh):
     fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
 
 
-@given(parsers.parse('a settings file committed on the branch with'))
-def settings_file(workspace, environment, docstring):
-    """Commits docstring as .shampoo/settings.toml on the current branch."""
-    path = workspace / ".shampoo" / "settings.toml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{docstring}\n")
-    for args in (
-        ["add", "--", str(path)],
-        ["commit", "-q", "-m", "Add the settings"],
-    ):
-        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
 @given("the settings file changed in the working tree with")
 def settings_file_changed(workspace, docstring):
     """Writes docstring as .shampoo/settings.toml in the working tree, leaving it uncommitted."""

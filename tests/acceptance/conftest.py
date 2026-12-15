@@ -453,6 +453,19 @@ def rule_with_check_exit_committed(workspace, environment, rule, human_review, p
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.parse('a settings file committed on the branch with'))
+def settings_file(workspace, environment, docstring):
+    """Commits docstring as .shampoo/settings.toml on the current branch."""
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{docstring}\n")
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given(parsers.parse('a check "{name}" that records that it ran'))
 def check_that_records(workspace, name):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
