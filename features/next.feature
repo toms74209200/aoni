@@ -822,6 +822,28 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
 
   @skip
+  Scenario: A failed workflow on another event alone is not expected
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow file "release.yml" committed on the branch with
+      """
+      name: release
+      on: push
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "release" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
   @sha:48057ff7491b
   Scenario: A failed workflow without a name is reported by its path
     Given a git repository on the branch "add-greeting"
@@ -1348,9 +1370,11 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
     Examples:
-      | filter   |
-      | branches |
-      | paths    |
+      | filter          |
+      | branches        |
+      | branches-ignore |
+      | paths           |
+      | paths-ignore    |
 
   @skip
   @sha:3ce26c87b942
