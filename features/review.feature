@@ -1242,6 +1242,24 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.max-failed-attempts = "2"   |
       | state-machine.review.max-reviews = 0             |
       | state-machine.review.max-reviews = 1.5           |
+      | state-machine.review.max-failed-attempts = 1.5   |
+      | state-machine.review = 3                         |
+
+  @skip
+  Scenario: A settings file that is not TOML is aoni's own failure when a review has a must finding
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review
+      max-reviews = 1
+      """
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
 
   @skip
   Scenario: A must finding after the direction of the human starts the count of reviews again
