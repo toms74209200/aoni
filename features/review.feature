@@ -9,7 +9,8 @@ Feature: Recording the findings of AgentReview
   "body-line" for a line of its message. A must finding may name in
   caused_by the places of the change that cause it, in the same shape.
   An error in at or caused_by names its path, such as findings[0].at. A
-  must finding sends the change back to Editing. With no
+  must finding sends the change back to Editing, or to Stuck once the
+  reviews have run over their budget, as below. With no
   must finding, the change leaves AgentReview once no task, imo or nit
   finding is left to settle. It moves to PR, with the approval
   of its working tree recorded as aoni approve records it, when for
@@ -63,6 +64,27 @@ Feature: Recording the findings of AgentReview
   must finding of the latest review, as in the first round, where there
   is no latest review, is rejected with its path, such as
   findings[0].repeats, and the change stays in AgentReview.
+
+  aoni counts the reviews of the change as shampoo counts them before it
+  gives up on must findings that do not converge. A review is charged when
+  it has as many must findings as the review before it, or more. A review
+  with a must finding moves the change to Stuck, in place of Editing, and
+  names Stuck on stderr, when it comes beyond "max-reviews" reviews, or
+  when it is charged and the charged reviews then number more than
+  "max-failed-attempts", both under [state-machine.review] of
+  .shampoo/settings.toml, 5 and 2 while the file or the key is absent, as
+  in shampoo. A review with no must finding never moves the change to
+  Stuck. The reviews counted are those recorded since the latest direction
+  of the human in Stuck, or since the change began while there is none, so
+  the count starts again with a direction. aoni reads the settings from the
+  working tree when a review has a must finding, as aoni guard task reads
+  them when a run fails: the table in any shape of TOML, beside other keys
+  it ignores. A "max-reviews" below 1 or not an integer, a
+  "max-failed-attempts" that is negative or not an integer, a
+  [state-machine.review] that is not a table, and a file that is not TOML
+  are aoni's own failure: aoni review records nothing, and the change
+  stays in AgentReview. aoni gives no turn to repair the harness first,
+  as with the failed runs of aoni guard task (next.feature).
 
   The move to PR under a "never" rule is refused as aoni approve refuses
   it: while a commit on the branch since its creation has a subject that
@@ -1154,3 +1176,81 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  Scenario: A charged review beyond the budget of reviews moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.max-failed-attempts = 0
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the reviews have found a must finding in 1 round
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A review with fewer must findings than the review before is not charged
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.max-failed-attempts = 0
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found two must findings
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario Outline: The budget of reviews is read from the settings of shampoo
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the reviews have found a must finding in <rounds> rounds
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | line                                              | rounds | state   |
+      | [orchestrator]                                    | 2      | Editing |
+      | [orchestrator]                                    | 3      | Stuck   |
+      | [state-machine.review]                            | 3      | Stuck   |
+      | state-machine.review.max-reviews = 2              | 1      | Editing |
+      | state-machine.review.max-reviews = 1              | 1      | Stuck   |
+      | state-machine = { review = { max-reviews = 1 } }  | 1      | Stuck   |
+
+  @skip
+  Scenario Outline: A budget of reviews that is not valid is the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | line                                             |
+      | state-machine.review.max-failed-attempts = -1    |
+      | state-machine.review.max-failed-attempts = "2"   |
+      | state-machine.review.max-reviews = 0             |
+      | state-machine.review.max-reviews = 1.5           |
+
+  @skip
+  Scenario: A must finding after the direction of the human starts the count of reviews again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the must findings of the reviews have not converged
+    And the direction of the human has been recorded
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"

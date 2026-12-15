@@ -239,3 +239,26 @@ def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, val
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+@given("the review has found two must findings")
+def review_found_two_must_findings(aoni_binary, workspace, environment):
+    review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "policy": "dead-code"}]}
+    result = run_review(aoni_binary, workspace, environment, json.dumps(review))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.re(r"the reviews have found a must finding in (?P<count>\d+) rounds?"))
+def reviews_found_must_finding(aoni_binary, workspace, environment, count):
+    """Records count reviews of one must finding, each followed by a declaration of done, so the change is in AgentReview."""
+    for _ in range(int(count)):
+        result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [FINDINGS["must"]]}))
+        assert result.returncode == 0, result.stderr
+        result = subprocess.run(
+            [str(aoni_binary), "guard", "task"],
+            cwd=workspace,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr

@@ -323,6 +323,25 @@ def checks_failed_beyond_budget(aoni_binary, workspace, environment):
     assert result.returncode == 1, result.stderr
 
 
+@given("the must findings of the reviews have not converged")
+def reviews_not_converged(aoni_binary, workspace, environment):
+    """Moves the change from Editing to Stuck: a budget of no charged review, and two reviews of one must finding."""
+    settings = workspace / ".shampoo" / "settings.toml"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text("[state-machine.review]\nmax-failed-attempts = 0\n")
+    for _ in range(2):
+        for arguments, given in ((["guard", "task"], None), (["review"], json.dumps({"findings": [FINDINGS["must"]]}))):
+            result = subprocess.run(
+                [str(aoni_binary), *arguments],
+                cwd=workspace,
+                env=environment,
+                input=given,
+                capture_output=True,
+                text=True,
+            )
+            assert result.returncode == 0, result.stderr
+
+
 @given("the review has found no findings")
 def review_found_no_findings(aoni_binary, workspace, environment):
     result = subprocess.run(
