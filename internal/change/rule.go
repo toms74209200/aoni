@@ -92,6 +92,7 @@ const (
 type Rule interface{ rule() }
 
 type Checked struct {
+	Name        string
 	Check       string
 	Transitions []Transition
 	Paths       []*regexp.Regexp
@@ -163,7 +164,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		if fields.Check == "" {
 			return nil, fmt.Errorf("the configuration of the rule %q has no check, or an empty one", file.Name)
 		}
-		rule := Checked{Check: fields.Check, Transitions: transitions, Paths: paths, HumanReview: humanReview}
+		rule := Checked{Name: file.Name, Check: fields.Check, Transitions: transitions, Paths: paths, HumanReview: humanReview}
 		if meta.IsDefined("transitions") {
 			rule.Transitions = make([]Transition, 0, len(fields.Transitions))
 		}
