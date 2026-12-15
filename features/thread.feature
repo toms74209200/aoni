@@ -35,6 +35,15 @@ Feature: Discussing the change in threads in HumanReview
   three. Once resolved, a thread takes no more entries; the human opens a
   new one instead.
 
+  Outside HumanReview there is no thread. aoni review --reply is refused in
+  every other state, as Scoping, Asking, Stuck, Editing, AgentReview and
+  PR, even when the change was sent back to Editing from a thread. In Asking and Stuck aoni answer
+  reads the answer to the question and the direction of the human, which
+  hold no "at" and no "thread": an answer with either is rejected. Both
+  refuse as the commands refuse outside their states: they exit 1 with
+  nothing on stdout and the reason on stderr, and the ledger stays as it
+  was.
+
   The threads belong to the round of HumanReview, the review the change
   entered it from, and are numbered from 1 in the order they were opened,
   as the findings of a review are. In HumanReview aoni next lists under
@@ -329,3 +338,129 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  @sha:12cc83af31b6
+  Scenario: Replying in a thread in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  @sha:59c55fd2571c
+  Scenario: Replying in a thread in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  @sha:62d839bee76b
+  Scenario: Replying in a thread in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
+
+  @skip
+  @sha:1cc177bc5c0c
+  Scenario: Replying in a thread in Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:284ed02b7950
+  Scenario: Replying in a thread that sent the change back to Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance push-back
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:5c4e44106bc9
+  Scenario: Replying in a thread in AgentReview leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:381e756df4ca
+  Scenario: Replying in a thread in PR leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    When the agent runs "aoni review --reply 1" with a reply that takes the stance agree
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "PR"
+
+  @skip
+  @sha:6e871829477a
+  Scenario Outline: An answer with a position or a thread in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+    Examples:
+      | input                              |
+      | the human's comment on a line      |
+      | the human's answer in thread 1     |
+      | the human's resolution of thread 1 |
+
+  @skip
+  @sha:45b7b3d467fd
+  Scenario Outline: An answer with a position or a thread in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
+
+    Examples:
+      | input                              |
+      | the human's comment on a line      |
+      | the human's answer in thread 1     |
+      | the human's resolution of thread 1 |
