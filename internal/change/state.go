@@ -53,6 +53,7 @@ type HumanReview struct {
 
 type PR struct {
 	Approval Approval
+	Action   Action
 }
 
 type Merged struct{}
@@ -131,7 +132,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	case Clean:
 		return HumanReview(l), nil
 	case Approved:
-		return PR(l), nil
+		return PR{Approval: l.Approval, Action: OpenPR{}}, nil
 	}
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
