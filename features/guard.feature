@@ -642,6 +642,26 @@ Feature: Declaring the work of the change done
     And "aoni next" reports the state "Stuck"
 
   @skip
+  Scenario Outline: A judge sending the work back or misbehaving counts as a failed run
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "<output>" and exits <judge>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 3 times
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "<output>"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | output         | judge | code |
+      | too low        | 1     | 1    |
+      | cannot measure | 2     | 2    |
+
+  @skip
   Scenario: The budget of failed runs is read from the settings of shampoo
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
