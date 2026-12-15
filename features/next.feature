@@ -364,6 +364,7 @@ Feature: Telling the agent the state of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:e804dd61e561
   Scenario: A merged pull request from the fork the branch is pushed to makes the change Merged
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -378,6 +379,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
+  @sha:02a0d0738bd0
   Scenario: A merged pull request from another fork of the same branch name leaves the change in PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
