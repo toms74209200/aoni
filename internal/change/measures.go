@@ -25,10 +25,25 @@ func (l LeadTime) MarshalJSON() ([]byte, error) {
 	return strconv.AppendInt(nil, int64(l/LeadTime(time.Minute)), 10), nil
 }
 
+func (t *Tally) UnmarshalJSON(content []byte) error {
+	var count int
+	if err := json.Unmarshal(content, &count); err != nil {
+		return fmt.Errorf("the tally is not a whole number: %w", err)
+	}
+	if count < 0 {
+		return fmt.Errorf("the tally %d is negative", count)
+	}
+	*t = Tally(count)
+	return nil
+}
+
 func (l *LeadTime) UnmarshalJSON(content []byte) error {
 	var minutes int64
 	if err := json.Unmarshal(content, &minutes); err != nil {
 		return fmt.Errorf("the lead time is not a whole number of minutes: %w", err)
+	}
+	if minutes < 0 {
+		return fmt.Errorf("the lead time of %d minutes is negative", minutes)
 	}
 	*l = LeadTime(time.Duration(minutes) * time.Minute)
 	return nil
