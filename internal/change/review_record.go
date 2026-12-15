@@ -9,6 +9,8 @@ import (
 //sumtype:decl
 type Latest interface {
 	Musts() []FindingID
+	Listing() []Listed
+	Span(created Tree, head Tree) Span
 	latest()
 }
 
@@ -23,6 +25,11 @@ type ReviewRecord struct {
 	Review      Review
 	Saw         Saw
 	Resolutions []Resolution
+}
+
+type Span struct {
+	From Tree `json:"from"`
+	To   Tree `json:"to"`
 }
 
 type Kept struct {
@@ -53,6 +60,10 @@ func (r ReviewRecord) Musts() []FindingID {
 	return musts
 }
 
+func (FirstRound) Listing() []Listed {
+	return []Listed{}
+}
+
 func (r ReviewRecord) Listing() []Listed {
 	listed := make([]Listed, 0, len(r.Review.Findings))
 	for i, finding := range r.Review.Findings {
@@ -62,6 +73,19 @@ func (r ReviewRecord) Listing() []Listed {
 		listed[resolution.ID-1].Standing = resolution.Settlement
 	}
 	return listed
+}
+
+func (FirstRound) Span(created Tree, head Tree) Span {
+	return Span{From: created, To: head}
+}
+
+func (r ReviewRecord) Span(created Tree, head Tree) Span {
+	switch s := r.Saw.(type) {
+	case Kept:
+		return Span{From: s.Tree, To: head}
+	case Unkept:
+	}
+	return Span{From: created, To: head}
 }
 
 func (r ReviewRecord) MarshalJSON() ([]byte, error) {

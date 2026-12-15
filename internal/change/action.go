@@ -18,11 +18,14 @@ type Continue struct{}
 
 type MergedPR struct{}
 
+type ToReview struct{}
+
 func (OpenPR) action()   {}
 func (Wait) action()     {}
 func (FixPR) action()    {}
 func (Continue) action() {}
 func (MergedPR) action() {}
+func (ToReview) action() {}
 
 func (OpenPR) MarshalText() ([]byte, error) {
 	return []byte("open-pr"), nil
@@ -42,4 +45,8 @@ func (Continue) MarshalText() ([]byte, error) {
 
 func (MergedPR) MarshalText() ([]byte, error) {
 	return []byte("merged"), nil
+}
+
+func (ToReview) MarshalText() ([]byte, error) {
+	return []byte("review"), nil
 }

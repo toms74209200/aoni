@@ -99,12 +99,39 @@ func TestReviewRecordMarshalJSON(t *testing.T) {
 	}
 }
 
+func TestSpanProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when Span with the first round then returns the change from the tree the branch was created from to the head", property: func(created Tree, head Tree) bool {
+			return FirstRound{}.Span(created, head) == Span{From: created, To: head}
+		}},
+		{name: "when Span with a review that kept its tree then returns the change from that tree to the head", property: func(created Tree, seen Tree, head Tree) bool {
+			return ReviewRecord{Saw: Kept{Tree: seen}}.Span(created, head) == Span{From: seen, To: head}
+		}},
+		{name: "when Span with a review that kept no tree then returns the change from the tree the branch was created from to the head", property: func(created Tree, head Tree) bool {
+			return ReviewRecord{Saw: Unkept{}}.Span(created, head) == Span{From: created, To: head}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 func TestListing(t *testing.T) {
 	tests := []struct {
 		name   string
-		latest ReviewRecord
+		latest Latest
 		want   []Listed
 	}{
+		{name: "when Listing with the first round then returns no findings", latest: FirstRound{}, want: []Listed{}},
 		{name: "when Listing with a review of a must and a nit finding then returns both unsettled by their ids", latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, Saw: Unkept{}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}},
 		{name: "when Listing with a finding settled twice then returns it with the last settlement", latest: ReviewRecord{Review: Review{Findings: []Finding{Imo{Alternative: "a"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Resolutions: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}}, want: []Listed{{ID: 1, Finding: Imo{Alternative: "a"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
 	}
