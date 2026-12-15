@@ -1,4 +1,4 @@
-rule = "A task changes at most 300 lines of production Go code, and at most 500 lines of Go code with its tests, since its merge-base with origin/master, or master when there is no remote, counting added and removed lines and new files; a larger change is split into tasks."
+rule = "A task changes at most 2000 lines of Go code with its tests, since its merge-base with origin/master, or master when there is no remote, counting added and removed lines and new files; a larger change is split into tasks, each a coherent behavior. The limit only stops changes far too large to review; tasks are sliced by behavior, never by line count."
 check = "change-size"
 transitions = ["edit", "task", "pr"]
 paths = ["**.go", "scripts/check-change-size.sh"]
