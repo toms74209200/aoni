@@ -88,7 +88,7 @@ options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] != ["pr", "list"] or options.get("--state") != "all" or "--json" not in options:
     sys.exit(f"unexpected gh call: {{arguments}}")
 fields = options["--json"].split(",")
-known = {{"state", "headRefName", "isCrossRepository", "createdAt"}}
+known = {{"state", "headRefName", "isCrossRepository", "createdAt", "commits"}}
 if not set(fields) <= known:
     sys.exit(f"Unknown JSON field: {{sorted(set(fields) - known)}}")
 found = [p for p in PULL_REQUESTS if p["headRefName"] == options.get("--head")]
