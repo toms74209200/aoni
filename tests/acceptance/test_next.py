@@ -206,6 +206,25 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
+@given(
+    parsers.parse(
+        'the pull request of the branch "{branch}" is open with a commit after the branch head that changes the tree'
+    )
+)
+def pull_request_open_after_head_changing_tree(fake_gh, workspace, environment, branch):
+    """Opens the pull request with a commit pushed from elsewhere after the branch head, whose tree is the one before it."""
+    after = subprocess.run(
+        ["git", "commit-tree", "HEAD~^{tree}", "-p", "HEAD", "-m", "Pushed from elsewhere"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    commits = [commit(workspace, environment), {"oid": after}]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
 @given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
 def pull_request_open_before_head(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment, "HEAD~")]

@@ -1391,6 +1391,40 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr contains "is not mergeable"
 
+  @skip
+  Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is not merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head that changes the tree
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose pull request has a commit after the branch head is not merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
