@@ -200,15 +200,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return changeLedger.Direct(s.Direction, a)
 				})
 			case change.Scoping, change.Editing:
-				return 1, errors.New("no question is open; aoni answer leaves Asking only")
+				return 1, errors.New("no question is open; aoni answer leaves Asking and Stuck only")
 			case change.AgentReview:
-				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking only")
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking and Stuck only")
 			case change.HumanReview:
-				return 1, errors.New("the review of this change found no findings and it is in HumanReview; no question is open; aoni answer leaves Asking only")
+				return 1, errors.New("the review of this change found no findings and it is in HumanReview; no question is open; aoni answer leaves Asking and Stuck only")
 			case change.PR, change.Failing, change.Overtaken:
-				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking only")
+				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking and Stuck only")
 			case change.Merged:
-				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking only")
+				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking and Stuck only")
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
