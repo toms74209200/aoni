@@ -26,6 +26,17 @@ Feature: Measuring the process of merged changes against its own history
     "git diff --numstat" counts them
   - "lead-time": the whole minutes from the creation of the branch, which
     aoni reads from the reflog, to the aoni next that records the measures
+  - "must-threads": the threads of every round of HumanReview of the
+    change classified "must" (thread.feature), the must findings that
+    AgentReview missed and only a human caught: a change enters
+    HumanReview only from a review with no must finding, so no thread
+    classified "must" was found by the review before it
+  - "shift-right-threads": the threads of every round of HumanReview of
+    the change marked shift right, the design discussions that Scoping
+    left to review
+  A thread is counted by how it was classified and marked when it was
+  resolved, after any correction of the human. A record written before
+  the last two were measured reads them as 0.
 
   The limit of a measure comes from the changes recorded before the
   change, the latest 20 of them, as shampoo's workflow review counts the
@@ -134,6 +145,32 @@ Feature: Measuring the process of merged changes against its own history
       | asked a question         | questions     | 1     | 0     |
       | was created a day before | lead-time     | 1440  | 0     |
 
+  @skip
+  Scenario Outline: A change with threads beyond what no merged change has had reviews the workflow
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it <event>
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout hold "<measure>" of the change "add-greeting" at <value> beyond <limit>
+
+    Examples:
+      | event                                                    | measure             | value | limit |
+      | had a thread read as must                                | must-threads        | 1     | 0     |
+      | had a thread read as nit that the human resolved as must | must-threads        | 1     | 0     |
+      | had a thread marked shift right                          | shift-right-threads | 1     | 0     |
+
+  @skip
+  Scenario: A thread read as must that the human resolved as nit is no must thread
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it had a thread read as must that the human resolved as nit
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "rounds" of the change "add-greeting" at 2 beyond 1
+
   @sha:9180098f8e15
   Scenario: Only the latest 20 merged changes draw the limit
     Given a git repository on the branch "add-greeting"
@@ -200,6 +237,19 @@ Feature: Measuring the process of merged changes against its own history
       | 1 to 9 changed lines   | 10    | 4.76    | unchanged |
       | 1 changed line each    | 17    | 1.49    | unchanged |
       | 30 changed lines each  | 30    | 30      | worse     |
+
+  @skip
+  Scenario: A merged change gives the effect on its threads
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "must-threads" from 0 to 0, unchanged
+    And the "effect" on stdout holds "shift-right-threads" from 0 to 0, unchanged
 
   @sha:22ae8b19232f
   Scenario: A workflow review gives the effect of the one before it

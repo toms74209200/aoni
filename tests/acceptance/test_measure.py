@@ -12,7 +12,24 @@ from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, ch
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
 
 
-MEASURES = ["rounds", "must-findings", "failed-runs", "stuck", "questions", "changed-lines", "lead-time"]
+MEASURES = [
+    "rounds",
+    "must-findings",
+    "failed-runs",
+    "stuck",
+    "questions",
+    "changed-lines",
+    "lead-time",
+    "must-threads",
+    "shift-right-threads",
+]
+
+THREADS = {
+    "had a thread read as must": ({"stance": "agree", "severity": "must"}, {}),
+    "had a thread read as nit that the human resolved as must": ({"stance": "agree", "severity": "nit"}, {"severity": "must"}),
+    "had a thread read as must that the human resolved as nit": ({"stance": "agree", "severity": "must"}, {"severity": "nit"}),
+    "had a thread marked shift right": ({"stance": "push-back", "shift-right": True}, {}),
+}
 
 
 @pytest.fixture
@@ -78,9 +95,28 @@ def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, line
         assert run(aoni_binary, workspace, environment, ["review"], must).returncode == 0
         assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
     assert run(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
+    if event in THREADS:
+        discuss(aoni_binary, workspace, environment, branch, *THREADS[event])
     assert run(aoni_binary, workspace, environment, ["approve"]).returncode == 0
     commits = [commit(workspace, environment)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
+def discuss(aoni_binary, workspace, environment, branch, reply, resolution):
+    """Discusses the change of branch in HumanReview in one thread, which the agent's reply classifies or marks.
+
+    The human resolves the thread with resolution beside the answer. A thread the reply agrees in sends the
+    change back to Editing, from which it comes back to HumanReview through another review with no findings.
+    """
+    comment = {"answer": "Greet with the given name", "at": {"file": f"{branch}.txt", "side": "new", "start": 1, "end": 1}}
+    assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(comment)).returncode == 0
+    replied = {"grounds": "The decisions recorded in Scoping do not settle which name to greet with", **reply}
+    assert run(aoni_binary, workspace, environment, ["review", "--reply", "1"], json.dumps(replied)).returncode == 0
+    resolved = {"answer": "Resolved", "thread": 1, "choice": "resolve", **resolution}
+    assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(resolved)).returncode == 0
+    if reply["stance"] == "agree":
+        assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
+        assert run(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
 
 
 def branch_exists(workspace, environment, branch):
@@ -203,7 +239,9 @@ def outliers_hold(result, measure, branch, value, limit):
 @then(parsers.parse('the "effect" on stdout holds "{measure}" from {before} to {after}, {verdict}'))
 def effect_holds(result, measure, before, after, verdict):
     effect = json.loads(result.stdout)["effect"]
-    assert [entry["measure"] for entry in effect] == MEASURES, effect
+    measures = [entry["measure"] for entry in effect]
+    assert measures == [known for known in MEASURES if known in measures], effect
+    assert MEASURES[: MEASURES.index("lead-time") + 1] == measures[: MEASURES.index("lead-time") + 1], effect
     entry = next(entry for entry in effect if entry["measure"] == measure)
     assert math.isclose(entry["before"], float(before), abs_tol=0.005), entry
     assert math.isclose(entry["after"], float(after), abs_tol=0.005), entry
