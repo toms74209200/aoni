@@ -15,7 +15,23 @@ Feature: Telling the agent the state of the change
   The branch head is pushed when it is among the commits of the pull
   request that counts. While it is not, or no pull request counts, the
   "action" is "open-pr": the agent pushes the branch and opens the pull
-  request if there is none. Once it is, the "action" is "wait".
+  request if there is none.
+
+  Once it is pushed, aoni reads the checks of the pull request as shampoo
+  does, with
+  "gh run list --branch <branch> --limit 200 --json workflowName,headSha,status,conclusion,url,createdAt".
+  The workflows expected are those of .github/workflows/*.yml and
+  .github/workflows/*.yaml that run on pull_request; a workflow without a
+  name is named by its path, and a file that is not YAML is aoni's own
+  failure. For each, the run that counts is the latest run of that name on
+  a commit of the pull request, a run whose conclusion is action_required
+  aside. When the run that counts of any expected workflow is completed
+  with a conclusion other than success, neutral or skipped, the checks
+  fail and the change goes back to Editing: the "action" is "fix-pr", and
+  the "failures" give the "workflow" and the "url" of each such run, in
+  the order of the workflow files, the .yml files by name and then the
+  .yaml files by name. Otherwise, while an expected workflow has no run
+  that counts or its run is not completed, the "action" is "wait".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
