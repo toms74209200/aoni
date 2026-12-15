@@ -1901,7 +1901,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		stdin        string
 		topLevel     func() (string, error)
 		readRules    func(string) ([]change.RuleFile, error)
-		workingTree  func() (string, error)
+		headTree     func() (string, error)
 		changed      func(change.Known, change.Tree) (string, error)
 		garbling     []byte
 		approving    change.Recording
@@ -1909,7 +1909,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		wantErr      error
 		wantApproval []change.Approval
 	}{
-		{name: "when Run with review with no findings of a change only to the files of a never rule then returns 0 approving the working tree", args: []string{"review"}, head: func() (change.Branches, error) {
+		{name: "when Run with review with no findings of a change only to the files of a never rule then returns 0 approving the tree of the branch head", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -1919,12 +1919,12 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(root string) ([]change.RuleFile, error) {
 			return map[string][]change.RuleFile{"/repo": {{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\n")}}}[root], nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(created change.Known, tree change.Tree) (string, error) {
 			return map[[2]string]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "go.sum\x00"}[[2]string{string(created.Start), string(tree)}], nil
 		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: []change.Approval{{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
-		{name: "when Run with review settling the last finding of a change only to the files of a never rule then returns 0 approving the working tree", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
+		{name: "when Run with review settling the last finding of a change only to the files of a never rule then returns 0 approving the tree of the branch head", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -1934,7 +1934,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\nhuman_review = \"never\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -1949,7 +1949,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00greeting.go\x00", nil
@@ -1964,7 +1964,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "", errors.New("exit status 128")
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, fs.ErrPermission
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "", errors.New("exit status 128")
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "", errors.New("exit status 128")
@@ -1979,7 +1979,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "", errors.New("exit status 128")
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -1994,7 +1994,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, &fs.PathError{Op: "open", Path: "dependency-updates.toml", Err: fs.ErrPermission}
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -2009,12 +2009,12 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\nhuman_review = \"sometimes\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
 		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("the rule \"dependency-updates\" has the human_review \"sometimes\", which is none of always, agreed and never"), wantApproval: nil},
-		{name: "when Run with review with no findings whose working tree cannot be hashed then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
+		{name: "when Run with review with no findings whose branch head has no tree then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -2024,12 +2024,12 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "", errors.New("exit status 128")
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot compute the hash of the working tree: exit status 128"), wantApproval: nil},
-		{name: "when Run with review with no findings whose working tree hash is no object id then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the tree of the branch head: exit status 128"), wantApproval: nil},
+		{name: "when Run with review with no findings whose tree of the branch head is no object id then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -2039,11 +2039,11 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("git gave no hash of the working tree: \"\" is not a hex object id of 40 or 64 digits"), wantApproval: nil},
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("git gave no tree of the branch head: \"\" is not a hex object id of 40 or 64 digits"), wantApproval: nil},
 		{name: "when Run with review with no findings whose changes cannot be read then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -2054,7 +2054,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "", errors.New("exit status 128")
@@ -2069,7 +2069,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\nhuman_review = \"never\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -2084,7 +2084,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\nhuman_review = \"never\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -2099,7 +2099,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return []change.RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\nhuman_review = \"never\"\n")}}, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -2114,7 +2114,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "/repo", nil
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, nil
-		}, workingTree: func() (string, error) {
+		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
@@ -2187,7 +2187,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, open, nil, tt.readRules, tt.changed, nil, strings.NewReader(tt.stdin), io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, open, nil, tt.readRules, tt.changed, nil, strings.NewReader(tt.stdin), io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, released, recorded only while held", got, err, approvals, held, unheld, tt.want, tt.wantErr, tt.wantApproval)
