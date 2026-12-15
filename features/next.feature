@@ -38,7 +38,12 @@ Feature: Telling the agent the state of the change
   The branch head is pushed when it is among the commits of the pull
   request that counts. While it is not, or no pull request counts, the
   "action" is "open-pr": the agent pushes the branch and opens the pull
-  request if there is none.
+  request if there is none. Once it is pushed, while a commit of the pull
+  request that counts comes after the branch head, as one pushed from
+  elsewhere does, the change goes back to Editing with the "action"
+  "continue" before the checks are read, whatever they are: running,
+  failed, passed, or none expected. The agent takes that commit in before
+  anything is merged.
 
   Once it is pushed, aoni reads the checks of the pull request as shampoo
   does, with
@@ -99,9 +104,8 @@ Feature: Telling the agent the state of the change
   failing "gh pr merge" are aoni's own failure. Once merged, the change is
   Merged and the "action" is "merged". aoni merges only the approved tree,
   which is the tree of the branch head: while a commit of the pull request
-  comes after the branch head, as one pushed from elsewhere does, aoni
-  does not merge, and the change goes back to Editing with the
-  "action" "continue".
+  comes after the branch head, aoni does not merge, as the change has gone
+  back to Editing before the checks are read.
 
   aoni reads .shampoo/settings.toml from the working tree, as shampoo
   does, not from the branch head: a change to the file that is not
