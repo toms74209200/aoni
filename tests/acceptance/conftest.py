@@ -29,6 +29,8 @@ QUESTION = {
 
 ANSWER = {"answer": "Greet the user in English"}
 
+DIRECTION = {"answer": "Leave the TODO to a later change and declare the work done without the check lint"}
+
 FINDINGS = {
     "must": {
         "severity": "must",
@@ -489,6 +491,32 @@ def settings_file(workspace, environment, docstring):
         ["commit", "-q", "-m", "Add the settings"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse("a settings file committed on the branch with the line {line}"))
+def settings_file_with_line(workspace, environment, line):
+    """Commits line alone as .shampoo/settings.toml on the current branch."""
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{line}\n")
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given("the direction of the human has been recorded")
+def direction_recorded(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(DIRECTION),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @given(parsers.parse('a check "{name}" that records that it ran'))
