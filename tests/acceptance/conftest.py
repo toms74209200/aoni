@@ -342,6 +342,19 @@ def reviews_not_converged(aoni_binary, workspace, environment):
             assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse("the human's choice to {choice} has been recorded"))
+def choice_recorded(aoni_binary, workspace, environment, choice):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "choice": choice}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given("the review has found no findings")
 def review_found_no_findings(aoni_binary, workspace, environment):
     result = subprocess.run(

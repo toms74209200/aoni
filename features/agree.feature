@@ -8,6 +8,12 @@ Feature: Recording the agreed scope of the change
   records none. Any value but true and false, null among them, is rejected
   with the key named on stderr, and the change stays in Scoping.
 
+  A change that a human rescoped in Stuck is in Scoping again. aoni agree
+  then records the new decisions, which take the place of those agreed
+  before, skip_human_review among them, for everything that reads them,
+  and moves the change to Editing, as it does with the first scope. The
+  earlier decisions stay in the ledger.
+
   @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
@@ -190,3 +196,14 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  Scenario: Agreeing on the new scope after a rescope moves the change to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to rescope has been recorded
+    When the agent runs "aoni agree" with the agreed decisions
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"

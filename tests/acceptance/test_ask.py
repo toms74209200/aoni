@@ -159,3 +159,34 @@ def run_aoni_with_answer_of_wrong_type(aoni_binary, workspace, environment, argu
         capture_output=True,
         text=True,
     )
+
+
+CHOICES = {
+    "an unknown choice": "restart",
+    "a null choice": None,
+    "a choice of the wrong type": ["rescope"],
+}
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an answer to {choice}'), target_fixture="result")
+def run_aoni_with_answer_to_choice(aoni_binary, workspace, environment, arguments, choice):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "choice": choice}),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an answer with {choice}'), target_fixture="result")
+def run_aoni_with_answer_with_choice(aoni_binary, workspace, environment, arguments, choice):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "choice": CHOICES[choice]}),
+        capture_output=True,
+        text=True,
+    )

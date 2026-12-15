@@ -9,6 +9,21 @@ Feature: Asking a human a question the agent cannot settle
   runs of aoni guard task starts again. aoni ask in Stuck asks nothing: it
   exits 1, names Stuck on stderr, and the change stays in Stuck.
 
+  The human may instead rescope the change, as docs/design.md 4.3 has it.
+  The agent records which way the human decided in the optional "choice"
+  beside the "answer", which is still the human's own words: with no
+  "choice" the change returns to Editing, as above, and with "rescope" it
+  returns to Scoping, where aoni agree records the new scope. Any other
+  "choice", null and a value that is not a string among them, is rejected
+  with "choice" named on stderr, and the change stays in Stuck. A rescope
+  starts the counts of failed runs and of reviews again, as any direction
+  does. It removes nothing: the commits of the branch stay as they are,
+  for the agent to rework in Editing under the new commit plan, since an
+  approval binds a tree and not commits; and the ledger keeps what it
+  recorded before, the earlier decisions among them, and the measures of
+  the change, once it is merged, count its questions, reviews, failed
+  runs and stops from both sides of the rescope.
+
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
@@ -307,3 +322,30 @@ Feature: Asking a human a question the agent cannot settle
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  Scenario: Answering in Stuck with an answer to rescope returns the change to Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer to rescope
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Scoping"
+
+  @skip
+  Scenario Outline: Answering in Stuck with a choice that is not valid leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer with <choice>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "choice"
+    And "aoni next" still reports the state "Stuck"
+
+    Examples:
+      | choice                     |
+      | an unknown choice          |
+      | a null choice              |
+      | a choice of the wrong type |
