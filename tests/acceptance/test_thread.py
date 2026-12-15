@@ -52,12 +52,12 @@ REPLY_FLAWS = {
 }
 
 
-def run_aoni(aoni_binary, workspace, environment, arguments, given):
+def run_aoni(aoni_binary, workspace, environment, arguments, stdin):
     return subprocess.run(
         [str(aoni_binary), *arguments],
         cwd=workspace,
         env=environment,
-        input=given,
+        input=stdin,
         capture_output=True,
         text=True,
     )
