@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import FINDINGS, REPO_ROOT
+from conftest import FINDINGS, REPO_ROOT, RULE_JUDGE
 
 scenarios(str(REPO_ROOT / "features" / "review.feature"))
 
@@ -254,6 +254,34 @@ def rule_without_check_committed(workspace, environment, rule, human_review, pat
         f"unchecked = {json.dumps(f'Whether changes to {path} need human review is decided by its paths alone.')}\n"
         f"paths = [{json.dumps(path)}]\n"
         f"human_review = {json.dumps(human_review)}\n"
+    )
+    for args in (
+        ["switch", "-q", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", f"Add the rule {rule}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(
+    parsers.parse(
+        'a rule "{rule}" with human review "{human_review}" on "{path}" '
+        'whose check exits 0 on its first run and {code:d} after committed on the branch "{branch}"'
+    )
+)
+def rule_whose_check_misbehaves_after_first_run_committed(workspace, environment, rule, human_review, path, code, branch):
+    check = workspace / ".shampoo" / "checks" / f"{rule}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    marker = f".git/{rule}-ran"
+    check.write_text(f"command = {json.dumps(f'if [ -e {marker} ]; then exit {code}; fi; touch {marker}')}\n")
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'Changes to {path} follow the review of the rule.')}\n"
+        f"check = {json.dumps(rule)}\n"
+        f"paths = [{json.dumps(path)}]\n"
+        f"human_review = {json.dumps(human_review)}\n"
+        f"judge = {RULE_JUDGE}\n"
     )
     for args in (
         ["switch", "-q", branch],
