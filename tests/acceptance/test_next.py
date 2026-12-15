@@ -281,6 +281,18 @@ def branch_pushed_to_url(workspace, environment, branch, url):
     push_branch(workspace, environment, branch, "origin", url)
 
 
+@given(parsers.parse('the branch "{branch}" tracks the local branch "{base}"'))
+def branch_tracks_local_branch(workspace, environment, branch, base):
+    """Leaves the repository as `git branch --set-upstream-to=<base> <branch>` leaves it: git names "." its remote."""
+    subprocess.run(
+        ["git", "branch", "-q", f"--set-upstream-to={base}", branch],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+
+
 @given(parsers.parse('a pull request of the branch "{branch}" from the fork "{fork}" has been merged'))
 def pull_request_from_fork_merged(fake_gh, workspace, environment, branch, fork):
     commits = [commit(workspace, environment)]

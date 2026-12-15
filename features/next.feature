@@ -13,7 +13,9 @@ Feature: Telling the agent the state of the change
   trailing "/" and then ".git" are removed. The host is not read, since
   gh may talk to a GitHub other than github.com. A URL with no host, as a
   local path or a "file://" URL is, names no repository of GitHub, and git
-  then counts as naming no push remote. A URL with a host whose path
+  then counts as naming no push remote. So does the remote ".", which git
+  names for a branch that tracks a local branch: it has no URL, and the
+  branch goes to no repository of GitHub. A URL with a host whose path
   gives no owner or no name, as "git@github.com:aoni.git",
   "https://github.com//aoni.git" or "https://github.com/agent//" does,
   is the workspace's fault, not aoni's: aoni next exits 1, with nothing on
@@ -590,6 +592,35 @@ Feature: Telling the agent the state of the change
       | https://github.com/agent//   |
       | git@github.com:aoni.git      |
       | https://github.com/aoni.git  |
+
+  @skip
+  Scenario: A merged pull request from upstream makes the change Merged when the branch tracks a local branch
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" tracks the local branch "master"
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+
+  @skip
+  Scenario: A merged pull request from a fork leaves the change in PR when the branch tracks a local branch
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" tracks the local branch "master"
+    And a fork's branch "add-greeting" has a merged pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:4ec71702d86d
   Scenario: A change in PR whose branch head is the last commit of its pull request waits
