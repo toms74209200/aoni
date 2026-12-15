@@ -1,6 +1,8 @@
 import json
 import os
 import subprocess
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
@@ -197,5 +199,12 @@ def gh_fails(fake_gh):
     write_fake_gh(fake_gh, failure="HTTP 502: Bad Gateway (https://api.github.com/graphql)")
 
 
-def pull_request(branch, state):
-    return {"state": state, "headRefName": branch}
+def pull_request(branch, state, cross_repository=False, created=None):
+    """Makes a pull request of branch, created now unless created gives the time in seconds."""
+    created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
+    return {
+        "state": state,
+        "headRefName": branch,
+        "isCrossRepository": cross_repository,
+        "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
