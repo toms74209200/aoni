@@ -67,6 +67,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" reports the state "Asking"
 
   @skip
+  @sha:b912a8bcdfdf
   Scenario: Resetting the branch head to the approved commit after a void and a question keeps the change in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
