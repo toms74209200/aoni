@@ -54,6 +54,8 @@ SEVERITY = r"(?P<severity>must|task|imo|nit)"
 
 RULE_CHECK_EXITS = {"applies": 0, "does not apply": 1}
 
+UPSTREAM = "owner/aoni"
+
 RULE_JUDGE = '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }'
 
 
@@ -721,3 +723,56 @@ def next_lists_settled_finding(aoni_binary, workspace, environment, severity, fi
 def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, severity, finding_id):
     findings = listed_findings(aoni_binary, workspace, environment)
     assert findings == [{"id": int(finding_id), **FINDINGS[severity]}], findings
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
+def stdout_json_field_is(result, key, value):
+    assert json.loads(result.stdout)[key] == value
+
+
+def commit(workspace, environment, revision="HEAD"):
+    """Gives revision as gh gives a commit of a pull request: its sha and its committer date in UTC."""
+    oid, committed = subprocess.run(
+        ["git", "show", "-s", "--format=%H %ct", revision],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    committed_date = datetime.fromtimestamp(int(committed), timezone.utc)
+    return {"oid": oid, "committedDate": committed_date.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def changed_files(workspace, environment, revision="HEAD"):
+    """Gives the paths that revision changes since it left master, as gh gives the files of a pull request."""
+    return subprocess.run(
+        ["git", "diff", "--name-only", f"master...{revision}"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+
+
+def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=(), number=1):
+    """Makes the pull request number of branch with commits, oldest first, to base of UPSTREAM from the repository head.
+
+    head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
+    paths it changes, as gh gives them.
+    """
+    created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
+    owner, name = head.split("/")
+    return {
+        "number": number,
+        "state": state,
+        "headRefName": branch,
+        "baseRefName": base,
+        "files": [{"path": path, "additions": 1, "deletions": 0} for path in files],
+        "commits": commits,
+        "isCrossRepository": head != UPSTREAM,
+        "headRepositoryOwner": {"id": f"U_{owner}", "login": owner},
+        "headRepository": {"id": f"R_{owner}_{name}", "name": name},
+        "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }

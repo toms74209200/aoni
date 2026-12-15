@@ -1,0 +1,142 @@
+Feature: Measuring the process of merged changes against its own history
+  The loop is managed as production is: what a change cost the process is
+  measured once it is merged, and a change far from what the project's own
+  history leads to expect is a signal to look for a special cause in the
+  process, not a fault of the change. aoni never refuses a change, fails a
+  check or trims the product because of these measures: the signal comes
+  only after the change is merged.
+
+  aoni next, the first time it finds the change of the branch Merged,
+  whether it merged the pull request or found it merged, records the
+  measures of the change beside the ledger, in the git common directory,
+  as shampoo records the statistics of a merged task. A later aoni next
+  in Merged records nothing more. The measures are derived from the
+  ledger of the change and from git, never from a count kept apart:
+  - "rounds": the declarations of done, the passing runs of
+    aoni guard task
+  - "must-findings": the must findings of every review of the change
+  - "failed-runs": the failed runs of aoni guard task
+  - "stuck": the times the change entered Stuck
+  - "questions": the questions asked with aoni ask
+  - "changed-lines": the lines added and deleted from the tree of the
+    commit the branch was created from to the tree of the branch head, as
+    "git diff --numstat" counts them
+  - "lead-time": the whole minutes from the creation of the branch, which
+    aoni reads from the reflog, to the aoni next that records the measures
+
+  The limit of a measure comes from the changes recorded before the
+  change, the latest 20 of them, as shampoo's workflow review counts the
+  latest 20 merged tasks. Each value x is taken as log(1+x), since the
+  measures are counts that cannot fall below zero and run far to the
+  right; the limit is exp(m+3s)-1, with m the mean and s the sample
+  standard deviation of those logs: three standard deviations above the
+  mean, in the measure's own unit. A change is an outlier on a measure
+  whose value is above its limit. With fewer than 10 changes recorded
+  before the change, as shampoo's workflow review compares no fewer than
+  10 tasks, no limit is drawn and no change is an outlier. Only the
+  samples count, not the time they span. aoni reads no settings for them.
+
+  When the change of the branch is an outlier on any measure, and no
+  workflow review is recorded after its measures, aoni next in Merged
+  gives the "action" "review-workflow" in place of "merged", as shampoo
+  next does in place of a new task, with the "outliers", one for each
+  measure the change is an outlier on, in the order above, each as
+  {"change", "measure", "value", "limit"}: the branch, the name of the
+  measure, its value and its limit. It records the workflow review when
+  it says so, as shampoo does, so that the same change does not signal
+  again. The agent then looks for the special cause in the process, such
+  as how the tasks are cut, the policies or the checks, and takes the fix
+  through the loop as a change like any other. Otherwise the "action" is
+  "merged". A change on another branch goes on whatever the measures say.
+
+  @skip
+  @sha:9589c3192d63
+  Scenario: Too few merged changes draw no limit
+    Given a git repository on the branch "add-greeting"
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  @sha:a34f3cc52caa
+  Scenario: A change within the limits is merged
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 20 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  @sha:a61c779fd94d
+  Scenario: A change beyond the limit of a measure reviews the workflow
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+
+  @skip
+  @sha:ed6c6041f7b9
+  Scenario Outline: A change beyond what no merged change has needed reviews the workflow
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it <event>
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout hold "<measure>" of the change "add-greeting" at <value> beyond <limit>
+
+    Examples:
+      | event                    | measure       | value | limit |
+      | had a must finding       | rounds        | 2     | 1     |
+      | had a must finding       | must-findings | 1     | 0     |
+      | failed a run             | failed-runs   | 1     | 0     |
+      | ran over the budget      | stuck         | 1     | 0     |
+      | asked a question         | questions     | 1     | 0     |
+      | was created a day before | lead-time     | 1440  | 0     |
+
+  @skip
+  @sha:9180098f8e15
+  Scenario: Only the latest 20 merged changes draw the limit
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1000 changed lines each
+    And 20 merged changes of 1 to 20 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 70.63
+
+  @skip
+  @sha:18b718b67a81
+  Scenario: A change signals once
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And "aoni next" has said to review the workflow
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  @sha:1f59cb8070eb
+  Scenario: A change beyond a limit stops no other change
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And "aoni next" has said to review the workflow
+    And the branch "fix-slicing" created from "master"
+    And the scope of the change has been agreed
+    And "slicing.txt" changed and committed on the branch
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
