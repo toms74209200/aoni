@@ -26,7 +26,6 @@ Feature: Recording the approval of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:b7552cda5374
   Scenario: Approving in HumanReview moves the change to PR
     Given a git repository on the branch "add-greeting"
@@ -106,7 +105,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:7a6cbddc2204
   Scenario: Approving again in PR leaves the change in PR
     Given a git repository on the branch "add-greeting"
@@ -133,7 +131,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:41e55d6db61b
   Scenario: A squash that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"

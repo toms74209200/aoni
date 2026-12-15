@@ -51,7 +51,7 @@ type HumanReview struct {
 	Review ReviewIndex
 }
 
-type Committing struct {
+type PR struct {
 	Approval Approval
 }
 
@@ -66,7 +66,7 @@ func (Editing) state()     {}
 func (Asking) state()      {}
 func (AgentReview) state() {}
 func (HumanReview) state() {}
-func (Committing) state()  {}
+func (PR) state()          {}
 
 func (FromScoping) askedFrom() {}
 func (FromEditing) askedFrom() {}
@@ -91,8 +91,8 @@ func (HumanReview) MarshalText() ([]byte, error) {
 	return []byte("HumanReview"), nil
 }
 
-func (Committing) MarshalText() ([]byte, error) {
-	return []byte("Committing"), nil
+func (PR) MarshalText() ([]byte, error) {
+	return []byte("PR"), nil
 }
 
 func (FromScoping) String() string {
@@ -124,7 +124,7 @@ func (FromEditing) Review(last Verdict, next ReviewIndex) (State, error) {
 	case Clean:
 		return HumanReview(l), nil
 	case Approved:
-		return Committing(l), nil
+		return PR(l), nil
 	}
 	return nil, fmt.Errorf("the reviews in the ledger reach no verdict: %v", last)
 }
