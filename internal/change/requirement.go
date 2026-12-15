@@ -62,33 +62,41 @@ func ParseRequirement(checks []Check, rules []Rule, diff string, run func(Comman
 	for _, path := range changed {
 		requirement := Requirement(Always{})
 		for _, rule := range concerning[path] {
-			verdict, err := exited(commands[rule.Check])
+			steps, err := parseSteps(checks, map[string][]Judge{rule.Check: {rule.Judge}})
 			if err != nil {
-				return nil, fmt.Errorf("cannot run the check %q: %w", rule.Check, err)
+				return nil, err
 			}
-			var exit Exit
-			switch j := rule.Judge.(type) {
-			case ByDefault:
-				continue
-			case ByExit:
-				exit = j.Exit
-			case ByCommand:
-				exit = j.Exit
-				verdict, err = exited(j.Command)
+			for _, step := range steps {
+				verdict, err := exited(step.Check.Command)
 				if err != nil {
-					return nil, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
+					return nil, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
 				}
-			}
-			judgment, mapped := exit.Codes[verdict.Code]
-			if !mapped {
-				judgment = exit.Other
-			}
-			if _, applies := judgment.(Applies); applies {
-				switch rule.HumanReview.(type) {
-				case Always:
-					return Always{}, nil
-				case Never:
-					requirement = Never{}
+				for _, judge := range step.Judges {
+					var exit Exit
+					switch j := judge.(type) {
+					case ByDefault:
+						continue
+					case ByExit:
+						exit = j.Exit
+					case ByCommand:
+						exit = j.Exit
+						verdict, err = exited(j.Command)
+						if err != nil {
+							return nil, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
+						}
+					}
+					judgment, mapped := exit.Codes[verdict.Code]
+					if !mapped {
+						judgment = exit.Other
+					}
+					if _, applies := judgment.(Applies); applies {
+						switch rule.HumanReview.(type) {
+						case Always:
+							return Always{}, nil
+						case Never:
+							requirement = Never{}
+						}
+					}
 				}
 			}
 		}
