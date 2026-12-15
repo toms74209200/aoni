@@ -466,13 +466,26 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the review: %w", err)
 				}
-				review, err := change.ParseReview(input)
+				review, err := change.ParseReview(input, s.Latest)
 				if err != nil {
 					return 1, err
 				}
+				id, err := headTree()
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+				}
+				tree, err := change.ParseTree(id)
+				if err != nil {
+					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+				}
+				record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}}
+				content, err := json.Marshal(record)
+				if err != nil {
+					return 2, fmt.Errorf("cannot encode the review: %w", err)
+				}
 				return decide(change.Counted{Entries: int(s.Review) + 1}, func(index change.ReviewIndex) change.LedgerRead {
 					if index == s.Review {
-						return change.Present{Content: input}
+						return change.Present{Content: content}
 					}
 					return changeLedger.Findings(index)
 				}, func(index change.ReviewIndex) change.Count {
@@ -481,7 +494,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return changeLedger.Resolved(index)
 				}, changeLedger.Settled, func(then func() (int, error)) (int, error) {
-					recording := changeLedger.Review(s.Review, review)
+					recording := changeLedger.Review(s.Review, record)
 					switch r := recording.(type) {
 					case change.Recorded:
 						return then()

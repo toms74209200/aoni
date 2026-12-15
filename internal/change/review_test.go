@@ -22,7 +22,7 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input)
+			got, err := ParseReview(input, FirstRound{})
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a file then returns it", property: func(file string, first rune, line uint16) bool {
@@ -31,7 +31,7 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input)
+			got, err := ParseReview(input, FirstRound{})
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a commit message then returns it", property: func(sha string, first rune, line uint16) bool {
@@ -40,7 +40,7 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input)
+			got, err := ParseReview(input, FirstRound{})
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a nit finding holding a key of no severity then returns an error naming its path", property: func(first rune, rest string) bool {
@@ -49,7 +49,7 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			_, err = ParseReview(input)
+			_, err = ParseReview(input, FirstRound{})
 			return fmt.Sprint(err) == fmt.Sprintf("findings[0].%s is not a field of a nit finding", key)
 		}},
 	}
@@ -68,6 +68,7 @@ func TestParseReview(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
+		latest  Latest
 		want    Review
 		wantErr string
 	}{
@@ -137,11 +138,21 @@ func TestParseReview(t *testing.T) {
 		{name: "when ParseReview with a task finding with cases of the wrong type then returns an error naming them", input: `{"findings": [{"severity": "task", "title": "t", "cases": 1}]}`, wantErr: `findings[0].cases is of the wrong type: `},
 		{name: "when ParseReview with an imo finding with a null tradeoff then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": null}]}`, wantErr: `findings[0].tradeoff is empty or null`},
 		{name: "when ParseReview with an imo finding with an evidence then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": "t", "evidence": "e"}]}`, wantErr: `findings[0].evidence is not a field of an imo finding`},
+		{name: "when ParseReview with a must finding that repeats a must finding of the latest review then returns it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: Review{Findings: []Finding{
+			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 2},
+		}}, wantErr: `<nil>`},
+		{name: "when ParseReview with a must finding that repeats in the first round then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
+		{name: "when ParseReview with a must finding that repeats a nit finding of the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
+		{name: "when ParseReview with a must finding that repeats an id past the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 2 names no must finding of the latest review`},
+		{name: "when ParseReview with a must finding that repeats a string then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": "1"}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is of the wrong type: `},
+		{name: "when ParseReview with a task finding that repeats then returns an error naming it", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["c"], "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is not a field of a task finding`},
+		{name: "when ParseReview with an imo finding that repeats then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": "t", "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is not a field of an imo finding`},
+		{name: "when ParseReview with a nit finding that repeats then returns an error naming it", input: `{"findings": [{"severity": "nit", "fix": "f", "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is not a field of a nit finding`},
 		{name: "when ParseReview with a second finding without a fix then returns an error naming its path", input: `{"findings": [{"severity": "nit", "fix": "f"}, {"severity": "nit"}]}`, wantErr: `findings[1] lacks "fix"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseReview([]byte(tt.input))
+			got, err := ParseReview([]byte(tt.input), tt.latest)
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)

@@ -6,11 +6,12 @@ type Finding interface {
 }
 
 type Must struct {
-	Policy   string  `json:"policy"`
-	At       []Place `json:"at"`
-	Evidence string  `json:"evidence"`
-	Fix      string  `json:"fix"`
-	CausedBy []Place `json:"caused_by,omitempty"`
+	Policy   string    `json:"policy"`
+	At       []Place   `json:"at"`
+	Evidence string    `json:"evidence"`
+	Fix      string    `json:"fix"`
+	CausedBy []Place   `json:"caused_by,omitempty"`
+	Repeats  FindingID `json:"repeats,omitempty"`
 }
 
 type Task struct {

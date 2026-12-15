@@ -1,0 +1,91 @@
+package change
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+//sumtype:decl
+type Latest interface {
+	Musts() []FindingID
+	latest()
+}
+
+//sumtype:decl
+type Saw interface {
+	saw()
+}
+
+type FirstRound struct{}
+
+type ReviewRecord struct {
+	Review Review
+	Saw    Saw
+}
+
+type Kept struct {
+	Tree Tree `json:"tree"`
+}
+
+type Unkept struct{}
+
+func (FirstRound) latest()   {}
+func (ReviewRecord) latest() {}
+
+func (Kept) saw()   {}
+func (Unkept) saw() {}
+
+func (FirstRound) Musts() []FindingID {
+	return []FindingID{}
+}
+
+func (r ReviewRecord) Musts() []FindingID {
+	musts := []FindingID{}
+	for i, finding := range r.Review.Findings {
+		switch finding.(type) {
+		case Must:
+			musts = append(musts, FindingID(i+1))
+		case Task, Imo, Nit:
+		}
+	}
+	return musts
+}
+
+func (r ReviewRecord) MarshalJSON() ([]byte, error) {
+	review, reviewErr := json.Marshal(r.Review)
+	saw, sawErr := json.Marshal(r.Saw)
+	fields := map[string]json.RawMessage{}
+	if err := errors.Join(reviewErr, sawErr, json.Unmarshal(review, &fields), json.Unmarshal(saw, &fields)); err != nil {
+		return nil, fmt.Errorf("the review cannot be recorded: %w", err)
+	}
+	return json.Marshal(fields)
+}
+
+func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(content, &fields); err != nil {
+		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %w", err)
+	}
+	if fields == nil {
+		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %s", content)
+	}
+	record := ReviewRecord{Saw: Unkept{}}
+	recorded := reviewFields(&record.Review, latest)
+	recorded["tree"] = func(path string, value json.RawMessage) error {
+		var id string
+		if err := json.Unmarshal(value, &id); err != nil {
+			return fmt.Errorf("%s is of the wrong type: %w", path, err)
+		}
+		tree, err := ParseTree(id)
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		record.Saw = Kept{Tree: tree}
+		return nil
+	}
+	if err := parseObject("the review", "", "the review", fields, recorded, "tree"); err != nil {
+		return ReviewRecord{}, err
+	}
+	return record, nil
+}
