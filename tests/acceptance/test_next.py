@@ -179,7 +179,6 @@ def pull_request_merged(fake_gh, workspace, environment, branch):
 
 
 @given(parsers.parse('the pull request of the branch "{branch}" is open'))
-@given(parsers.parse('the pull request of the branch "{branch}" is open with the branch head as its last commit'))
 def pull_request_open(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits)])

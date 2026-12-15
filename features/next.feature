@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt".
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt,commits".
   A pull request counts only when it is not from a fork (isCrossRepository
   is false) and its createdAt is no earlier than the creation of the
   branch, which aoni reads from the reflog: one of the same name from a
@@ -15,9 +15,7 @@ Feature: Telling the agent the state of the change
   The branch head is pushed when it is among the commits of the pull
   request that counts. While it is not, or no pull request counts, the
   "action" is "open-pr": the agent pushes the branch and opens the pull
-  request if there is none. Once it is, the "action" is "wait". The call
-  is then
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt,commits".
+  request if there is none. Once it is, the "action" is "wait".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -353,7 +351,7 @@ Feature: Telling the agent the state of the change
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
-    And the pull request of the branch "add-greeting" is open with the branch head as its last commit
+    And the pull request of the branch "add-greeting" is open
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
