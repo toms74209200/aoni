@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -361,32 +361,29 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					rulings := []change.Ruling{}
-					for _, r := range rules {
-						switch rule := r.(type) {
-						case change.Unchecked:
-							rulings = append(rulings, change.ByPaths{Rule: rule})
-						case change.Checked:
-							rulings = append(rulings, func() change.Ruling {
-								configured := slices.IndexFunc(checks, func(check change.Check) bool { return check.Name == rule.Check })
-								if configured < 0 {
-									return change.Unrun{Rule: rule}
-								}
-								exited, err := runCheck(root, checks[configured].Command)
-								if err != nil {
-									return change.Unrun{Rule: rule}
-								}
-								switch j := rule.Judge.(type) {
-								case change.ByCommand:
-									verdict, err := runCheck(root, j.Command)
-									if err != nil {
-										return change.Unrun{Rule: rule}
-									}
-									return change.ByCheck{Rule: rule, Exited: verdict}
-								case change.ByExit, change.ByDefault:
-								}
-								return change.ByCheck{Rule: rule, Exited: exited}
-							}())
+					steps, err := change.ParseReviewPlan(checks, rules)
+					if err != nil {
+						return 2, err
+					}
+					checked, judged := map[string]change.Attempt{}, map[string]change.Attempt{}
+					for _, step := range steps {
+						checked[step.Check.Name] = change.ParseAttempt(runCheck(root, step.Check.Command))
+						for _, judge := range step.Judges {
+							switch j := judge.(type) {
+							case change.ByCommand:
+								judged[j.Rule] = change.ParseAttempt(runCheck(root, j.Command))
+							case change.ByExit, change.ByDefault:
+							}
+						}
+					}
+					rulings := change.ParseRulings(checks, rules, checked, judged)
+					for _, r := range rulings {
+						switch ruling := r.(type) {
+						case change.Unrun:
+							if _, err := fmt.Fprintf(stderr, "the rule %q needs human review of its files, as its check did not run: %v\n", ruling.Rule.Name, ruling.Err); err != nil {
+								return 2, fmt.Errorf("cannot write why the rule %q needs human review: %w", ruling.Rule.Name, err)
+							}
+						case change.ByPaths, change.ByCheck:
 						}
 					}
 					switch change.ParseRequirement(rulings, diff).(type) {

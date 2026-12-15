@@ -3,6 +3,9 @@
 package change
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"regexp"
 	"testing"
 	"testing/quick"
@@ -70,6 +73,7 @@ func TestParseRequirement(t *testing.T) {
 		{name: "when ParseRequirement with a checked never rule judged by default then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Never{}, Judge: ByDefault{}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Always{}},
 		{name: "when ParseRequirement with an always rule judged applies beside a never rule then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Always{}},
 		{name: "when ParseRequirement with an unrun rule on another file beside a never rule then returns Never", rulings: []Ruling{Unrun{Rule: Checked{Check: "lockfile", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
+		{name: "when ParseRequirement with a checked always rule judged workflow-failure on another file beside a never rule then returns Never", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 2}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
 		{name: "when ParseRequirement with no changed file then returns Always", rulings: []Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "", want: Always{}},
 		{name: "when ParseRequirement with a changed file no rule concerns then returns Always", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.sum\x00greeting.go\x00", want: Always{}},
 		{name: "when ParseRequirement with no rule then returns Always", rulings: nil, diff: "go.sum\x00", want: Always{}},
@@ -83,6 +87,36 @@ func TestParseRequirement(t *testing.T) {
 
 			if got != tt.want {
 				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseRulings(t *testing.T) {
+	tests := []struct {
+		name    string
+		checks  []Check
+		rules   []Rule
+		checked map[string]Attempt
+		judged  map[string]Attempt
+		want    []Ruling
+	}{
+		{name: "when ParseRulings with an unchecked rule then returns it ruled by its paths", checks: nil, rules: []Rule{Unchecked{HumanReview: Never{}}}, checked: nil, judged: nil, want: []Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}},
+		{name: "when ParseRulings with a rule whose check is not configured then returns it unrun naming the check", checks: []Check{{Name: "lint"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"lint": Exited{Code: 0}}, judged: nil, want: []Ruling{Unrun{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`the check "bump" is not configured`)}}},
+		{name: "when ParseRulings with a rule whose check needs passed then returns it ruled by the exit of its check", checks: []Check{{Name: "bump", Needs: []string{"build"}}, {Name: "build", Needs: []string{"fetch"}}, {Name: "fetch"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Exited{Code: 3}, "build": Exited{Code: 0}, "fetch": Exited{Code: 0}}, judged: nil, want: []Ruling{ByCheck{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Exited: Exited{Code: 3}}}},
+		{name: "when ParseRulings with a rule whose check needs a check that needs a failing one then returns it unrun naming the failing need", checks: []Check{{Name: "bump", Needs: []string{"build"}}, {Name: "build", Needs: []string{"fetch"}}, {Name: "fetch"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Exited{Code: 0}, "build": Exited{Code: 0}, "fetch": Exited{Code: 1}}, judged: nil, want: []Ruling{Unrun{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`the check "bump" needs the check "fetch", which did not pass`)}}},
+		{name: "when ParseRulings with a rule whose check needs a check that could not run then returns it unrun naming the need", checks: []Check{{Name: "bump", Needs: []string{"build"}}, {Name: "build"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Exited{Code: 0}, "build": Unrunnable{Err: fs.ErrPermission}}, judged: nil, want: []Ruling{Unrun{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`the check "bump" needs the check "build", which did not pass`)}}},
+		{name: "when ParseRulings with a rule whose check could not run then returns it unrun with the error", checks: []Check{{Name: "bump"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Unrunnable{Err: fs.ErrPermission}}, judged: nil, want: []Ruling{Unrun{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`cannot run the check "bump": permission denied`)}}},
+		{name: "when ParseRulings with a rule whose check did not run then returns it unrun", checks: []Check{{Name: "bump"}}, rules: []Rule{Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}}, checked: nil, judged: nil, want: []Ruling{Unrun{Rule: Checked{Name: "dependency-updates", Check: "bump", HumanReview: Never{}, Judge: ByExit{Rule: "dependency-updates", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`the check "bump" did not run`)}}},
+		{name: "when ParseRulings with a rule judged by a command then returns it ruled by the exit of the judge", checks: []Check{{Name: "bump"}}, rules: []Rule{Checked{Name: "patch-updates", Check: "bump", HumanReview: Never{}, Judge: ByCommand{Rule: "patch-updates", Command: "scripts/judge.sh", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Exited{Code: 0}}, judged: map[string]Attempt{"patch-updates": Exited{Code: 4}}, want: []Ruling{ByCheck{Rule: Checked{Name: "patch-updates", Check: "bump", HumanReview: Never{}, Judge: ByCommand{Rule: "patch-updates", Command: "scripts/judge.sh", Exit: Exit{Other: Applies{}}}}, Exited: Exited{Code: 4}}}},
+		{name: "when ParseRulings with a rule whose judge command could not run then returns it unrun with the error", checks: []Check{{Name: "bump"}}, rules: []Rule{Checked{Name: "patch-updates", Check: "bump", HumanReview: Never{}, Judge: ByCommand{Rule: "patch-updates", Command: "scripts/judge.sh", Exit: Exit{Other: Applies{}}}}}, checked: map[string]Attempt{"bump": Exited{Code: 0}}, judged: map[string]Attempt{"patch-updates": Unrunnable{Err: fs.ErrPermission}}, want: []Ruling{Unrun{Rule: Checked{Name: "patch-updates", Check: "bump", HumanReview: Never{}, Judge: ByCommand{Rule: "patch-updates", Command: "scripts/judge.sh", Exit: Exit{Other: Applies{}}}}, Err: errors.New(`cannot run the judge after the check "bump": permission denied`)}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ParseRulings(tt.checks, tt.rules, tt.checked, tt.judged)
+
+			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
 	}
