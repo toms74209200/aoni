@@ -85,7 +85,7 @@ func limitOf(history []Tally) Limit {
 	for _, logged := range logs {
 		squares += (logged - mean) * (logged - mean)
 	}
-	return Limit{Log: mean + float64(controlSigmas*math.Sqrt(squares/float64(len(logs)-1)))}
+	return Limit{Log: mean + controlSigmas*math.Sqrt(squares/float64(len(logs)-1))}
 }
 
 func (TooFew) Outliers(string, Measures) []Outlier {
