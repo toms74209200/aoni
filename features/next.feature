@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -56,6 +56,20 @@ Feature: Telling the agent the state of the change
   files by name and then the .yaml files by name. Otherwise, while an
   expected workflow has no run that counts or its run is not completed,
   the "action" is "wait".
+
+  When every expected workflow has passed, as it has when none is
+  expected, aoni merges the pull request that counts as shampoo does, with
+  "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
+  is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
+  .shampoo/settings.toml gives it, "merge" while the file or the key is
+  absent. The other keys of the file are shampoo's, and aoni ignores them.
+  A file that is not TOML, a "merge" that is none of the three, and a
+  failing "gh pr merge" are aoni's own failure. Once merged, the change is
+  Merged and the "action" is "merged". aoni merges only the approved tree,
+  which is the tree of the branch head: while a commit of the pull request
+  comes after the branch head, as one pushed from elsewhere does, aoni
+  does not merge, and the change goes back to Editing with the
+  "action" "continue".
 
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
@@ -309,15 +323,18 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
 
-  @sha:8294883d058d
+  @skip
+  @sha:14327294ee3d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
@@ -337,15 +354,18 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @sha:5018b0d5ace4
+  @skip
+  @sha:05d6c2ab231b
   Scenario: An open pull request counts before a newer one closed without merge
     Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     And the change has been approved
     And the branch "add-greeting" has an open pull request and a newer one closed without merge
+    And the workflow "build" is running in the run 1 on the branch head
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
@@ -1184,6 +1204,236 @@ Feature: Telling the agent the state of the change
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  @sha:fc5ba6d8edd9
+  Scenario: A change in PR whose expected workflows have passed is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "lint" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And the workflow "lint" has concluded "skipped" in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+    And "aoni next" still reports the state "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:75e692347047
+  Scenario: A change in PR with no expected workflow is merged once pushed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:804adbaf9f7c
+  Scenario: The pull request that counts is the one merged
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has an open pull request and a newer one closed without merge
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:6f2f2a2af60e
+  Scenario Outline: A change in PR whose checks have passed is merged as the settings say
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "<merge>"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --<merge>" once
+
+    Examples:
+      | merge  |
+      | merge  |
+      | squash |
+      | rebase |
+
+  @skip
+  @sha:499c4eec6b42
+  Scenario: A settings file of shampoo without a merge method merges with a merge commit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      tasks = ".shampoo/tasks.md"
+      max-wait-minutes = 30
+
+      [state-machine.harness-repair]
+      max-failed-attempts = 3
+
+      [state-machine.review]
+      max-failed-attempts = 2
+      max-reviews = 5
+      severities = ["must", "task"]
+
+      [state-machine.review.findings]
+      max-comment-length = 400
+      no-late-must = false
+
+      [state-machine.review.requirements]
+      model = "claude-opus-5-5"
+
+      [state-machine.workflow-review]
+      tasks = 20
+      max-questions = 10
+      max-repairs = 10
+      max-failed-attempts = 3
+      cost-deviations = 2.5
+      min-cost-tasks = 10
+
+      [test-sizes.small]
+      max-seconds = 30
+
+      [time-budget]
+      budget = { violations = 2, runs = 20 }
+      stop = { violations = 1, runs = 1 }
+
+      [workflow-failure]
+      budget = { violations = 2, runs = 20 }
+      stop = { violations = 2, runs = 5 }
+
+      [human-review]
+      max-open = 3
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:ff08c631c6b6
+  Scenario: A change in PR with a merge method that is not one of the three reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "fast-forward"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:550c1b4398eb
+  Scenario: A change in PR with a settings file that is not TOML reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [orchestrator
+      merge = "squash"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:934ef167da53
+  Scenario: A change in PR whose pull request cannot be merged reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the "gh pr merge" command fails
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "is not mergeable"
+
+  @skip
+  @sha:06b6b564eb27
+  Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is not merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head that changes the tree
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:a7d069262159
+  Scenario: A change in PR whose pull request has a commit after the branch head is not merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+    And aoni has run no "gh pr merge"
 
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure

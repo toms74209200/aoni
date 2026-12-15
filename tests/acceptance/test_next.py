@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_run_list, write_fake_gh
+from conftest import ANSWER, REPO_ROOT, add_fake_run, fail_fake_pr_merge, fail_fake_run_list, fake_merges, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "next.feature"))
 
@@ -206,6 +206,25 @@ def pull_request_open_after_head(fake_gh, workspace, environment, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
+@given(
+    parsers.parse(
+        'the pull request of the branch "{branch}" is open with a commit after the branch head that changes the tree'
+    )
+)
+def pull_request_open_after_head_changing_tree(fake_gh, workspace, environment, branch):
+    """Opens the pull request with a commit pushed from elsewhere after the branch head, whose tree is the one before it."""
+    after = subprocess.run(
+        ["git", "commit-tree", "HEAD~^{tree}", "-p", "HEAD", "-m", "Pushed from elsewhere"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    commits = [commit(workspace, environment), {"oid": after}]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
 @given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
 def pull_request_open_before_head(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment, "HEAD~")]
@@ -236,7 +255,7 @@ def no_pull_request(fake_gh, branch):
 def pull_requests_open_and_newer_closed(fake_gh, workspace, environment, branch):
     """Lists the pull requests newest first, as gh pr list orders them."""
     commits = [commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits), pull_request(branch, "OPEN", commits)])
+    write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits, number=2), pull_request(branch, "OPEN", commits)])
 
 
 @given('the "gh" command fails')
@@ -386,6 +405,34 @@ def gh_run_list_fails(fake_gh):
     fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
 
 
+@given(parsers.parse('a settings file committed on the branch with'))
+def settings_file(workspace, environment, docstring):
+    """Commits docstring as .shampoo/settings.toml on the current branch."""
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{docstring}\n")
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given('the "gh pr merge" command fails')
+def gh_pr_merge_fails(fake_gh):
+    fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
+
+
+@then(parsers.parse('aoni has run "gh pr merge {arguments}" once'))
+def gh_merge_ran_once(fake_gh, arguments):
+    assert fake_merges(fake_gh) == [["pr", "merge", *arguments.split()]]
+
+
+@then('aoni has run no "gh pr merge"')
+def gh_merge_not_run(fake_gh):
+    assert fake_merges(fake_gh) == []
+
+
 def commit(workspace, environment, revision="HEAD"):
     """Gives revision as gh gives a commit of a pull request."""
     oid = subprocess.run(
@@ -411,8 +458,8 @@ def changed_files(workspace, environment, revision="HEAD"):
     ).stdout.split()
 
 
-def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=()):
-    """Makes a pull request of branch with commits, oldest first, to base of UPSTREAM from the repository head.
+def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="master", files=(), number=1):
+    """Makes the pull request number of branch with commits, oldest first, to base of UPSTREAM from the repository head.
 
     head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
     paths it changes, as gh gives them.
@@ -420,6 +467,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
     return {
+        "number": number,
         "state": state,
         "headRefName": branch,
         "baseRefName": base,
