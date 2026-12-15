@@ -87,7 +87,7 @@ if GITHUB["failure"]:
     sys.exit(GITHUB["failure"])
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
-    known = {{"state", "headRefName", "isCrossRepository", "createdAt", "commits"}}
+    known = {{"state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"]:
