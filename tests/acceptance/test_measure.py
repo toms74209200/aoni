@@ -3,6 +3,7 @@ import math
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
@@ -29,7 +30,14 @@ THREADS = {
     "had a thread read as nit that the human resolved as must": ({"stance": "agree", "severity": "nit"}, {"severity": "must"}),
     "had a thread read as must that the human resolved as nit": ({"stance": "agree", "severity": "must"}, {"severity": "nit"}),
     "had a thread marked shift right": ({"stance": "push-back", "shift-right": True}, {}),
+    "had a thread marked shift right that the human resolved as not shift right": (
+        {"stance": "push-back", "shift-right": True},
+        {"shift-right": False},
+    ),
+    "had a thread the human resolved before any reply": (None, {}),
 }
+
+THREAD_MEASURES = ["must-threads", "shift-right-threads"]
 
 
 @pytest.fixture
@@ -105,18 +113,33 @@ def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, line
 def discuss(aoni_binary, workspace, environment, branch, reply, resolution):
     """Discusses the change of branch in HumanReview in one thread, which the agent's reply classifies or marks.
 
-    The human resolves the thread with resolution beside the answer. A thread the reply agrees in sends the
-    change back to Editing, from which it comes back to HumanReview through another review with no findings.
+    With no reply the human resolves the thread before the agent replies. The human resolves the thread with
+    resolution beside the answer. A thread the reply agrees in sends the change back to Editing, from which it
+    comes back to HumanReview through another review with no findings.
     """
     comment = {"answer": "Greet with the given name", "at": {"file": f"{branch}.txt", "side": "new", "start": 1, "end": 1}}
     assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(comment)).returncode == 0
-    replied = {"grounds": "The decisions recorded in Scoping do not settle which name to greet with", **reply}
-    assert run(aoni_binary, workspace, environment, ["review", "--reply", "1"], json.dumps(replied)).returncode == 0
+    if reply is not None:
+        replied = {"grounds": "The decisions recorded in Scoping do not settle which name to greet with", **reply}
+        assert run(aoni_binary, workspace, environment, ["review", "--reply", "1"], json.dumps(replied)).returncode == 0
     resolved = {"answer": "Resolved", "thread": 1, "choice": "resolve", **resolution}
     assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(resolved)).returncode == 0
-    if reply["stance"] == "agree":
+    if reply is not None and reply["stance"] == "agree":
         assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
         assert run(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
+
+
+def statistics(workspace, environment):
+    """Gives the files of the statistics records that aoni keeps in the git common directory."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return sorted((Path(common) / "aoni" / "statistics").glob("*.json"))
 
 
 def branch_exists(workspace, environment, branch):
@@ -152,6 +175,19 @@ def merged_changes_spread(aoni_binary, workspace, environment, fake_gh, merged, 
     assert count == most
     for lines in range(1, count + 1):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+
+
+@given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines recorded before the threads were measured"))
+def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, merged, count, most):
+    """Merges count changes as for merged_changes_spread, then removes the measures of threads from their records."""
+    assert count == most
+    for lines in range(1, count + 1):
+        merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+    records = [path for path in statistics(workspace, environment) if "change" in json.loads(path.read_text())]
+    assert len(records) == count, records
+    for path in records:
+        record = json.loads(path.read_text())
+        path.write_text(json.dumps({key: value for key, value in record.items() if key not in THREAD_MEASURES}))
 
 
 @given(
@@ -234,6 +270,14 @@ def outliers_are(result, measure, branch, value, limit):
 def outliers_hold(result, measure, branch, value, limit):
     outliers = json.loads(result.stdout)["outliers"]
     assert any(outlier_matches(outlier, measure, branch, value, limit) for outlier in outliers), outliers
+
+
+@then(parsers.parse('the measures recorded for the change "{branch}" hold "{measure}" at {value:d}'))
+def recorded_measure(workspace, environment, branch, measure, value):
+    records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
+    recorded = [record for record in records if record.get("change") == branch]
+    assert len(recorded) == 1, records
+    assert recorded[0].get(measure) == value, recorded[0]
 
 
 @then(parsers.parse('the "effect" on stdout holds "{measure}" from {before} to {after}, {verdict}'))

@@ -452,6 +452,42 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's answer in thread 1 but the severity blocker  |
       | answer           | the human's comment but a severity                       |
 
+  @skip
+  @sha:b9a91f74a348
+  Scenario: A comment of the human that marks shift right opens no thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with the human's comment but a shift right
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
+
+  @skip
+  @sha:41579e6a4b34
+  Scenario Outline: A shift right of the human that is not true or false leaves the thread as it was
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni answer" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | input                                                                          |
+      | the human's answer in thread 1 but a shift right that is not true or false     |
+      | the human's resolution of thread 1 but a shift right that is not true or false |
+
   @sha:12cc83af31b6
   Scenario: Replying in a thread in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
