@@ -11,6 +11,14 @@ Feature: Telling the agent the state of the change
   is opened changes neither. As "gh pr view <branch>" does, an open pull
   request counts before the others.
 
+  In PR, aoni next also tells the agent what to do, as shampoo next does.
+  The branch head is pushed when it is among the commits of the pull
+  request that counts. While it is not, or no pull request counts, the
+  "action" is "open-pr": the agent pushes the branch and opens the pull
+  request if there is none. Once it is, the "action" is "wait". The call
+  is then
+  "gh pr list --head <branch> --state all --json state,isCrossRepository,createdAt,commits".
+
   @sha:89ac1aed95bb
   Scenario: A branch with no recorded change is in Scoping
     Given a git repository on the branch "add-greeting"
@@ -336,6 +344,62 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: A change in PR whose branch head is the last commit of its pull request waits
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with the branch head as its last commit
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose branch head is an earlier commit of its pull request waits
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+
+  @skip
+  Scenario: A change in PR whose branch head is not among the commits of its pull request opens the PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with the commit before the branch head as its last
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "open-pr"
+
+  @skip
+  Scenario: A change in PR whose branch has no pull request opens the PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "open-pr"
 
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
