@@ -607,6 +607,30 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  Scenario: A change in PR whose expected workflow has failed while another runs goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "lint" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "lint" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" is running in the run 2 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "lint", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+
+  @skip
   @sha:8e11c08e4185
   Scenario: A change in PR whose expected workflow was skipped or neutral has not failed
     Given a git repository on the branch "add-greeting"
