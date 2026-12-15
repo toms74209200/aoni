@@ -16,7 +16,7 @@ type State interface {
 type AskedFrom interface {
 	fmt.Stringer
 	Settle(NextQuestion, Halt) (State, error)
-	Review(Verdict, ReviewIndex, Latest) (State, error)
+	Review(Verdict, ReviewIndex, Latest, Counting) (State, error)
 	askedFrom()
 }
 
@@ -54,6 +54,11 @@ type Stuck struct {
 	Cause     Cause
 }
 
+type Counting struct {
+	Direction NextDirection
+	Reviews   []Review
+}
+
 type Asking struct {
 	From     AskedFrom
 	Question OpenQuestion
@@ -63,6 +68,7 @@ type AgentReview struct {
 	Review   ReviewIndex
 	Awaiting Awaiting
 	Latest   Latest
+	Counting Counting
 }
 
 type HumanReview struct {
@@ -175,16 +181,16 @@ func (f FromEditing) Settle(next NextQuestion, halt Halt) (State, error) {
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
-func (FromScoping) Review(Verdict, ReviewIndex, Latest) (State, error) {
+func (FromScoping) Review(Verdict, ReviewIndex, Latest, Counting) (State, error) {
 	return nil, errors.New("the ledger is broken: it records the work done before the scope was agreed")
 }
 
-func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest) (State, error) {
+func (f FromEditing) Review(last Verdict, next ReviewIndex, latest Latest, counting Counting) (State, error) {
 	switch l := last.(type) {
 	case Unreviewed, SentBack:
-		return AgentReview{Review: next, Awaiting: Unreviewed{}, Latest: latest}, nil
+		return AgentReview{Review: next, Awaiting: Unreviewed{}, Latest: latest, Counting: counting}, nil
 	case Unsettled:
-		return AgentReview{Review: next, Awaiting: l, Latest: latest}, nil
+		return AgentReview{Review: next, Awaiting: l, Latest: latest, Counting: counting}, nil
 	case Clean:
 		return HumanReview{Review: l.Review, Skip: f.Skip}, nil
 	case Approved:
@@ -215,7 +221,7 @@ func ParseState(decisions LedgerRead, legacyDone Declaration, declarations Count
 	default:
 		return nil, fmt.Errorf("the done record in the ledger was not read: %v", legacyDone)
 	}
-	seen, latest, err := verdicts(reviewed, review, resolved, resolutions)
+	seen, latest, records, err := verdicts(reviewed, review, resolved, resolutions)
 	if err != nil {
 		return nil, err
 	}
@@ -299,34 +305,50 @@ first:
 		if questions != answers {
 			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
 		}
-		return from.Review(last, next, latest)
+		halt, err := halts(stopped, directed, stop)
+		if err != nil {
+			return nil, err
+		}
+		switch h := halt.(type) {
+		case Going:
+			counting := Counting{Direction: h.Direction, Reviews: []Review{}}
+			for _, record := range records {
+				if record.Direction == h.Direction {
+					counting.Reviews = append(counting.Reviews, record.Review)
+				}
+			}
+			return from.Review(last, next, latest, counting)
+		case Stuck:
+			return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
+		}
+		return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 	}
 	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
 }
 
-func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) ([]Verdict, Latest, error) {
+func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead) ([]Verdict, Latest, []ReviewRecord, error) {
 	count, err := entries("reviews", reviewed)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	seen, latest := make([]Verdict, 0, count), Latest(FirstRound{})
+	seen, latest, records := make([]Verdict, 0, count), Latest(FirstRound{}), make([]ReviewRecord, 0, count)
 	for index := range ReviewIndex(count) {
 		var content []byte
 		switch r := review(index).(type) {
 		case Present:
 			content = r.Content
 		case Absent:
-			return nil, nil, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", count, index)
+			return nil, nil, nil, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", count, index)
 		case Unreadable:
-			return nil, nil, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
+			return nil, nil, nil, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
 		default:
-			return nil, nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
+			return nil, nil, nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
 		}
 		recorded, err := ParseRecord(content, latest)
 		if err != nil {
-			return nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
+			return nil, nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
-		latest = recorded
+		latest, records = recorded, append(records, recorded)
 		last := Verdict(Clean{Review: index})
 		for _, finding := range recorded.Review.Findings {
 			switch finding.(type) {
@@ -343,7 +365,7 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		}
 		settled, err := entries(fmt.Sprintf("resolutions of the review %d", index), resolved(index))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for at := range ResolutionIndex(settled) {
 			var record []byte
@@ -351,18 +373,18 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			case Present:
 				record = r.Content
 			case Absent:
-				return nil, nil, fmt.Errorf("the ledger is broken: it counts %d resolutions of the review %d but holds no resolution %d", settled, index, at)
+				return nil, nil, nil, fmt.Errorf("the ledger is broken: it counts %d resolutions of the review %d but holds no resolution %d", settled, index, at)
 			case Unreadable:
-				return nil, nil, fmt.Errorf("cannot read the resolution %d of the review %d in the ledger: %w", at, index, r.Err)
+				return nil, nil, nil, fmt.Errorf("cannot read the resolution %d of the review %d in the ledger: %w", at, index, r.Err)
 			default:
-				return nil, nil, fmt.Errorf("the resolution %d of the review %d in the ledger was not read: %v", at, index, r)
+				return nil, nil, nil, fmt.Errorf("the resolution %d of the review %d in the ledger was not read: %v", at, index, r)
 			}
 			resolution, err := ParseResolution(record)
 			if err != nil {
-				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
+				return nil, nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
 			}
 			if recorded, err = recorded.Settle(resolution); err != nil {
-				return nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d %w", at, index, err)
+				return nil, nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d %w", at, index, err)
 			}
 		}
 		latest = recorded
@@ -376,7 +398,7 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		}
 		seen = append(seen, last)
 	}
-	return seen, latest, nil
+	return seen, latest, records, nil
 }
 
 func agreed(decisions LedgerRead, round Round) (AskedFrom, error) {

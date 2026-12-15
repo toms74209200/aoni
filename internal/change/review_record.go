@@ -23,9 +23,10 @@ type Saw interface {
 type FirstRound struct{}
 
 type ReviewRecord struct {
-	Review Review
-	Saw    Saw
-	closed []Resolution
+	Review    Review
+	Saw       Saw
+	Direction NextDirection
+	closed    []Resolution
 }
 
 type Span struct {
@@ -100,8 +101,9 @@ func (r ReviewRecord) Span(created Tree, head Tree) Span {
 func (r ReviewRecord) MarshalJSON() ([]byte, error) {
 	review, reviewErr := json.Marshal(r.Review)
 	saw, sawErr := json.Marshal(r.Saw)
-	fields := map[string]json.RawMessage{}
-	if err := errors.Join(reviewErr, sawErr, json.Unmarshal(review, &fields), json.Unmarshal(saw, &fields)); err != nil {
+	direction, directionErr := json.Marshal(r.Direction)
+	fields := map[string]json.RawMessage{"direction": direction}
+	if err := errors.Join(reviewErr, sawErr, directionErr, json.Unmarshal(review, &fields), json.Unmarshal(saw, &fields)); err != nil {
 		return nil, fmt.Errorf("the review cannot be recorded: %w", err)
 	}
 	return json.Marshal(fields)
@@ -129,7 +131,18 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 		record.Saw = Kept{Tree: tree}
 		return nil
 	}
-	if err := parseObject("the review", "", "the review", fields, recorded, "tree"); err != nil {
+	recorded["direction"] = func(path string, value json.RawMessage) error {
+		var direction int
+		if err := json.Unmarshal(value, &direction); err != nil {
+			return fmt.Errorf("%s is of the wrong type: %w", path, err)
+		}
+		if direction < 0 {
+			return fmt.Errorf("%s is %d, not a direction from 0", path, direction)
+		}
+		record.Direction = NextDirection(direction)
+		return nil
+	}
+	if err := parseObject("the review", "", "the review", fields, recorded, "tree", "direction"); err != nil {
 		return ReviewRecord{}, err
 	}
 	return record, nil
