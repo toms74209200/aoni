@@ -901,7 +901,7 @@ func TestRun(t *testing.T) {
 			return map[string][]byte{"add-greeting": []byte(`[]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
 			return map[string][]byte{"/repo": []byte("[orchestrator]\nmax-wait-minutes = 60.0\n")}[root], nil
-		}, now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, want: 2, wantErr: errors.New("[orchestrator] max-wait-minutes of .shampoo/settings.toml is a float64, not an integer"), wantLedger: nil},
+		}, now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, want: 2, wantErr: errors.New("[orchestrator] max-wait-minutes of .shampoo/settings.toml is not an integer"), wantLedger: nil},
 		{name: "when Run with next in PR with the branch head pushed and a failed run of an expected workflow then returns 0 with the state Editing, the action fix-pr and the failures as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

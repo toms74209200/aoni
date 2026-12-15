@@ -1,6 +1,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -32,7 +33,7 @@ func ParseSettings(settings []byte) (Settings, error) {
 	}
 	minutes, integer := fields.Orchestrator.MaxWait.(int64)
 	if !integer {
-		return Settings{}, fmt.Errorf("[orchestrator] max-wait-minutes of .shampoo/settings.toml is a %T, not an integer", fields.Orchestrator.MaxWait)
+		return Settings{}, errors.New("[orchestrator] max-wait-minutes of .shampoo/settings.toml is not an integer")
 	}
 	if minutes < 0 {
 		return Settings{}, fmt.Errorf("[orchestrator] max-wait-minutes %d of .shampoo/settings.toml is negative", minutes)
