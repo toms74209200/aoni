@@ -22,6 +22,7 @@ func TestMarshalText(t *testing.T) {
 		{name: "when MarshalText with AgentReview then returns its name", state: AgentReview{}, want: "AgentReview"},
 		{name: "when MarshalText with HumanReview then returns its name", state: HumanReview{}, want: "HumanReview"},
 		{name: "when MarshalText with PR then returns its name", state: PR{Approval: Approval{Tree: "t"}}, want: "PR"},
+		{name: "when MarshalText with Merged then returns its name", state: Merged{}, want: "Merged"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

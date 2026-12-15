@@ -242,7 +242,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:3d78f9495aa1
   Scenario: A change in PR whose pull request has been merged is in Merged
     Given a git repository on the branch "add-greeting"
@@ -256,7 +255,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
 
-  @skip
   @sha:8294883d058d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"
@@ -271,7 +269,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:cc5c4f24769d
   Scenario: A change in PR whose pull request cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
