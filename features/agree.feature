@@ -2,6 +2,15 @@ Feature: Recording the agreed scope of the change
   aoni agree reads the decisions agreed with a human in Scoping from stdin,
   and records them in the ledger for the change on the current branch.
 
+  Besides the four decisions, it takes the optional "skip_human_review", a
+  boolean that records whether skipping human review was agreed at G1, as
+  in docs/design.md 4.7: true records the skip; false, like its absence,
+  records none. Its name follows the other keys, snake_case like done_when
+  and commit_plan, and names what is agreed by the field of the rules it
+  acts on, human_review, so that the agreement reads next to the rules it
+  lowers. Any value but true and false, null among them, is rejected
+  with the key named on stderr, and the change stays in Scoping.
+
   @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
@@ -144,3 +153,32 @@ Feature: Recording the agreed scope of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario Outline: Agreeing with skip_human_review records the scope
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions and skip_human_review <value>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | value |
+      | true  |
+      | false |
+
+  @skip
+  Scenario Outline: Agreeing with skip_human_review that is not a boolean leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions and skip_human_review <value>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "skip_human_review"
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | value  |
+      | "true" |
+      | 1      |
+      | null   |
+      | [true] |
