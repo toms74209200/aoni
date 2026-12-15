@@ -17,8 +17,11 @@ type Redirect struct{}
 
 type Rescope struct{}
 
+type Abandon struct{}
+
 func (Redirect) choice() {}
 func (Rescope) choice()  {}
+func (Abandon) choice()  {}
 
 type Direction struct {
 	Answer Answer
@@ -28,19 +31,25 @@ type Direction struct {
 const (
 	choiceKey = "choice"
 	rescope   = "rescope"
+	abandon   = "abandon"
 )
 
-var choices = map[string]Choice{rescope: Rescope{}}
+var choices = map[string]Choice{rescope: Rescope{}, abandon: Abandon{}}
 
 func (d Direction) MarshalJSON() ([]byte, error) {
+	chosen := func(name string) ([]byte, error) {
+		return json.Marshal(struct {
+			Answer
+			Choice string `json:"choice"`
+		}{Answer: d.Answer, Choice: name})
+	}
 	switch d.Choice.(type) {
 	case Redirect:
 		return json.Marshal(d.Answer)
 	case Rescope:
-		return json.Marshal(struct {
-			Answer
-			Choice string `json:"choice"`
-		}{Answer: d.Answer, Choice: rescope})
+		return chosen(rescope)
+	case Abandon:
+		return chosen(abandon)
 	}
 	return nil, fmt.Errorf("the direction holds no choice: %v", d.Choice)
 }
@@ -61,6 +70,19 @@ func ParseDirection(input []byte) (Direction, error) {
 		return Direction{}, err
 	}
 	return Direction{Answer: answer, Choice: choice}, nil
+}
+
+func ParseAbandon(input []byte) (Direction, error) {
+	direction, err := ParseDirection(input)
+	if err != nil {
+		return Direction{}, err
+	}
+	switch direction.Choice.(type) {
+	case Abandon:
+		return direction, nil
+	case Redirect, Rescope:
+	}
+	return Direction{}, fmt.Errorf("the change is in HumanReview, where aoni answer takes only an answer whose %q is %q", choiceKey, abandon)
 }
 
 func parseChoice(value json.RawMessage) (Choice, error) {
