@@ -77,11 +77,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				merged := struct {
+				report = struct {
 					State  change.State  `json:"state"`
 					Action change.Action `json:"action"`
 				}{state, change.MergedPR{}}
-				report = merged
 				recorded := func(recording change.Recording, what string, then func() (any, int, error)) (any, int, error) {
 					switch r := recording.(type) {
 					case change.Recorded:
@@ -94,16 +93,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return nil, 2, fmt.Errorf("%s was not recorded: %v", what, recording)
 				}
 				signal := func(measured change.Measured) (any, int, error) {
+					effect := change.ParseEffect(measured.Earlier, measured.Measures).Comparisons()
 					outliers := change.ParseLimits(measured.Earlier).Outliers(branch, measured.Measures)
 					if len(outliers) == 0 {
-						return merged, 0, nil
+						return struct {
+							State  change.State        `json:"state"`
+							Action change.Action       `json:"action"`
+							Effect []change.Comparison `json:"effect,omitempty"`
+						}{state, change.MergedPR{}, effect}, 0, nil
 					}
 					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
 						return struct {
-							State    change.State     `json:"state"`
-							Action   change.Action    `json:"action"`
-							Outliers []change.Outlier `json:"outliers"`
-						}{state, change.ReviewWorkflow{}, outliers}, 0, nil
+							State    change.State        `json:"state"`
+							Action   change.Action       `json:"action"`
+							Outliers []change.Outlier    `json:"outliers"`
+							Effect   []change.Comparison `json:"effect,omitempty"`
+						}{state, change.ReviewWorkflow{}, outliers, effect}, 0, nil
 					})
 				}
 				switch t := telemetry.(type) {
