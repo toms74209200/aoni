@@ -1046,6 +1046,21 @@ func TestRun(t *testing.T) {
 		}, stdin: ``, push: func(string) (change.Push, error) { return nil, errors.New("exit status 128") }, pullRequests: func(branch string) ([]byte, error) {
 			return nil, errors.New("exit status 1")
 		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read from git the repository the branch \"add-greeting\" is pushed to: exit status 128"), wantLedger: nil},
+		{name: "when Run with next in PR and a push URL that names no repository then returns 1 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Push, error) {
+			return nil, fmt.Errorf("the push URL \"git@github.com:aoni.git\" of the remote \"origin\" %w", change.ErrNoRepository)
+		}, pullRequests: func(branch string) ([]byte, error) {
+			return nil, errors.New("exit status 1")
+		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("cannot read from git the repository the branch \"add-greeting\" is pushed to: the push URL \"git@github.com:aoni.git\" of the remote \"origin\" names no repository: its path gives no owner or no name"), wantLedger: nil},
 		{name: "when Run with next in PR and gh giving no JSON then returns 2 with the parse error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

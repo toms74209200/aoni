@@ -506,10 +506,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged:
 				}
 				if err != nil {
+					code := 2
+					if errors.Is(err, change.ErrNoRepository) {
+						code = 1
+					}
 					if releaseErr := held.Release(); releaseErr != nil {
 						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 					}
-					return 2, err
+					return code, err
 				}
 				code, err := command(state, changeLedger, c)
 				if releaseErr := held.Release(); releaseErr != nil {
