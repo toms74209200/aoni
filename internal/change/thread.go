@@ -186,6 +186,30 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 const resolve = "resolve"
 
 func ParseThreads(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
+	discussions, err := discussionsOf(review, opened, comment, said, recorded)
+	if err != nil {
+		return nil, err
+	}
+	open, fix := 0, 0
+	for _, discussion := range discussions {
+		switch discussion.(type) {
+		case OpenThread:
+			open++
+		case ThreadToFix:
+			fix++
+		case ResolvedThread:
+		}
+	}
+	switch {
+	case open > 0:
+		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
+	case fix > 0:
+		return Fixing{}, nil
+	}
+	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+}
+
+func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Discussions, error) {
 	count, err := entries(fmt.Sprintf("threads of the review %d", review), opened)
 	if err != nil {
 		return nil, err
@@ -245,23 +269,7 @@ threads:
 		}
 		discussions = append(discussions, OpenThread{Comment: opening, Entries: talk})
 	}
-	open, fix := 0, 0
-	for _, discussion := range discussions {
-		switch discussion.(type) {
-		case OpenThread:
-			open++
-		case ThreadToFix:
-			fix++
-		case ResolvedThread:
-		}
-	}
-	switch {
-	case open > 0:
-		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
-	case fix > 0:
-		return Fixing{}, nil
-	}
-	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+	return discussions, nil
 }
 
 func ParseComment(input []byte) (Comment, error) {
