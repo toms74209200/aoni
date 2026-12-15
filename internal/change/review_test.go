@@ -179,3 +179,87 @@ func TestReviewMarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRecordProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when ParseRecord with any tree then returns the review with the tree kept", property: func(id [20]byte) bool {
+			tree := Tree(fmt.Sprintf("%x", id))
+			want := ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: tree}}
+			input, err := json.Marshal(map[string]any{"findings": []any{}, "tree": tree})
+			if err != nil {
+				return false
+			}
+			got, err := ParseRecord(input)
+			return err == nil && reflect.DeepEqual(got, want)
+		}},
+		{name: "when ParseRecord with the record of any kept tree then returns the record", property: func(id [20]byte, fix string, first rune) bool {
+			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}}
+			content, err := json.Marshal(want)
+			if err != nil {
+				return false
+			}
+			got, err := ParseRecord(content)
+			return err == nil && reflect.DeepEqual(got, want)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestParseRecord(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    ReviewRecord
+		wantErr string
+	}{
+		{name: "when ParseRecord with a review recorded before aoni kept its tree then returns it with no tree kept", content: `{"findings":[{"severity":"nit","fix":"f"}]}`, want: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Saw: Unkept{}}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a tree then returns it kept", content: `{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, want: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, wantErr: `<nil>`},
+		{name: "when ParseRecord with a tree that is not an object id then returns an error naming it", content: `{"findings":[],"tree":"t"}`, wantErr: `tree: "t" is not a hex object id of 40 or 64 digits`},
+		{name: "when ParseRecord with a tree that is a number then returns an error naming it", content: `{"findings":[],"tree":1}`, wantErr: `tree is of the wrong type: `},
+		{name: "when ParseRecord with a tree but no findings then returns an error naming the findings", content: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, wantErr: `the review lacks "findings"`},
+		{name: "when ParseRecord with a key besides the findings and the tree then returns an error naming it", content: `{"findings":[],"verdict":"ok"}`, wantErr: `verdict is not a field of the review`},
+		{name: "when ParseRecord with content that is not JSON then returns an error", content: `findings: []`, wantErr: `the review is not one JSON object: `},
+		{name: "when ParseRecord with JSON null then returns an error", content: `null`, wantErr: `the review is not one JSON object: null`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseRecord([]byte(tt.content))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestReviewRecordMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name    string
+		record  ReviewRecord
+		want    string
+		wantErr string
+	}{
+		{name: "when MarshalJSON with no tree kept then returns the findings alone", record: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Unkept{}}, want: `{"findings":[]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with a finding of no severity then returns an error", record: ReviewRecord{Review: Review{Findings: []Finding{nil}}, Saw: Unkept{}}, want: ``, wantErr: `the review cannot be recorded: json: error calling MarshalJSON for type *change.Review: the finding <nil> has no severity`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.record.MarshalJSON()
+
+			if string(got) != tt.want || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

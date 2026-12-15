@@ -55,16 +55,48 @@ func ParseReview(input []byte) (Review, error) {
 		return Review{}, fmt.Errorf("the review is not one JSON object: %s", input)
 	}
 	var review Review
-	if err := parseObject("the review", "", "the review", fields, map[string]field{
+	if err := parseObject("the review", "", "the review", fields, reviewFields(&review)); err != nil {
+		return Review{}, err
+	}
+	return review, nil
+}
+
+func ParseRecord(content []byte) (ReviewRecord, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(content, &fields); err != nil {
+		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %w", err)
+	}
+	if fields == nil {
+		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %s", content)
+	}
+	record := ReviewRecord{Saw: Unkept{}}
+	recorded := reviewFields(&record.Review)
+	recorded["tree"] = func(path string, value json.RawMessage) error {
+		var id string
+		if err := json.Unmarshal(value, &id); err != nil {
+			return fmt.Errorf("%s is of the wrong type: %w", path, err)
+		}
+		tree, err := ParseTree(id)
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		record.Saw = Kept{Tree: tree}
+		return nil
+	}
+	if err := parseObject("the review", "", "the review", fields, recorded, "tree"); err != nil {
+		return ReviewRecord{}, err
+	}
+	return record, nil
+}
+
+func reviewFields(review *Review) map[string]field {
+	return map[string]field{
 		"findings": func(path string, value json.RawMessage) error {
 			findings, err := parseList(path, value, parseFinding)
 			review.Findings = findings
 			return err
 		},
-	}); err != nil {
-		return Review{}, err
 	}
-	return review, nil
 }
 
 func parseFinding(path string, input json.RawMessage) (Finding, error) {

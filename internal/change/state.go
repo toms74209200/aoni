@@ -278,13 +278,13 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		default:
 			return nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
 		}
-		recorded, err := ParseReview(content)
+		recorded, err := ParseRecord(content)
 		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
-		listed := make([]Listed, 0, len(recorded.Findings))
+		listed := make([]Listed, 0, len(recorded.Review.Findings))
 		last := Verdict(Clean{Review: index})
-		for i, finding := range recorded.Findings {
+		for i, finding := range recorded.Review.Findings {
 			switch f := finding.(type) {
 			case Must:
 				last = SentBack{}

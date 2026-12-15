@@ -655,7 +655,7 @@ func TestRun(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "main.go\x00", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: `{"findings": []}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(1), change.Review{Findings: []change.Finding{}}}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: `{"findings": []}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(1), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}}},
 		{name: "when Run with review in AgentReview with a must finding then returns 0 recording it", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -664,7 +664,9 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(0), change.Review{Findings: []change.Finding{change.Must{Policy: "p", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}}}},
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 0, wantErr: nil, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: []any{change.ReviewIndex(0), change.ReviewRecord{Review: change.Review{Findings: []change.Finding{change.Must{Policy: "p", At: []change.Place{change.FileLine{File: "a.go", Line: 1, Side: change.NewSide{}}}, Evidence: "e", Fix: "f"}}}, Saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}}},
 		{name: "when Run with review in AgentReview with an invalid review then returns 1 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1650,7 +1652,7 @@ func TestRun(t *testing.T) {
 						}
 						return tt.recording
 					},
-					Review: func(index change.ReviewIndex, review change.Review) change.Recording {
+					Review: func(index change.ReviewIndex, review change.ReviewRecord) change.Recording {
 						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
 							recorded[[3]string{dir, branch, creation.Entry}] = []any{index, review}
@@ -2625,10 +2627,40 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		}, readRules: func(string) ([]change.RuleFile, error) {
 			return nil, fs.ErrPermission
 		}, headTree: func() (string, error) {
-			return "", errors.New("exit status 128")
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "", errors.New("exit status 128")
 		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: nil},
+		{name: "when Run with review whose branch head has no tree to read then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, fs.ErrPermission
+		}, headTree: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "", errors.New("exit status 128")
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the tree of the branch head: exit status 128"), wantApproval: nil},
+		{name: "when Run with review whose branch head gives no object id then returns 2", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "update-dependencies"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master"}, nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: change.Counted{Entries: 1}, reviews: nil, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, fs.ErrPermission
+		}, headTree: func() (string, error) {
+			return "t", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "", errors.New("exit status 128")
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("git gave no tree of the branch head: \"t\" is not a hex object id of 40 or 64 digits"), wantApproval: nil},
 		{name: "when Run with review with no findings whose repository root cannot be found then returns 2 with git's error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -2813,7 +2845,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
-					Review: func(_ change.ReviewIndex, review change.Review) change.Recording {
+					Review: func(_ change.ReviewIndex, review change.ReviewRecord) change.Recording {
 						unheld = unheld || !held
 						content, err := json.Marshal(review)
 						reviews = append(reviews, content)
