@@ -1801,7 +1801,7 @@ func TestRun(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, stdin: `{"answer": "narrow it", "choice": "restart"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New(`the "choice" of the answer is "restart", which is not "rescope"`), wantLedger: nil},
+		}, stdin: `{"answer": "narrow it", "choice": "restart"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New(`the "choice" of the answer is "restart", which is not one of "rescope"`), wantLedger: nil},
 		{name: "when Run with answer in Asking with a choice then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

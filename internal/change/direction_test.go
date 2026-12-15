@@ -18,8 +18,8 @@ func TestParseDirection(t *testing.T) {
 	}{
 		{name: "when ParseDirection with an answer and no choice then returns a redirect", input: `{"answer": "a"}`, want: Direction{Answer: Answer{Answer: "a"}, Choice: Redirect{}}, wantErr: `<nil>`},
 		{name: "when ParseDirection with the choice to rescope then returns a rescope", input: `{"answer": "a", "choice": "rescope"}`, want: Direction{Answer: Answer{Answer: "a"}, Choice: Rescope{}}, wantErr: `<nil>`},
-		{name: "when ParseDirection with an unknown choice then returns an error naming the choice", input: `{"answer": "a", "choice": "restart"}`, wantErr: `the "choice" of the answer is "restart", which is not "rescope"`},
-		{name: "when ParseDirection with the choice to abandon then returns an error naming the choice", input: `{"answer": "a", "choice": "abandon"}`, wantErr: `the "choice" of the answer is "abandon", which is not "rescope"`},
+		{name: "when ParseDirection with an unknown choice then returns an error naming the choice", input: `{"answer": "a", "choice": "restart"}`, wantErr: `the "choice" of the answer is "restart", which is not one of "rescope"`},
+		{name: "when ParseDirection with the choice to abandon then returns an error naming the choice", input: `{"answer": "a", "choice": "abandon"}`, wantErr: `the "choice" of the answer is "abandon", which is not one of "rescope"`},
 		{name: "when ParseDirection with a null choice then returns an error naming the choice", input: `{"answer": "a", "choice": null}`, wantErr: `the "choice" of the answer is not a string: null`},
 		{name: "when ParseDirection with a choice that is a list then returns an error naming the choice", input: `{"answer": "a", "choice": ["rescope"]}`, wantErr: `the "choice" of the answer is not a string: ["rescope"]`},
 		{name: "when ParseDirection with a choice and no answer then returns an error naming the answer", input: `{"choice": "rescope"}`, wantErr: `the answer lacks "answer"`},

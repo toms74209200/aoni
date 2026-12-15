@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 )
 
 //sumtype:decl
@@ -71,7 +73,11 @@ func parseChoice(value json.RawMessage) (Choice, error) {
 	}
 	choice, known := choices[*name]
 	if !known {
-		return nil, fmt.Errorf("the %q of the answer is %s, which is not %q", choiceKey, value, rescope)
+		named := []string{}
+		for _, name := range slices.Sorted(maps.Keys(choices)) {
+			named = append(named, fmt.Sprintf("%q", name))
+		}
+		return nil, fmt.Errorf("the %q of the answer is %s, which is not one of %s", choiceKey, value, strings.Join(named, ", "))
 	}
 	return choice, nil
 }
