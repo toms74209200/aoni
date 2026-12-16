@@ -70,8 +70,9 @@ Feature: Summarizing the change for its pull request
     earlier reviews are: they concern trees changed since, while the
     threads of the approved round are what the human said of the tree
     that is merged.
-  - The note "Approval", with the "tree" the approval binds and its "by",
-    "human" or "rule", as the ledger records them. An approval recorded
+  - The note "Approval", with the "tree" the approval binds, its "by",
+    "human" or "rule", and, for an approval by the rules, a line "rules"
+    for each rule it names, as the ledger records them. An approval recorded
     before aoni recorded who gave it has no "by" (thread.feature), and its
     note has no line "by", as a note has a line only for a field the ledger
     holds: the missing "by" is how an unknown approver reads.
@@ -89,9 +90,45 @@ Feature: Summarizing the change for its pull request
   no time, no count and nothing read from GitHub, so two aoni next in the
   same state give the same "summary".
 
-  The approval by a rule names no rule: the ledger records "by" "rule"
-  and not which rule applied, so the "summary" names none. The rules
-  themselves stay in .shampoo/rules/ of the merged tree.
+  The approval by the rules names the rules that let the change skip
+  HumanReview, so that the pull request, and any later audit, tells which
+  rules they were (#414). aoni review records them with the approval, as
+  {"tree", "by": "rule", "rules": [...]}, and the note "Approval" shows
+  them as it shows any list: "by: rule", then one line "rules: <name>" for
+  each name, in the order the ledger records them.
+  - A rule is named by the stem of its file under .shampoo/rules/, as
+    "dependency-updates" for .shampoo/rules/dependency-updates.toml: the
+    name aoni already reads the rules by, in their order, and names in its
+    errors, the name shampoo gives them, and the one docs/design.md 4.7
+    puts in the trailer "Aoni-Human-Review: skipped (dependency-updates)".
+    The field "rule" in the file is a sentence that states the rule, not
+    a name, and a field of aoni's own would be a second name to keep in
+    step with the first, in a configuration aoni shares with shampoo
+    (#72).
+  - The rules named are every rule that applies, as review.feature reads
+    "applies", and concerns a file the change changed, in the order of
+    their names, as aoni reads them. With the change moved to PR, each of
+    them is "never", or "agreed" under the agreement, so each one let some
+    file skip HumanReview: naming only one would choose among them by a
+    rule of its own, and the reader would not see that taking away the
+    one named still leaves the change to the others. A rule that does not
+    apply, and a rule whose paths no changed file falls under, let
+    nothing skip and is not named.
+  - A skip by an agreement at G1 is an approval by the rules as well: the
+    agreement lowers "agreed" to "never" and nothing else, and a file no
+    applying rule concerns still counts as "always", so no change skips
+    HumanReview by the agreement alone. Its "by" stays "rule", and the
+    rules it names include the "agreed" ones the agreement lowered. The
+    agreement itself is told by the line "skip_human_review: true" of the
+    note "Scoping", from the decisions where the ledger already records
+    it, not by a second record of it in the approval.
+  - An approval by the rules recorded before aoni named them has no
+    "rules". It still reads, as an approval without "by" reads (#357): it
+    approves its tree by the rules, and its note "Approval" has the line
+    "by: rule" and no line "rules", as a note has a line only for a field
+    the ledger holds. aoni does not look the names up again: the rules
+    applied to the tree when the change left AgentReview, and the rules of
+    the merged tree may differ. An approval by the human names no rule.
 
   @sha:b3594b59be99
   Scenario: A change approved by the human gives the summary of its decisions and its approval to open the PR
@@ -215,7 +252,9 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of thread 1 read as imo and of the approval by the human
 
-  @sha:96eab1cc264b
+  # Its "approval by the rule" names the one rule the scenario commits,
+  # "dependency-updates", now that the approval names its rules.
+  @sha:96eab1cc264b @skip
   Scenario: A change that skipped HumanReview by an agreement gives the summary of the skip and of the approval by the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
@@ -229,6 +268,101 @@ Feature: Summarizing the change for its pull request
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rule
+
+  @skip
+  Scenario: A change that skipped HumanReview by a rule gives the summary of the approval naming the rule
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+
+  @skip
+  Scenario: The summary names every rule that let the change skip HumanReview in the order of their names
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rules "dependency-updates" and "lock-files"
+
+  @skip
+  Scenario: The summary names no rule that does not apply
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that does not apply committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+
+  @skip
+  Scenario: The summary names no rule whose paths the change left unchanged
+    Given a git repository with "go.sum" and "go.mod" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "go-modules" with human review "never" on "go.mod" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+
+  @skip
+  Scenario: The summary of a change that skipped HumanReview by an agreement names the agreed rule beside a never rule
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rules "dependency-updates" and "lock-files"
+
+  @skip
+  Scenario: The summary of an approval by the rules recorded without "rules" names no rule
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval by the rules without "rules"
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rules with no rule named
 
   @sha:a32e0975d16a
   Scenario: The summary of a change approved without "by" in the ledger names no approver
