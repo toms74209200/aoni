@@ -2338,6 +2338,25 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  Scenario: A change in PR whose pull request conflicts with its base goes back to Editing though its checks are running
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request conflicts with its base
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is []
+    And aoni has run no "gh pr merge"
+
+  @skip
   Scenario: A change in PR reports its failed workflows and the conflict of its pull request together
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
