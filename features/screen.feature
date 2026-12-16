@@ -191,7 +191,10 @@ Feature: Discussing the change in the review screen in HumanReview
   difit above, places replies as difit does, and records each call and
   the threads it holds in files, so the tests need no Node and the
   boundary with the screen stays explicit (docs/requirements.md
-  "Architecture").
+  "Architecture"). A screen it started keeps answering on its port after
+  it starts another, as difit's server does, and the "pid" it prints is
+  that of a process the tests hold for the server of that screen, so the
+  tests see whether aoni signalled it.
 
   @sha:c4f1f247eae5
   Scenario: Opening the review screen in Scoping leaves the change in Scoping

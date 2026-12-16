@@ -54,11 +54,33 @@ SETTINGS_SHAPES = {
 
 
 @pytest.fixture
-def screen(tmp_path):
+def screen_processes():
+    """The processes that stand for the servers of the screens the fake starts, in the order it starts them."""
+    processes = [subprocess.Popen(["sleep", "600"]) for _ in range(3)]
+    yield processes
+    for process in processes:
+        process.kill()
+        process.wait()
+
+
+@pytest.fixture
+def screen(tmp_path, screen_processes):
     """The directory of the fake review screen: what it holds, as no screen running, and the calls it has answered."""
     directory = tmp_path / "screen"
     directory.mkdir()
-    initial = {"running": False, "port": 4965, "threads": [], "version": 0, "ids": 0, "messages": 0, "failure": "", "refusal": ""}
+    initial = {
+        "running": False,
+        "port": 4965,
+        "threads": [],
+        "version": 0,
+        "pid": None,
+        "pids": [process.pid for process in screen_processes],
+        "earlier": [],
+        "ids": 0,
+        "messages": 0,
+        "failure": "",
+        "refusal": "",
+    }
     (directory / "screen.json").write_text(json.dumps(initial))
     (directory / "calls.json").write_text("[]")
     return directory
