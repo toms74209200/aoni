@@ -536,6 +536,73 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Change farewell.txt"
     And the "change" on stdout runs to the tree of the branch head
 
+  @skip
+  Scenario: The change of HumanReview passes over an approval of a "never" rule recorded without "by"
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval without "by"
+    And "main.go" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Add the rule dependency-updates"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of HumanReview passes over an approval of the human recorded without "by"
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the ledger holds the approval without "by"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "notes.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Initial commit"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of HumanReview passes over an approval without "by" to the round the human reviewed before it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the ledger holds the approval without "by"
+    And "notes.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "todo.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "change" on stdout runs to the tree of the branch head
+
   @sha:e139459de7cd
   Scenario Outline: A reply of the agent that reads the thread as a severity classifies the thread
     Given a git repository on the branch "add-greeting"
