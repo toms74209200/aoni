@@ -176,7 +176,6 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:320b86b98bd0
   Scenario: Approving keeps the approved tree under a ref of aoni's own
     Given a git repository on the branch "add-greeting"
