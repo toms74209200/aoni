@@ -172,12 +172,12 @@ Feature: Discussing the change in the review screen in HumanReview
   not place, naming the thread, and exits 0. Nothing is lost, since the
   sync copied the human's words first, and aoni stops the earlier screen
   as below, so the human does not go on writing there. Otherwise aoni
-  adds the replies as above. The screen is a view of the ledger, which holds the threads,
-  and aoni's work is derived from the ledger (#119): starting the screen
-  again from the ledger is the one way aoni already has to show the
-  threads exactly, where adding a thread to a running screen, or naming
-  it and leaving it to the conversation, would be a second mechanism, or
-  a screen that does not show the discussion.
+  adds the replies as above. The screen is a view of the ledger, which
+  holds the threads, and aoni's work is derived from the ledger (#119):
+  starting the screen again from the ledger is the one way aoni already
+  has to show the threads exactly, where adding a thread to a running
+  screen, or naming it and leaving it to the conversation, would be a
+  second mechanism, or a screen that does not show the discussion.
 
   A screen aoni starts replaces the screen it started before it for the
   change, which may still run: the screen of the round it starts again,
@@ -212,12 +212,12 @@ Feature: Discussing the change in the review screen in HumanReview
 
   aoni does not sync the screen of an earlier round before it stops it:
   that round is over, and its threads belong to it, so what the human
-  wrote there has no thread of the new round to go to. aoni says on stderr that it stopped
-  that screen, naming its "url", and that what the human wrote there
-  since its last sync is not recorded, so the human can write it again in
-  the new screen. A screen of the round that could not place a thread
-  was synced just before, so only what the human wrote there between
-  that sync and the stop is lost.
+  wrote there has no thread of the new round to go to. aoni says on
+  stderr that it stopped that screen, naming its "url", and that what
+  the human wrote there since its last sync is not recorded, so the
+  human can write it again in the new screen. A screen of the round that
+  could not place a thread was synced just before, so only what the
+  human wrote there between that sync and the stop is lost.
 
   A sync may both refuse a message of the human, as above, and then
   start the screen again. The new screen holds only the threads of the
