@@ -223,10 +223,10 @@ Feature: Discussing the change in the review screen in HumanReview
   start the screen again. The new screen holds only the threads of the
   ledger, so the refused message is gone from it, and the human, who
   wrote it in the screen, would not see that it went nowhere. So aoni
-  names each such message on stderr with its text, beside the "url" of
-  the new screen, says that the new screen does not hold it, and that
-  the human must write it again if it is still meant. aoni exits 1, as
-  for any refusal.
+  names each such message on stderr: one line holds its text, the "url"
+  of the new screen and the words "is not in the new review screen".
+  aoni says too that the human must write it again if it is still
+  meant, and exits 1, as for any refusal.
 
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each

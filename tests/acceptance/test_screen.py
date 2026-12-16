@@ -452,7 +452,11 @@ def stderr_names_screen_process(result, screen, ordinal):
 @then(parsers.parse('stderr names "{body}" as not held by the review screen'))
 def stderr_names_message_not_held(result, screen, body):
     url = f"http://localhost:{read_screen(screen)['port']}"
-    lines = [line for line in result.stderr.splitlines() if body in line and re.search(rf"{re.escape(url)}\b", line)]
+    lines = [
+        line
+        for line in result.stderr.splitlines()
+        if body in line and re.search(rf"{re.escape(url)}\b", line) and "is not in the new review screen" in line
+    ]
     assert lines, result.stderr
 
 
