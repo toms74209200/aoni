@@ -2671,7 +2671,7 @@ func TestRun(t *testing.T) {
 				return tt.dropping
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, nil, now, strings.NewReader(tt.stdin), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, nil, nil, now, strings.NewReader(tt.stdin), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped)
@@ -2796,7 +2796,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -2901,7 +2901,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -3568,7 +3568,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				return tt.changed(created, tree)
 			}
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, released, run only while held", got, err, runs, declared, failed, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed)
@@ -3887,7 +3887,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 				return tt.workingTree()
 			}
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, released, run only while held", got, err, runs, recorded, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded)
@@ -4294,7 +4294,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, runCheck, nil, nil, nil, keep, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, runCheck, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -4528,7 +4528,7 @@ func TestRunReviewBudget(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(reviewed, tt.wantReviews) || !reflect.DeepEqual(stopped, tt.wantStop) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, released, recorded only while held", got, err, reviewed, stopped, buffer.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantReviews, tt.wantStop, tt.wantStderr, tt.wantKept)
@@ -4900,7 +4900,7 @@ func TestRunScreen(t *testing.T) {
 			var buffer bytes.Buffer
 			stdout := cmp.Or[io.Writer](tt.stdout, &buffer)
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, bytes.NewReader(nil), stdout, io.Discard)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, nil, bytes.NewReader(nil), stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || buffer.String() != tt.wantStdout || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
 				t.Errorf("got %d, %v, stdout %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, calls %v, records %v, released, touched only while held", got, err, buffer.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantCalls, tt.wantRecords)
@@ -4928,7 +4928,12 @@ func TestRunScreenSync(t *testing.T) {
 		opened          change.LedgerRead
 		mapped          map[change.ThreadID]change.LedgerRead
 		seen            []string
+		shown           map[change.ThreadID]map[change.EntryIndex]change.LedgerRead
 		screenComments  func(string, change.Command, change.Port) ([]byte, error)
+		keptRefs        func(string, string) (change.KeptRefs, error)
+		startScreen     func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error)
+		addComment      func(string, change.Command, change.Port, change.ScreenComment) error
+		wantStderr      string
 		remarkRecording change.Recording
 		screenRecording change.Recording
 		screenFailsAt   int
@@ -5042,7 +5047,35 @@ func TestRunScreenSync(t *testing.T) {
 		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
 			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.Resolve{Answer: "Resolved in the review screen", Choice: change.Resolving{}},
 		}},
-		{name: "when Run with screen in HumanReview with a screen started that gives no comments then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
+		{name: "when Run with screen in HumanReview with a screen started that has stopped then returns 0 with the url of a screen started again with the threads of the ledger saying so on stderr", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
+			if port == 4966 {
+				return nil, errors.New("exit status 1")
+			}
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
+		}, keptRefs: func(string, string) (change.KeptRefs, error) {
+			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
+		}, startScreen: func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error) {
+			return []byte(`{"port": 4967, "url": "http://localhost:4967", "pid": 1}`), nil
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4967\"}\n", wantStderr: "the review screen \"difit\" at http://localhost:4966 has stopped (exit status 1), so aoni started it again at http://localhost:4967 with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.ScreenComment{
+			{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
+		}, "/repo", change.Command("difit"), change.Port(4967)}, wantRecords: []any{
+			change.ReviewIndex(0), change.ScreenIndex(1), change.Opened{Port: 4967, URL: "http://localhost:4967"},
+			change.ReviewIndex(0), change.ScreenIndex(1), change.ThreadMapped{Thread: 1, ID: "t1"},
+			change.ReviewIndex(0), change.ScreenIndex(1), change.MessageSeen{Seen: 0, ID: "m1"},
+		}},
+		{name: "when Run with screen in HumanReview with a screen started that has stopped and cannot start again then returns 2 naming the command", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -5056,7 +5089,81 @@ func TestRunScreenSync(t *testing.T) {
 			return []byte("[screen]\ncommand = \"difit\"\n"), nil
 		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 0, mapped: map[change.ThreadID]change.LedgerRead{}, seen: []string{}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return nil, errors.New("exit status 1")
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot give its comments: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
+		}, keptRefs: func(string, string) (change.KeptRefs, error) {
+			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
+		}, startScreen: func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error) {
+			return nil, errors.New("exit status 127")
+		}, want: 2, wantErr: errors.New(`the review screen "difit" cannot start: exit status 127`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.ScreenComment{}}},
+		{name: "when Run with screen in HumanReview with a screen started not showing a reply of the agent then returns 0 adding the reply marked shown", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
+		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
+			return nil
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
+			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
+		}},
+		{name: "when Run with screen in HumanReview with a screen started showing every reply of the agent then returns 0 adding nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`, `{"id":"m2"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Present{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"push-back: g","author":"agent"}]}]}`), nil
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
+		{name: "when Run with screen in HumanReview with a screen started that refuses a reply of the agent then returns 2 naming the command marking nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
+		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
+			return errors.New("exit status 1")
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 refuses the reply 0 of the agent in the thread 1: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}},
+		{name: "when Run with screen in HumanReview with a screen started whose reply cannot be marked shown then returns 2 with the error", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
+		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
+			return nil
+		}, remarkRecording: change.Recorded{}, screenRecording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("what aoni copied from the review screen at http://localhost:4966 cannot be recorded: permission denied"), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
+			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
+		}},
 		{name: "when Run with screen in HumanReview with a screen started that gives no JSON then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -5292,6 +5399,10 @@ func TestRunScreenSync(t *testing.T) {
 						unheld = unheld || !held
 						return change.Present{Content: []byte(tt.seen[seen])}
 					},
+					ScreenShown: func(_ change.ReviewIndex, _ change.ScreenIndex, thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
+						unheld = unheld || !held
+						return cmp.Or[change.LedgerRead](tt.shown[thread][entry], change.Present{})
+					},
 					Comment: func(review change.ReviewIndex, id change.ThreadID, comment change.Comment) change.Recording {
 						unheld = unheld || !held
 						records = append(records, review, id, comment)
@@ -5329,12 +5440,27 @@ func TestRunScreenSync(t *testing.T) {
 				calls = append(calls, root, command, port)
 				return tt.screenComments(root, command, port)
 			}
-			var stdout bytes.Buffer
+			keptRefs := func(branch string, name string) (change.KeptRefs, error) {
+				unheld = unheld || !held
+				calls = append(calls, branch, name)
+				return tt.keptRefs(branch, name)
+			}
+			startScreen := func(root string, command change.Command, commits change.Commits, comments []change.ScreenComment) ([]byte, error) {
+				unheld = unheld || !held
+				calls = append(calls, root, command, commits, comments)
+				return tt.startScreen(root, command, commits, comments)
+			}
+			addComment := func(root string, command change.Command, port change.Port, comment change.ScreenComment) error {
+				unheld = unheld || !held
+				calls = append(calls, root, command, port, comment)
+				return tt.addComment(root, command, port, comment)
+			}
+			var stdout, stderr bytes.Buffer
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, screenComments, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, nil, bytes.NewReader(nil), &stdout, &stderr)
 
-			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
-				t.Errorf("got %d, %v, stdout %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, calls %v, records %v, released, touched only while held", got, err, stdout.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantCalls, tt.wantRecords)
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
+				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, stdout.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
 			}
 		})
 	}

@@ -56,6 +56,7 @@ type Ledger struct {
 	ScreenThread   func(change.ReviewIndex, change.ScreenIndex, change.ThreadID) change.LedgerRead
 	Sightings      func(change.ReviewIndex, change.ScreenIndex) change.Count
 	Sighting       func(change.ReviewIndex, change.ScreenIndex, change.SeenIndex) change.LedgerRead
+	ScreenShown    func(change.ReviewIndex, change.ScreenIndex, change.ThreadID, change.EntryIndex) change.LedgerRead
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
@@ -286,6 +287,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Sighting: func(review change.ReviewIndex, index change.ScreenIndex, seen change.SeenIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "seen", fmt.Sprintf("%d.json", seen)))
+		},
+		ScreenShown: func(review change.ReviewIndex, index change.ScreenIndex, thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", thread), fmt.Sprintf("%d", entry)))
 		},
 		Statistics: count(statistics),
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {
