@@ -428,7 +428,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the comment on line 1 in the review screen
     And the review screen has been started once
 
-  @skip
   @sha:94323ef6aa5b
   Scenario: A reply of the agent is added to the review screen once
     Given a git repository on the branch "add-greeting"
@@ -446,7 +445,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the human's comment and the reply that takes the stance push-back
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
 
-  @skip
   @sha:1e6119868c0e
   Scenario: A review screen that refuses a reply of the agent is aoni's own failure
     Given a git repository on the branch "add-greeting"
@@ -517,7 +515,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 2 open with the human's comment on lines 1 to 2 and the answer in the review screen
 
-  @skip
   @sha:d21ea4d4d55e
   Scenario: A review screen that has stopped is started again with the threads of the ledger
     Given a git repository on the branch "add-greeting"
@@ -538,7 +535,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the comment on line 1 in the review screen
     And "aoni next" lists thread 1 open with the comment on line 1 in the review screen alone
 
-  @skip
   @sha:508e38ec3591
   Scenario: The review screen of an earlier round is not synced and a new one is started
     Given a git repository on the branch "add-greeting"
