@@ -593,6 +593,13 @@ def file_changed_and_committed_as(workspace, environment, name, subject):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the last commit on the branch has been reverted")
+def last_commit_reverted(workspace, environment):
+    subprocess.run(
+        ["git", "revert", "--no-edit", "HEAD"], cwd=workspace, env=environment, check=True, capture_output=True
+    )
+
+
 @given("the fixup commits have been squashed with git rebase --autosquash")
 def fixup_commits_autosquashed(workspace, environment):
     subprocess.run(

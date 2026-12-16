@@ -21,7 +21,9 @@ Feature: Recording the approval of the change
   done and AgentReview reviews the new tree, so no tree that no agent
   reviewed is approved. A rewrite of history that keeps the tree, such as
   a rebase that changes nothing, keeps the change in HumanReview, and the
-  approval goes through.
+  approval goes through. The state is read from the tree of the branch head
+  each time: a commit reverted back to the reviewed tree leaves the change
+  in HumanReview as if nothing had moved.
 
   The PR shows no commit of a fix made during review. A commit on the
   branch since its creation whose subject starts with "fixup!" or
@@ -254,6 +256,36 @@ Feature: Recording the approval of the change
     And the work of the change has been declared done
     And the review has found no findings
     And the branch has been rebased onto "master" with every commit rewritten
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:6030b54a2c47
+  Scenario: A commit reverted back to the reviewed tree in HumanReview keeps the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    And the last commit on the branch has been reverted
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  @sha:4d0b3fc86be9
+  Scenario: A commit reverted back to the reviewed tree in HumanReview lets the approval through
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    And the last commit on the branch has been reverted
     When the agent runs "aoni approve"
     Then the exit code is 0
     And stdout is empty
