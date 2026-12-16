@@ -8,7 +8,7 @@ import (
 )
 
 func LineCounts(commits change.Commits) (string, error) {
-	diff := exec.Command("git", "diff", "--numstat", "-z", "--no-renames", string(commits.From), string(commits.To), "--")
+	diff := exec.Command("git", "diff", "--numstat", "-z", string(commits.From), string(commits.To), "--")
 	diff.Stderr = os.Stderr
 	numstat, err := diff.Output()
 	return string(numstat), err
