@@ -263,6 +263,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:6030b54a2c47
   Scenario: A commit reverted back to the reviewed tree in HumanReview keeps the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -276,6 +277,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "HumanReview"
 
   @skip
+  @sha:4d0b3fc86be9
   Scenario: A commit reverted back to the reviewed tree in HumanReview lets the approval through
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
