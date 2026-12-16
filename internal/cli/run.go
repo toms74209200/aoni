@@ -103,6 +103,43 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
+			last, err := change.ParseLeftScreen(state, facts.Reviews(), changeLedger.Screens, changeLedger.ScreenOpened)
+			if err != nil {
+				return 2, err
+			}
+			lines, err := change.LeftScreen(last, func(screen change.RecordedScreen) change.Recording {
+				return changeLedger.Screen(screen.Review, screen.Index, change.ScreenStop{})
+			}, func(screen change.Opened) error {
+				root, err := topLevel()
+				if err != nil {
+					return fmt.Errorf("cannot find the root of the repository: %w", err)
+				}
+				settings, err := readSettings(root)
+				if err != nil {
+					return fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+				}
+				screening := change.ParseScreening(settings)
+				switch sc := screening.(type) {
+				case change.ScreenSet:
+					return change.StopScreen(func(port change.Port) error {
+						_, err := screenComments(root, sc.Command, port)
+						return err
+					}, stopScreen)(screen)
+				case change.ScreenMisset:
+					return sc.Err
+				case change.NoScreen:
+					return errors.New("no review screen is set in [screen] of .shampoo/settings.toml to ask it")
+				}
+				return fmt.Errorf("the review screen is set in no known way: %v", screening)
+			})
+			if err != nil {
+				return 2, err
+			}
+			for _, line := range lines {
+				if _, err := fmt.Fprintln(stderr, line); err != nil {
+					return 2, fmt.Errorf("cannot say what became of the review screen: %w", err)
+				}
+			}
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})

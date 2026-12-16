@@ -2480,6 +2480,9 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.reviewed
 					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						unheld = unheld || !held
 						return tt.findings[index]
@@ -2800,6 +2803,9 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -2912,6 +2918,9 @@ func TestRunHoldingTheLedger(t *testing.T) {
 						return change.Counted{}
 					},
 					Reviewed: func() change.Count {
+						return change.Counted{}
+					},
+					Screens: func(change.ReviewIndex) change.Count {
 						return change.Counted{}
 					},
 					LegacyApproval: func() change.LedgerRead {
@@ -3548,6 +3557,9 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -3867,6 +3879,9 @@ func TestRunGuardEditChecks(t *testing.T) {
 						return change.Counted{}
 					},
 					Reviewed: func() change.Count {
+						return change.Counted{}
+					},
+					Screens: func(change.ReviewIndex) change.Count {
 						return change.Counted{}
 					},
 					LegacyApproval: func() change.LedgerRead {
@@ -4262,6 +4277,9 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{Entries: len(reviews)}
 					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						return change.Present{Content: reviews[index]}
 					},
@@ -4511,6 +4529,9 @@ func TestRunReviewBudget(t *testing.T) {
 					},
 					Reviewed: func() change.Count {
 						return change.Counted{Entries: len(tt.reviews)}
+					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
 					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						return change.Present{Content: []byte(tt.reviews[index])}
