@@ -26,10 +26,13 @@ type Unsettled struct {
 
 type Clean struct {
 	Review  ReviewIndex
+	Saw     Saw
 	Threads Threads
 }
 
-type Fixing struct{}
+type Fixing struct {
+	Saw Saw
+}
 
 type Approved struct {
 	Approval Approval

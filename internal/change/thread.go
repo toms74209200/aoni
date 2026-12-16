@@ -204,7 +204,7 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 
 const resolve = "resolve"
 
-func ParseThreads(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
+func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
 	discussions, err := discussionsOf(review, opened, comment, said, recorded)
 	if err != nil {
 		return nil, err
@@ -221,11 +221,11 @@ func ParseThreads(review ReviewIndex, opened Count, comment func(ThreadID) Ledge
 	}
 	switch {
 	case open > 0:
-		return Clean{Review: review, Threads: OpenThreads{Discussions: discussions}}, nil
+		return Clean{Review: review, Saw: saw, Threads: OpenThreads{Discussions: discussions}}, nil
 	case fix > 0:
-		return Fixing{}, nil
+		return Fixing{Saw: saw}, nil
 	}
-	return Clean{Review: review, Threads: SettledThreads{Discussions: discussions}}, nil
+	return Clean{Review: review, Saw: saw, Threads: SettledThreads{Discussions: discussions}}, nil
 }
 
 func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Discussions, error) {

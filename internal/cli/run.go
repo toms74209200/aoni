@@ -99,10 +99,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					report = reviewing
 				}
 			case change.HumanReview:
+				ends, err := change.ParseEnds(created, treeOf, headTree)
+				if err != nil {
+					return 2, err
+				}
 				report = struct {
 					State   change.State          `json:"state"`
 					Threads []change.ListedThread `json:"threads"`
-				}{state, s.Threads.Listing()}
+					Change  change.Span           `json:"change"`
+				}{state, s.Threads.Listing(), s.Change.Span(ends)}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
