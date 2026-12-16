@@ -159,7 +159,8 @@ Feature: Discussing the change in the review screen in HumanReview
   screen, and its failure names [screen] to the human.
 
   The acceptance tests set the command to a fake that speaks the CLI of
-  difit above and records each call and the threads it holds in files, so
+  difit above, places replies as difit does, and records each call and
+  the threads it holds in files, so
   the tests need no Node and the boundary with the screen stays explicit
   (docs/requirements.md "Architecture").
 

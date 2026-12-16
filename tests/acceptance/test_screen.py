@@ -2,6 +2,7 @@ import json
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
@@ -91,10 +92,16 @@ def shown(screen):
     ]
 
 
+def now():
+    """The time as difit stamps it."""
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def message_in_screen(held, body, author=None):
-    """A message written in the browser: with no author unless one is given."""
+    """A message written in the browser now: with no author unless one is given."""
     held["messages"] += 1
-    written = {"id": f"m{held['messages']}", "body": body, "createdAt": "", "updatedAt": ""}
+    written_at = now()
+    written = {"id": f"m{held['messages']}", "body": body, "createdAt": written_at, "updatedAt": written_at}
     return {**written, "author": author} if author else written
 
 
@@ -108,8 +115,8 @@ def open_in_screen(screen, line, body, author=None):
             "filePath": "greeting.txt",
             "position": {"side": "new", "line": line},
             "messages": [message],
-            "createdAt": "",
-            "updatedAt": "",
+            "createdAt": message["createdAt"],
+            "updatedAt": message["updatedAt"],
         }
     )
     held["version"] += 1
@@ -118,7 +125,9 @@ def open_in_screen(screen, line, body, author=None):
 
 def write_in_screen(screen, thread, body, author=None):
     held = read_screen(screen)
-    held["threads"][thread - 1]["messages"].append(message_in_screen(held, body, author))
+    message = message_in_screen(held, body, author)
+    held["threads"][thread - 1]["messages"].append(message)
+    held["threads"][thread - 1]["updatedAt"] = message["updatedAt"]
     held["version"] += 1
     write_screen(screen, held)
 
