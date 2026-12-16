@@ -149,7 +149,10 @@ Feature: Discussing the change in the review screen in HumanReview
   "action" names the next step of the agent as "review" does in
   AgentReview, where the agent too runs what the human does not. With no
   screen set, aoni next gives no "action" in HumanReview, as before
-  (thread.feature).
+  (thread.feature). With a [screen] that is not in its shape, an empty
+  "command" among them, aoni next gives the "action" "screen" as with a
+  screen set, since the human meant to set one: the agent runs aoni
+  screen, and its failure names [screen] to the human.
 
   The acceptance tests set the command to a fake that speaks the CLI of
   difit above and records each call and the threads it holds in files, so
@@ -292,6 +295,24 @@ Feature: Discussing the change in the review screen in HumanReview
       | command             | line                          |
       | empty               | screen = { command = "" }     |
       | of only white space | screen = { command = " \t " } |
+
+  @skip
+  Scenario Outline: The next step of the agent in HumanReview with a setting of the review screen that is not in its shape is to run aoni screen
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "screen"
+
+    Examples:
+      | line                          |
+      | screen = { command = "" }     |
+      | screen = { command = " \t " } |
 
   @sha:a554018f587b
   Scenario: A review screen that fails to start is aoni's own failure
