@@ -988,16 +988,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return printed(opened.URL, 0, nil)
 					case change.ScreenStarted:
-						copyOf := func() (change.ScreenCopy, error) {
-							return change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
-								return changeLedger.Thread(s.Review, thread)
-							}, func(thread change.ThreadID) change.Count {
-								return changeLedger.Entries(s.Review, thread)
-							}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
-								return changeLedger.Entry(s.Review, thread, at)
-							})
-						}
-						copied, err := copyOf()
+						copied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
+							return changeLedger.Thread(s.Review, thread)
+						}, func(thread change.ThreadID) change.Count {
+							return changeLedger.Entries(s.Review, thread)
+						}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
+							return changeLedger.Entry(s.Review, thread, at)
+						})
 						if err != nil {
 							return 2, err
 						}
@@ -1097,7 +1094,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						url := copied.Opened.URL
 						switch human := current.(type) {
 						case change.HumanReview:
-							recopied, err := copyOf()
+							recopied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
+								return changeLedger.Thread(s.Review, thread)
+							}, func(thread change.ThreadID) change.Count {
+								return changeLedger.Entries(s.Review, thread)
+							}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
+								return changeLedger.Entry(s.Review, thread, at)
+							})
 							if err != nil {
 								return 2, err
 							}
