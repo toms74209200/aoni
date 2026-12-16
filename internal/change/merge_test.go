@@ -84,7 +84,8 @@ func TestParseMerge(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			property := func(approval Approval, created Known) bool {
+			property := func(tree Tree, created Known) bool {
+				approval := Approval{Tree: tree, By: ApprovedByHuman{}}
 				created.At = tt.created
 				got, err := ParseMerge(approval, created, tt.push, func() (string, error) { return tt.head, tt.headErr }, func() ([]WorkflowFile, error) { return tt.workflows, tt.workflowsErr }, func() ([]byte, error) { return []byte(tt.runs), tt.runsErr }, []byte(tt.list))
 
@@ -116,8 +117,8 @@ func TestWaitingWithin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			property := func(approval Approval) bool {
-				err := Waiting{Approval: approval, Since: tt.since}.Within(tt.branch, tt.now, tt.limit)
+			property := func(tree Tree) bool {
+				err := Waiting{Approval: Approval{Tree: tree, By: ApprovedByHuman{}}, Since: tt.since}.Within(tt.branch, tt.now, tt.limit)
 
 				return fmt.Sprint(err) == tt.wantErr
 			}

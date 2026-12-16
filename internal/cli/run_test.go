@@ -1660,7 +1660,7 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByHuman{}}}}},
 		{name: "when Run with approve in HumanReview with a thread open then returns 1 recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1682,7 +1682,7 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, threads: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, thread: map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead{0: {1: change.Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}}, said: map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead{0: {1: {change.Present{Content: []byte(`{"stance":"push-back","grounds":"g"}`)}, change.Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, threads: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, thread: map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead{0: {1: change.Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}}, said: map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead{0: {1: {change.Present{Content: []byte(`{"stance":"push-back","grounds":"g"}`)}, change.Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}}, approval: change.Absent{}, recording: change.Recorded{}, want: 0, wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByHuman{}}}}},
 		{name: "when Run with approve in HumanReview with a fixup commit on the branch then returns 1 naming it recording nothing", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3750,7 +3750,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "go.sum\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}, wantRuns: []string{"/repo", "go build ./...", "/repo", "scripts/bump.sh", "/repo", "scripts/judge.sh"}, wantStderr: ""},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}, wantRuns: []string{"/repo", "go build ./...", "/repo", "scripts/bump.sh", "/repo", "scripts/judge.sh"}, wantStderr: ""},
 		{name: "when Run with review with no findings under a never rule whose check cannot run then returns 0 leaving it in HumanReview naming the rule and the error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -3782,7 +3782,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(created change.Known, tree change.Tree) (string, error) {
 			return map[[2]string]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "go.sum\x00"}[[2]string{string(created.Start), string(tree)}], nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}},
 		{name: "when Run with review with no findings of a change only to the files of a never rule with a fixup commit on the branch then returns 1 naming it approving nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -3812,7 +3812,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}},
 		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {

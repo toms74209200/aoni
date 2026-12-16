@@ -298,7 +298,11 @@ first:
 				round++
 				switch a := approved.(type) {
 				case Approval:
-					since = Kept(a)
+					switch a.By.(type) {
+					case ApprovedByHuman:
+						since = Kept{Tree: a.Tree}
+					case ApprovedByRule:
+					}
 				case Unapproved:
 				}
 				continue

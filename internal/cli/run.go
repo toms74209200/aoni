@@ -391,7 +391,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
 				return squashed(created, func() (int, error) {
-					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
+					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree, By: change.ApprovedByHuman{}})
 					switch r := recording.(type) {
 					case change.Recorded:
 						return 0, nil
@@ -658,7 +658,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return squashed(created, func() (int, error) {
 						return record(func() (int, error) {
-							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
+							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule{}})
 							switch r := recording.(type) {
 							case change.Recorded:
 								return 0, nil
