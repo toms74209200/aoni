@@ -942,14 +942,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return code, err
 					}
-					start := func(index change.ScreenIndex) (change.Opened, int, error) {
+					start := func(index change.ScreenIndex, threads []change.ListedThread) (change.Opened, int, error) {
 						commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
 							return keptRefs(branch, changeLedger.Name)
 						})
 						if err != nil {
 							return change.Opened{}, 2, err
 						}
-						threads := s.Threads.Listing()
 						comments, err := change.PreloadComments(threads)
 						if err != nil {
 							return change.Opened{}, 2, err
@@ -983,25 +982,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch r := round.(type) {
 					case change.ScreenUnstarted:
-						opened, code, err := start(r.Index)
+						opened, code, err := start(r.Index, s.Threads.Listing())
 						if err != nil {
 							return code, err
 						}
 						return printed(opened.URL, 0, nil)
 					case change.ScreenStarted:
-						copied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
-							return changeLedger.Thread(s.Review, thread)
-						}, func(thread change.ThreadID) change.Count {
-							return changeLedger.Entries(s.Review, thread)
-						}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
-							return changeLedger.Entry(s.Review, thread, at)
-						})
+						copyOf := func() (change.ScreenCopy, error) {
+							return change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
+								return changeLedger.Thread(s.Review, thread)
+							}, func(thread change.ThreadID) change.Count {
+								return changeLedger.Entries(s.Review, thread)
+							}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
+								return changeLedger.Entry(s.Review, thread, at)
+							})
+						}
+						copied, err := copyOf()
 						if err != nil {
 							return 2, err
 						}
 						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
 						if err != nil {
-							opened, code, startErr := start(r.Index + 1)
+							opened, code, startErr := start(r.Index+1, s.Threads.Listing())
 							if startErr != nil {
 								return code, startErr
 							}
@@ -1092,30 +1094,56 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, err
 						}
+						url := copied.Opened.URL
 						switch human := current.(type) {
 						case change.HumanReview:
-							replies, err := change.ParseReplies(copied, human.Threads.Listing(), func(thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
+							recopied, err := copyOf()
+							if err != nil {
+								return 2, err
+							}
+							open := human.Threads.Listing()
+							replies, err := change.ParseReplies(recopied, open, func(thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
 								return changeLedger.ScreenShown(s.Review, r.Index, thread, entry)
 							})
 							if err != nil {
 								return 2, err
 							}
-							show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
-								return changeLedger.Screen(s.Review, r.Index, shown)
-							}, func(comment change.ScreenComment) error {
-								return addComment(root, sc.Command, copied.Opened.Port, comment)
-							})
-							for _, reply := range replies {
-								if err := show(reply); err != nil {
-									return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
+							placing, err := change.ParsePlacing(listing, recopied, open, replies)
+							if err != nil {
+								return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
+							}
+							switch p := placing.(type) {
+							case change.RepliesPlaced:
+								show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
+									return changeLedger.Screen(s.Review, r.Index, shown)
+								}, func(comment change.ScreenComment) error {
+									return addComment(root, sc.Command, copied.Opened.Port, comment)
+								})
+								for _, reply := range p.Replies {
+									if err := show(reply); err != nil {
+										return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
+									}
 								}
+							case change.ScreenRestart:
+								opened, code, err := start(r.Index+1, open)
+								if err != nil {
+									return code, err
+								}
+								named := []string{}
+								for _, thread := range p.Threads {
+									named = append(named, fmt.Sprintf("thread %d", thread))
+								}
+								if _, writeErr := fmt.Fprintf(stderr, "the review screen %q at %s cannot show %s in its own place, so aoni started it again at %s with the threads of the ledger, where the human goes on\n", sc.Command, copied.Opened.URL, strings.Join(named, ", "), opened.URL); writeErr != nil {
+									return 2, fmt.Errorf("cannot say that the review screen was started again: %w", writeErr)
+								}
+								url = opened.URL
 							}
 						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
 						}
 						if rejected := errors.Join(refused...); rejected != nil {
-							return printed(copied.Opened.URL, 1, rejected)
+							return printed(url, 1, rejected)
 						}
-						return printed(copied.Opened.URL, 0, nil)
+						return printed(url, 0, nil)
 					}
 					return 2, fmt.Errorf("the review screens of the round are in no standing: %v", round)
 				}
