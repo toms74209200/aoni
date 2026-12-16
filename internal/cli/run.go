@@ -1158,6 +1158,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 									return 2, fmt.Errorf("cannot say that the review screen was started again: %w", writeErr)
 								}
 								url = opened.URL
+								refused = change.NotInNewScreen(refused, opened.URL)
 							}
 						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
 						}
