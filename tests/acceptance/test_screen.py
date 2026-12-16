@@ -51,7 +51,7 @@ def screen(tmp_path):
     """The directory of the fake review screen: what it holds, as no screen running, and the calls it has answered."""
     directory = tmp_path / "screen"
     directory.mkdir()
-    initial = {"running": False, "port": 4965, "threads": [], "version": 0, "ids": 0, "messages": 0, "failure": ""}
+    initial = {"running": False, "port": 4965, "threads": [], "version": 0, "ids": 0, "messages": 0, "failure": "", "refusal": ""}
     (directory / "screen.json").write_text(json.dumps(initial))
     (directory / "calls.json").write_text("[]")
     return directory
@@ -205,6 +205,12 @@ def screen_fails(screen):
     write_screen(screen, {**held, "failure": "Error: difit could not start a server"})
 
 
+@given("the review screen refuses comments")
+def screen_refuses(screen):
+    held = read_screen(screen)
+    write_screen(screen, {**held, "refusal": "Error: difit could not add the comments"})
+
+
 @given("the review screen has been opened")
 @given("the review screen has been synced")
 def screen_run(aoni_binary, workspace, environment):
@@ -285,6 +291,18 @@ def screen_shows_comment_and_reply(screen):
             COMMENT["at"]["side"],
             {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
             [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        )
+    ], read_screen(screen)
+
+
+@then("the review screen shows only the human's comment")
+def screen_shows_comment(screen):
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
+            [(False, COMMENT["answer"])],
         )
     ], read_screen(screen)
 

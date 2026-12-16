@@ -446,6 +446,26 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
 
   @skip
+  Scenario: A review screen that refuses a reply of the agent is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen refuses comments
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr names the command of the review screen
+    And the review screen shows only the human's comment
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
+
+  @skip
   Scenario: A message of the agent in the review screen is not recorded as the human's
     Given a git repository on the branch "add-greeting"
     And a review screen set in the settings committed on the branch

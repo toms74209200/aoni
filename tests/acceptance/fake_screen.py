@@ -6,7 +6,8 @@ the screen holds, and calls.json, the arguments of every call, oldest first. It 
 - `<target> <compare-with> --background [--comment <json>]...`: starts a screen on a new port holding the
   threads of the comments, and prints {"port", "url", "pid"}. It fails while screen.json has a "failure".
 - `comment get --port <port> --format json`: prints {"version", "threads"} while the screen on that port runs.
-- `comment add --port <port> <json>`: adds the comments to the screen on that port.
+- `comment add --port <port> <json>`: adds the comments to the screen on that port. It fails while screen.json
+  has a "refusal".
 
 A comment is a thread or a reply as difit imports them: a reply goes to the latest thread at the same file
 and position. Any other call fails.
@@ -71,6 +72,8 @@ if arguments[:2] == ["comment", "get"] and len(arguments) == 6 and set(arguments
     print(json.dumps({"version": screen["version"], "threads": screen["threads"]}))
 elif arguments[:3] == ["comment", "add", "--port"] and len(arguments) == 5:
     running(arguments[3])
+    if screen["refusal"]:
+        sys.exit(screen["refusal"])
     take(json.loads(arguments[4]))
 elif len(arguments) >= 3 and arguments[2] == "--background" and set(arguments[3::2]) <= {"--comment"} and len(arguments) % 2:
     if screen["failure"]:
