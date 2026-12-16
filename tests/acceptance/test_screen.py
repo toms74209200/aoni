@@ -10,7 +10,17 @@ from datetime import datetime, timezone
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, tree_of
+from conftest import (
+    AGREED_DECISIONS,
+    ANSWER,
+    FINDINGS,
+    QUESTION,
+    REPO_ROOT,
+    commit,
+    pull_request,
+    tree_of,
+    write_fake_gh,
+)
 
 scenarios(str(REPO_ROOT / "features" / "screen.feature"))
 
@@ -415,6 +425,13 @@ def screen_stopped(screen):
     write_screen(screen, {**held, "running": False})
 
 
+@given("another review screen answers on the port of the review screen")
+def port_taken(screen):
+    """The port of the stopped screen answers again, as when another screen has taken it."""
+    held = read_screen(screen)
+    write_screen(screen, {**held, "running": True})
+
+
 @given("the review screen cannot be stopped")
 def screen_unstoppable(screen, screen_processes):
     """The process of the screen has gone while the screen still answers on its port, so it cannot be signalled."""
@@ -541,6 +558,30 @@ def screen_not_told_to_stop(screen, screen_processes, ordinal):
 def stderr_names_screen_url(result, screen, ordinal):
     url = f"http://localhost:{started(screen)[ORDINALS[ordinal]]['port']}"
     assert re.search(rf"{re.escape(url)}\b", result.stderr), result.stderr
+
+
+@then(parsers.parse("stderr does not name the URL of the {ordinal} review screen"))
+def stderr_does_not_name_screen_url(result, screen, ordinal):
+    url = f"http://localhost:{started(screen)[ORDINALS[ordinal]]['port']}"
+    assert not re.search(rf"{re.escape(url)}\b", result.stderr), result.stderr
+
+
+@given('"aoni next" has been run', target_fixture="earlier_next")
+def next_run(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["next"], None)
+    assert result.returncode == 0, result.stderr
+    return result
+
+
+@then(parsers.parse('the earlier "aoni next" named the URL of the {ordinal} review screen'))
+def earlier_next_named_screen_url(earlier_next, screen, ordinal):
+    url = f"http://localhost:{started(screen)[ORDINALS[ordinal]]['port']}"
+    assert re.search(rf"{re.escape(url)}\b", earlier_next.stderr), earlier_next.stderr
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
+def pull_request_merged(fake_gh, workspace, environment, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
 
 
 @then(parsers.parse("stderr names the process of the {ordinal} review screen"))

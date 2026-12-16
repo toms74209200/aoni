@@ -129,17 +129,18 @@ Feature: Discussing the change in the review screen in HumanReview
   "screen": {"index", "thread", "message"} in the thread and {"index",
   "message"} in the answer, so it is recorded and marked in one write
   and a sync never records a message twice. The "pid" is recorded so
-  that aoni can stop the screen when it starts another in its place, as
-  below; aoni still tells whether a screen runs by asking it, never by
-  its "pid". A "pid" that is not a positive whole number is a start
-  output not in difit's shape, as a "port" that is not one is: aoni's
-  own failure, as a start that fails is, so aoni screen exits 2 with
-  nothing on stdout and names the command on stderr. Right after it
-  starts a screen, aoni reads it back with "comment get" and takes the
-  threads it lists as the threads it preloaded, in their order, and
-  their messages as seen: nobody has the "url" yet, so nobody else has
-  written there. aoni sets no "id" of its own on what it gives difit, so
-  it does not rest on how difit treats one.
+  that aoni can stop the screen when it starts another in its place, or
+  once the change has left HumanReview, as below; aoni still tells
+  whether a screen runs by asking it, never by its "pid". A "pid" that
+  is not a positive whole number is a start output not in difit's shape,
+  as a "port" that is not one is: aoni's own failure, as a start that
+  fails is, so aoni screen exits 2 with nothing on stdout and names the
+  command on stderr. Right after it starts a screen, aoni reads it back
+  with "comment get" and takes the threads it lists as the threads it
+  preloaded, in their order, and their messages as seen: nobody has the
+  "url" yet, so nobody else has written there. aoni sets no "id" of its
+  own on what it gives difit, so it does not rest on how difit treats
+  one.
 
   A screen of the round runs while "comment get" on its port succeeds.
   When it fails, the screen has stopped, as one whose server was killed
@@ -230,6 +231,65 @@ Feature: Discussing the change in the review screen in HumanReview
   of the new screen and the words "is not in the new review screen".
   aoni says too that the human must write it again if it is still
   meant, and exits 1, as for any refusal.
+
+  The review screen is shown when needed and then closed, and no screen
+  leaves a page behind (docs/design.md 3.2 and 4.6). It is needed in
+  HumanReview alone, so once the change has left HumanReview, on the
+  approval, on the return to Editing, whether by its threads or by a
+  commit that changes the tree, on the abandonment, or on Merged, aoni
+  stops the screen it started last for the change, as it stops a screen
+  it replaces. aoni next does it, in every state but HumanReview. aoni
+  derives the state from the ledger and git each time (#119), and aoni
+  next is the one command that finds every such state, those no command
+  of aoni moves the change into among them, as after a commit that
+  changes the tree or a pull request merged on GitHub; and the agent runs
+  it after each step. It is a new case of what aoni next already does on
+  finding a state, as it deletes the refs of a change it finds Merged or
+  Abandoned (review.feature). Stopping the screen in aoni approve and
+  aoni answer too would be a second mechanism for the same stop, and
+  would still miss the states no command moves the change into.
+
+  aoni does not sync the screen before it stops it, as it does not sync
+  the screen of an earlier round: the round is over, aoni records no
+  thread outside HumanReview, and the human's words there have no thread
+  left to go to. The agent syncs each time the human says the screen
+  holds new words, before it replies, so what is lost is what the human
+  wrote there since the last sync and never mentioned. aoni says on
+  stderr that it stopped the screen, naming its "url", and that what the
+  human wrote there since its last sync is not recorded, so the human can
+  say it in the conversation. The stop is the one above: aoni asks the
+  screen "comment get" on its recorded port, with the command the
+  settings give, sends SIGTERM to its recorded "pid" when it answers,
+  signals nothing when it does not, since it has stopped already, and
+  names on stderr, by its "url" and its "pid" with the reason, a screen
+  it cannot stop, as one whose process cannot be signalled, for the human
+  to close. A screen aoni cannot ask, as one whose [screen] the settings
+  no longer set or no longer give in its shape, is one it cannot stop.
+  None of this changes what aoni next prints on stdout or its exit code:
+  the change has moved on, and the screen is the human's tool, not the
+  agent's work.
+
+  aoni next runs many times outside HumanReview, and asking the screen
+  each time would ask a port that another screen may since have taken,
+  and signal a "pid" the system may since have given to another process.
+  So aoni tries to stop a screen once, as it does not try again a screen
+  it replaced. Under screens/<review>/<n>/, stop marks the screen aoni
+  has tried to stop, claimed by exclusive create before aoni asks it,
+  whether the screen then stopped, had stopped already or could not be
+  stopped. aoni still tells whether a screen runs by asking it; the mark
+  says only that aoni has asked, and a screen marked so is not asked
+  again, and nothing is said of it. Only the screen recorded last for the
+  change is stopped so, since each one before it was replaced and stopped
+  then; with no screen recorded, aoni next runs no command of the screen.
+
+  The mark holds when aoni screen replaces a screen too. The change may
+  come back to HumanReview after aoni next has tried to stop its screen,
+  and the screen of the new round then replaces that one. By then its
+  port may have been taken by another screen, and its "pid" given to
+  another process, as it may for aoni next. So a screen marked stop is
+  neither asked nor signalled when it is replaced, and nothing is said
+  of it, since aoni has tried to stop it once already. A screen aoni
+  replaces that is not marked is stopped as above.
 
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
@@ -1468,3 +1528,203 @@ Feature: Discussing the change in the review screen in HumanReview
       | changed | side |
       | added   | new  |
       | removed | old  |
+
+  @skip
+  @sha:23945e9276cf
+  Scenario: Approving the change stops its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  @sha:ac7c6facd370
+  Scenario: Threads that send the change back to Editing stop its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  @sha:726dd6599e54
+  Scenario: A commit that changes the tree in HumanReview stops the review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  @sha:c632f76b6352
+  Scenario: Abandoning the change stops its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  @sha:52ba0cfe4b69
+  Scenario: Finding the pull request merged stops the review screen of the change
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  @sha:38d213a4dde7
+  Scenario: The review screen is not told to stop while the change is in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the first review screen has not been told to stop
+
+  @skip
+  @sha:e95b8b07f217
+  Scenario: A review screen that has stopped is not told to stop when the change leaves HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen has stopped
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the first review screen has not been told to stop
+
+  @skip
+  @sha:64bc81e3e620
+  Scenario: A review screen that cannot be stopped when the change leaves HumanReview is named
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen cannot be stopped
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stderr names the URL of the first review screen
+    And stderr names the process of the first review screen
+
+  @skip
+  @sha:815a723fc8e1
+  Scenario: A review screen that could not be stopped when the change left HumanReview is not tried again
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen cannot be stopped
+    And the change has been approved
+    And "aoni next" has been run
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the earlier "aoni next" named the URL of the first review screen
+    And stderr does not name the URL of the first review screen
+
+  @skip
+  @sha:439392a6055e
+  Scenario: A review screen whose command the settings no longer give is named when the change leaves HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And a settings file committed on the branch with the line screen = { command = "" }
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has not been told to stop
+    And stderr names the URL of the first review screen
+    And stderr names the process of the first review screen
+
+  @skip
+  @sha:73ccf6691b18
+  Scenario: A review screen stopped when the change left HumanReview is not told to stop by the review screen of a new round
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the review screen has stopped
+    And the human's resolution of thread 1 has been recorded
+    And "aoni next" has been run
+    And another review screen answers on the port of the review screen
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has not been told to stop
+    And stderr does not name the URL of the first review screen
