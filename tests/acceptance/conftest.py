@@ -97,13 +97,15 @@ if arguments[:2] == ["pr", "merge"] and len(arguments) == 4 and arguments[3] in 
     opened = [p for p in GITHUB["pull_requests"] if str(p["number"]) == arguments[2] and p["state"] == "OPEN"]
     if not opened:
         sys.exit(f"no open pull request {{arguments[2]}}")
+    if opened[0]["mergeable"] == "CONFLICTING":
+        sys.exit(f"X Pull request octo/greeting#{{arguments[2]}} is not mergeable: the merge commit cannot be cleanly created.")
     opened[0]["state"] = "MERGED"
     GITHUB["merges"].append(arguments)
     (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
     sys.exit(0)
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
-    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files"}}
+    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"]:
@@ -126,8 +128,9 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
     It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
     add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase` of an open pull
-    request by marking it merged and recording the call, which fake_merges gives. It fails with failure
-    on stderr when failure is given, and on any other call.
+    request by marking it merged and recording the call, which fake_merges gives, and refuses it as GitHub
+    does while the pull request is "mergeable": "CONFLICTING". It fails with failure on stderr when failure
+    is given, and on any other call.
     """
     gh = directory / "gh"
     gh.write_text(FAKE_GH.format(python=sys.executable))
@@ -864,7 +867,8 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
     """Makes the pull request number of branch with commits, oldest first, to base of UPSTREAM from the repository head.
 
     head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
-    paths it changes, as gh gives them.
+    paths it changes, as gh gives them. An open one can be merged, "mergeable": "MERGEABLE"; GitHub gives
+    "UNKNOWN" for any other.
     """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
@@ -879,6 +883,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "headRepositoryOwner": {"id": f"U_{owner}", "login": owner},
         "headRepository": {"id": f"R_{owner}_{name}", "name": name},
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "mergeable": "MERGEABLE" if state == "OPEN" else "UNKNOWN",
     }
 
 
