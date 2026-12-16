@@ -4830,10 +4830,7 @@ func TestRunScreen(t *testing.T) {
 			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
 		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
-			if port == 4900 {
-				return []byte(`{"version": 0, "threads": []}`), nil
-			}
+		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return nil
@@ -4878,10 +4875,7 @@ func TestRunScreen(t *testing.T) {
 			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
 		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
-			if port == 4900 {
-				return []byte(`{"version": 0, "threads": []}`), nil
-			}
+		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return os.ErrProcessDone
@@ -4902,10 +4896,7 @@ func TestRunScreen(t *testing.T) {
 			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
 		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
-			if port == 4900 {
-				return nil, nil
-			}
+		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return nil
