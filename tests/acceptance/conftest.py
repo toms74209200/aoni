@@ -380,6 +380,23 @@ def change_approved(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given('the ledger holds the approval without "by"')
+def approval_without_by(workspace, environment):
+    """Rewrites the one approval of the ledger as aoni recorded it before it recorded who gave it (#350)."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (approval,) = (Path(common) / "aoni" / "changes").rglob("approvals/*.json")
+    record = json.loads(approval.read_text())
+    del record["by"]
+    approval.write_text(json.dumps(record) + "\n")
+
+
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
 def branch_recreated(workspace, environment, branch):
     later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
