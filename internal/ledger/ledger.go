@@ -49,6 +49,8 @@ type Ledger struct {
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
 	Comment        func(change.ReviewIndex, change.ThreadID, change.Comment) change.Recording
 	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
+	CopyComment    func(change.ReviewIndex, change.ThreadID, change.CopiedComment) change.Recording
+	CopyAnswer     func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.CopiedAnswer) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 	Screens        func(change.ReviewIndex) change.Count
 	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
@@ -247,6 +249,12 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Add: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, turn change.Turn) change.Recording {
 			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), turn)
+		},
+		CopyComment: func(review change.ReviewIndex, id change.ThreadID, comment change.CopiedComment) change.Recording {
+			return write(filepath.Join(dir, "threads", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)), comment)
+		},
+		CopyAnswer: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, answer change.CopiedAnswer) change.Recording {
+			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), answer)
 		},
 		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)
