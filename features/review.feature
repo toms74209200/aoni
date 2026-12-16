@@ -789,6 +789,18 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
+  @skip
+  Scenario: A review that approves a change under a never rule keeps the approved tree under a ref of aoni's own
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And the ref "approvals/0" of the change points at a commit whose tree is the tree of the commit "Change go.sum"
+
   @sha:593697eb265d
   Scenario: Settling the last finding of a change only to the files of a never rule moves it to PR
     Given a git repository with "go.sum" committed on the branch "master"
