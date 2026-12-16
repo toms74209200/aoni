@@ -282,6 +282,15 @@ Feature: Discussing the change in the review screen in HumanReview
   change is stopped so, since each one before it was replaced and stopped
   then; with no screen recorded, aoni next runs no command of the screen.
 
+  The mark holds when aoni screen replaces a screen too. The change may
+  come back to HumanReview after aoni next has tried to stop its screen,
+  and the screen of the new round then replaces that one. By then its
+  port may have been taken by another screen, and its "pid" given to
+  another process, as it may for aoni next. So a screen marked stop is
+  neither asked nor signalled when it is replaced, and nothing is said
+  of it, since aoni has tried to stop it once already. A screen aoni
+  replaces that is not marked is stopped as above.
+
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
   time the human says the screen holds new words, before it replies. The
