@@ -33,20 +33,20 @@ func TestParseOpened(t *testing.T) {
 	}
 }
 
-func TestParseScreenIndex(t *testing.T) {
+func TestParseRoundScreen(t *testing.T) {
 	tests := []struct {
 		name    string
 		screens Count
-		want    ScreenIndex
+		want    RoundScreen
 		wantErr string
 	}{
-		{name: "when ParseScreenIndex with no screen started then returns the first", screens: Counted{}, want: 0, wantErr: `<nil>`},
-		{name: "when ParseScreenIndex with two screens started then returns the third", screens: Counted{Entries: 2}, want: 2, wantErr: `<nil>`},
-		{name: "when ParseScreenIndex with screens that cannot be counted then returns an error", screens: Uncountable{Err: errors.New("permission denied")}, want: 0, wantErr: `cannot count the review screens of the round in the ledger: permission denied`},
+		{name: "when ParseRoundScreen with no screen started then returns the first to start", screens: Counted{}, want: ScreenUnstarted{Index: 0}, wantErr: `<nil>`},
+		{name: "when ParseRoundScreen with two screens started then returns the second as started", screens: Counted{Entries: 2}, want: ScreenStarted{Index: 1}, wantErr: `<nil>`},
+		{name: "when ParseRoundScreen with screens that cannot be counted then returns an error", screens: Uncountable{Err: errors.New("permission denied")}, want: nil, wantErr: `cannot count the review screens of the round in the ledger: permission denied`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseScreenIndex(tt.screens)
+			got, err := ParseRoundScreen(tt.screens)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)

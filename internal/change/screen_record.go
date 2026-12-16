@@ -14,6 +14,19 @@ type ScreenIndex int
 type SeenIndex int
 
 //sumtype:decl
+type RoundScreen interface {
+	roundScreen()
+}
+
+type ScreenUnstarted struct {
+	Index ScreenIndex
+}
+
+type ScreenStarted struct {
+	Index ScreenIndex
+}
+
+//sumtype:decl
 type ScreenRecord interface {
 	screenRecord()
 }
@@ -38,6 +51,9 @@ type EntryShown struct {
 	Entry  EntryIndex
 }
 
+func (ScreenUnstarted) roundScreen() {}
+func (ScreenStarted) roundScreen()   {}
+
 func (Opened) screenRecord()       {}
 func (ThreadMapped) screenRecord() {}
 func (MessageSeen) screenRecord()  {}
@@ -54,9 +70,15 @@ func ParseOpened(started []byte) (Opened, error) {
 	return opened, nil
 }
 
-func ParseScreenIndex(screens Count) (ScreenIndex, error) {
+func ParseRoundScreen(screens Count) (RoundScreen, error) {
 	started, err := entries("review screens of the round", screens)
-	return ScreenIndex(started), err
+	if err != nil {
+		return nil, err
+	}
+	if started == 0 {
+		return ScreenUnstarted{Index: 0}, nil
+	}
+	return ScreenStarted{Index: ScreenIndex(started - 1)}, nil
 }
 
 func ParseScreenRecords(opened Opened, listing []byte, threads []ListedThread) ([]ScreenRecord, error) {

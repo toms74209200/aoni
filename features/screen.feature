@@ -339,7 +339,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "action" is "screen"
 
-  @skip
   @sha:45ea108c295a
   Scenario Outline: A comment of the human on <lines> in the review screen opens a thread
     Given a git repository on the branch "add-greeting"
@@ -362,7 +361,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | line 1       |
       | lines 1 to 2 |
 
-  @skip
   @sha:86fefcaf1af8
   Scenario: An answer of the human in the review screen is added to the thread
     Given a git repository on the branch "add-greeting"
@@ -380,7 +378,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open with the human's comment, the reply that takes the stance push-back and the answer in the review screen
 
-  @skip
   @sha:03c2e8128072
   Scenario: A thread the human removes in the review screen is resolved
     Given a git repository on the branch "add-greeting"
@@ -398,7 +395,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists no open thread
 
-  @skip
   @sha:963a3d7d72c3
   Scenario: A thread to be fixed that the human removes in the review screen returns the change to Editing
     Given a git repository on the branch "add-greeting"
@@ -415,7 +411,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:46cce2f9e7d4
   Scenario: Syncing the review screen again records nothing twice
     Given a git repository on the branch "add-greeting"
@@ -472,7 +467,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
 
-  @skip
   @sha:79691bf3fb1c
   Scenario: A message of the agent in the review screen is not recorded as the human's
     Given a git repository on the branch "add-greeting"
@@ -488,7 +482,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And "aoni next" lists thread 1 open with the human's comment alone
 
-  @skip
   @sha:4bb37b1e827d
   Scenario: A thread the agent opens in the review screen is not recorded
     Given a git repository on the branch "add-greeting"
@@ -503,7 +496,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And "aoni next" lists no open thread
 
-  @skip
   @sha:b7bb98e87c47
   Scenario: A message of the review screen that aoni answer would reject is named while the rest is recorded
     Given a git repository on the branch "add-greeting"

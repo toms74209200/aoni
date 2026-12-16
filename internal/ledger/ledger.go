@@ -52,6 +52,10 @@ type Ledger struct {
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 	Screens        func(change.ReviewIndex) change.Count
 	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
+	ScreenOpened   func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead
+	ScreenThread   func(change.ReviewIndex, change.ScreenIndex, change.ThreadID) change.LedgerRead
+	Sightings      func(change.ReviewIndex, change.ScreenIndex) change.Count
+	Sighting       func(change.ReviewIndex, change.ScreenIndex, change.SeenIndex) change.LedgerRead
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
@@ -270,6 +274,18 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 				return link(filepath.Join(copied, "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
 			}
 			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
+		},
+		ScreenOpened: func(review change.ReviewIndex, index change.ScreenIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
+		},
+		ScreenThread: func(review change.ReviewIndex, index change.ScreenIndex, thread change.ThreadID) change.LedgerRead {
+			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "threads", fmt.Sprintf("%d.json", thread)))
+		},
+		Sightings: func(review change.ReviewIndex, index change.ScreenIndex) change.Count {
+			return count(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "seen"))()
+		},
+		Sighting: func(review change.ReviewIndex, index change.ScreenIndex, seen change.SeenIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "seen", fmt.Sprintf("%d.json", seen)))
 		},
 		Statistics: count(statistics),
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {
