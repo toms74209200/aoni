@@ -989,8 +989,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return printed(opened.URL, 0, nil)
 					case change.ScreenStarted:
-						copied, err := change.ParseScreenCopy(changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
+						copied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
 							return changeLedger.ScreenThread(s.Review, r.Index, thread)
+						}, func(thread change.ThreadID) change.LedgerRead {
+							return changeLedger.Thread(s.Review, thread)
+						}, func(thread change.ThreadID) change.Count {
+							return changeLedger.Entries(s.Review, thread)
+						}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
+							return changeLedger.Entry(s.Review, thread, at)
 						}, changeLedger.Sightings(s.Review, r.Index), func(seen change.SeenIndex) change.LedgerRead {
 							return changeLedger.Sighting(s.Review, r.Index, seen)
 						})
@@ -1012,26 +1018,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
 						}
-						seen, refused := copied.Next, []error{}
-						screened := func(record change.ScreenRecord) (int, error) {
-							switch w := changeLedger.Screen(s.Review, r.Index, record).(type) {
-							case change.Recorded:
-								return 0, nil
-							case change.Preempted:
-								return 1, fmt.Errorf("another aoni screen copied the review screen at %s first; run aoni screen again", copied.Opened.URL)
-							case change.RecordFailed:
-								return 2, fmt.Errorf("what aoni copied from the review screen at %s cannot be recorded: %w", copied.Opened.URL, w.Err)
-							}
-							return 2, fmt.Errorf("what aoni copied from the review screen at %s was not recorded: %v", copied.Opened.URL, record)
-						}
-						copiedAs := func(remark change.Remark, what string, then func(change.HumanReview) (int, error)) (int, error) {
+						refused := []error{}
+						copiedAs := func(record func(change.HumanReview) (change.Recording, error), what string, then func(change.HumanReview) (int, error)) (int, error) {
 							current, err := change.ParseState(facts, headTree)
 							if err != nil {
 								return 2, err
 							}
 							switch human := current.(type) {
 							case change.HumanReview:
-								recording, err := remarked(changeLedger, human, remark)
+								recording, err := record(human)
 								if err != nil {
 									refused = append(refused, fmt.Errorf("%s is not recorded: %w", what, err))
 									return 0, nil
@@ -1052,9 +1047,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						said := func(thread change.ThreadID, message change.ScreenSaid) (int, error) {
 							switch m := message.(type) {
 							case change.ScreenAnswer:
-								return copiedAs(change.Following{Thread: thread, Turn: m.Turn}, fmt.Sprintf("the message %s %q of the review screen", m.Message, m.Body), func(change.HumanReview) (int, error) {
-									seen++
-									return screened(change.MessageSeen{Seen: seen - 1, ID: m.Message})
+								return copiedAs(func(human change.HumanReview) (change.Recording, error) {
+									next, err := human.Threads.NextEntry(thread)
+									if err != nil {
+										return nil, err
+									}
+									return changeLedger.CopyAnswer(s.Review, thread, next, change.CopiedAnswer{Answer: m.Answer.Answer, Classification: m.Answer.Classification, Copied: change.MessageCopied{Screen: r.Index, Message: m.Message}}), nil
+								}, fmt.Sprintf("the message %s %q of the review screen", m.Message, m.Body), func(change.HumanReview) (int, error) {
+									return 0, nil
 								})
 							case change.ScreenRefusal:
 								refused = append(refused, fmt.Errorf("the message %s %q of the review screen is not recorded: %s", m.Message, m.Body, m.Reason))
@@ -1066,14 +1066,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							code, err := 0, error(nil)
 							switch c := copying.(type) {
 							case change.ScreenOpening:
-								code, err = copiedAs(change.Commenting{Comment: c.Comment}, fmt.Sprintf("the message %s %q of the review screen", c.Message, c.Comment.Answer), func(human change.HumanReview) (int, error) {
+								code, err = copiedAs(func(human change.HumanReview) (change.Recording, error) {
+									return changeLedger.CopyComment(s.Review, human.Threads.NextThread(), change.CopiedComment{Comment: c.Comment, Copied: change.ThreadCopied{Screen: r.Index, Thread: c.Thread, Message: c.Message}}), nil
+								}, fmt.Sprintf("the message %s %q of the review screen", c.Message, c.Comment.Answer), func(human change.HumanReview) (int, error) {
 									thread := human.Threads.NextThread()
-									seen++
-									for _, record := range []change.ScreenRecord{change.ThreadMapped{Thread: thread, ID: c.Thread}, change.MessageSeen{Seen: seen - 1, ID: c.Message}} {
-										if code, err := screened(record); err != nil {
-											return code, err
-										}
-									}
 									for _, answer := range c.Answers {
 										if code, err := said(thread, answer); err != nil {
 											return code, err
@@ -1084,7 +1080,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							case change.ScreenAnswering:
 								code, err = said(c.Thread, c.Said)
 							case change.ScreenRemoval:
-								code, err = copiedAs(change.Following(c), fmt.Sprintf("the removal of the thread %d in the review screen", c.Thread), func(change.HumanReview) (int, error) {
+								code, err = copiedAs(func(human change.HumanReview) (change.Recording, error) {
+									return remarked(changeLedger, human, change.Following(c))
+								}, fmt.Sprintf("the removal of the thread %d in the review screen", c.Thread), func(change.HumanReview) (int, error) {
 									return 0, nil
 								})
 							case change.ScreenRefusal:
@@ -1106,12 +1104,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err != nil {
 								return 2, err
 							}
+							show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
+								return changeLedger.Screen(s.Review, r.Index, shown)
+							}, func(comment change.ScreenComment) error {
+								return addComment(root, sc.Command, copied.Opened.Port, comment)
+							})
 							for _, reply := range replies {
-								if err := addComment(root, sc.Command, copied.Opened.Port, reply.Comment); err != nil {
-									return 2, fmt.Errorf("the review screen %q at %s refuses the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
-								}
-								if code, err := screened(reply.Shown); err != nil {
-									return code, err
+								if err := show(reply); err != nil {
+									return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
 								}
 							}
 						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:

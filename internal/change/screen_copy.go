@@ -10,7 +10,28 @@ type ScreenCopy struct {
 	Opened  Opened
 	Threads map[ScreenID]ThreadID
 	Seen    map[ScreenID]bool
-	Next    SeenIndex
+}
+
+type ThreadCopied struct {
+	Screen  ScreenIndex `json:"index"`
+	Thread  ScreenID    `json:"thread"`
+	Message ScreenID    `json:"message"`
+}
+
+type MessageCopied struct {
+	Screen  ScreenIndex `json:"index"`
+	Message ScreenID    `json:"message"`
+}
+
+type CopiedComment struct {
+	Comment
+	Copied ThreadCopied `json:"screen"`
+}
+
+type CopiedAnswer struct {
+	Answer string `json:"answer"`
+	Classification
+	Copied MessageCopied `json:"screen"`
 }
 
 //sumtype:decl
@@ -43,7 +64,7 @@ type ScreenRemoval struct {
 type ScreenAnswer struct {
 	Message ScreenID
 	Body    string
-	Turn    Turn
+	Answer  ThreadAnswer
 }
 
 type ScreenRefusal struct {
@@ -60,7 +81,7 @@ func (ScreenRefusal) screenCopying()   {}
 func (ScreenAnswer) screenSaid()  {}
 func (ScreenRefusal) screenSaid() {}
 
-func ParseScreenCopy(started LedgerRead, threads Count, mapped func(ThreadID) LedgerRead, sightings Count, sighting func(SeenIndex) LedgerRead) (ScreenCopy, error) {
+func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, mapped func(ThreadID) LedgerRead, opening func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, sightings Count, sighting func(SeenIndex) LedgerRead) (ScreenCopy, error) {
 	present := func(what string, read LedgerRead) ([]byte, error) {
 		switch r := read.(type) {
 		case Present:
@@ -108,6 +129,40 @@ func ParseScreenCopy(started LedgerRead, threads Count, mapped func(ThreadID) Le
 		case Unreadable:
 			return ScreenCopy{}, fmt.Errorf("cannot read the %s in the ledger: %w", what, r.Err)
 		}
+		what = fmt.Sprintf("thread %d of the round", thread)
+		content, err := present(what, opening(thread))
+		if err != nil {
+			return ScreenCopy{}, err
+		}
+		var comment struct {
+			Copied *ThreadCopied `json:"screen"`
+		}
+		if err := json.Unmarshal(content, &comment); err != nil {
+			return ScreenCopy{}, fmt.Errorf("the ledger is broken: the %s is not one JSON object: %w", what, err)
+		}
+		if comment.Copied != nil && comment.Copied.Screen == screen {
+			copied.Threads[comment.Copied.Thread], copied.Seen[comment.Copied.Message] = thread, true
+		}
+		spoken, err := entries(fmt.Sprintf("entries of the thread %d of the round", thread), said(thread))
+		if err != nil {
+			return ScreenCopy{}, err
+		}
+		for at := range EntryIndex(spoken) {
+			what := fmt.Sprintf("entry %d of the thread %d of the round", at, thread)
+			content, err := present(what, recorded(thread, at))
+			if err != nil {
+				return ScreenCopy{}, err
+			}
+			var entry struct {
+				Copied *MessageCopied `json:"screen"`
+			}
+			if err := json.Unmarshal(content, &entry); err != nil {
+				return ScreenCopy{}, fmt.Errorf("the ledger is broken: the %s is not one JSON object: %w", what, err)
+			}
+			if entry.Copied != nil && entry.Copied.Screen == screen {
+				copied.Seen[entry.Copied.Message] = true
+			}
+		}
 	}
 	seen, err := entries("messages of the review screen seen", sightings)
 	if err != nil {
@@ -125,7 +180,6 @@ func ParseScreenCopy(started LedgerRead, threads Count, mapped func(ThreadID) Le
 		}
 		copied.Seen[message] = true
 	}
-	copied.Next = SeenIndex(seen)
 	return copied, nil
 }
 
@@ -150,17 +204,15 @@ func ParseCopies(listing []byte, copied ScreenCopy, open []ListedThread) ([]Scre
 		return nil, fmt.Errorf("the review screen gave no JSON of its threads: %w", err)
 	}
 	said := func(m message) ScreenSaid {
-		answer, err := json.Marshal(struct {
-			Answer string `json:"answer"`
-		}{m.Body})
+		body, err := json.Marshal(m.Body)
 		if err != nil {
 			return ScreenRefusal{Message: m.ID, Body: m.Body, Reason: err.Error()}
 		}
-		turn, err := ParseTurn(answer)
+		answer, err := threadAnswerOf(map[string]json.RawMessage{"answer": body})
 		if err != nil {
 			return ScreenRefusal{Message: m.ID, Body: m.Body, Reason: err.Error()}
 		}
-		return ScreenAnswer{Message: m.ID, Body: m.Body, Turn: turn}
+		return ScreenAnswer{Message: m.ID, Body: m.Body, Answer: answer}
 	}
 	copies, listed := []ScreenCopying{}, map[ScreenID]bool{}
 	for _, thread := range shown.Threads {

@@ -149,6 +149,7 @@ func TestParseComment(t *testing.T) {
 	}{
 		{name: "when ParseComment with an answer on lines of the new side then returns it", input: `{"answer":"a","at":{"file":"f","side":"new","start":2,"end":5}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 2, End: 5}}, wantErr: `<nil>`},
 		{name: "when ParseComment with an answer on one line of the old side then returns it", input: `{"answer":"a","at":{"file":"f","side":"old","start":4,"end":4}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 4, End: 4}}, wantErr: `<nil>`},
+		{name: "when ParseComment with the screen it was copied from then returns the comment alone", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1},"screen":{"index":0,"thread":"t1","message":"m1"}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, wantErr: `<nil>`},
 		{name: "when ParseComment with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the comment is not one JSON object: `},
 		{name: "when ParseComment with no position then returns an error", input: `{"answer":"a"}`, wantErr: `the comment lacks "at"`},
 		{name: "when ParseComment with an empty answer then returns an error", input: `{"answer":"","at":{"file":"f","side":"new","start":1,"end":1}}`, wantErr: `answer is empty or null`},
@@ -185,6 +186,7 @@ func TestParseTurn(t *testing.T) {
 		wantErr string
 	}{
 		{name: "when ParseTurn with an answer then returns the answer", input: `{"answer":"a"}`, want: ThreadAnswer{Answer: "a", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
+		{name: "when ParseTurn with an answer and the screen it was copied from then returns the answer alone", input: `{"answer":"a","screen":{"index":1,"message":"m2"}}`, want: ThreadAnswer{Answer: "a", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
 		{name: "when ParseTurn with an answer choosing to resolve then returns the resolution", input: `{"answer":"a","choice":"resolve"}`, want: Resolve{Answer: "a", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
 		{name: "when ParseTurn with a reply that agrees then returns the reply", input: `{"stance":"agree","grounds":"g"}`, want: Reply{Stance: Agree{}, Grounds: "g", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
 		{name: "when ParseTurn with a reply that pushes back then returns the reply", input: `{"stance":"push-back","grounds":"g"}`, want: Reply{Stance: PushBack{}, Grounds: "g", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
