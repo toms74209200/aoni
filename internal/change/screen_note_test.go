@@ -109,12 +109,15 @@ func TestParseNotesPlace(t *testing.T) {
 		want    NotesPlace
 		wantErr string
 	}{
-		{name: "when ParseNotesPlace with files listed then returns the first that has lines added", numstat: "0\t3\ta.txt\x00-\t-\tb.png\x002\t0\t.shampoo/settings.toml\x001\t0\tgreeting.txt\x00", want: NotesOn{File: ".shampoo/settings.toml"}, wantErr: `<nil>`},
-		{name: "when ParseNotesPlace with a path holding a tab then returns the whole path", numstat: "1\t0\ta\tb.txt\x00", want: NotesOn{File: "a\tb.txt"}, wantErr: `<nil>`},
-		{name: "when ParseNotesPlace with no file that has lines added then returns no place", numstat: "0\t3\ta.txt\x00-\t-\tb.png\x00", want: NotesUnplaced{}, wantErr: `<nil>`},
+		{name: "when ParseNotesPlace with files listed then returns line 1 of the new side of the first that has lines added", numstat: "0\t3\ta.txt\x00-\t-\tb.png\x002\t0\t.shampoo/settings.toml\x001\t0\tgreeting.txt\x00", want: NotesOn{File: ".shampoo/settings.toml", Side: NewSide{}}, wantErr: `<nil>`},
+		{name: "when ParseNotesPlace with a path holding a tab then returns the whole path", numstat: "1\t0\ta\tb.txt\x00", want: NotesOn{File: "a\tb.txt", Side: NewSide{}}, wantErr: `<nil>`},
+		{name: "when ParseNotesPlace with no file that has lines added then returns line 1 of the old side of the first that has lines removed", numstat: "-\t-\tb.png\x000\t0\tc.txt\x000\t3\ta.txt\x000\t2\td.txt\x00", want: NotesOn{File: "a.txt", Side: OldSide{}}, wantErr: `<nil>`},
+		{name: "when ParseNotesPlace with a file that has lines added after one that has lines removed then returns line 1 of the new side of the first that has lines added", numstat: "0\t3\ta.txt\x001\t0\tb.txt\x00", want: NotesOn{File: "b.txt", Side: NewSide{}}, wantErr: `<nil>`},
+		{name: "when ParseNotesPlace with no file that has lines added or removed then returns no place", numstat: "-\t-\tb.png\x000\t0\tc.txt\x00", want: NotesUnplaced{}, wantErr: `<nil>`},
 		{name: "when ParseNotesPlace with no file then returns no place", numstat: "", want: NotesUnplaced{}, wantErr: `<nil>`},
 		{name: "when ParseNotesPlace with a record of no path then returns an error", numstat: "1\t0\x00", want: nil, wantErr: `the record "1\t0" of git diff --numstat names no file`},
-		{name: "when ParseNotesPlace with a record counting no lines then returns an error", numstat: "x\t0\ta.txt\x00", want: nil, wantErr: `the record "x\t0\ta.txt" of git diff --numstat counts no added lines: strconv.ParseUint: parsing "x": invalid syntax`},
+		{name: "when ParseNotesPlace with a record counting no added lines then returns an error", numstat: "x\t0\ta.txt\x00", want: nil, wantErr: `the record "x\t0\ta.txt" of git diff --numstat counts no added lines: strconv.ParseUint: parsing "x": invalid syntax`},
+		{name: "when ParseNotesPlace with a record counting no removed lines then returns an error", numstat: "1\tx\ta.txt\x00", want: nil, wantErr: `the record "1\tx\ta.txt" of git diff --numstat counts no removed lines: strconv.ParseUint: parsing "x": invalid syntax`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -134,7 +137,8 @@ func TestNoteComments(t *testing.T) {
 		bodies []string
 		want   []ScreenComment
 	}{
-		{name: "when NoteComments with a place then returns a thread of aoni on line 1 of the new side for each body in order", place: NotesOn{File: "f"}, bodies: []string{"Scoping", "Asking"}, want: []ScreenComment{{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "Scoping", Author: "aoni"}, {Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "Asking", Author: "aoni"}}},
+		{name: "when NoteComments with a place on the new side then returns a thread of aoni on line 1 of the new side for each body in order", place: NotesOn{File: "f", Side: NewSide{}}, bodies: []string{"Scoping", "Asking"}, want: []ScreenComment{{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "Scoping", Author: "aoni"}, {Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "Asking", Author: "aoni"}}},
+		{name: "when NoteComments with a place on the old side then returns a thread of aoni on line 1 of the old side for each body in order", place: NotesOn{File: "f", Side: OldSide{}}, bodies: []string{"Scoping", "Asking"}, want: []ScreenComment{{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: OldSide{}, Start: 1, End: 1}, Body: "Scoping", Author: "aoni"}, {Type: "thread", FilePath: "f", Position: ScreenPosition{Side: OldSide{}, Start: 1, End: 1}, Body: "Asking", Author: "aoni"}}},
 		{name: "when NoteComments with no place then returns no comment", place: NotesUnplaced{}, bodies: []string{"Scoping"}, want: []ScreenComment{}},
 	}
 	for _, tt := range tests {

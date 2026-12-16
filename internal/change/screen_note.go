@@ -24,6 +24,7 @@ type NotesPlace interface {
 
 type NotesOn struct {
 	File string
+	Side Side
 }
 
 type NotesUnplaced struct{}
@@ -142,27 +143,39 @@ func NoteBodies(noted Noted) ([]string, error) {
 }
 
 func ParseNotesPlace(numstat string) (NotesPlace, error) {
+	var removing NotesPlace = NotesUnplaced{}
 	for record := range strings.SplitSeq(strings.TrimSuffix(numstat, "\x00"), "\x00") {
 		if record == "" {
 			continue
 		}
 		added, rest, _ := strings.Cut(record, "\t")
-		_, path, found := strings.Cut(rest, "\t")
+		removed, path, found := strings.Cut(rest, "\t")
 		if !found || path == "" {
 			return nil, fmt.Errorf("the record %q of git diff --numstat names no file", record)
 		}
 		if added == "-" {
 			continue
 		}
-		lines, err := strconv.ParseUint(added, 10, 31)
+		addedLines, err := strconv.ParseUint(added, 10, 31)
 		if err != nil {
 			return nil, fmt.Errorf("the record %q of git diff --numstat counts no added lines: %w", record, err)
 		}
-		if lines > 0 {
-			return NotesOn{File: path}, nil
+		removedLines, err := strconv.ParseUint(removed, 10, 31)
+		if err != nil {
+			return nil, fmt.Errorf("the record %q of git diff --numstat counts no removed lines: %w", record, err)
+		}
+		if addedLines > 0 {
+			return NotesOn{File: path, Side: NewSide{}}, nil
+		}
+		switch removing.(type) {
+		case NotesUnplaced:
+			if removedLines > 0 {
+				removing = NotesOn{File: path, Side: OldSide{}}
+			}
+		case NotesOn:
 		}
 	}
-	return NotesUnplaced{}, nil
+	return removing, nil
 }
 
 func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
@@ -170,7 +183,7 @@ func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
 	switch p := place.(type) {
 	case NotesOn:
 		for _, body := range bodies {
-			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: body, Author: "aoni"})
+			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: p.Side, Start: 1, End: 1}, Body: body, Author: "aoni"})
 		}
 	case NotesUnplaced:
 	}
