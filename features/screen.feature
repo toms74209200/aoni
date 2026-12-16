@@ -21,6 +21,13 @@ Feature: Discussing the change in the review screen in HumanReview
   screen, and names [screen] on stderr, so the human sees which setting to
   fix.
 
+  So is a "command" that is empty or of only white space. It names no
+  screen: run as above, the shell would take the "to" commit for the
+  command and fail without naming [screen], so the human would not see
+  which setting to fix. Nor is it a screen left unset: the human wrote a
+  [screen] to set one, and taking it as none would send the human to the
+  conversation without saying that the setting is wrong.
+
   With no screen set, the human comments, answers and resolves in the
   conversation, as thread.feature describes: aoni screen exits 1 with
   nothing on stdout and says so on stderr, since the place it works in
@@ -142,7 +149,10 @@ Feature: Discussing the change in the review screen in HumanReview
   "action" names the next step of the agent as "review" does in
   AgentReview, where the agent too runs what the human does not. With no
   screen set, aoni next gives no "action" in HumanReview, as before
-  (thread.feature).
+  (thread.feature). With a [screen] that is not in its shape, an empty
+  "command" among them, aoni next gives the "action" "screen" as with a
+  screen set, since the human meant to set one: the agent runs aoni
+  screen, and its failure names [screen] to the human.
 
   The acceptance tests set the command to a fake that speaks the CLI of
   difit above and records each call and the threads it holds in files, so
@@ -266,6 +276,48 @@ Feature: Discussing the change in the review screen in HumanReview
       | screen = "difit"                 |
       | screen = { command = 1 }         |
       | screen = { command = ["difit"] } |
+
+  @skip
+  @sha:52dcf0c279d1
+  Scenario Outline: A review screen command that is <command> is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "[screen]"
+    And "aoni next" still reports the state "HumanReview"
+
+    Examples:
+      | command             | line                          |
+      | empty               | screen = { command = "" }     |
+      | of only white space | screen = { command = " \t " } |
+
+  @skip
+  @sha:228fa98bcf3b
+  Scenario Outline: The next step of the agent in HumanReview with a setting of the review screen that is not in its shape is to run aoni screen
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "screen"
+
+    Examples:
+      | line                             |
+      | screen = "difit"                 |
+      | screen = { command = 1 }         |
+      | screen = { command = ["difit"] } |
+      | screen = { command = "" }        |
+      | screen = { command = " \t " }    |
 
   @sha:a554018f587b
   Scenario: A review screen that fails to start is aoni's own failure
