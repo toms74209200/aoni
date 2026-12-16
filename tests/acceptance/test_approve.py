@@ -1,4 +1,5 @@
 import subprocess
+import time
 
 from pytest_bdd import given, parsers, scenarios, then
 
@@ -64,6 +65,17 @@ def last_two_commits_squashed(workspace, environment):
         ["commit", "-q", "-m", "Squash the last two commits"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('the branch has been rebased onto "{base}" with every commit rewritten'))
+def branch_rebased_rewriting_commits(workspace, environment, base):
+    """Rebases the branch with git rebase --force-rebase a minute later, so each commit is made again with a new hash."""
+    before = branch_head(workspace, environment)
+    later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 60} +0000"}
+    subprocess.run(
+        ["git", "rebase", "-q", "--force-rebase", base], cwd=workspace, env=later, check=True, capture_output=True
+    )
+    assert branch_head(workspace, environment) != before
 
 
 def branch_head(workspace, environment):
