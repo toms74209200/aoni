@@ -1,0 +1,176 @@
+//go:build medium
+
+package ledger
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/toms74209200/aoni/internal/change"
+)
+
+func TestOpen(t *testing.T) {
+	tests := []struct {
+		name     string
+		branch   string
+		creation change.Known
+		act      func(l Ledger, commonDir string) any
+		want     any
+	}{
+		{name: "when Open with an entry then returns the SHA-256 of the entry as its name", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return l.Name
+		}, want: "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf"},
+		{name: "when Open with no decisions recorded then returns absent", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return l.Read()
+		}, want: change.Absent{}},
+		{name: "when Open with decisions recorded then returns recorded and reads them back as one JSON line", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Record(change.Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: change.Unskipped{}}), l.Read()}
+		}, want: []any{change.Recorded{}, change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"],"skip_human_review":false}` + "\n")}}},
+		{name: "when Open with decisions recorded then returns them in decisions.json under the ledger of the branch in the common directory", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			recording := l.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}})
+			content, err := os.ReadFile(filepath.Join(commonDir, "aoni", "changes", "feature", "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf", "decisions.json"))
+			return []any{recording, string(content), err}
+		}, want: []any{change.Recorded{}, `{"scope":"s","done_when":null,"approach":"","commit_plan":null,"skip_human_review":false}` + "\n", nil}},
+		{name: "when Open with decisions recorded twice then returns preempted for the second and keeps the first", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Record(change.Decisions{Scope: "first", Skip: change.Unskipped{}}), l.Record(change.Decisions{Scope: "second", Skip: change.Skipped{}}), l.Read()}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Present{Content: []byte(`{"scope":"first","done_when":null,"approach":"","commit_plan":null,"skip_human_review":false}` + "\n")}}},
+		{name: "when Open with decisions recorded twice then returns no temporary file left beside the record", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			first := l.Record(change.Decisions{Scope: "first", Skip: change.Unskipped{}})
+			second := l.Record(change.Decisions{Scope: "second", Skip: change.Unskipped{}})
+			left, err := filepath.Glob(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, ".record-*"))
+			return []any{first, second, left, err}
+		}, want: []any{change.Recorded{}, change.Preempted{}, []string(nil), nil}},
+		{name: "when Open with decisions recorded under another branch then returns absent", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{Open(commonDir, "other", change.Known{Entry: "entry"}).Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Read()}
+		}, want: []any{change.Recorded{}, change.Absent{}}},
+		{name: "when Open with decisions recorded under another entry of the branch then returns absent", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{Open(commonDir, "feature", change.Known{Entry: "another"}).Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Read()}
+		}, want: []any{change.Recorded{}, change.Absent{}}},
+		{name: "when Open with a directory where the decisions are then returns unreadable", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "decisions.json"), 0o755); err != nil {
+				return err
+			}
+			return reflect.TypeOf(l.Read())
+		}, want: reflect.TypeOf(change.Unreadable{})},
+		{name: "when Open with a file where the ledger directory goes then returns record failed", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes"), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature"), nil, 0o644); err != nil {
+				return err
+			}
+			return reflect.TypeOf(l.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}))
+		}, want: reflect.TypeOf(change.RecordFailed{})},
+		{name: "when Open with no round declared then returns zero rounds", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return l.Rounds()
+		}, want: change.Counted{Entries: 0}},
+		{name: "when Open with a round declared twice then returns preempted for the second and counts the round once", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Declare(1), l.Declare(1), l.Rounds()}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}}},
+		{name: "when Open with one round claimed by many at once then returns one recorded and the rest preempted", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			claims := make(chan change.Recording, 16)
+			for range cap(claims) {
+				go func() { claims <- l.Declare(1) }()
+			}
+			counted := map[reflect.Type]int{}
+			for range cap(claims) {
+				counted[reflect.TypeOf(<-claims)]++
+			}
+			return []any{counted, l.Rounds()}
+		}, want: []any{map[reflect.Type]int{reflect.TypeOf(change.Recorded{}): 1, reflect.TypeOf(change.Preempted{}): 15}, change.Counted{Entries: 1}}},
+		{name: "when Open with two rounds declared then returns two rounds", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Declare(1), l.Declare(2), l.Rounds()}
+		}, want: []any{change.Recorded{}, change.Recorded{}, change.Counted{Entries: 2}}},
+		{name: "when Open with a file where the declarations are then returns uncountable", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "declarations"), nil, 0o644); err != nil {
+				return err
+			}
+			return reflect.TypeOf(l.Rounds())
+		}, want: reflect.TypeOf(change.Uncountable{})},
+		{name: "when Open with two failed runs of a round and a direction then returns two failures there and none elsewhere", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Fail(1, 0, 1), l.Fail(1, 0, 2), l.Fail(1, 0, 2), l.Failures(1, 0), l.Failures(1, 1), l.Failures(2, 0)}
+		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 2}, change.Counted{Entries: 0}, change.Counted{Entries: 0}}},
+		{name: "when Open with a question asked then returns it with one question asked and none answered", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Ask(0, change.Question{Decision: "d", Alternatives: "a", Tradeoffs: "t"}), l.Asked(), l.Answered(), l.AskedQuestion(0), l.GivenAnswer(0)}
+		}, want: []any{change.Recorded{}, change.Counted{Entries: 1}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"decision":"d","alternatives":"a","tradeoffs":"t"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with a question answered then returns the answer", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Answer(0, change.Answer{Answer: "yes"}), l.Answer(0, change.Answer{Answer: "no"}), l.Answered(), l.GivenAnswer(0)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"answer":"yes"}` + "\n")}}},
+		{name: "when Open with a stop then returns an empty stop record and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Stop(0), l.Stop(0), l.Stopped(), l.Stops(0), l.Stops(1)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with a screen started and an entry shown then returns the start, the mark and one screen", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{
+				l.Screen(1, 0, change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}),
+				l.Screen(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
+				l.Screen(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
+				l.Screens(1),
+				l.Screens(2),
+				l.ScreenOpened(1, 0),
+				l.ScreenMarked(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
+				l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}),
+			}
+		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":42,"notes":[],"threads":[]}` + "\n")}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with an entry classified then returns the classified mark apart from the shown one", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Screen(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryShown{Thread: 3, Entry: 4})}
+		}, want: []any{change.Recorded{}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with an edit passed twice then returns the last pass", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.EditPassed(), l.PassEdit(change.EditPass{Tree: "first"}), l.PassEdit(change.EditPass{Tree: "second"}), l.EditPassed(), l.EditFailed()}
+		}, want: []any{change.Absent{}, nil, nil, change.Present{Content: []byte(`{"tree":"second"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with an edit failed twice then returns the last failure", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.FailEdit(change.EditFailure{Tree: "first", Report: "r1"}), l.FailEdit(change.EditFailure{Tree: "second", Report: "r2"}), l.EditFailed(), l.EditPassed()}
+		}, want: []any{nil, nil, change.Present{Content: []byte(`{"tree":"second","report":"r2"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with statistics recorded by the scoped change of another branch then returns them shared by every ledger", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			other := Open(commonDir, "other", change.Known{Entry: "another"})
+			return []any{other.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Statistics(), other.ReviewWorkflow(0), other.ReviewWorkflow(0), l.Statistics(), l.Statistic(0), l.Statistic(1)}
+		}, want: []any{change.Recorded{}, change.Counted{Entries: 0}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"review":"workflow"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with a legacy done file then returns declared", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "done"), nil, 0o644); err != nil {
+				return err
+			}
+			return l.LegacyDone()
+		}, want: change.Declared{}},
+		{name: "when Open with no legacy done file then returns undeclared", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return l.LegacyDone()
+		}, want: change.Undeclared{}},
+		{name: "when Open with a legacy approval then returns its content", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "approval.json"), []byte(`{"tree":"t"}`), 0o644); err != nil {
+				return err
+			}
+			return []any{l.LegacyApproval(), l.Approval(0)}
+		}, want: []any{change.Present{Content: []byte(`{"tree":"t"}`)}, change.Absent{}}},
+		{name: "when Open with the common directory then returns a hold whose release succeeds", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			held, ok := l.Hold().(change.Held)
+			if !ok {
+				return held
+			}
+			return []any{held.Release(), reflect.TypeOf(l.Hold())}
+		}, want: []any{nil, reflect.TypeOf(change.Held{})}},
+		{name: "when Open with a common directory that does not exist then returns unheld", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return reflect.TypeOf(Open(filepath.Join(commonDir, "missing"), "feature", change.Known{Entry: "entry"}).Hold())
+		}, want: reflect.TypeOf(change.Unheld{})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			commonDir := t.TempDir()
+			l := Open(commonDir, tt.branch, tt.creation)
+
+			got := tt.act(l, commonDir)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Open() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
