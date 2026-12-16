@@ -48,14 +48,14 @@ func TestPaced(t *testing.T) {
 		want     []PacedComment
 	}{
 		{name: "when Paced with no comment then returns no comment", start: time.Unix(1700000000, 0), comments: []ScreenComment{}, want: []PacedComment{}},
-		{name: "when Paced with comments then returns each created a millisecond after the one before it from the start in UTC", start: time.Date(2026, 12, 16, 9, 0, 0, 999000000, time.FixedZone("JST", 9*60*60)), comments: []ScreenComment{
+		{name: "when Paced with comments then returns each created a millisecond after the one before it from the start", start: time.Date(2026, 12, 16, 9, 0, 0, 999000000, time.UTC), comments: []ScreenComment{
 			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
 			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"},
 			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "c", Author: "human"},
 		}, want: []PacedComment{
-			{ScreenComment: ScreenComment{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: "2026-12-16T00:00:00.999Z"},
-			{ScreenComment: ScreenComment{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: "2026-12-16T00:00:01.000Z"},
-			{ScreenComment: ScreenComment{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "c", Author: "human"}, CreatedAt: "2026-12-16T00:00:01.001Z"},
+			{ScreenComment: ScreenComment{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Date(2026, 12, 16, 9, 0, 0, 999000000, time.UTC)},
+			{ScreenComment: ScreenComment{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Date(2026, 12, 16, 9, 0, 1, 0, time.UTC)},
+			{ScreenComment: ScreenComment{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "c", Author: "human"}, CreatedAt: time.Date(2026, 12, 16, 9, 0, 1, 1000000, time.UTC)},
 		}},
 	}
 	for _, tt := range tests {

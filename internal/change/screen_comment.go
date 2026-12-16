@@ -17,7 +17,7 @@ type ScreenComment struct {
 
 type PacedComment struct {
 	ScreenComment
-	CreatedAt string `json:"createdAt"`
+	CreatedAt time.Time
 }
 
 type ScreenPosition struct {
@@ -74,7 +74,7 @@ func PreloadComments(threads []ListedThread) ([]ScreenComment, error) {
 func Paced(start time.Time, comments []ScreenComment) []PacedComment {
 	paced := []PacedComment{}
 	for at, comment := range comments {
-		paced = append(paced, PacedComment{ScreenComment: comment, CreatedAt: start.UTC().Add(time.Duration(at) * time.Millisecond).Format("2006-01-02T15:04:05.000Z")})
+		paced = append(paced, PacedComment{ScreenComment: comment, CreatedAt: start.Add(time.Duration(at) * time.Millisecond)})
 	}
 	return paced
 }
