@@ -86,6 +86,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return change.ParseRuns(judged), nil
 	}
+	remarked := func(changeLedger ledger.Ledger, s change.HumanReview, remark change.Remark) (change.Recording, error) {
+		switch r := remark.(type) {
+		case change.Abandoning:
+			return changeLedger.Direct(s.Direction, change.Direction{Answer: r.Answer, Choice: change.Abandon{}}), nil
+		case change.Commenting:
+			return changeLedger.Comment(s.Review, s.Threads.NextThread(), r.Comment), nil
+		case change.Following:
+			next, err := s.Threads.NextEntry(r.Thread)
+			if err != nil {
+				return nil, err
+			}
+			return changeLedger.Add(s.Review, r.Thread, next, r.Turn), nil
+		}
+		return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
+	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			report := any(struct {
@@ -388,19 +403,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return nil, err
 					}
-					switch r := remark.(type) {
-					case change.Abandoning:
-						return changeLedger.Direct(s.Direction, change.Direction{Answer: r.Answer, Choice: change.Abandon{}}), nil
-					case change.Commenting:
-						return changeLedger.Comment(s.Review, s.Threads.NextThread(), r.Comment), nil
-					case change.Following:
-						next, err := s.Threads.NextEntry(r.Thread)
-						if err != nil {
-							return nil, err
-						}
-						return changeLedger.Add(s.Review, r.Thread, next, r.Turn), nil
-					}
-					return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
+					return remarked(changeLedger, s, remark)
 				})
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
