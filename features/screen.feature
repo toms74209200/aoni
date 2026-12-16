@@ -1518,3 +1518,168 @@ Feature: Discussing the change in the review screen in HumanReview
       | changed | side |
       | added   | new  |
       | removed | old  |
+
+  @skip
+  Scenario: Approving the change stops its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  Scenario: Threads that send the change back to Editing stop its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  Scenario: A commit that changes the tree in HumanReview stops the review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  Scenario: Abandoning the change stops its review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  Scenario: Finding the pull request merged stops the review screen of the change
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the first review screen has been told to stop
+    And stderr names the URL of the first review screen
+
+  @skip
+  Scenario: The review screen is not told to stop while the change is in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the first review screen has not been told to stop
+
+  @skip
+  Scenario: A review screen that has stopped is not told to stop when the change leaves HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen has stopped
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the first review screen has not been told to stop
+
+  @skip
+  Scenario: A review screen that cannot be stopped when the change leaves HumanReview is named
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen cannot be stopped
+    And the change has been approved
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stderr names the URL of the first review screen
+    And stderr names the process of the first review screen
+
+  @skip
+  Scenario: A review screen that could not be stopped when the change left HumanReview is not tried again
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen cannot be stopped
+    And the change has been approved
+    And "aoni next" has been run
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And the earlier "aoni next" named the URL of the first review screen
+    And stderr does not name the URL of the first review screen
+
+  @skip
+  Scenario: A review screen whose command the settings no longer give is named when the change leaves HumanReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And a settings file committed on the branch with the line screen = { command = "" }
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And the first review screen has not been told to stop
+    And stderr names the URL of the first review screen
+    And stderr names the process of the first review screen
