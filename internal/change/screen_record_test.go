@@ -17,10 +17,15 @@ func TestParseOpened(t *testing.T) {
 		want    Opened
 		wantErr string
 	}{
-		{name: "when ParseOpened with the port, url and pid of difit then returns the port and url", started: `{"port": 4966, "url": "http://localhost:4966", "pid": 12}`, want: Opened{Port: 4966, URL: "http://localhost:4966"}, wantErr: `<nil>`},
-		{name: "when ParseOpened with no JSON then returns an error", started: `started`, wantErr: `the review screen gave no JSON of its port and url`},
-		{name: "when ParseOpened with no url then returns an error", started: `{"port": 4966}`, wantErr: `the review screen gave no port and url in {"port": 4966}`},
-		{name: "when ParseOpened with no port then returns an error", started: `{"url": "http://localhost:4966"}`, wantErr: `the review screen gave no port and url in {"url": "http://localhost:4966"}`},
+		{name: "when ParseOpened with the port, url and pid of difit then returns the port, url and pid", started: `{"port": 4966, "url": "http://localhost:4966", "pid": 12}`, want: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 12}, wantErr: `<nil>`},
+		{name: "when ParseOpened with no JSON then returns an error", started: `started`, wantErr: `the review screen gave no JSON of its port, url and pid`},
+		{name: "when ParseOpened with no url then returns an error", started: `{"port": 4966, "pid": 12}`, wantErr: `the review screen gave no port, url and pid in {"port": 4966, "pid": 12}`},
+		{name: "when ParseOpened with no port then returns an error", started: `{"url": "http://localhost:4966", "pid": 12}`, wantErr: `the review screen gave no port, url and pid in {"url": "http://localhost:4966", "pid": 12}`},
+		{name: "when ParseOpened with no pid then returns an error", started: `{"port": 4966, "url": "http://localhost:4966"}`, wantErr: `the review screen gave no port, url and pid in {"port": 4966, "url": "http://localhost:4966"}`},
+		{name: "when ParseOpened with the pid 0 then returns an error", started: `{"port": 4966, "url": "http://localhost:4966", "pid": 0}`, wantErr: `the review screen gave no port, url and pid in {"port": 4966, "url": "http://localhost:4966", "pid": 0}`},
+		{name: "when ParseOpened with a negative pid then returns an error", started: `{"port": 4966, "url": "http://localhost:4966", "pid": -1}`, wantErr: `the review screen gave no port, url and pid in {"port": 4966, "url": "http://localhost:4966", "pid": -1}`},
+		{name: "when ParseOpened with a pid of a fraction then returns an error", started: `{"port": 4966, "url": "http://localhost:4966", "pid": 1.5}`, wantErr: `the review screen gave no JSON of its port, url and pid`},
+		{name: "when ParseOpened with a pid of a string then returns an error", started: `{"port": 4966, "url": "http://localhost:4966", "pid": "4242"}`, wantErr: `the review screen gave no JSON of its port, url and pid`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
