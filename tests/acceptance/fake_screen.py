@@ -26,6 +26,7 @@ arguments = sys.argv[2:]
 calls = json.loads((state / "calls.json").read_text())
 (state / "calls.json").write_text(json.dumps([*calls, arguments]))
 screen = json.loads((state / "screen.json").read_text())
+now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def lines(position):
@@ -43,8 +44,11 @@ def message(comment, created, updated):
     return {"id": f"m{screen['messages']}", "body": comment["body"], **author, "createdAt": created, "updatedAt": updated}
 
 
+def moment(time):
+    return datetime.fromisoformat(time.replace("Z", "+00:00"))
+
+
 def take(comments):
-    now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     for comment in comments if isinstance(comments, list) else [comments]:
         created = comment.get("createdAt", now)
         updated = comment.get("updatedAt", created)
@@ -61,9 +65,9 @@ def take(comments):
             screen["threads"].append(thread)
         else:
             at_place = [t for t in screen["threads"] if place(t) == place(comment)]
-            (thread,) = sorted(at_place, key=lambda t: t["updatedAt"], reverse=True)[:1]
+            (thread,) = sorted(at_place, key=lambda t: moment(t["updatedAt"]), reverse=True)[:1]
             thread["messages"].append(message(comment, created, updated))
-            thread["updatedAt"] = max(thread["updatedAt"], updated)
+            thread["updatedAt"] = max(thread["updatedAt"], updated, key=moment)
     screen["version"] += 1
 
 
