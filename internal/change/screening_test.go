@@ -64,14 +64,15 @@ func TestParseScreeningProperties(t *testing.T) {
 		name     string
 		property any
 	}{
-		{name: "when ParseScreening with a command of any text that is not blank then returns it", property: func(command string) bool {
+		{name: "when ParseScreening with a command of any text around a letter then returns it", property: func(before string, after string) bool {
+			command := before + "d" + after
 			got := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command)))
-			return strings.TrimSpace(command) == "" || reflect.DeepEqual(got, ScreenSet{Command: Command(command)})
+			return reflect.DeepEqual(got, ScreenSet{Command: Command(command)})
 		}},
-		{name: "when ParseScreening with a command of only white space then returns ScreenMisset", property: func(spaces []bool) bool {
+		{name: "when ParseScreening with a command of only white space then returns ScreenMisset", property: func(spaces []uint8) bool {
 			command := ""
-			for _, tab := range spaces {
-				command += map[bool]string{true: "\t", false: " "}[tab]
+			for _, space := range spaces {
+				command += []string{" ", "\t", "\n", "\r", "\v", "\f", "\u00a0", "\u2003"}[int(space)%8]
 			}
 			_, misset := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command))).(ScreenMisset)
 			return misset
