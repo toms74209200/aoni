@@ -620,7 +620,7 @@ func TestRun(t *testing.T) {
 		}, treeOf: func(change.Hash) (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000001", nil
+			return "0000000000000000000000000000000000000002", nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"}}\n", wantErr: nil, wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview and no tree of the creation then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
