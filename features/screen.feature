@@ -649,7 +649,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists no open thread
 
-  @skip
   @sha:a6489b78b765
   Scenario: Two threads at the same place start in the review screen each with its own replies
     Given a git repository on the branch "add-greeting"
@@ -667,7 +666,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows the human's comment with the reply that takes the stance push-back, and the other comment on the same line with the reply that takes the stance agree
 
-  @skip
   @sha:a89a1b6ab3a9
   Scenario: A thread opened in the conversation after the review screen started is shown in a new review screen
     Given a git repository on the branch "add-greeting"
@@ -687,7 +685,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names thread 1
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
 
-  @skip
   @sha:d30dfa79e102
   Scenario: A reply to the earlier of two threads at the same place is shown in a new review screen under its own thread
     Given a git repository on the branch "add-greeting"
@@ -709,7 +706,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names thread 1
     And "aoni next" lists two open threads: thread 1 with the human's comment and the reply that takes the stance push-back, and thread 2 with the other comment on the same line and the answer in the review screen
 
-  @skip
   @sha:df90b1fc8f98
   Scenario: A reply to a thread alone at its place is added without starting the review screen again
     Given a git repository on the branch "add-greeting"
