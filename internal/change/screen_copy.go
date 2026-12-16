@@ -190,21 +190,21 @@ func ParseCopies(listing ScreenListing, copied ScreenCopy, open []ListedThread) 
 			}
 		case len(thread.Messages) > 0 && thread.Messages[0].Author != "agent":
 			first := thread.Messages[0]
-			opening, err := json.Marshal(map[string]any{"answer": first.Body, "at": map[string]any{"file": thread.Place.File, "side": thread.Place.Side, "start": thread.Place.Start, "end": thread.Place.End}})
-			if err != nil {
-				copies = append(copies, ScreenRefusal{Message: first.ID, Body: first.Body, Reason: err.Error()})
-				continue
+			switch opening := said(first).(type) {
+			case ScreenRefusal:
+				copies = append(copies, opening)
+			case ScreenAnswer:
+				switch place := thread.Place.(type) {
+				case KnownPlace:
+					answers := []ScreenSaid{}
+					for _, m := range human(thread.Messages[1:]) {
+						answers = append(answers, said(m))
+					}
+					copies = append(copies, ScreenOpening{Thread: thread.ID, Message: first.ID, Comment: Comment{Answer: opening.Answer.Answer, At: place.At}, Answers: answers})
+				case UnknownPlace:
+					copies = append(copies, ScreenRefusal{Message: first.ID, Body: first.Body, Reason: place.Reason})
+				}
 			}
-			comment, err := ParseComment(opening)
-			if err != nil {
-				copies = append(copies, ScreenRefusal{Message: first.ID, Body: first.Body, Reason: err.Error()})
-				continue
-			}
-			answers := []ScreenSaid{}
-			for _, m := range human(thread.Messages[1:]) {
-				answers = append(answers, said(m))
-			}
-			copies = append(copies, ScreenOpening{Thread: thread.ID, Message: first.ID, Comment: comment, Answers: answers})
 		}
 	}
 	gone := map[ThreadID]bool{}

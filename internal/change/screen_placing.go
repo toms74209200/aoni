@@ -19,9 +19,13 @@ func (RepliesPlaced) screenPlacing() {}
 func (ScreenRestart) screenPlacing() {}
 
 func ParsePlacing(listing ScreenListing, copied ScreenCopy, open []ListedThread, replies []ScreenReply) ScreenPlacing {
-	places := map[ScreenID]ScreenPlace{}
+	places := map[ScreenID]Position{}
 	for _, thread := range listing.Threads {
-		places[thread.ID] = thread.Place
+		switch place := thread.Place.(type) {
+		case KnownPlace:
+			places[thread.ID] = place.At
+		case UnknownPlace:
+		}
 	}
 	screened := map[ThreadID]ScreenID{}
 	for id, thread := range copied.Threads {
