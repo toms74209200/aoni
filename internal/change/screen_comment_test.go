@@ -24,6 +24,22 @@ func TestPreloadComments(t *testing.T) {
 			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: OldSide{}, Start: 2, End: 3}, Body: "push-back: g", Author: "agent"},
 			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: OldSide{}, Start: 2, End: 3}, Body: "b", Author: "human"},
 		}, wantErr: `<nil>`},
+		{name: "when PreloadComments with a reply that classifies the thread then returns the message of aoni of its classification right after it", threads: []ListedThread{{ID: 1, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: Agree{}, Grounds: "g", Classification: Classification{Severity: ReadAsMust{}, ShiftRight: ShiftedRight{}}}, ThreadAnswer{Answer: "b", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}}}, want: []ScreenComment{
+			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "agree: g", Author: "agent"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "read as must, shift right", Author: "aoni"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "b", Author: "human"},
+		}, wantErr: `<nil>`},
+		{name: "when PreloadComments with an answer that reads the thread alone then returns the message of aoni of its severity alone", threads: []ListedThread{{ID: 1, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}, ThreadAnswer{Answer: "b", Classification: Classification{Severity: ReadAsNit{}, ShiftRight: Unmarked{}}}}}}, want: []ScreenComment{
+			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "b", Author: "human"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "read as nit", Author: "aoni"},
+		}, wantErr: `<nil>`},
+		{name: "when PreloadComments with an answer that marks the thread not shift right alone then returns the message of aoni of its mark alone", threads: []ListedThread{{ID: 1, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}, ThreadAnswer{Answer: "b", Classification: Classification{Severity: Unread{}, ShiftRight: NotShiftedRight{}}}}}}, want: []ScreenComment{
+			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "b", Author: "human"},
+			{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "not shift right", Author: "aoni"},
+		}, wantErr: `<nil>`},
 		{name: "when PreloadComments with two threads then returns each opened in order", threads: []ListedThread{{ID: 1, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}}}, {ID: 3, At: Position{File: "g", Side: NewSide{}, Start: 4, End: 4}, Entries: Talk{Answer{Answer: "c"}}}}, want: []ScreenComment{
 			{Type: "thread", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
 			{Type: "thread", FilePath: "g", Position: ScreenPosition{Side: NewSide{}, Start: 4, End: 4}, Body: "c", Author: "human"},

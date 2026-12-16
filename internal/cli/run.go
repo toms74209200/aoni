@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, addedLines func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -949,11 +949,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return change.Opened{}, 2, err
 						}
+						noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
+						if err != nil {
+							return change.Opened{}, 2, err
+						}
+						bodies, err := change.NoteBodies(noted)
+						if err != nil {
+							return change.Opened{}, 2, err
+						}
+						numstat, err := addedLines(commits)
+						if err != nil {
+							return change.Opened{}, 2, fmt.Errorf("cannot read from git the files the change adds lines to: %w", err)
+						}
+						place, err := change.ParseNotesPlace(numstat)
+						if err != nil {
+							return change.Opened{}, 2, err
+						}
+						notes := change.NoteComments(place, bodies)
 						comments, err := change.PreloadComments(threads)
 						if err != nil {
 							return change.Opened{}, 2, err
 						}
-						started, err := startScreen(root, sc.Command, commits, change.Paced(now(), comments))
+						started, err := startScreen(root, sc.Command, commits, change.Paced(now(), append(notes, comments...)))
 						if err != nil {
 							return change.Opened{}, 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
 						}
@@ -965,7 +982,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
 						}
-						record, err := change.ParseScreenStart(opened, listing, threads)
+						record, err := change.ParseScreenStart(opened, listing, notes, threads)
 						if err != nil {
 							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
 						}
@@ -1122,22 +1139,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								return 2, err
 							}
 							open := human.Threads.Listing()
-							replies, err := change.ParseReplies(recopied, open, func(thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
-								return changeLedger.ScreenShown(s.Review, r.Index, thread, entry)
+							replies, err := change.ParseReplies(recopied, open, func(mark change.ScreenMark) change.LedgerRead {
+								return changeLedger.ScreenMarked(s.Review, r.Index, mark)
 							})
 							if err != nil {
 								return 2, err
 							}
 							switch p := change.ParsePlacing(shown, recopied, open, replies).(type) {
 							case change.RepliesPlaced:
-								show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
-									return changeLedger.Screen(s.Review, r.Index, shown)
+								show := change.ShownOnce(func(mark change.ScreenMark) change.Recording {
+									return changeLedger.Screen(s.Review, r.Index, mark)
 								}, func(comment change.ScreenComment) error {
 									return addComment(root, sc.Command, copied.Opened.Port, comment)
 								})
 								for _, reply := range p.Replies {
 									if err := show(reply); err != nil {
-										return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
+										return 2, fmt.Errorf("the review screen %q at %s cannot show %q in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Comment.Body, reply.Mark.MarkedThread(), err)
 									}
 								}
 							case change.ScreenRestart:

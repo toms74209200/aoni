@@ -1,0 +1,178 @@
+package change
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+type AnsweredQuestion struct {
+	Question Question
+	Answer   Answer
+}
+
+type Noted struct {
+	Decisions Decisions
+	Answered  []AnsweredQuestion
+	Findings  []Listed
+}
+
+//sumtype:decl
+type NotesPlace interface {
+	notesPlace()
+}
+
+type NotesOn struct {
+	File string
+}
+
+type NotesUnplaced struct{}
+
+func (NotesOn) notesPlace()       {}
+func (NotesUnplaced) notesPlace() {}
+
+func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func(OpenQuestion) LedgerRead) (Noted, error) {
+	directions, err := entries("directions", facts.Directions())
+	if err != nil {
+		return Noted{}, err
+	}
+	chosen, err := choicesOf(directions, facts.Direction)
+	if err != nil {
+		return Noted{}, err
+	}
+	scope, err := scopeOf(facts.Decisions(), chosen, facts.Rescope)
+	if err != nil {
+		return Noted{}, err
+	}
+	noted := Noted{Answered: []AnsweredQuestion{}}
+	switch s := scope.(type) {
+	case Unscoped:
+		return Noted{}, fmt.Errorf("the ledger is broken: it holds no decisions of Scoping for the review screen to show")
+	case Scoped:
+		noted.Decisions = s.Decisions
+	}
+	answers, err := entries("answers", facts.Answers())
+	if err != nil {
+		return Noted{}, err
+	}
+	for index := range OpenQuestion(answers) {
+		asked, err := present(fmt.Sprintf("question %d", index), question(index))
+		if err != nil {
+			return Noted{}, err
+		}
+		parsedQuestion, err := ParseQuestion(asked)
+		if err != nil {
+			return Noted{}, fmt.Errorf("the ledger is broken: the question %d: %w", index, err)
+		}
+		given, err := present(fmt.Sprintf("answer %d", index), answer(index))
+		if err != nil {
+			return Noted{}, err
+		}
+		parsedAnswer, err := ParseAnswer(given)
+		if err != nil {
+			return Noted{}, fmt.Errorf("the ledger is broken: the answer %d: %w", index, err)
+		}
+		noted.Answered = append(noted.Answered, AnsweredQuestion{Question: parsedQuestion, Answer: parsedAnswer})
+	}
+	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, func(ReviewIndex, Saw) (Verdict, error) {
+		return Unreviewed{}, nil
+	})
+	if err != nil {
+		return Noted{}, err
+	}
+	noted.Findings = latest.Listing()
+	return noted, nil
+}
+
+func NoteBodies(noted Noted) ([]string, error) {
+	type field struct {
+		key   string
+		items []string
+	}
+	note := func(heading string, fields ...field) string {
+		lines := []string{heading}
+		for _, f := range fields {
+			for _, item := range f.items {
+				lines = append(lines, fmt.Sprintf("%s: %s", f.key, item))
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	scoping := []field{
+		{key: "scope", items: []string{noted.Decisions.Scope}},
+		{key: "done_when", items: noted.Decisions.DoneWhen},
+		{key: "approach", items: []string{noted.Decisions.Approach}},
+		{key: "commit_plan", items: noted.Decisions.CommitPlan},
+	}
+	switch noted.Decisions.Skip.(type) {
+	case Skipped:
+		scoping = append(scoping, field{key: skipKey, items: []string{"true"}})
+	case Unskipped:
+	}
+	bodies := []string{note("Scoping", scoping...)}
+	for _, asked := range noted.Answered {
+		bodies = append(bodies, note("Asking",
+			field{key: "decision", items: []string{asked.Question.Decision}},
+			field{key: "alternatives", items: []string{asked.Question.Alternatives}},
+			field{key: "tradeoffs", items: []string{asked.Question.Tradeoffs}},
+			field{key: "answer", items: []string{asked.Answer.Answer}},
+		))
+	}
+	for _, listed := range noted.Findings {
+		var settled string
+		switch s := listed.Standing.(type) {
+		case Accepted, Declined:
+			settled = s.String()
+		case Unresolved:
+			return nil, fmt.Errorf("the finding %d of the review is not settled, so the change is not in HumanReview", listed.ID)
+		}
+		heading := fmt.Sprintf("AgentReview %s, %s", listed.Finding.Severity(), settled)
+		switch f := listed.Finding.(type) {
+		case Task:
+			bodies = append(bodies, note(heading, field{key: "title", items: []string{f.Title}}, field{key: "cases", items: f.Cases}))
+		case Imo:
+			bodies = append(bodies, note(heading, field{key: "alternative", items: []string{f.Alternative}}, field{key: "tradeoff", items: []string{f.Tradeoff}}))
+		case Nit:
+			bodies = append(bodies, note(heading, field{key: "fix", items: []string{f.Fix}}))
+		case Must:
+			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
+		}
+	}
+	return bodies, nil
+}
+
+func ParseNotesPlace(numstat string) (NotesPlace, error) {
+	for record := range strings.SplitSeq(strings.TrimSuffix(numstat, "\x00"), "\x00") {
+		if record == "" {
+			continue
+		}
+		added, rest, _ := strings.Cut(record, "\t")
+		_, path, found := strings.Cut(rest, "\t")
+		if !found || path == "" {
+			return nil, fmt.Errorf("the record %q of git diff --numstat names no file", record)
+		}
+		if added == "-" {
+			continue
+		}
+		lines, err := strconv.ParseUint(added, 10, 31)
+		if err != nil {
+			return nil, fmt.Errorf("the record %q of git diff --numstat counts no added lines: %w", record, err)
+		}
+		if lines > 0 {
+			return NotesOn{File: path}, nil
+		}
+	}
+	return NotesUnplaced{}, nil
+}
+
+func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
+	notes := []ScreenComment{}
+	switch p := place.(type) {
+	case NotesOn:
+		for _, body := range bodies {
+			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: body, Author: "aoni"})
+		}
+	case NotesUnplaced:
+	}
+	return notes
+}

@@ -13,3 +13,19 @@ type Rescoped struct {
 
 func (FirstScope) agreeing() {}
 func (Rescoped) agreeing()   {}
+
+//sumtype:decl
+type Scope interface {
+	scope()
+}
+
+type Unscoped struct {
+	Agreeing Agreeing
+}
+
+type Scoped struct {
+	Decisions Decisions
+}
+
+func (Unscoped) scope() {}
+func (Scoped) scope()   {}

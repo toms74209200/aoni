@@ -13,8 +13,21 @@ type ScreenListing struct {
 type ScreenThread struct {
 	ID       ScreenID
 	Place    ScreenPlace
+	Touch    ScreenTouch
 	Messages []ScreenMessage
 }
+
+//sumtype:decl
+type ScreenTouch interface {
+	screenTouch()
+}
+
+type Untouched struct{}
+
+type Touched struct{}
+
+func (Untouched) screenTouch() {}
+func (Touched) screenTouch()   {}
 
 //sumtype:decl
 type ScreenPlace interface {
@@ -47,7 +60,9 @@ func ParseScreenListing(listing []byte) (ScreenListing, error) {
 				Side json.RawMessage `json:"side"`
 				Line json.RawMessage `json:"line"`
 			} `json:"position"`
-			Messages []ScreenMessage `json:"messages"`
+			Messages  []ScreenMessage `json:"messages"`
+			CreatedAt string          `json:"createdAt"`
+			UpdatedAt string          `json:"updatedAt"`
 		} `json:"threads"`
 	}
 	if err := json.Unmarshal(listing, &shown); err != nil {
@@ -75,7 +90,11 @@ func ParseScreenListing(listing []byte) (ScreenListing, error) {
 		if err != nil {
 			place = UnknownPlace{Reason: err.Error()}
 		}
-		parsed.Threads = append(parsed.Threads, ScreenThread{ID: thread.ID, Place: place, Messages: thread.Messages})
+		touch := ScreenTouch(Touched{})
+		if len(thread.Messages) == 1 && thread.UpdatedAt == thread.CreatedAt {
+			touch = Untouched{}
+		}
+		parsed.Threads = append(parsed.Threads, ScreenThread{ID: thread.ID, Place: place, Touch: touch, Messages: thread.Messages})
 	}
 	return parsed, nil
 }
