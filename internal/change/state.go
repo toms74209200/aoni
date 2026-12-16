@@ -309,22 +309,34 @@ first:
 			}
 			switch a := approved.(type) {
 			case Approval:
-				if rounds-int(round) == 1 && questions == answers {
-					id, err := headTree()
-					if err != nil {
-						return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-					}
-					tree, err := ParseTree(id)
-					if err != nil {
-						return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
-					}
-					if tree == a.Tree {
-						last = Approved{Approval: a}
-						continue
-					}
+				passing, err := passingAt(a.Tree, rounds-int(round), questions-answers, headTree)
+				if err != nil {
+					return nil, err
 				}
-				round, last = round+1, Unreviewed{}
+				switch passing.(type) {
+				case RoundHeld:
+					last = Approved{Approval: a}
+				case RoundPassed:
+					round, last = round+1, Unreviewed{}
+				}
 			case Unapproved:
+				switch v.Threads.(type) {
+				case SettledThreads:
+					switch s := v.Saw.(type) {
+					case Kept:
+						passing, err := passingAt(s.Tree, rounds-int(round), questions-answers, headTree)
+						if err != nil {
+							return nil, err
+						}
+						switch passing.(type) {
+						case RoundPassed:
+							round, last = round+1, Unreviewed{}
+						case RoundHeld:
+						}
+					case Unkept:
+					}
+				case OpenThreads:
+				}
 			}
 		case Unreviewed, Unsettled, Approved:
 		}
