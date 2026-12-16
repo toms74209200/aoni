@@ -890,6 +890,12 @@ def change_runs_to_head(workspace, environment, result):
     assert json.loads(result.stdout)["change"]["to"] == tree_of(workspace, environment, "HEAD")
 
 
+@then(parsers.parse('the "change" on stdout runs to the tree of the commit "{subject}"'))
+def change_runs_to(workspace, environment, result, subject):
+    commit = commit_titled(workspace, environment, subject)
+    assert json.loads(result.stdout)["change"]["to"] == tree_of(workspace, environment, commit)
+
+
 @then(parsers.parse('the ref "{record}" of the change points at a commit whose tree is the tree of the commit "{subject}"'))
 def ref_of_change_keeps_tree(workspace, environment, record, subject):
     """Reads refs/aoni/changes/<branch>/<change>/<record>, where <change> names the ledger of the change.

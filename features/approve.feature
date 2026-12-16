@@ -12,6 +12,17 @@ Feature: Recording the approval of the change
   approval: the same tree needs no new review. While a thread of the round
   of HumanReview is open, aoni approve is refused (thread.feature).
 
+  The same holds before the approval. HumanReview shows the tree that the
+  review of the round recorded, the tree AgentReview reviewed. A commit
+  that changes the tree of the branch head away from it in HumanReview,
+  such as a fix the agent made early, ends the round once no thread of it
+  is open: aoni next reports Editing, as after a change to an approved
+  tree, and aoni approve is refused there. The agent declares the work
+  done and AgentReview reviews the new tree, so no tree that no agent
+  reviewed is approved. A rewrite of history that keeps the tree, such as
+  a rebase that changes nothing, keeps the change in HumanReview, and the
+  approval goes through.
+
   The PR shows no commit of a fix made during review. A commit on the
   branch since its creation whose subject starts with "fixup!" or
   "squash!" refuses the approval, until git rebase --autosquash squashes
@@ -189,6 +200,64 @@ Feature: Recording the approval of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And "aoni next" still reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  @sha:5253a1cb4023
+  Scenario: A commit that changes the tree in HumanReview sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:bdee1c98aba3
+  Scenario: Approving after a commit that changes the tree in HumanReview leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:d894b7cb9ba2
+  Scenario: Declaring done after a commit that changes the tree in HumanReview moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  @sha:e8e5547e7503
+  Scenario: A rebase that keeps the tree in HumanReview lets the approval through
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch has been rebased onto "master" with every commit rewritten
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:7833a1c8526a

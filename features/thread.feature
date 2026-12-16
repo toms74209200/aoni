@@ -65,6 +65,17 @@ Feature: Discussing the change in threads in HumanReview
   neither hold back the approval nor send the change back to Editing
   again.
 
+  The agent fixes after the human resolves the threads. When a commit
+  changes the tree of the branch head before then, away from the tree the
+  review of the round recorded, the round goes on while a thread of it is
+  open: only the human resolves a thread, so the change stays in
+  HumanReview, its open threads are listed as before, and the "change"
+  still runs to the reviewed tree. Once every thread of the round is
+  resolved, the change returns to Editing whether or not one of them is to
+  be fixed, as a commit that changes the tree in HumanReview with no open
+  thread does (approve.feature): AgentReview reviews the new tree before
+  any human approves it.
+
   In HumanReview aoni next also gives the "change", {"from", "to"}, two
   trees for "git diff", as it does in AgentReview (next.feature), for the
   review screen to show (docs/design.md 4.6). "to" is the tree recorded by
@@ -379,6 +390,39 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  @sha:c433b51a2ce5
+  Scenario: A commit that changes the tree while a thread is open keeps the round of HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs to the tree of the commit "Change greeting.txt"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance agree
+
+  @skip
+  @sha:eabc88b02a5a
+  Scenario: Resolving the last thread with no agreeing reply after a commit that changes the tree returns the change to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And "farewell.txt" changed and committed on the branch
+    When the agent runs "aoni answer" with the human's resolution of thread 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
 
   @skip
   @sha:01036e5a4aa1
