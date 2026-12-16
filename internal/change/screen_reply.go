@@ -24,9 +24,13 @@ func ParseReplies(copied ScreenCopy, open []ListedThread, shown func(ThreadID, E
 		for at, entry := range thread.Entries[1:] {
 			switch entry.(type) {
 			case Reply:
+				preloaded := EntryShown{Thread: thread.ID, Entry: EntryIndex(at)}
+				if copied.Shown[preloaded] {
+					continue
+				}
 				switch r := shown(thread.ID, EntryIndex(at)).(type) {
 				case Absent:
-					replies = append(replies, ScreenReply{Shown: EntryShown{Thread: thread.ID, Entry: EntryIndex(at)}, Comment: comments[at+1]})
+					replies = append(replies, ScreenReply{Shown: preloaded, Comment: comments[at+1]})
 				case Present:
 				case Unreadable:
 					return nil, fmt.Errorf("cannot read whether the review screen shows the entry %d of the thread %d in the ledger: %w", at, thread.ID, r.Err)

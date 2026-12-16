@@ -966,20 +966,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
 						}
-						records, err := change.ParseScreenRecords(opened, listing, threads)
+						record, err := change.ParseScreenStart(opened, listing, threads)
 						if err != nil {
 							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
 						}
-						for _, record := range records {
-							switch w := changeLedger.Screen(s.Review, index, record).(type) {
-							case change.Recorded:
-							case change.Preempted:
-								return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
-							case change.RecordFailed:
-								return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
-							}
+						recording := changeLedger.Screen(s.Review, index, record)
+						switch w := recording.(type) {
+						case change.Recorded:
+							return opened, 0, nil
+						case change.Preempted:
+							return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
+						case change.RecordFailed:
+							return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
 						}
-						return opened, 0, nil
+						return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it was not recorded: %v", opened.URL, recording)
 					}
 					switch r := round.(type) {
 					case change.ScreenUnstarted:
@@ -990,15 +990,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return printed(opened.URL, 0, nil)
 					case change.ScreenStarted:
 						copied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
-							return changeLedger.ScreenThread(s.Review, r.Index, thread)
-						}, func(thread change.ThreadID) change.LedgerRead {
 							return changeLedger.Thread(s.Review, thread)
 						}, func(thread change.ThreadID) change.Count {
 							return changeLedger.Entries(s.Review, thread)
 						}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
 							return changeLedger.Entry(s.Review, thread, at)
-						}, changeLedger.Sightings(s.Review, r.Index), func(seen change.SeenIndex) change.LedgerRead {
-							return changeLedger.Sighting(s.Review, r.Index, seen)
 						})
 						if err != nil {
 							return 2, err
