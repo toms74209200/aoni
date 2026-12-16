@@ -56,6 +56,11 @@ CLASSIFIED_REPLY = {**REPLIES["agree"], "severity": "must", "shift-right": True}
 
 CORRECTION = {"answer": "Read this as a nit: the name is only shown", "severity": "nit"}
 
+TASK_WITH_TWO_CASES = {
+    **FINDINGS["task"],
+    "cases": [*FINDINGS["task"]["cases"], "aoni greets the user with an empty name as with no argument"],
+}
+
 SETTINGS_SHAPES = {
     "a header": "[screen]\ncommand = {command}\n",
     "an inline table": "screen = {{ command = {command} }}\n",
@@ -740,3 +745,20 @@ def next_lists_comment_and_classified_reply(aoni_binary, workspace, environment,
     assert threads == [
         {**thread_of(COMMENT, thread, CLASSIFIED_REPLY), "severity": "must", "shift-right": True}
     ], threads
+
+
+@given("the review has found a task finding with two cases")
+def review_found_task_with_two_cases(aoni_binary, workspace, environment):
+    review = {"findings": [TASK_WITH_TWO_CASES]}
+    result = run_aoni(aoni_binary, workspace, environment, ["review"], json.dumps(review))
+    assert result.returncode == 0, result.stderr
+
+
+@then("the review screen shows only the notes of the decisions of Scoping and of the task finding with two cases accepted")
+def screen_shows_scoping_and_task_notes(screen):
+    task = note(
+        "AgentReview task, accepted",
+        [("title", TASK_WITH_TWO_CASES["title"]), ("cases", TASK_WITH_TWO_CASES["cases"])],
+    )
+    assert notes(screen) == notes_of(SCOPING_NOTE, task), read_screen(screen)
+    assert shown(screen) == [], read_screen(screen)

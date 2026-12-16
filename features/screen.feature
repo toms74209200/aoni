@@ -1234,3 +1234,16 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
     And "aoni next" lists thread 1 open with the human's comment and the reply that reads it as must alone
+
+  @skip
+  Scenario: The note of a task finding in the review screen gives each of its cases a line
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a task finding with two cases
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping and of the task finding with two cases accepted
