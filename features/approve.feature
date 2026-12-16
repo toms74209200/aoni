@@ -188,7 +188,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And the ref "approvals/0" of the change points at a commit whose tree is the tree of the commit "Change greeting.txt"
 
-  @skip
   @sha:06909d92daab
   Scenario: A rebase that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"
