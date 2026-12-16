@@ -1529,7 +1529,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | added   | new  |
       | removed | old  |
 
-  @skip
   @sha:23945e9276cf
   Scenario: Approving the change stops its review screen
     Given a git repository on the branch "add-greeting"
@@ -1546,7 +1545,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And stderr names the URL of the first review screen
 
-  @skip
   @sha:ac7c6facd370
   Scenario: Threads that send the change back to Editing stop its review screen
     Given a git repository on the branch "add-greeting"
@@ -1565,7 +1563,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And stderr names the URL of the first review screen
 
-  @skip
   @sha:726dd6599e54
   Scenario: A commit that changes the tree in HumanReview stops the review screen
     Given a git repository on the branch "add-greeting"
@@ -1582,7 +1579,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And stderr names the URL of the first review screen
 
-  @skip
   @sha:c632f76b6352
   Scenario: Abandoning the change stops its review screen
     Given a git repository on the branch "add-greeting"
@@ -1599,7 +1595,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And stderr names the URL of the first review screen
 
-  @skip
   @sha:52ba0cfe4b69
   Scenario: Finding the pull request merged stops the review screen of the change
     Given a git repository on the branch "add-greeting"
@@ -1617,7 +1612,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And stderr names the URL of the first review screen
 
-  @skip
   @sha:38d213a4dde7
   Scenario: The review screen is not told to stop while the change is in HumanReview
     Given a git repository on the branch "add-greeting"
@@ -1632,7 +1626,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stdout is JSON whose "state" is "HumanReview"
     And the first review screen has not been told to stop
 
-  @skip
   @sha:e95b8b07f217
   Scenario: A review screen that has stopped is not told to stop when the change leaves HumanReview
     Given a git repository on the branch "add-greeting"
@@ -1649,7 +1642,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stdout is JSON whose "state" is "PR"
     And the first review screen has not been told to stop
 
-  @skip
   @sha:64bc81e3e620
   Scenario: A review screen that cannot be stopped when the change leaves HumanReview is named
     Given a git repository on the branch "add-greeting"
@@ -1667,7 +1659,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names the URL of the first review screen
     And stderr names the process of the first review screen
 
-  @skip
   @sha:815a723fc8e1
   Scenario: A review screen that could not be stopped when the change left HumanReview is not tried again
     Given a git repository on the branch "add-greeting"
@@ -1686,7 +1677,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the earlier "aoni next" named the URL of the first review screen
     And stderr does not name the URL of the first review screen
 
-  @skip
   @sha:439392a6055e
   Scenario: A review screen whose command the settings no longer give is named when the change leaves HumanReview
     Given a git repository on the branch "add-greeting"
@@ -1704,7 +1694,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names the URL of the first review screen
     And stderr names the process of the first review screen
 
-  @skip
   @sha:73ccf6691b18
   Scenario: A review screen stopped when the change left HumanReview is not told to stop by the review screen of a new round
     Given a git repository on the branch "add-greeting"
