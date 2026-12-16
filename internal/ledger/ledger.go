@@ -284,6 +284,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
 			case change.EntryClassified:
 				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "classified", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
+			case change.ScreenStop:
+				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "stop"), nil)
 			}
 			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
 		},

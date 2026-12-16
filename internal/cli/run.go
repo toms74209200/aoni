@@ -1022,7 +1022,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						recording := changeLedger.Screen(s.Review, index, record)
 						switch w := recording.(type) {
 						case change.Recorded:
-							lines, err := change.Replaced(replacing, func(port change.Port) error {
+							lines, err := change.Replaced(replacing, func(screen change.RecordedScreen) change.Recording {
+								return changeLedger.Screen(screen.Review, screen.Index, change.ScreenStop{})
+							}, func(port change.Port) error {
 								_, err := screenComments(root, sc.Command, port)
 								return err
 							}, stopScreen, opened)
@@ -1196,7 +1198,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 									}
 								}
 							case change.ScreenRestart:
-								opened, code, err := start(r.Index+1, open, change.ReplacingRestarted{Earlier: copied.Opened})
+								opened, code, err := start(r.Index+1, open, change.ReplacingRestarted{Earlier: change.RecordedScreen{Review: s.Review, Index: r.Index, Opened: copied.Opened}})
 								if err != nil {
 									return code, err
 								}

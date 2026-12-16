@@ -66,12 +66,15 @@ type EntryClassified struct {
 	Entry  EntryIndex
 }
 
+type ScreenStop struct{}
+
 func (ScreenUnstarted) roundScreen() {}
 func (ScreenStarted) roundScreen()   {}
 
 func (ScreenStart) screenRecord()     {}
 func (EntryShown) screenRecord()      {}
 func (EntryClassified) screenRecord() {}
+func (ScreenStop) screenRecord()      {}
 
 func (EntryShown) screenMark()      {}
 func (EntryClassified) screenMark() {}
