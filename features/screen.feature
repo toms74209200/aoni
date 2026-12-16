@@ -102,26 +102,28 @@ Feature: Discussing the change in the review screen in HumanReview
   aoni answer does for input that is not valid, so the agent tells the
   human.
 
-  aoni keeps in the ledger which screen it started and what of the screen
-  it has copied, so a sync never records a message twice and never adds
-  a reply twice. Under the ledger of the change, screens/<review>/<n>.json
-  records {"port", "url"} of the n-th screen started in the round, counted
-  from 0, where <review> is the number of the review the round entered
-  HumanReview from; and under screens/<review>/<n>/, threads/<thread>.json
-  records {"id"}, the id difit gives the thread aoni knows as <thread>,
-  seen/<k>.json records {"id"} of each message the screen held when it
-  started, and shown/<thread>/<entry> marks each entry of the ledger the
-  screen shows, claimed before aoni adds it, so it is added at most once. A
-  thread or answer copied from the screen carries the ids it came from in
-  its own record, as "screen": {"index", "thread", "message"} in the
+  aoni keeps in the ledger which screen it started and what of the
+  screen it has copied, so a sync never records a message twice and
+  never adds a reply twice. Under the ledger of the change,
+  screens/<review>/<n>.json records {"port", "url"} of the n-th screen
+  started in the round, counted from 0, where <review> is the number of
+  the review the round entered HumanReview from; and under
+  screens/<review>/<n>/, threads/<thread>.json records {"id"}, the id
+  difit gives the thread aoni knows as <thread>, seen/<k>.json records
+  {"id"} of each message the screen held when it started, and
+  shown/<thread>/<entry> marks each entry of the ledger the screen
+  shows, claimed before aoni adds it, so it is added at most once. A
+  thread or answer copied from the screen carries the ids it came from
+  in its own record, as "screen": {"index", "thread", "message"} in the
   thread and {"index", "message"} in the answer, so it is recorded and
-  marked in one write and a sync never records a message twice. The "pid" is not recorded: aoni never stops a screen,
-  and it tells whether a screen runs by asking it. Right after it starts
-  a screen, aoni reads it back with "comment get" and takes the threads it
-  lists as the threads it preloaded, in their order, and their messages
-  as seen: nobody has the "url" yet, so nobody else has written there.
-  aoni sets no "id" of its own on what it gives difit, so it does not rest
-  on how difit treats one.
+  marked in one write and a sync never records a message twice. The
+  "pid" is not recorded: aoni never stops a screen, and it tells whether
+  a screen runs by asking it. Right after it starts a screen, aoni reads
+  it back with "comment get" and takes the threads it lists as the
+  threads it preloaded, in their order, and their messages as seen:
+  nobody has the "url" yet, so nobody else has written there. aoni sets
+  no "id" of its own on what it gives difit, so it does not rest on how
+  difit treats one.
 
   A screen of the round runs while "comment get" on its port succeeds.
   When it fails, the screen has stopped, as one whose server was killed
