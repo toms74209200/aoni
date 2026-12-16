@@ -302,6 +302,16 @@ def screen_set(workspace, environment, screen):
     commit_settings(workspace, environment, SETTINGS_SHAPES["a header"].format(command=json.dumps(screen_command(screen))))
 
 
+@given("a review screen and a budget of no charged review set in the settings committed on the branch")
+def screen_and_review_budget_set(workspace, environment, screen):
+    command = json.dumps(screen_command(screen))
+    commit_settings(
+        workspace,
+        environment,
+        SETTINGS_SHAPES["a header"].format(command=command) + "[state-machine.review]\nmax-failed-attempts = 0\n",
+    )
+
+
 @given(parsers.parse("a review screen set in the settings as {shape} committed on the branch"))
 def screen_set_as(workspace, environment, screen, shape):
     commit_settings(workspace, environment, SETTINGS_SHAPES[shape].format(command=json.dumps(screen_command(screen))))

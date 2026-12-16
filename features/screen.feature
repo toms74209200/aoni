@@ -1301,3 +1301,20 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping and of the nit finding accepted
+
+  @skip
+  Scenario: The review screen leaves out the direction of the human in Stuck
+    Given a git repository on the branch "add-greeting"
+    And a review screen and a budget of no charged review set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the direction of the human has been recorded
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping
