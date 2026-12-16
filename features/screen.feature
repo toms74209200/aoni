@@ -896,3 +896,25 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 1
     And the review screen has been started twice
     And stderr names "Keep the login name after all" as not held by the review screen
+
+  @skip
+  Scenario: A review screen of a new round that fails to start leaves the review screen of the earlier round running
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen fails to start
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And the review screen has been started twice
+    And the first review screen has not been told to stop
