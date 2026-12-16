@@ -189,3 +189,16 @@ func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
 	}
 	return notes
 }
+
+func NotesAside(place NotesPlace, bodies []string) []string {
+	aside := []string{}
+	switch place.(type) {
+	case NotesOn:
+	case NotesUnplaced:
+		aside = append(aside, "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:")
+		for _, body := range bodies {
+			aside = append(aside, "", body)
+		}
+	}
+	return aside
+}

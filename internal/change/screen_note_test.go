@@ -151,3 +151,24 @@ func TestNoteComments(t *testing.T) {
 		})
 	}
 }
+
+func TestNotesAside(t *testing.T) {
+	tests := []struct {
+		name   string
+		place  NotesPlace
+		bodies []string
+		want   []string
+	}{
+		{name: "when NotesAside with a place then returns no line", place: NotesOn{File: "f", Side: OldSide{}}, bodies: []string{"Scoping"}, want: []string{}},
+		{name: "when NotesAside with no place then returns why the notes are not in the screen followed by each body in order", place: NotesUnplaced{}, bodies: []string{"Scoping\nscope: s", "Asking"}, want: []string{"the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:", "", "Scoping\nscope: s", "", "Asking"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NotesAside(tt.place, tt.bodies)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

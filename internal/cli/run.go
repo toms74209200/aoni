@@ -1001,6 +1001,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 									return change.Opened{}, 2, fmt.Errorf("cannot say what became of the earlier review screen: %w", err)
 								}
 							}
+							for _, line := range change.NotesAside(place, bodies) {
+								if _, err := fmt.Fprintln(stderr, line); err != nil {
+									return change.Opened{}, 2, fmt.Errorf("cannot give the notes that are not in the review screen: %w", err)
+								}
+							}
 							return opened, 0, nil
 						case change.Preempted:
 							return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
