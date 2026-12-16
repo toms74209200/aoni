@@ -784,6 +784,45 @@ Feature: Telling the agent the state of the change
     And "aoni next" still reports the state "Abandoned"
     And no ref of the change is left
 
+  @skip
+  Scenario: A merged change leaves the refs of another branch as they were
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the refs of aoni have been recorded
+    And the agent has switched to a new branch "add-farewell"
+    And the scope of the change has been agreed
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-farewell" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the refs of aoni are the recorded ones
+
+  @skip
+  Scenario: An abandoned change leaves the refs of an earlier change of its name as they were
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the refs of aoni have been recorded
+    And the branch "add-greeting" has been deleted and created again from the same commit a day later
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And the refs of aoni are the recorded ones
+
   @sha:14327294ee3d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"

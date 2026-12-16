@@ -549,6 +549,18 @@ def refs_of_aoni(workspace, environment, prefix="refs/aoni/"):
     ).stdout.splitlines()
 
 
+@given("the refs of aoni have been recorded", target_fixture="recorded_refs")
+def refs_recorded(workspace, environment):
+    recorded = refs_of_aoni(workspace, environment)
+    assert recorded, "no ref of aoni to record"
+    return recorded
+
+
+@then("the refs of aoni are the recorded ones")
+def refs_as_recorded(workspace, environment, recorded_refs):
+    assert refs_of_aoni(workspace, environment) == recorded_refs
+
+
 @then("no ref of the change is left")
 def no_ref_of_change(workspace, environment):
     """Lists refs/aoni/changes/<branch>/<change>/, where <change> names the one ledger of the change."""
