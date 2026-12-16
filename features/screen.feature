@@ -143,7 +143,6 @@ Feature: Discussing the change in the review screen in HumanReview
   the tests need no Node and the boundary with the screen stays explicit
   (docs/requirements.md "Architecture").
 
-  @skip
   @sha:c4f1f247eae5
   Scenario: Opening the review screen in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -155,7 +154,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "Scoping"
     And the review screen has not been run
 
-  @skip
   @sha:f26acdb1766b
   Scenario: Opening the review screen in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -169,7 +167,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "Asking"
     And the review screen has not been run
 
-  @skip
   @sha:4fc723a18168
   Scenario: Opening the review screen in Editing leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -182,7 +179,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "Editing"
     And the review screen has not been run
 
-  @skip
   @sha:85facc1fa76f
   Scenario: Opening the review screen in AgentReview leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -197,7 +193,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "AgentReview"
     And the review screen has not been run
 
-  @skip
   @sha:dbd02a625296
   Scenario: Opening the review screen in PR leaves the change in PR
     Given a git repository on the branch "add-greeting"
@@ -214,7 +209,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "PR"
     And the review screen has not been run
 
-  @skip
   @sha:6cbebc874871
   Scenario: Opening the review screen with no screen set leaves the human to comment in the conversation
     Given a git repository on the branch "add-greeting"
@@ -230,7 +224,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open with the human's comment alone
 
-  @skip
   @sha:00d6b7908283
   Scenario Outline: The review screen is read from the settings as <shape>
     Given a git repository on the branch "add-greeting"
@@ -248,7 +241,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | a header        |
       | an inline table |
 
-  @skip
   @sha:e1fc61af44ae
   Scenario Outline: A setting of the review screen that is not in its shape is aoni's own failure
     Given a git repository on the branch "add-greeting"
@@ -269,7 +261,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | screen = { command = 1 }         |
       | screen = { command = ["difit"] } |
 
-  @skip
   @sha:a554018f587b
   Scenario: A review screen that fails to start is aoni's own failure
     Given a git repository on the branch "add-greeting"
@@ -288,7 +279,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open with the human's comment alone
 
-  @skip
   @sha:094ecdbdd8aa
   Scenario: A review screen command that cannot run is aoni's own failure
     Given a git repository on the branch "add-greeting"
@@ -303,7 +293,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr contains "aoni-no-such-screen"
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:3cf799792512
   Scenario: Opening the review screen in HumanReview starts it in the background on the change
     Given a git repository on the branch "add-greeting"
@@ -319,7 +308,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started in the background on the "change" of "aoni next"
     And the review screen shows no thread
 
-  @skip
   @sha:6566a13492c3
   Scenario: The review screen starts with the open threads of the round
     Given a git repository on the branch "add-greeting"
@@ -338,7 +326,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows only the human's comment and the reply that takes the stance push-back
 
-  @skip
   @sha:8541c53683e4
   Scenario: The next step of the agent in HumanReview with a review screen set is to run aoni screen
     Given a git repository on the branch "add-greeting"

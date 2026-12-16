@@ -50,6 +50,8 @@ type Ledger struct {
 	Comment        func(change.ReviewIndex, change.ThreadID, change.Comment) change.Recording
 	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
+	Screens        func(change.ReviewIndex) change.Count
+	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
@@ -243,6 +245,31 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)
+		},
+		Screens: func(review change.ReviewIndex) change.Count {
+			started, err := filepath.Glob(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), "*.json"))
+			if err != nil {
+				return change.Uncountable{Err: err}
+			}
+			return change.Counted{Entries: len(started)}
+		},
+		Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
+			screens := filepath.Join(dir, "screens", fmt.Sprintf("%d", review))
+			copied := filepath.Join(screens, fmt.Sprintf("%d", index))
+			type id struct {
+				ID change.ScreenID `json:"id"`
+			}
+			switch r := record.(type) {
+			case change.Opened:
+				return write(filepath.Join(screens, fmt.Sprintf("%d.json", index)), r)
+			case change.ThreadMapped:
+				return write(filepath.Join(copied, "threads", fmt.Sprintf("%d.json", r.Thread)), id{ID: r.ID})
+			case change.MessageSeen:
+				return write(filepath.Join(copied, "seen", fmt.Sprintf("%d.json", r.Seen)), id{ID: r.ID})
+			case change.EntryShown:
+				return link(filepath.Join(copied, "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
+			}
+			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
 		},
 		Statistics: count(statistics),
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {

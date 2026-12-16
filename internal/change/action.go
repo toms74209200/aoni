@@ -65,3 +65,11 @@ func (ReviewWorkflow) action() {}
 func (ReviewWorkflow) MarshalText() ([]byte, error) {
 	return []byte("review-workflow"), nil
 }
+
+type ToScreen struct{}
+
+func (ToScreen) action() {}
+
+func (ToScreen) MarshalText() ([]byte, error) {
+	return []byte("screen"), nil
+}
