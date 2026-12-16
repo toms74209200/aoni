@@ -338,7 +338,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows only the human's comment and the reply that takes the stance push-back
 
-  @skip
   @sha:8541c53683e4
   Scenario: The next step of the agent in HumanReview with a review screen set is to run aoni screen
     Given a git repository on the branch "add-greeting"
