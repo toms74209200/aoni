@@ -5047,7 +5047,35 @@ func TestRunScreenSync(t *testing.T) {
 		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
 			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.Resolve{Answer: "Resolved in the review screen", Choice: change.Resolving{}},
 		}},
-		{name: "when Run with screen in HumanReview with a screen started that gives no comments then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
+		{name: "when Run with screen in HumanReview with a screen started that has stopped then returns 0 with the url of a screen started again with the threads of the ledger saying so on stderr", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, mapped: map[change.ThreadID]change.LedgerRead{1: change.Present{Content: []byte(`{"id":"t1"}`)}}, seen: []string{`{"id":"m1"}`}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
+			if port == 4966 {
+				return nil, errors.New("exit status 1")
+			}
+			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
+		}, keptRefs: func(string, string) (change.KeptRefs, error) {
+			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
+		}, startScreen: func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error) {
+			return []byte(`{"port": 4967, "url": "http://localhost:4967", "pid": 1}`), nil
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4967\"}\n", wantStderr: "the review screen \"difit\" at http://localhost:4966 has stopped (exit status 1), so aoni started it again at http://localhost:4967 with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.ScreenComment{
+			{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"},
+		}, "/repo", change.Command("difit"), change.Port(4967)}, wantRecords: []any{
+			change.ReviewIndex(0), change.ScreenIndex(1), change.Opened{Port: 4967, URL: "http://localhost:4967"},
+			change.ReviewIndex(0), change.ScreenIndex(1), change.ThreadMapped{Thread: 1, ID: "t1"},
+			change.ReviewIndex(0), change.ScreenIndex(1), change.MessageSeen{Seen: 0, ID: "m1"},
+		}},
+		{name: "when Run with screen in HumanReview with a screen started that has stopped and cannot start again then returns 2 naming the command", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -5061,7 +5089,11 @@ func TestRunScreenSync(t *testing.T) {
 			return []byte("[screen]\ncommand = \"difit\"\n"), nil
 		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966"}`)}, threads: 0, mapped: map[change.ThreadID]change.LedgerRead{}, seen: []string{}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return nil, errors.New("exit status 1")
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot give its comments: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
+		}, keptRefs: func(string, string) (change.KeptRefs, error) {
+			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
+		}, startScreen: func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error) {
+			return nil, errors.New("exit status 127")
+		}, want: 2, wantErr: errors.New(`the review screen "difit" cannot start: exit status 127`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.ScreenComment{}}},
 		{name: "when Run with screen in HumanReview with a screen started not showing a reply of the agent then returns 0 adding the reply marked shown", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

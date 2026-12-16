@@ -942,43 +942,50 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return code, err
 					}
-					switch r := round.(type) {
-					case change.ScreenUnstarted:
+					start := func(index change.ScreenIndex) (change.Opened, int, error) {
 						commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
 							return keptRefs(branch, changeLedger.Name)
 						})
 						if err != nil {
-							return 2, err
+							return change.Opened{}, 2, err
 						}
 						threads := s.Threads.Listing()
 						comments, err := change.PreloadComments(threads)
 						if err != nil {
-							return 2, err
+							return change.Opened{}, 2, err
 						}
 						started, err := startScreen(root, sc.Command, commits, comments)
 						if err != nil {
-							return 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
+							return change.Opened{}, 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
 						}
 						opened, err := change.ParseOpened(started)
 						if err != nil {
-							return 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
+							return change.Opened{}, 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
 						}
 						listing, err := screenComments(root, sc.Command, opened.Port)
 						if err != nil {
-							return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
+							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
 						}
 						records, err := change.ParseScreenRecords(opened, listing, threads)
 						if err != nil {
-							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
+							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
 						}
 						for _, record := range records {
-							switch w := changeLedger.Screen(s.Review, r.Index, record).(type) {
+							switch w := changeLedger.Screen(s.Review, index, record).(type) {
 							case change.Recorded:
 							case change.Preempted:
-								return 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
+								return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
 							case change.RecordFailed:
-								return 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
+								return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
 							}
+						}
+						return opened, 0, nil
+					}
+					switch r := round.(type) {
+					case change.ScreenUnstarted:
+						opened, code, err := start(r.Index)
+						if err != nil {
+							return code, err
 						}
 						return printed(opened.URL, 0, nil)
 					case change.ScreenStarted:
@@ -992,7 +999,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
 						if err != nil {
-							return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, copied.Opened.URL, err)
+							opened, code, startErr := start(r.Index + 1)
+							if startErr != nil {
+								return code, startErr
+							}
+							if _, writeErr := fmt.Fprintf(stderr, "the review screen %q at %s has stopped (%v), so aoni started it again at %s with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", sc.Command, copied.Opened.URL, err, opened.URL); writeErr != nil {
+								return 2, fmt.Errorf("cannot say that the review screen was started again: %w", writeErr)
+							}
+							return printed(opened.URL, 0, nil)
 						}
 						copies, err := change.ParseCopies(listing, copied, s.Threads.Listing())
 						if err != nil {
