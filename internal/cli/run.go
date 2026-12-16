@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -942,7 +942,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return code, err
 					}
-					start := func(index change.ScreenIndex, threads []change.ListedThread) (change.Opened, int, error) {
+					start := func(index change.ScreenIndex, threads []change.ListedThread, replacing change.Replacing) (change.Opened, int, error) {
 						commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
 							return keptRefs(branch, changeLedger.Name)
 						})
@@ -972,6 +972,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						recording := changeLedger.Screen(s.Review, index, record)
 						switch w := recording.(type) {
 						case change.Recorded:
+							lines, err := change.Replaced(replacing, func(earlier change.Opened) change.ScreenStopping {
+								if _, err := screenComments(root, sc.Command, earlier.Port); err != nil {
+									return change.ScreenGone{}
+								}
+								if err := stopScreen(earlier.Pid); err != nil {
+									return change.ScreenUnstopped{Err: err}
+								}
+								return change.ScreenStopped{}
+							}, opened.URL)
+							if err != nil {
+								return change.Opened{}, 2, err
+							}
+							for _, line := range lines {
+								if _, err := fmt.Fprintln(stderr, line); err != nil {
+									return change.Opened{}, 2, fmt.Errorf("cannot say what became of the earlier review screen: %w", err)
+								}
+							}
 							return opened, 0, nil
 						case change.Preempted:
 							return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
@@ -982,7 +999,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch r := round.(type) {
 					case change.ScreenUnstarted:
-						opened, code, err := start(r.Index, s.Threads.Listing())
+						replacing, err := change.ParseEarlierRound(s.Review, changeLedger.Screens, changeLedger.ScreenOpened)
+						if err != nil {
+							return 2, err
+						}
+						opened, code, err := start(r.Index, s.Threads.Listing(), replacing)
 						if err != nil {
 							return code, err
 						}
@@ -1000,7 +1021,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
 						if err != nil {
-							opened, code, startErr := start(r.Index+1, s.Threads.Listing())
+							opened, code, startErr := start(r.Index+1, s.Threads.Listing(), change.ReplacingRestarted{Earlier: copied.Opened})
 							if startErr != nil {
 								return code, startErr
 							}
@@ -1125,7 +1146,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 									}
 								}
 							case change.ScreenRestart:
-								opened, code, err := start(r.Index+1, open)
+								opened, code, err := start(r.Index+1, open, change.ReplacingRestarted{Earlier: copied.Opened})
 								if err != nil {
 									return code, err
 								}
