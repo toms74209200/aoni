@@ -7,6 +7,8 @@ import (
 
 type Port int
 
+type Pid int
+
 type ScreenID string
 
 type ScreenIndex int
@@ -32,6 +34,7 @@ type ScreenRecord interface {
 type Opened struct {
 	Port Port   `json:"port"`
 	URL  string `json:"url"`
+	Pid  Pid    `json:"pid"`
 }
 
 type ScreenStart struct {
@@ -59,10 +62,10 @@ func (EntryShown) screenRecord()  {}
 func ParseOpened(started []byte) (Opened, error) {
 	var opened Opened
 	if err := json.Unmarshal(started, &opened); err != nil {
-		return Opened{}, fmt.Errorf("the review screen gave no JSON of its port and url: %w", err)
+		return Opened{}, fmt.Errorf("the review screen gave no JSON of its port, url and pid: %w", err)
 	}
-	if opened.Port <= 0 || opened.URL == "" {
-		return Opened{}, fmt.Errorf("the review screen gave no port and url in %s", started)
+	if opened.Port <= 0 || opened.URL == "" || opened.Pid <= 0 {
+		return Opened{}, fmt.Errorf("the review screen gave no port, url and pid in %s", started)
 	}
 	return opened, nil
 }

@@ -959,7 +959,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						opened, err := change.ParseOpened(started)
 						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
+							return change.Opened{}, 2, fmt.Errorf("the review screen %q started, but what it printed is not in the shape of difit: %w", sc.Command, err)
 						}
 						listing, err := screenComments(root, sc.Command, opened.Port)
 						if err != nil {
