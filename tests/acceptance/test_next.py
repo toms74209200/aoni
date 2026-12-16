@@ -262,6 +262,41 @@ def pull_requests_open_and_newer_closed(fake_gh, workspace, environment, branch)
     write_fake_gh(fake_gh, [pull_request(branch, "CLOSED", commits, number=2), pull_request(branch, "OPEN", commits)])
 
 
+def set_mergeable(fake_gh, mergeable):
+    """Makes gh give mergeable as the "mergeable" of the pull request, keeping what it answered before."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    pull_request["mergeable"] = mergeable
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given("the pull request conflicts with its base")
+def pull_request_conflicting(fake_gh):
+    set_mergeable(fake_gh, "CONFLICTING")
+
+
+@given("GitHub has not yet found whether the pull request conflicts with its base")
+def pull_request_mergeable_unknown(fake_gh):
+    set_mergeable(fake_gh, "UNKNOWN")
+
+
+@when("the agent merges the base of the pull request into the branch")
+def base_merged_in(fake_gh, workspace, environment):
+    """Commits a file on the base, then merges the base into the branch, as resolving a conflict with it does."""
+    (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+    branch = pull_request["headRefName"]
+    base = pull_request["baseRefName"]
+    subprocess.run(["git", "switch", "-q", base], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / "base.txt").write_text("base\n")
+    for args in (
+        ["add", "--", "base.txt"],
+        ["commit", "-q", "-m", "Change the base"],
+        ["switch", "-q", branch],
+        ["merge", "-q", "--no-edit", base],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given('the "gh" command fails')
 def gh_fails(fake_gh):
     write_fake_gh(fake_gh, failure="HTTP 502: Bad Gateway (https://api.github.com/graphql)")

@@ -2247,6 +2247,194 @@ Feature: Telling the agent the state of the change
     And stdout is empty
     And stderr contains "is not mergeable"
 
+  @skip
+  Scenario: A change in PR whose pull request conflicts with its base goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request conflicts with its base
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      []
+      """
+    And stdout is JSON whose "conflict" is
+      """
+      {"base": "master"}
+      """
+
+  @skip
+  Scenario: A change in PR names the base its pull request conflicts with
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open against "release"
+    And the pull request conflicts with its base
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "conflict" is
+      """
+      {"base": "release"}
+      """
+
+  @skip
+  Scenario: A change in PR whose pull request conflicts with its base is not merged though its checks passed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request conflicts with its base
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR reports its failed workflows and the conflict of its pull request together
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request conflicts with its base
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+    And stdout is JSON whose "conflict" is
+      """
+      {"base": "master"}
+      """
+
+  @skip
+  Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing to take it in though it conflicts
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the pull request conflicts with its base
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "continue"
+
+  @skip
+  Scenario: A change in PR whose branch head is not among the commits of its conflicting pull request opens the PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with the commit before the branch head as its last
+    And the pull request conflicts with its base
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "open-pr"
+
+  @skip
+  Scenario: A change in PR whose pull request GitHub has not yet found mergeable or conflicting waits though its checks passed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And GitHub has not yet found whether the pull request conflicts with its base
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose pull request GitHub has not yet found mergeable or conflicting goes back to Editing for its failed checks
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And GitHub has not yet found whether the pull request conflicts with its base
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON without "conflict"
+
+  @skip
+  Scenario: A change in PR whose pull request GitHub has not found mergeable or conflicting for longer than the maximum wait reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And GitHub has not yet found whether the pull request conflicts with its base
+    And the last commit of the pull request was committed 60 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr names the date of the last commit of the pull request
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change that merges its base to resolve a conflict voids its approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request conflicts with its base
+    When the agent runs "aoni next"
+    Then stdout is JSON whose "state" is "Editing"
+    When the agent merges the base of the pull request into the branch
+    Then "aoni next" reports the state "Editing"
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
+
   @sha:06b6b564eb27
   Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is not merged
     Given a git repository on the branch "add-greeting"
