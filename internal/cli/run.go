@@ -1154,7 +1154,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								})
 								for _, reply := range p.Replies {
 									if err := show(reply); err != nil {
-										return 2, fmt.Errorf("the review screen %q at %s cannot show %q in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Comment.Body, reply.Thread, err)
+										return 2, fmt.Errorf("the review screen %q at %s cannot show %q in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Comment.Body, reply.Mark.MarkedThread(), err)
 									}
 								}
 							case change.ScreenRestart:

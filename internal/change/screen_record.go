@@ -53,6 +53,7 @@ type Preloaded struct {
 type ScreenMark interface {
 	ScreenRecord
 	screenMark()
+	MarkedThread() ThreadID
 }
 
 type EntryShown struct {
@@ -74,6 +75,9 @@ func (EntryClassified) screenRecord() {}
 
 func (EntryShown) screenMark()      {}
 func (EntryClassified) screenMark() {}
+
+func (e EntryShown) MarkedThread() ThreadID      { return e.Thread }
+func (e EntryClassified) MarkedThread() ThreadID { return e.Thread }
 
 func ParseOpened(started []byte) (Opened, error) {
 	var opened Opened

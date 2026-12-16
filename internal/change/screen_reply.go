@@ -3,7 +3,6 @@ package change
 import "fmt"
 
 type ScreenReply struct {
-	Thread  ThreadID
 	Mark    ScreenMark
 	Comment ScreenComment
 }
@@ -29,12 +28,12 @@ func ParseReplies(copied ScreenCopy, open []ListedThread, marked func(ScreenMark
 			candidates := []ScreenReply{}
 			switch entry.(type) {
 			case Reply:
-				candidates = append(candidates, ScreenReply{Thread: thread.ID, Mark: EntryShown{Thread: thread.ID, Entry: EntryIndex(at)}, Comment: said[at+1].Words})
+				candidates = append(candidates, ScreenReply{Mark: EntryShown{Thread: thread.ID, Entry: EntryIndex(at)}, Comment: said[at+1].Words})
 			case Answer, ThreadAnswer:
 			}
 			switch c := said[at+1].Classifying.(type) {
 			case ClassifiedAs:
-				candidates = append(candidates, ScreenReply{Thread: thread.ID, Mark: EntryClassified{Thread: thread.ID, Entry: EntryIndex(at)}, Comment: c.Comment})
+				candidates = append(candidates, ScreenReply{Mark: EntryClassified{Thread: thread.ID, Entry: EntryIndex(at)}, Comment: c.Comment})
 			case Unclassifying:
 			}
 			for _, candidate := range candidates {
