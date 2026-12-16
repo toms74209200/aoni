@@ -1,0 +1,585 @@
+Feature: Discussing the change in the review screen in HumanReview
+  In HumanReview the human may comment on the diff in a review screen in
+  place of the conversation (docs/design.md 4.6). The screen is pluggable,
+  and aoni starts with difit, called as an external command
+  (docs/requirements.md "Dependencies"). aoni screen opens the screen on
+  the change and copies what the human wrote there to the ledger, so the
+  threads of thread.feature are kept as before: the screen is one more way
+  for the human's words to reach them, beside aoni answer.
+
+  The project's settings choose the screen: "command" under [screen] of
+  .shampoo/settings.toml, such as "difit" or "npx difit". It is a string
+  run by the shell, as the "command" of a check is, so the form is the one
+  aoni already reads, and a team picks how difit is installed. aoni runs
+  it in the top of the working tree with its own arguments after it, as
+  sh -c '<command> "$@"' does, and reads the settings from the working
+  tree, as it reads the rest of them (next.feature). [screen] may be a
+  header or an inline table, as any table of TOML; shampoo reads no
+  [screen], so no other shape is to be taken in. A [screen] that is not a
+  table, or a "command" that is not a string, is aoni's own failure, as a
+  settings file that is not TOML is: aoni screen exits 2, starts no
+  screen, and names [screen] on stderr, so the human sees which setting to
+  fix.
+
+  With no screen set, the human comments, answers and resolves in the
+  conversation, as thread.feature describes: aoni screen exits 1 with
+  nothing on stdout and says so on stderr, since the place it works in
+  has no screen to open, and the ledger stays as it was. A screen command
+  that cannot run or that fails is aoni's own failure: aoni screen exits 2
+  with nothing on stdout and the reason on stderr, naming the command as
+  the settings give it, so the human sees which command to fix. The screen
+  is outside aoni, and it is the human's tool, not the agent's work, that
+  broke.
+
+  aoni screen is accepted in HumanReview alone. In every other state it is
+  refused as the commands of the threads are: it exits 1 with nothing on
+  stdout and the reason on stderr, starts no screen and runs no command of
+  it, and the ledger stays as it was. There is no thread outside
+  HumanReview, so there is nothing to show or to copy.
+
+  One command both opens the screen and copies from it, so the agent has
+  one thing to run whenever the human says the screen holds new words,
+  and aoni, not the agent, decides whether a screen is to be started.
+  aoni screen does one of two things:
+
+  - While no screen of the round is running, it starts one with
+    "<command> <to> <from> --background", where <to> and <from> are the
+    commits whose trees are the "to" and the "from" of the "change" aoni
+    next gives (thread.feature), kept under refs/aoni or the commit the
+    branch was created from: difit compares commits, and takes the target
+    first and the commit to compare it with second. --background starts
+    a server that outlives aoni and opens no browser, and difit prints
+    {"port", "url", "pid"}. aoni preloads, with one --comment each, in
+    the order of the thread ids and of the entries, the open threads of
+    the round, so a screen started again shows the discussion: the
+    comment that opens a thread as {"type": "thread"}, every other entry
+    as {"type": "reply"} at the same "filePath" and "position", the
+    human's words with the "author" "human" and their answer as the
+    "body", and the agent's replies with the "author" "agent" and
+    "<stance>: <grounds>" as the "body", so that the human reads the
+    stance before the grounds.
+  - While a screen of the round is running, it syncs both ways. First it
+    reads "<command> comment get --port <port> --format json" and copies
+    to the ledger what the human wrote since the last sync, exactly as
+    aoni answer records it: a thread aoni does not know becomes a comment
+    with its "at", its first message the "answer"; a new message of the
+    human in a thread aoni knows becomes an answer in that thread; and a
+    thread aoni knows that is gone from the screen becomes the resolution
+    of that thread, with the "answer" "Resolved in the review screen".
+    The new threads and messages are copied in the order the screen lists
+    them, and the resolutions after them, in the order of the thread ids,
+    so a resolution that ends the round comes last. Then it adds to the
+    screen, with "<command> comment add --port <port> '<json>'", the
+    replies of the agent the screen does not show yet, as it preloads
+    them. A screen that refuses the comments is aoni's own failure, as
+    one that cannot start.
+
+  In both cases aoni screen prints {"url"} on stdout, the "url" difit gave
+  when it started the screen, so the agent can hand it to the human again.
+
+  A message whose "author" is "agent" is never copied as the human's:
+  only what the human writes in the screen is the human's, and the agent's
+  words reach the ledger through aoni review --reply alone, with a stance
+  and grounds. A thread whose first message is the agent's is not copied
+  either: only the human opens a thread. Any other message is the
+  human's, whatever its "author", since difit gives what the human writes
+  in the browser an author of its own choosing. Only the human resolves a
+  thread, and removing a thread in the screen is the human's act: aoni
+  never runs "comment resolve".
+
+  The position of difit maps to the "at" of aoni answer: "filePath" is
+  "file", "side" is "side", and the "line" {"start", "end"} is "start"
+  and "end", while a single line n is "start" and "end" both n. aoni gives
+  the screen the same position back: a single line n when "start" equals
+  "end", and {"start", "end"} otherwise, as difit does for a comment on
+  one line and on a range. The human's words in the screen carry no
+  "severity" and no "shift-right", which the human still corrects in the
+  conversation, as difit has no field for either.
+
+  A message aoni answer would reject, such as one in a thread the ledger
+  has resolved through the conversation, is not recorded: aoni screen
+  names it on stderr with the reason, records the rest, and exits 1, as
+  aoni answer does for input that is not valid, so the agent tells the
+  human.
+
+  aoni keeps in the ledger which screen it started and what of the screen
+  it has copied, so a sync never records a message twice and never adds
+  a reply twice. Under the ledger of the change, screens/<review>/<n>.json
+  records {"port", "url"} of the n-th screen started in the round, counted
+  from 0, where <review> is the number of the review the round entered
+  HumanReview from; and under screens/<review>/<n>/, threads/<thread>.json
+  records {"id"}, the id difit gives the thread aoni knows as <thread>,
+  seen/<k>.json records {"id"} of each message of the screen that is in
+  the ledger, and shown/<thread>/<entry> marks each entry of the ledger
+  the screen shows. The "pid" is not recorded: aoni never stops a screen,
+  and it tells whether a screen runs by asking it. Right after it starts
+  a screen, aoni reads it back with "comment get" and takes the threads it
+  lists as the threads it preloaded, in their order, and their messages
+  as seen: nobody has the "url" yet, so nobody else has written there.
+  aoni sets no "id" of its own on what it gives difit, so it does not rest
+  on how difit treats one.
+
+  A screen of the round runs while "comment get" on its port succeeds.
+  When it fails, the screen has stopped, as one whose server was killed
+  or whose machine restarted has, and aoni starts a new one as above, with
+  the threads of the ledger. What the human wrote in the stopped screen
+  after the last sync is lost: difit keeps comments only in the server and
+  the browser (docs/requirements.md "Concerns"). aoni says on stderr that
+  it started the screen again and that those words are lost, and exits 0,
+  since the new screen is open and the human can write them again. A
+  screen of an earlier round is never synced: its threads belong to that
+  round. aoni leaves it running, as it never stops a screen.
+
+  In HumanReview with a screen set, aoni next gives the "action"
+  "screen": the agent runs aoni screen to open the screen, and again each
+  time the human says the screen holds new words, before it replies. The
+  "action" names the next step of the agent as "review" does in
+  AgentReview, where the agent too runs what the human does not. With no
+  screen set, aoni next gives no "action" in HumanReview, as before
+  (thread.feature).
+
+  The acceptance tests set the command to a fake that speaks the CLI of
+  difit above and records each call and the threads it holds in files, so
+  the tests need no Node and the boundary with the screen stays explicit
+  (docs/requirements.md "Architecture").
+
+  @skip
+  @sha:c4f1f247eae5
+  Scenario: Opening the review screen in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+    And the review screen has not been run
+
+  @skip
+  @sha:f26acdb1766b
+  Scenario: Opening the review screen in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And a question has been asked
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+    And the review screen has not been run
+
+  @skip
+  @sha:4fc723a18168
+  Scenario: Opening the review screen in Editing leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And the review screen has not been run
+
+  @skip
+  @sha:85facc1fa76f
+  Scenario: Opening the review screen in AgentReview leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+    And the review screen has not been run
+
+  @skip
+  @sha:dbd02a625296
+  Scenario: Opening the review screen in PR leaves the change in PR
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "PR"
+    And the review screen has not been run
+
+  @skip
+  @sha:6cbebc874871
+  Scenario: Opening the review screen with no screen set leaves the human to comment in the conversation
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+  @skip
+  @sha:00d6b7908283
+  Scenario Outline: The review screen is read from the settings as <shape>
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings as <shape> committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+
+    Examples:
+      | shape           |
+      | a header        |
+      | an inline table |
+
+  @skip
+  @sha:e1fc61af44ae
+  Scenario Outline: A setting of the review screen that is not in its shape is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "[screen]"
+    And "aoni next" still reports the state "HumanReview"
+
+    Examples:
+      | line                             |
+      | screen = "difit"                 |
+      | screen = { command = 1 }         |
+      | screen = { command = ["difit"] } |
+
+  @skip
+  @sha:a554018f587b
+  Scenario: A review screen that fails to start is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen fails to start
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr names the command of the review screen
+    And the review screen has been started once
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+  @skip
+  @sha:094ecdbdd8aa
+  Scenario: A review screen command that cannot run is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line screen = { command = "aoni-no-such-screen" }
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "aoni-no-such-screen"
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  @sha:3cf799792512
+  Scenario: Opening the review screen in HumanReview starts it in the background on the change
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started once
+    And the review screen has been started in the background on the "change" of "aoni next"
+    And the review screen shows no thread
+
+  @skip
+  @sha:6566a13492c3
+  Scenario: The review screen starts with the open threads of the round
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the human's comment on lines 1 to 2 has been recorded
+    And the agent's reply to thread 2 that takes the stance agree has been recorded
+    And the human's resolution of thread 2 has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows only the human's comment and the reply that takes the stance push-back
+
+  @skip
+  @sha:8541c53683e4
+  Scenario: The next step of the agent in HumanReview with a review screen set is to run aoni screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "screen"
+
+  @skip
+  @sha:45ea108c295a
+  Scenario Outline: A comment of the human on <lines> in the review screen opens a thread
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human has commented on <lines> in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started once
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the comment on <lines> in the review screen alone
+
+    Examples:
+      | lines        |
+      | line 1       |
+      | lines 1 to 2 |
+
+  @skip
+  @sha:86fefcaf1af8
+  Scenario: An answer of the human in the review screen is added to the thread
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been opened
+    And the human has answered in thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment, the reply that takes the stance push-back and the answer in the review screen
+
+  @skip
+  @sha:03c2e8128072
+  Scenario: A thread the human removes in the review screen is resolved
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been opened
+    And the human has removed thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
+
+  @skip
+  @sha:963a3d7d72c3
+  Scenario: A thread to be fixed that the human removes in the review screen returns the change to Editing
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human has removed thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:46cce2f9e7d4
+  Scenario: Syncing the review screen again records nothing twice
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human has commented on line 1 in the review screen
+    And the review screen has been synced
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" lists thread 1 open with the comment on line 1 in the review screen alone
+    And the review screen shows only the comment on line 1 in the review screen
+    And the review screen has been started once
+
+  @skip
+  @sha:94323ef6aa5b
+  Scenario: A reply of the agent is added to the review screen once
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been synced
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the human's comment and the reply that takes the stance push-back
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
+
+  @skip
+  @sha:1e6119868c0e
+  Scenario: A review screen that refuses a reply of the agent is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen refuses comments
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr names the command of the review screen
+    And the review screen shows only the human's comment
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
+
+  @skip
+  @sha:79691bf3fb1c
+  Scenario: A message of the agent in the review screen is not recorded as the human's
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent has written in thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+  @skip
+  @sha:4bb37b1e827d
+  Scenario: A thread the agent opens in the review screen is not recorded
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the agent has opened a thread on line 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And "aoni next" lists no open thread
+
+  @skip
+  @sha:b7bb98e87c47
+  Scenario: A message of the review screen that aoni answer would reject is named while the rest is recorded
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the human's comment on lines 1 to 2 has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And the human has written "Keep the login name after all" in thread 1 in the review screen
+    And the human has answered in thread 2 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stderr contains "Keep the login name after all"
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 2 open with the human's comment on lines 1 to 2 and the answer in the review screen
+
+  @skip
+  @sha:d21ea4d4d55e
+  Scenario: A review screen that has stopped is started again with the threads of the ledger
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human has commented on line 1 in the review screen
+    And the review screen has been synced
+    And the review screen has stopped
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stderr is not empty
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And the review screen shows only the comment on line 1 in the review screen
+    And "aoni next" lists thread 1 open with the comment on line 1 in the review screen alone
+
+  @skip
+  @sha:508e38ec3591
+  Scenario: The review screen of an earlier round is not synced and a new one is started
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human has commented on line 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And the review screen shows no thread
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
