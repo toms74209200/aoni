@@ -130,16 +130,17 @@ Feature: Discussing the change in the review screen in HumanReview
   "message"} in the answer, so it is recorded and marked in one write
   and a sync never records a message twice. The "pid" is recorded so
   that aoni can stop the screen when it starts another in its place, or
-  once the change has left HumanReview, as below; aoni still tells whether a screen runs by asking it, never by
-  its "pid". A "pid" that is not a positive whole number is a start
-  output not in difit's shape, as a "port" that is not one is: aoni's
-  own failure, as a start that fails is, so aoni screen exits 2 with
-  nothing on stdout and names the command on stderr. Right after it
-  starts a screen, aoni reads it back with "comment get" and takes the
-  threads it lists as the threads it preloaded, in their order, and
-  their messages as seen: nobody has the "url" yet, so nobody else has
-  written there. aoni sets no "id" of its own on what it gives difit, so
-  it does not rest on how difit treats one.
+  once the change has left HumanReview, as below; aoni still tells
+  whether a screen runs by asking it, never by its "pid". A "pid" that
+  is not a positive whole number is a start output not in difit's shape,
+  as a "port" that is not one is: aoni's own failure, as a start that
+  fails is, so aoni screen exits 2 with nothing on stdout and names the
+  command on stderr. Right after it starts a screen, aoni reads it back
+  with "comment get" and takes the threads it lists as the threads it
+  preloaded, in their order, and their messages as seen: nobody has the
+  "url" yet, so nobody else has written there. aoni sets no "id" of its
+  own on what it gives difit, so it does not rest on how difit treats
+  one.
 
   A screen of the round runs while "comment get" on its port succeeds.
   When it fails, the screen has stopped, as one whose server was killed
