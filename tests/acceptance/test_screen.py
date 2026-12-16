@@ -736,8 +736,7 @@ def next_lists_comment_and_screen_answer(aoni_binary, workspace, environment, th
     )
 )
 def next_lists_comment_and_classified_reply(aoni_binary, workspace, environment, thread):
-    (listed,) = open_threads(aoni_binary, workspace, environment)
-    assert listed["id"] == thread, listed
-    assert listed["entries"][0] == {"answer": COMMENT["answer"]}, listed
-    assert [entry for entry in listed["entries"][1:] if "answer" in entry] == [], listed
-    assert len(listed["entries"]) == 2, listed
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [
+        {**thread_of(COMMENT, thread, CLASSIFIED_REPLY), "severity": "must", "shift-right": True}
+    ], threads
