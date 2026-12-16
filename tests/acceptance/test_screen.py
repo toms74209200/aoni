@@ -1,6 +1,7 @@
 import json
 import re
 import shlex
+import signal
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -100,6 +101,20 @@ def calls(screen):
 
 def starts(screen):
     return [call for call in calls(screen) if call[0] != "comment"]
+
+
+def started(screen):
+    """The screens the fake has started, oldest first."""
+    held = read_screen(screen)
+    return [*reversed(held["earlier"]), held]
+
+
+def process_of(screen_processes, pid):
+    (process,) = [process for process in screen_processes if process.pid == pid]
+    return process
+
+
+ORDINALS = {"first": 0, "second": 1}
 
 
 def span(line):
@@ -300,6 +315,14 @@ def screen_stopped(screen):
     write_screen(screen, {**held, "running": False})
 
 
+@given("the review screen cannot be stopped")
+def screen_unstoppable(screen, screen_processes):
+    """The process of the screen has gone while the screen still answers on its port, so it cannot be signalled."""
+    process = process_of(screen_processes, read_screen(screen)["pid"])
+    process.kill()
+    process.wait()
+
+
 @then("the review screen has not been run")
 def screen_not_run(screen):
     assert calls(screen) == []
@@ -399,6 +422,31 @@ def screen_shows_comment_with_reply_and_range_comment(screen):
             [(False, RANGE_COMMENT["answer"])],
         ),
     ], read_screen(screen)
+
+
+@then(parsers.parse("the {ordinal} review screen has been told to stop"))
+def screen_told_to_stop(screen, screen_processes, ordinal):
+    process = process_of(screen_processes, started(screen)[ORDINALS[ordinal]]["pid"])
+    assert process.wait(timeout=10) == -signal.SIGTERM
+
+
+@then(parsers.parse("the {ordinal} review screen has not been told to stop"))
+def screen_not_told_to_stop(screen, screen_processes, ordinal):
+    process = process_of(screen_processes, started(screen)[ORDINALS[ordinal]]["pid"])
+    with pytest.raises(subprocess.TimeoutExpired):
+        process.wait(timeout=1)
+
+
+@then(parsers.parse("stderr names the URL of the {ordinal} review screen"))
+def stderr_names_screen_url(result, screen, ordinal):
+    url = f"http://localhost:{started(screen)[ORDINALS[ordinal]]['port']}"
+    assert re.search(rf"{re.escape(url)}\b", result.stderr), result.stderr
+
+
+@then(parsers.parse("stderr names the process of the {ordinal} review screen"))
+def stderr_names_screen_process(result, screen, ordinal):
+    pid = started(screen)[ORDINALS[ordinal]]["pid"]
+    assert re.search(rf"\b{pid}\b", result.stderr), result.stderr
 
 
 @then(parsers.parse("stderr names thread {thread:d}"))

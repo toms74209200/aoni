@@ -114,7 +114,7 @@ Feature: Discussing the change in the review screen in HumanReview
   never adds a reply twice. Under the ledger of the change,
   screens/<review>/<n>.json records the n-th screen started in the
   round, counted from 0, where <review> is the number of the review the
-  round entered HumanReview from. It holds {"port", "url"} and
+  round entered HumanReview from. It holds {"port", "url", "pid"} and
   "threads", a list of {"thread", "id", "messages"}: the number of the
   thread in the ledger, the id difit gives it, and the ids of the
   messages it held when the screen started, which are seen, and whose
@@ -127,14 +127,16 @@ Feature: Discussing the change in the review screen in HumanReview
   from the screen carries the ids it came from in its own record, as
   "screen": {"index", "thread", "message"} in the thread and {"index",
   "message"} in the answer, so it is recorded and marked in one write
-  and a sync never records a message twice. The "pid" is not recorded:
-  aoni never stops a screen, and it tells whether a screen runs by
-  asking it. Right after it starts a screen, aoni reads it back with
-  "comment get" and takes the threads it lists as the threads it
-  preloaded, in their order, and their messages as seen: nobody has the
-  "url" yet, so nobody else has written there. aoni sets no "id" of its
-  own on what it gives difit, so it does not rest on how difit treats
-  one.
+  and a sync never records a message twice. The "pid" is recorded so
+  that aoni can stop the screen when it starts another in its place, as
+  below; aoni still tells whether a screen runs by asking it, never by
+  its "pid". A "pid" that is not a positive whole number is a start
+  output not in difit's shape, as a "port" that is not one is. Right
+  after it starts a screen, aoni reads it back with "comment get" and
+  takes the threads it lists as the threads it preloaded, in their
+  order, and their messages as seen: nobody has the "url" yet, so nobody
+  else has written there. aoni sets no "id" of its own on what it gives
+  difit, so it does not rest on how difit treats one.
 
   A screen of the round runs while "comment get" on its port succeeds.
   When it fails, the screen has stopped, as one whose server was killed
@@ -145,7 +147,8 @@ Feature: Discussing the change in the review screen in HumanReview
   it started the screen again and that those words are lost, and exits 0,
   since the new screen is open and the human can write them again. A
   screen of an earlier round is never synced: its threads belong to that
-  round. aoni leaves it running, as it never stops a screen.
+  round, which is over. aoni starts the screen of the new round, and
+  stops the earlier one as below.
 
   difit puts a reply it takes under the thread at the same "filePath" and
   "position" that was updated last, the first of them when two were
@@ -167,14 +170,54 @@ Feature: Discussing the change in the review screen in HumanReview
   the ledger, as for a screen that has stopped, prints the new "url", says
   on stderr that it started the screen again to show a thread it could
   not place, naming the thread, and exits 0. Nothing is lost, since the
-  sync copied the human's words first, and the earlier screen keeps
-  running, as aoni never stops a screen. Otherwise aoni adds the replies
-  as above. The screen is a view of the ledger, which holds the threads,
+  sync copied the human's words first, and aoni stops the earlier screen
+  as below, so the human does not go on writing there. Otherwise aoni
+  adds the replies as above. The screen is a view of the ledger, which holds the threads,
   and aoni's work is derived from the ledger (#119): starting the screen
   again from the ledger is the one way aoni already has to show the
   threads exactly, where adding a thread to a running screen, or naming
   it and leaving it to the conversation, would be a second mechanism, or
   a screen that does not show the discussion.
+
+  A screen aoni starts replaces the screen it started before it for the
+  change, which may still run: the screen of the round it starts again,
+  because that one stopped or could not place a thread, or the screen
+  recorded last in an earlier round, when the screen of a new round
+  starts. Left running, the earlier screen would take what the human
+  writes there, no sync would ever copy it, since aoni syncs only the
+  screen it started last, and nothing would tell the human. So once the
+  new screen has started and is recorded, and never before, so that a
+  start that fails leaves the earlier screen as it was, aoni stops the
+  earlier one. It first asks the earlier screen "comment get" on its
+  recorded port. A screen that answers is stopped: aoni sends SIGTERM to
+  its recorded "pid", the process of difit's server, which ends it. A
+  screen that does not answer has stopped already, and nothing is
+  signalled, so aoni never signals a "pid" the system may since have
+  given to another process. A screen aoni cannot stop, as one whose
+  process cannot be signalled, is not a failure of aoni screen, since
+  the new screen is open: aoni names the earlier screen on stderr by its
+  "url" and its "pid", with the reason, for the human to close, and its
+  exit code is the one it would be otherwise. aoni stops the one screen
+  it replaces; an earlier screen it could not stop is not tried again.
+
+  aoni stops a screen by its "pid" because difit has no other way:
+  "comment" has only "add", "get" and "resolve", its server has no
+  endpoint that ends it, and the server --background starts runs with
+  --keep-alive, so it does not end when the browser closes. It ends on a
+  signal, and the "pid" difit prints is that server's own. Leaving the
+  earlier screen running with a comment that points to the new "url"
+  would still take words no sync copies, and syncing every screen of the
+  round that still runs would make one round many screens, none of them
+  showing the whole discussion.
+
+  aoni does not sync the screen of an earlier round before it stops it:
+  that round is over, and its threads belong to it, so what the human
+  wrote there has no thread of the new round to go to. aoni says on stderr that it stopped
+  that screen, naming its "url", and that what the human wrote there
+  since its last sync is not recorded, so the human can write it again in
+  the new screen. A screen of the round that could not place a thread
+  was synced just before, so only what the human wrote there between
+  that sync and the stop is lost.
 
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
@@ -725,3 +768,103 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen has been started once
     And the review screen shows the human's comment with the reply that takes the stance push-back, and the human's comment on lines 1 to 2 alone
+
+  @skip
+  Scenario: A review screen started again to show a thread it could not place stops the earlier one
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has been told to stop
+    And the second review screen has not been told to stop
+
+  @skip
+  Scenario: The review screen of a new round stops the review screen of the earlier round
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human has commented on line 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has been told to stop
+    And the second review screen has not been told to stop
+    And stderr names the URL of the first review screen
+    And "aoni next" lists no open thread
+
+  @skip
+  Scenario: A review screen of an earlier round that does not answer is not told to stop
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has stopped
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has not been told to stop
+
+  @skip
+  Scenario: A review screen that has stopped is not told to stop when it is started again
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the review screen has stopped
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has not been told to stop
+
+  @skip
+  Scenario: A review screen of an earlier round that cannot be stopped is named while the new one opens
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen cannot be stopped
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And stderr names the URL of the first review screen
+    And stderr names the process of the first review screen
