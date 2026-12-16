@@ -391,7 +391,6 @@ Feature: Discussing the change in threads in HumanReview
     And stdout is empty
     And "aoni next" reports the state "PR"
 
-  @skip
   @sha:c433b51a2ce5
   Scenario: A commit that changes the tree while a thread is open keeps the round of HumanReview
     Given a git repository on the branch "add-greeting"
@@ -408,7 +407,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the commit "Change greeting.txt"
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance agree
 
-  @skip
   @sha:eabc88b02a5a
   Scenario: Resolving the last thread with no agreeing reply after a commit that changes the tree returns the change to Editing
     Given a git repository on the branch "add-greeting"
