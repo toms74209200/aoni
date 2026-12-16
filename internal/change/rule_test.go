@@ -42,13 +42,13 @@ func TestParseRulesProperties(t *testing.T) {
 			got, err := ParseRules([]RuleFile{{Name: name, Content: content}})
 			return err == nil && reflect.DeepEqual(got, []Rule{Checked{Name: name, HumanReview: Always{}, Check: string(first) + check, Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByExit{Rule: name, Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: WorkflowFailure{}}}}})
 		}},
-		{name: "when ParseRules with an unchecked rule beside any keys then returns a rule without a check", property: func(name string, reason string, key string, value string) bool {
+		{name: "when ParseRules with an unchecked rule beside any keys then returns a rule named by its file without a check", property: func(name string, reason string, key string, value string) bool {
 			content, err := toml.Marshal(map[string]any{"unchecked": reason, "x" + key: value})
 			if err != nil {
 				return false
 			}
 			got, err := ParseRules([]RuleFile{{Name: name, Content: content}})
-			return err == nil && reflect.DeepEqual(got, []Rule{Unchecked{HumanReview: Always{}}})
+			return err == nil && reflect.DeepEqual(got, []Rule{Unchecked{Name: name, HumanReview: Always{}}})
 		}},
 		{name: "when ParseRules with a judge mapping an exit to an unknown outcome then returns an error naming the rule", property: func(name string, check string, first rune, outcome string) bool {
 			content, err := toml.Marshal(map[string]any{"check": string(first) + check, "judge": map[string]any{"exit": map[string]string{"other": "x" + outcome}}})
@@ -89,8 +89,8 @@ func TestParseRules(t *testing.T) {
 		{name: "when ParseRules with the human_review agreed then returns the rule whose human review the agreement decides", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\nhuman_review = \"agreed\"\njudge = { exit = { other = \"applies\" } }\n")}}, want: []Rule{Checked{Name: "r", HumanReview: Agreed{}, Check: "c", Transitions: []Transition{"edit", "task", "pr", "milestone"}, Judge: ByExit{Rule: "r", Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: Applies{}}}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with an unknown human_review then returns an error naming the rule", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\nhuman_review = \"sometimes\"\njudge = { exit = { other = \"applies\" } }\n")}}, wantErr: `the rule "r" has the human_review "sometimes", which is none of always, agreed and never`},
 		{name: "when ParseRules with an empty human_review then returns an error naming the rule", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\nhuman_review = \"\"\njudge = { exit = { other = \"applies\" } }\n")}}, wantErr: `the rule "r" has the human_review "", which is none of always, agreed and never`},
-		{name: "when ParseRules with an unchecked rule then returns it without a check", files: []RuleFile{{Name: "black-box", Content: []byte("rule = \"A black-box test uses the product only as its users do.\"\nunchecked = \"Intent, which no check reads.\"\n")}}, want: []Rule{Unchecked{HumanReview: Always{}}}, wantErr: `<nil>`},
-		{name: "when ParseRules with an unchecked rule with paths and the human_review never then returns it with both", files: []RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\n")}}, want: []Rule{Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}, wantErr: `<nil>`},
+		{name: "when ParseRules with an unchecked rule then returns it without a check", files: []RuleFile{{Name: "black-box", Content: []byte("rule = \"A black-box test uses the product only as its users do.\"\nunchecked = \"Intent, which no check reads.\"\n")}}, want: []Rule{Unchecked{Name: "black-box", HumanReview: Always{}}}, wantErr: `<nil>`},
+		{name: "when ParseRules with an unchecked rule with paths and the human_review never then returns it with both", files: []RuleFile{{Name: "dependency-updates", Content: []byte("unchecked = \"Decided by its paths alone.\"\npaths = [\"go.sum\"]\nhuman_review = \"never\"\n")}}, want: []Rule{Unchecked{Name: "dependency-updates", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}, wantErr: `<nil>`},
 		{name: "when ParseRules with an empty judge command then returns an error naming the rule", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\njudge = { command = \"\", exit = { other = \"workflow-failure\" } }\n")}}, wantErr: `the judge of the rule "r" has an empty command`},
 		{name: "when ParseRules with an unknown transition then returns an error naming the rule", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\ntransitions = [\"merge\"]\njudge = { exit = { other = \"applies\" } }\n")}}, wantErr: `the rule "r" guards "merge", which is none of edit, task, pr and milestone`},
 		{name: "when ParseRules with an empty path then returns an error naming the rule", files: []RuleFile{{Name: "r", Content: []byte("check = \"c\"\npaths = [\"\"]\njudge = { exit = { other = \"applies\" } }\n")}}, wantErr: `the rule "r" has the path "", which is empty or holds one of [, ], ! and +`},

@@ -12,21 +12,26 @@ type Requirement interface{ requirement() }
 
 type Always struct{}
 
-type Never struct{}
+type Waived struct {
+	Rules []string
+}
 
 func (Always) requirement() {}
-func (Never) requirement()  {}
+func (Waived) requirement() {}
 
 //sumtype:decl
 type Demand interface{ demand() }
 
 type Agreed struct{}
 
+type Never struct{}
+
 func (Always) demand() {}
 func (Agreed) demand() {}
 func (Never) demand()  {}
 
 type concern struct {
+	rule        string
 	paths       []*regexp.Regexp
 	humanReview Demand
 }
@@ -127,11 +132,11 @@ func ParseRequirement(rulings []Ruling, diff string, skip Skip) Requirement {
 	for _, r := range rulings {
 		switch ruling := r.(type) {
 		case ByPaths:
-			concerns = append(concerns, concern{paths: ruling.Rule.Paths, humanReview: ruling.Rule.HumanReview})
+			concerns = append(concerns, concern{rule: ruling.Rule.Name, paths: ruling.Rule.Paths, humanReview: ruling.Rule.HumanReview})
 		case ByCheck:
 			switch ruling.Rule.Judge.exit().judgment(ruling.Exited.Code).(type) {
 			case Applies:
-				concerns = append(concerns, concern{paths: ruling.Rule.Paths, humanReview: ruling.Rule.HumanReview})
+				concerns = append(concerns, concern{rule: ruling.Rule.Name, paths: ruling.Rule.Paths, humanReview: ruling.Rule.HumanReview})
 			case WorkflowFailure:
 				concerns = append(concerns, concern{paths: ruling.Rule.Paths, humanReview: Always{}})
 			case Passes, NotApplies, TaskFailure, Charges:
@@ -140,6 +145,7 @@ func ParseRequirement(rulings []Ruling, diff string, skip Skip) Requirement {
 			concerns = append(concerns, concern{paths: ruling.Rule.Paths, humanReview: Always{}})
 		}
 	}
+	named := []string{}
 	for _, path := range changed {
 		concerned := false
 		for _, c := range concerns {
@@ -154,15 +160,16 @@ func ParseRequirement(rulings []Ruling, diff string, skip Skip) Requirement {
 				case Unskipped:
 					return Always{}
 				case Skipped:
-					concerned = true
+					concerned, named = true, append(named, c.rule)
 				}
 			case Never:
-				concerned = true
+				concerned, named = true, append(named, c.rule)
 			}
 		}
 		if !concerned || strings.HasPrefix(path, ".shampoo/") || strings.HasPrefix(path, ".github/") {
 			return Always{}
 		}
 	}
-	return Never{}
+	slices.Sort(named)
+	return Waived{Rules: slices.Compact(named)}
 }

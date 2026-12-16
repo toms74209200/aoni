@@ -711,25 +711,26 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						case change.ByPaths, change.ByCheck:
 						}
 					}
-					switch change.ParseRequirement(rulings, diff, h.Skip).(type) {
+					switch requirement := change.ParseRequirement(rulings, diff, h.Skip).(type) {
 					case change.Always:
 						return record(done)
-					case change.Never:
-					}
-					return squashed(created, func() (int, error) {
-						return record(func() (int, error) {
-							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule{}})
-							switch r := recording.(type) {
-							case change.Recorded:
-								return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
-							case change.Preempted:
-								return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
-							case change.RecordFailed:
-								return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-							}
-							return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+					case change.Waived:
+						return squashed(created, func() (int, error) {
+							return record(func() (int, error) {
+								recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule(requirement)})
+								switch r := recording.(type) {
+								case change.Recorded:
+									return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
+								case change.Preempted:
+									return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
+								case change.RecordFailed:
+									return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+								}
+								return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+							})
 						})
-					})
+					}
+					return 2, errors.New("the change has no requirement of human review")
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
 					return record(done)
 				}

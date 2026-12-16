@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"regexp"
-	"slices"
 	"testing"
 	"testing/quick"
 )
@@ -24,61 +24,64 @@ func TestParseRequirementProperties(t *testing.T) {
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Never", property: func(first string, names []string, skipped bool) bool {
+		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Waived naming the rule", property: func(rule string, first string, names []string, skipped bool) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Never{})
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: rule, HumanReview: Never{}}}}, diff, skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
-		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Never", property: func(code int, first string, skipped bool) bool {
-			rule := Checked{HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Never{})
+		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Waived naming the rule", property: func(rule string, code int, first string, skipped bool) bool {
+			checked := Checked{Name: rule, HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: checked, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to workflow-failure then returns Always", property: func(code int, first string, skipped bool) bool {
-			rule := Checked{HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: WorkflowFailure{}}, Other: Applies{}}}}
+			rule := Checked{Name: "dependency-updates", HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: WorkflowFailure{}}, Other: Applies{}}}}
 			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Never", property: func(code int, first string, skipped bool) bool {
-			rule := Checked{HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Never{})
+		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Waived naming the rule", property: func(rule string, code int, first string, skipped bool) bool {
+			always := Checked{HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: always, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{Name: rule, HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with a never rule whose check did not run then returns Always", property: func(first string, skipped bool) bool {
-			return ParseRequirement([]Ruling{Unrun{Rule: Checked{HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
+			return ParseRequirement([]Ruling{Unrun{Rule: Checked{Name: "dependency-updates", HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns with the skip then returns Never", property: func(first string, names []string) bool {
+		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns with the skip then returns Waived naming the rule", property: func(rule string, first string, names []string) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Never{})
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: rule, HumanReview: Agreed{}}}}, diff, Skipped{}), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns without the skip then returns Always", property: func(first string, names []string) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Unskipped{}) == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}}, diff, Unskipped{}) == Requirement(Always{})
 		}},
 		{name: "when ParseRequirement with a changed file under .shampoo or .github beside files of an agreed rule with the skip then returns Always", property: func(names []string, file string, github bool) bool {
 			diff := map[bool]string{false: ".shampoo/", true: ".github/"}[github] + file + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to applies with the skip then returns Never", property: func(code int, first string) bool {
-			rule := Checked{HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
-			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}) == Requirement(Never{})
+		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to applies with the skip then returns Waived naming the rule", property: func(rule string, code int, first string) bool {
+			checked := Checked{Name: rule, HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: checked, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to not-applies with the skip then returns Always", property: func(code int, first string) bool {
-			rule := Checked{HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
+			rule := Checked{Name: "dependency-updates", HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
 			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}) == Requirement(Always{})
 		}},
 		{name: "when ParseRequirement with an agreed rule beside an always rule on the same files with the skip then returns Always", property: func(first string) bool {
-			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{HumanReview: Agreed{}}}, ByPaths{Rule: Unchecked{HumanReview: Always{}}}}, "x"+first+"\x00", Skipped{}) == Requirement(Always{})
+			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}, ByPaths{Rule: Unchecked{HumanReview: Always{}}}}, "x"+first+"\x00", Skipped{}) == Requirement(Always{})
+		}},
+		{name: "when ParseRequirement with an agreed rule beside a never rule on the same files with the skip then returns Waived naming both", property: func(first string) bool {
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "lock-files", HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}}, "x"+first+"\x00", Skipped{}), Requirement(Waived{Rules: []string{"dependency-updates", "lock-files"}}))
 		}},
 		{name: "when ParseRequirement with a changed file no agreed rule concerns with the skip then returns Always", property: func(first string) bool {
 			rule := Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Agreed{}}
@@ -103,27 +106,30 @@ func TestParseRequirement(t *testing.T) {
 		diff    string
 		want    Requirement
 	}{
-		{name: "when ParseRequirement with a change only to the files of an unchecked never rule then returns Never", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
-		{name: "when ParseRequirement with a change only to the files of a checked never rule judged applies then returns Never", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Never{}},
+		{name: "when ParseRequirement with a change only to the files of an unchecked never rule then returns Waived naming the rule", rulings: []Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
+		{name: "when ParseRequirement with a change only to the files of a checked never rule judged applies then returns Waived naming the rule", rulings: []Ruling{ByCheck{Rule: Checked{Name: "dependency-updates", Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
 		{name: "when ParseRequirement with a checked never rule judged not-applies then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}, 1: NotApplies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 1}}}, diff: "go.sum\x00", want: Always{}},
 		{name: "when ParseRequirement with a checked never rule whose exit falls to other mapped to workflow-failure then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 127}}}, diff: "go.sum\x00", want: Always{}},
-		{name: "when ParseRequirement with a checked never rule whose judge command exits to applies then returns Never", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Never{}, Judge: ByCommand{Command: "judge", Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Never{}},
+		{name: "when ParseRequirement with a checked never rule whose judge command exits to applies then returns Waived naming the rule", rulings: []Ruling{ByCheck{Rule: Checked{Name: "dependency-updates", Check: "dependency-bump", HumanReview: Never{}, Judge: ByCommand{Command: "judge", Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
 		{name: "when ParseRequirement with a checked never rule judged by default then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Never{}, Judge: ByDefault{}}, Exited: Exited{Code: 0}}}, diff: "go.sum\x00", want: Always{}},
 		{name: "when ParseRequirement with an always rule judged applies beside a never rule then returns Always", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 0}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Always{}},
-		{name: "when ParseRequirement with an unrun rule on another file beside a never rule then returns Never", rulings: []Ruling{Unrun{Rule: Checked{Check: "lockfile", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
-		{name: "when ParseRequirement with a checked always rule judged workflow-failure on another file beside a never rule then returns Never", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 2}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
+		{name: "when ParseRequirement with an unrun rule on another file beside a never rule then returns Waived naming the never rule", rulings: []Ruling{Unrun{Rule: Checked{Check: "lockfile", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
+		{name: "when ParseRequirement with a checked always rule judged workflow-failure on another file beside a never rule then returns Waived naming the never rule", rulings: []Ruling{ByCheck{Rule: Checked{Check: "dependency-bump", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: WorkflowFailure{}}}}, Exited: Exited{Code: 2}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
 		{name: "when ParseRequirement with no changed file then returns Always", rulings: []Ruling{ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "", want: Always{}},
 		{name: "when ParseRequirement with a changed file no rule concerns then returns Always", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.sum\x00greeting.go\x00", want: Always{}},
 		{name: "when ParseRequirement with no rule then returns Always", rulings: nil, diff: "go.sum\x00", want: Always{}},
 		{name: "when ParseRequirement with an always rule named before a never rule then returns Always", rulings: []Ruling{ByPaths{Rule: Unchecked{HumanReview: Always{}}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Always{}},
-		{name: "when ParseRequirement with an always rule on another file beside a never rule then returns Never", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Always{}}}, ByPaths{Rule: Unchecked{HumanReview: Never{}}}}, diff: "go.sum\x00", want: Never{}},
-		{name: "when ParseRequirement with two never rules on two files then returns Never", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.mod\x00go.sum\x00", want: Never{}},
+		{name: "when ParseRequirement with an always rule on another file beside a never rule then returns Waived naming the never rule", rulings: []Ruling{ByPaths{Rule: Unchecked{Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Always{}}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
+		{name: "when ParseRequirement with two never rules on two files then returns Waived naming both in the order of their names", rulings: []Ruling{ByPaths{Rule: Unchecked{Name: "go-modules", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}}, diff: "go.mod\x00go.sum\x00", want: Waived{Rules: []string{"dependency-updates", "go-modules"}}},
+		{name: "when ParseRequirement with a never rule on a file the change left unchanged beside a never rule then returns Waived naming the rule of the changed file only", rulings: []Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.sum$`)}, HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Name: "go-modules", Paths: []*regexp.Regexp{regexp.MustCompile(`^go\.mod$`)}, HumanReview: Never{}}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
+		{name: "when ParseRequirement with a never rule judged not-applies beside a never rule then returns Waived naming the rule that applies only", rulings: []Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}, ByCheck{Rule: Checked{Name: "lock-files", Check: "lock", HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: NotApplies{}}}}, Exited: Exited{Code: 1}}}, diff: "go.sum\x00", want: Waived{Rules: []string{"dependency-updates"}}},
+		{name: "when ParseRequirement with two never rules on the same changed files then returns Waived naming each once in the order of their names", rulings: []Ruling{ByPaths{Rule: Unchecked{Name: "lock-files", HumanReview: Never{}}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff: "go.mod\x00go.sum\x00", want: Waived{Rules: []string{"dependency-updates", "lock-files"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := []Requirement{ParseRequirement(tt.rulings, tt.diff, Skipped{}), ParseRequirement(tt.rulings, tt.diff, Unskipped{})}
 
-			if !slices.Equal(got, []Requirement{tt.want, tt.want}) {
+			if !reflect.DeepEqual(got, []Requirement{tt.want, tt.want}) {
 				t.Errorf("got %#v, want %#v under either skip", got, tt.want)
 			}
 		})

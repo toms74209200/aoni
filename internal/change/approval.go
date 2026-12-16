@@ -24,7 +24,9 @@ type Approval struct {
 
 type ApprovedByHuman struct{}
 
-type ApprovedByRule struct{}
+type ApprovedByRule struct {
+	Rules []string
+}
 
 type ApprovedByUnknown struct{}
 
@@ -45,11 +47,17 @@ func (ApprovedByRule) String() string {
 
 func (a Approval) MarshalJSON() ([]byte, error) {
 	switch by := a.By.(type) {
-	case ApprovedByHuman, ApprovedByRule:
+	case ApprovedByHuman:
 		return json.Marshal(struct {
 			Tree Tree   `json:"tree"`
 			By   string `json:"by"`
 		}{Tree: a.Tree, By: fmt.Sprint(by)})
+	case ApprovedByRule:
+		return json.Marshal(struct {
+			Tree  Tree     `json:"tree"`
+			By    string   `json:"by"`
+			Rules []string `json:"rules,omitempty"`
+		}{Tree: a.Tree, By: fmt.Sprint(by), Rules: by.Rules})
 	case ApprovedByUnknown:
 		return json.Marshal(struct {
 			Tree Tree `json:"tree"`
@@ -63,7 +71,13 @@ func ParseApproval(input []byte) (Approval, error) {
 	if err != nil {
 		return Approval{}, err
 	}
-	approval := Approval{By: ApprovedByUnknown{}}
+	by, err := parseApprover(fields)
+	if err != nil {
+		return Approval{}, err
+	}
+	approval := Approval{By: by}
+	delete(fields, "by")
+	delete(fields, "rules")
 	if err := parseObject("the approval", "", "an approval", fields, map[string]field{
 		"tree": func(path string, value json.RawMessage) error {
 			var id string
@@ -77,20 +91,52 @@ func ParseApproval(input []byte) (Approval, error) {
 			approval.Tree = tree
 			return nil
 		},
-		"by": func(path string, value json.RawMessage) error {
-			var name string
-			if err := text(&name)(path, value); err != nil {
-				return err
-			}
-			by, known := map[string]Approver{ApprovedByHuman{}.String(): ApprovedByHuman{}, ApprovedByRule{}.String(): ApprovedByRule{}}[name]
-			if !known {
-				return fmt.Errorf("%s %q is neither %q nor %q", path, name, ApprovedByHuman{}, ApprovedByRule{})
-			}
-			approval.By = by
-			return nil
-		},
-	}, "by"); err != nil {
+	}); err != nil {
 		return Approval{}, err
 	}
 	return approval, nil
+}
+
+func parseApprover(fields map[string]json.RawMessage) (Approver, error) {
+	by, err := parseApproverName(fields)
+	if err != nil {
+		return nil, err
+	}
+	value, listed := fields["rules"]
+	if !listed {
+		return by, nil
+	}
+	rules, err := parseList("rules", value, func(at string, item json.RawMessage) (string, error) {
+		var name string
+		err := text(&name)(at, item)
+		return name, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(rules) == 0 {
+		return nil, fmt.Errorf("rules names no rule")
+	}
+	switch by.(type) {
+	case ApprovedByRule:
+		return ApprovedByRule{Rules: rules}, nil
+	case ApprovedByHuman, ApprovedByUnknown:
+	}
+	return nil, fmt.Errorf("the approval names the rules %q but is not by %q", rules, ApprovedByRule{})
+}
+
+func parseApproverName(fields map[string]json.RawMessage) (Approver, error) {
+	value, named := fields["by"]
+	if !named {
+		return ApprovedByUnknown{}, nil
+	}
+	var name string
+	if err := text(&name)("by", value); err != nil {
+		return nil, err
+	}
+	by, known := map[string]Approver{ApprovedByHuman{}.String(): ApprovedByHuman{}, ApprovedByRule{}.String(): ApprovedByRule{}}[name]
+	if !known {
+		return nil, fmt.Errorf("by %q is neither %q nor %q", name, ApprovedByHuman{}, ApprovedByRule{})
+	}
+	return by, nil
 }
