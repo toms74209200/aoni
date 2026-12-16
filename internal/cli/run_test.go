@@ -78,6 +78,16 @@ func TestRun(t *testing.T) {
 		wantErr       error
 		wantLedger    map[[3]string]any
 		wantMerged    []any
+
+		screens         map[change.ReviewIndex]change.Count
+		opened          change.LedgerRead
+		screenRecording change.Recording
+		screenComments  func(string, change.Command, change.Port) ([]byte, error)
+		stopScreen      func(change.Pid) error
+		stderr          io.Writer
+		wantStderr      string
+		wantScreened    []any
+		wantCalls       []any
 	}{
 		{name: "when Run with next on a change branch with no decisions in the ledger then returns 0 with the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -2408,7 +2418,7 @@ func TestRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout bytes.Buffer
 			recorded := map[[3]string]any{}
-			var merged []any
+			var merged, screened, calls []any
 			held, unheld := false, false
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
@@ -2480,8 +2490,18 @@ func TestRun(t *testing.T) {
 						unheld = unheld || !held
 						return tt.reviewed
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
+					Screens: func(index change.ReviewIndex) change.Count {
+						unheld = unheld || !held
+						return cmp.Or(tt.screens[index], change.Count(change.Counted{}))
+					},
+					ScreenOpened: func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead {
+						unheld = unheld || !held
+						return tt.opened
+					},
+					Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
+						unheld = unheld || !held
+						screened = append(screened, review, index, record)
+						return tt.screenRecording
 					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						unheld = unheld || !held
@@ -2696,10 +2716,25 @@ func TestRun(t *testing.T) {
 				return tt.dropping
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, nil, nil, nil, nil, now, strings.NewReader(tt.stdin), &stdout, io.Discard)
+			screenComments := func(root string, command change.Command, port change.Port) ([]byte, error) {
+				unheld = unheld || !held
+				calls = append(calls, root, command, port)
+				return tt.screenComments(root, command, port)
+			}
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || held || unheld {
-				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped)
+			stopScreen := func(pid change.Pid) error {
+				unheld = unheld || !held
+				calls = append(calls, pid)
+				return tt.stopScreen(pid)
+			}
+
+			var buffer bytes.Buffer
+			stderr := cmp.Or[io.Writer](tt.stderr, &buffer)
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, screenComments, nil, stopScreen, nil, now, strings.NewReader(tt.stdin), &stdout, stderr)
+
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(screened, tt.wantScreened) || !reflect.DeepEqual(calls, tt.wantCalls) || held || unheld {
+				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, screened %v, calls %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, screened %v, calls %v, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, buffer.String(), screened, calls, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped, tt.wantStderr, tt.wantScreened, tt.wantCalls)
 			}
 		})
 	}
