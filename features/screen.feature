@@ -292,9 +292,33 @@ Feature: Discussing the change in the review screen in HumanReview
   where the change starts. Leaving the notes to the conversation would
   keep the screen to the threads, but the human reviews the diff in the
   screen, where docs/design.md 4.5 shows them from the start; and one note
-  on each file would only repeat them. A change that adds no line to any
-  file, as one that only removes lines or changes binary files, is left to
-  a later spec.
+  on each file would only repeat them.
+
+  A change that adds no line to any file has no such line on the "new"
+  side. When it removes lines, aoni puts every note on line 1, on the
+  "old" side, of the first file the diff of the screen removes lines
+  from, in the same order. difit takes a comment on the "old" side as it
+  takes one on the "new" side, shows the lines a change removes with
+  their numbers on the "old" side, and opens the lines hidden around the
+  diff on either side, so line 1 of the "old" side is in every file that
+  has a line removed, a file the change deletes among them, and the notes
+  still show beside the diff where the change starts. It is the rule
+  above, taken to the other side of the diff: the same place, found the
+  same way.
+
+  A change that adds and removes no line, as one that only changes binary
+  files, has no line on either side: difit shows a binary file with no
+  line, and a comment on it is never shown beside the diff. Then aoni
+  preloads no note, and each time it starts a screen it says on stderr
+  that the notes are not in the review screen, because the change adds
+  and removes no line, followed by each note as the screen would show it,
+  so the agent gives them to the human in the conversation. aoni screen
+  still exits 0 and prints the "url": the screen is open and shows the
+  threads, and neither the agent's work nor the place it works in is
+  wrong. Putting the notes on a file the change does not show would hide
+  them from the human, who would believe there was nothing to review
+  against; and a command of its own to show them would be a second
+  mechanism for what the ledger already holds (#119).
 
   A note is read only, and opens no thread. difit has no comment the human
   cannot answer, change or remove: what it imports carries no such mark,
@@ -362,9 +386,12 @@ Feature: Discussing the change in the review screen in HumanReview
   that of a process the tests hold for the server of that screen, so the
   tests see whether aoni signalled it. The settings are committed on the
   branch, so in the tests the first file the change adds lines to is
-  .shampoo/settings.toml, where the notes go. A step that names a thread
-  of the screen by its number, or that says which threads the screen
-  shows, counts the threads alone and passes over the notes.
+  .shampoo/settings.toml, where the notes go. A scenario of a change that
+  adds no line commits the settings, and the file the change removes
+  lines from, on "master" before the branch is created from it, so the
+  branch adds no line. A step that names a thread of the screen by its
+  number, or that says which threads the screen shows, counts the threads
+  alone and passes over the notes.
 
   @sha:c4f1f247eae5
   Scenario: Opening the review screen in Scoping leaves the change in Scoping
