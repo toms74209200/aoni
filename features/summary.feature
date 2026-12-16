@@ -204,9 +204,9 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval with no approver
 
   @skip
-  Scenario: The code block of the summary is fenced by a run longer than any run of backticks in its notes
+  Scenario Outline: The code block of the summary is fenced by a run longer than any run of backticks in its notes, and at least three
     Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with four backticks in its scope
+    And the scope of the change has been agreed with a run of <run> backticks in its scope
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
@@ -215,7 +215,14 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block fenced by five backticks of the notes of the decisions of Scoping with four backticks and of the approval by the human
+    And the "summary" on stdout is a code block fenced by <fence> backticks of the notes of the decisions of Scoping with a run of <run> backticks and of the approval by the human
+
+    Examples:
+      | run | fence |
+      | 0   | 3     |
+      | 2   | 3     |
+      | 3   | 4     |
+      | 4   | 5     |
 
   @skip
   Scenario: Two aoni next in the same state give the same summary

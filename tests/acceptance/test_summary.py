@@ -21,7 +21,10 @@ IMO_REPLY = {
 
 RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
-BACKTICKED_DECISIONS = {**AGREED_DECISIONS, "scope": "Greet the user by ````name````"}
+
+def backticked_decisions(run):
+    """The agreed decisions whose scope holds a run of run backticks, none when run is 0."""
+    return {**AGREED_DECISIONS, "scope": f"Greet the user by {'`' * run}name{'`' * run}"}
 
 
 def run_aoni(aoni_binary, workspace, environment, arguments, stdin):
@@ -59,7 +62,6 @@ def approval_note(tree, *by):
 NOTES = {
     "the decisions of Scoping": lambda tree: scoping_note(AGREED_DECISIONS),
     "the decisions of Scoping with the skip": lambda tree: scoping_note(AGREED_DECISIONS, ("skip_human_review", "true")),
-    "the decisions of Scoping with four backticks": lambda tree: scoping_note(BACKTICKED_DECISIONS),
     "the answered question": lambda tree: note(
         "Asking",
         [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
@@ -109,9 +111,9 @@ def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, val
     assert result.returncode == 0, result.stderr
 
 
-@given("the scope of the change has been agreed with four backticks in its scope")
-def scope_agreed_with_backticks(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(BACKTICKED_DECISIONS))
+@given(parsers.parse("the scope of the change has been agreed with a run of {run:d} backticks in its scope"))
+def scope_agreed_with_backticks(aoni_binary, workspace, environment, run):
+    result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(backticked_decisions(run)))
     assert result.returncode == 0, result.stderr
 
 
@@ -139,10 +141,18 @@ def summary_is(workspace, environment, result, parts):
     assert json.loads(result.stdout)["summary"] == code_block("```", notes), result.stdout
 
 
-@then(parsers.re(r'the "summary" on stdout is a code block fenced by five backticks of the notes of (?P<parts>.+)'))
-def summary_fenced_by_five_is(workspace, environment, result, parts):
-    notes = named_notes(parts, tree_of(workspace, environment, "HEAD"))
-    assert json.loads(result.stdout)["summary"] == code_block("`````", notes), result.stdout
+@then(
+    parsers.parse(
+        'the "summary" on stdout is a code block fenced by {fence:d} backticks of the notes of the decisions of Scoping'
+        " with a run of {run:d} backticks and of the approval by the human"
+    )
+)
+def summary_fenced_by_is(workspace, environment, result, fence, run):
+    notes = [
+        scoping_note(backticked_decisions(run)),
+        approval_note(tree_of(workspace, environment, "HEAD"), "human"),
+    ]
+    assert json.loads(result.stdout)["summary"] == code_block("`" * fence, notes), result.stdout
 
 
 @then('"aoni next" gives the same "summary" again')
