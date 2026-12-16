@@ -202,7 +202,6 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:5253a1cb4023
   Scenario: A commit that changes the tree in HumanReview sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -215,7 +214,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:bdee1c98aba3
   Scenario: Approving after a commit that changes the tree in HumanReview leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -230,7 +228,6 @@ Feature: Recording the approval of the change
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:d894b7cb9ba2
   Scenario: Declaring done after a commit that changes the tree in HumanReview moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -244,7 +241,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:e8e5547e7503
   Scenario: A rebase that keeps the tree in HumanReview lets the approval through
     Given a git repository on the branch "add-greeting"
@@ -260,7 +256,6 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:6030b54a2c47
   Scenario: A commit reverted back to the reviewed tree in HumanReview keeps the change in HumanReview
     Given a git repository on the branch "add-greeting"
@@ -274,7 +269,6 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:4d0b3fc86be9
   Scenario: A commit reverted back to the reviewed tree in HumanReview lets the approval through
     Given a git repository on the branch "add-greeting"
