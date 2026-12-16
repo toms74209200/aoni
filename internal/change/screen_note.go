@@ -32,17 +32,6 @@ func (NotesOn) notesPlace()       {}
 func (NotesUnplaced) notesPlace() {}
 
 func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func(OpenQuestion) LedgerRead) (Noted, error) {
-	present := func(what string, read LedgerRead) ([]byte, error) {
-		switch r := read.(type) {
-		case Present:
-			return r.Content, nil
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it holds no %s", what)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the %s in the ledger: %w", what, r.Err)
-		}
-		return nil, fmt.Errorf("the %s in the ledger was not read: %v", what, read)
-	}
 	directions, err := entries("directions", facts.Directions())
 	if err != nil {
 		return Noted{}, err

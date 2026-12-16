@@ -84,17 +84,6 @@ func (ScreenAnswer) screenSaid()  {}
 func (ScreenRefusal) screenSaid() {}
 
 func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, opening func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (ScreenCopy, error) {
-	present := func(what string, read LedgerRead) ([]byte, error) {
-		switch r := read.(type) {
-		case Present:
-			return r.Content, nil
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it holds no %s", what)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the %s in the ledger: %w", what, r.Err)
-		}
-		return nil, fmt.Errorf("the %s in the ledger was not read: %v", what, read)
-	}
 	content, err := present("review screen of the round", started)
 	if err != nil {
 		return ScreenCopy{}, err
