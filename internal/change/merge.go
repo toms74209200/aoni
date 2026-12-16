@@ -49,7 +49,8 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		Files       []struct {
 			Path string `json:"path"`
 		} `json:"files"`
-		Number PullRequestNumber `json:"number"`
+		Number    PullRequestNumber `json:"number"`
+		Mergeable string            `json:"mergeable"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
@@ -79,7 +80,11 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		for _, file := range pullRequest.Files {
 			changed.Paths = append(changed.Paths, file.Path)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed)
+		mergeability, err := ParseMergeable(pullRequest.Mergeable)
+		if err != nil {
+			return nil, fmt.Errorf("gh gave no pull request: %w", err)
+		}
+		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
