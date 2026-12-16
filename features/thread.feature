@@ -392,6 +392,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "PR"
 
   @skip
+  @sha:c433b51a2ce5
   Scenario: A commit that changes the tree while a thread is open keeps the round of HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -408,6 +409,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance agree
 
   @skip
+  @sha:eabc88b02a5a
   Scenario: Resolving the last thread with no agreeing reply after a commit that changes the tree returns the change to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

@@ -203,6 +203,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:5253a1cb4023
   Scenario: A commit that changes the tree in HumanReview sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -215,6 +216,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:bdee1c98aba3
   Scenario: Approving after a commit that changes the tree in HumanReview leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -229,6 +231,7 @@ Feature: Recording the approval of the change
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:d894b7cb9ba2
   Scenario: Declaring done after a commit that changes the tree in HumanReview moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -242,6 +245,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "AgentReview"
 
   @skip
+  @sha:e8e5547e7503
   Scenario: A rebase that keeps the tree in HumanReview lets the approval through
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
