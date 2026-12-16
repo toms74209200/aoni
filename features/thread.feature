@@ -440,6 +440,21 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  Scenario: The change of HumanReview passes over a review superseded in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding
+    And "farewell.txt" changed and committed on the branch
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Initial commit"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
   @sha:b3b81664c5a3
   Scenario: The change of HumanReview after an approval voided by a later commit runs from the approved tree
     Given a git repository on the branch "add-greeting"
