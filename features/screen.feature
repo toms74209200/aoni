@@ -318,8 +318,9 @@ Feature: Discussing the change in the review screen in HumanReview
   beside the lines of the file: on the "new" side from the file at its new
   path, and on the "old" side from the file at its old path. So a file
   renamed with no change counts no line and is passed over, as any file
-  the diff adds and removes no line to, and a file renamed with changes
-  takes the notes on its new path, on the side the rules above choose.
+  the diff adds no line to and removes no line from, and a file renamed
+  with changes takes the notes on its new path, on the side the rules
+  above choose.
   Reading a rename as a removal and an addition, as "--no-renames" does,
   would count lines of a file the screen shows with none, and put the
   notes beside no line; and a threshold or a setting of aoni's own for
