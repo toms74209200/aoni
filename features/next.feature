@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -93,15 +93,45 @@ Feature: Telling the agent the state of the change
   wait. A "max-wait-minutes" that is negative or not an integer is aoni's
   own failure, as a file that is not TOML is.
 
+  Once it is pushed, aoni also reads whether the pull request that counts
+  conflicts with its base, from its "mergeable": MERGEABLE, CONFLICTING
+  or UNKNOWN. It does not read "mergeStateStatus", which folds the
+  checks, the reviews and the protection of the base into one value
+  (BLOCKED, UNSTABLE, BEHIND and others), while aoni reads the checks from
+  the runs as shampoo does. shampoo reads neither and fails
+  "gh pr merge", so aoni has no shape of shampoo's to keep here, and
+  follows docs/design.md §4.3: "PR --> Editing: CI fails / conflicts".
+  While it is CONFLICTING, the change goes back to Editing as for failed
+  checks, whatever the checks are: the "action" is "fix-pr", the
+  "failures" give the failed runs as above, [] when none failed, and the
+  "conflict" gives {"base": <baseRefName>}. It is the same "fix-pr", as
+  #119 keeps the actions of shampoo (open-pr, wait, fix-pr, merged) and
+  the agent fixes the pull request on its branch in both cases. The
+  conflict counts before checks that run, have no run or have passed: no
+  workflow on pull_request runs for a pull request that conflicts, and
+  aoni does not merge it. A branch head not pushed and a commit after the
+  branch head count before the conflict, as they count before the checks.
+  While it is UNKNOWN, as GitHub gives it until it has computed it, failed
+  checks still send the change back to Editing, with no "conflict";
+  otherwise the "action" is "wait", as for checks still running, and the
+  wait is measured and limited as theirs is.
+
+  The agent resolves a conflict by taking the base into the branch, which
+  changes the tree of the branch head: the approval is void, as after any
+  commit that changes the tree, and the change stays in Editing until the
+  work is declared done again and goes through AgentReview.
+
   When every expected workflow has passed, as it has when none is
-  expected, aoni merges the pull request that counts as shampoo does, with
+  expected, and the pull request is MERGEABLE, aoni merges the pull
+  request that counts as shampoo does, with
   "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
   is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
   .shampoo/settings.toml gives it, "merge" while the file or the key is
   absent. aoni reads "merge" and "max-wait-minutes" from the file and
   ignores its other keys.
   A file that is not TOML, a "merge" that is none of the three, and a
-  failing "gh pr merge" are aoni's own failure. Once merged, the change is
+  failing "gh pr merge", which GitHub may still refuse for another reason
+  than a conflict, are aoni's own failure. Once merged, the change is
   Merged and the "action" is "merged". aoni merges only the approved tree,
   which is the tree of the branch head: while a commit of the pull request
   comes after the branch head, aoni does not merge, as the change has gone
