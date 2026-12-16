@@ -790,7 +790,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
-  @sha:ced94471a5c9
   Scenario: A review that approves a change under a never rule keeps the approved tree under a ref of aoni's own
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" committed on the branch "master"

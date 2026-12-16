@@ -440,7 +440,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
-  @sha:b9a9aed3e946
   Scenario: The change of HumanReview passes over a review superseded in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
