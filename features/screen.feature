@@ -129,8 +129,8 @@ Feature: Discussing the change in the review screen in HumanReview
   "screen": {"index", "thread", "message"} in the thread and {"index",
   "message"} in the answer, so it is recorded and marked in one write
   and a sync never records a message twice. The "pid" is recorded so
-  that aoni can stop the screen when it starts another in its place, as
-  below; aoni still tells whether a screen runs by asking it, never by
+  that aoni can stop the screen when it starts another in its place, or
+  once the change has left HumanReview, as below; aoni still tells whether a screen runs by asking it, never by
   its "pid". A "pid" that is not a positive whole number is a start
   output not in difit's shape, as a "port" that is not one is: aoni's
   own failure, as a start that fails is, so aoni screen exits 2 with
@@ -230,6 +230,56 @@ Feature: Discussing the change in the review screen in HumanReview
   of the new screen and the words "is not in the new review screen".
   aoni says too that the human must write it again if it is still
   meant, and exits 1, as for any refusal.
+
+  The review screen is shown when needed and then closed, and no screen
+  leaves a page behind (docs/design.md 3.2 and 4.6). It is needed in
+  HumanReview alone, so once the change has left HumanReview, on the
+  approval, on the return to Editing, whether by its threads or by a
+  commit that changes the tree, on the abandonment, or on Merged, aoni
+  stops the screen it started last for the change, as it stops a screen
+  it replaces. aoni next does it, in every state but HumanReview. aoni
+  derives the state from the ledger and git each time (#119), and aoni
+  next is the one command that finds every such state, those no command
+  of aoni moves the change into among them, as after a commit that
+  changes the tree or a pull request merged on GitHub; and the agent runs
+  it after each step. It is a new case of what aoni next already does on
+  finding a state, as it deletes the refs of a change it finds Merged or
+  Abandoned (review.feature). Stopping the screen in aoni approve and
+  aoni answer too would be a second mechanism for the same stop, and
+  would still miss the states no command moves the change into.
+
+  aoni does not sync the screen before it stops it, as it does not sync
+  the screen of an earlier round: the round is over, aoni records no
+  thread outside HumanReview, and the human's words there have no thread
+  left to go to. The agent syncs each time the human says the screen
+  holds new words, before it replies, so what is lost is what the human
+  wrote there since the last sync and never mentioned. aoni says on
+  stderr that it stopped the screen, naming its "url", and that what the
+  human wrote there since its last sync is not recorded, so the human can
+  say it in the conversation. The stop is the one above: aoni asks the
+  screen "comment get" on its recorded port, with the command the
+  settings give, sends SIGTERM to its recorded "pid" when it answers,
+  signals nothing when it does not, since it has stopped already, and
+  names on stderr, by its "url" and its "pid" with the reason, a screen
+  it cannot stop, as one whose process cannot be signalled, for the human
+  to close. A screen aoni cannot ask, as one whose [screen] the settings
+  no longer set or no longer give in its shape, is one it cannot stop.
+  None of this changes what aoni next prints on stdout or its exit code:
+  the change has moved on, and the screen is the human's tool, not the
+  agent's work.
+
+  aoni next runs many times outside HumanReview, and asking the screen
+  each time would ask a port that another screen may since have taken,
+  and signal a "pid" the system may since have given to another process.
+  So aoni tries to stop a screen once, as it does not try again a screen
+  it replaced. Under screens/<review>/<n>/, stop marks the screen aoni
+  has tried to stop, claimed by exclusive create before aoni asks it,
+  whether the screen then stopped, had stopped already or could not be
+  stopped. aoni still tells whether a screen runs by asking it; the mark
+  says only that aoni has asked, and a screen marked so is not asked
+  again, and nothing is said of it. Only the screen recorded last for the
+  change is stopped so, since each one before it was replaced and stopped
+  then; with no screen recorded, aoni next runs no command of the screen.
 
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
