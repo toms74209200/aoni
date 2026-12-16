@@ -1269,3 +1269,20 @@ Feature: Discussing the change in the review screen in HumanReview
       | changed |
       | edited  |
       | removed |
+
+  @skip
+  Scenario: A reply to a thread on the line of a note the human has edited is shown in a new review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on the line of the notes has been recorded
+    And the review screen has been opened
+    And the human has edited the note of the decisions of Scoping in the review screen
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
