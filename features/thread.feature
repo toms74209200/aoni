@@ -381,6 +381,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "PR"
 
   @skip
+  @sha:01036e5a4aa1
   Scenario: The change of the first round of HumanReview runs from the commit the branch was created from
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -397,6 +398,7 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:9af09799c071
   Scenario: The change of a later round of HumanReview runs from the tree the human last reviewed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -419,6 +421,7 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:9d6342fb07e0
   Scenario: The change of HumanReview passes over an approval no human gave
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -437,6 +440,7 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:b3b81664c5a3
   Scenario: The change of HumanReview after an approval voided by a later commit runs from the approved tree
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -457,6 +461,7 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
+  @sha:d620604c3dcc
   Scenario: The change of HumanReview runs from a round the human reviewed after a voided approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

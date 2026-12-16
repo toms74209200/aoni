@@ -164,6 +164,7 @@ Feature: Recording the approval of the change
     And "aoni next" reports as "approval" the tree of the branch head
 
   @skip
+  @sha:320b86b98bd0
   Scenario: Approving keeps the approved tree under a ref of aoni's own
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -175,6 +176,7 @@ Feature: Recording the approval of the change
     And the ref "approvals/0" of the change points at a commit whose tree is the tree of the commit "Change greeting.txt"
 
   @skip
+  @sha:06909d92daab
   Scenario: A rebase that keeps the tree after the approval keeps the approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
