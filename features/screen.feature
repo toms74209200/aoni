@@ -534,3 +534,27 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the review screen shows only the comment on line 1 in the review screen
     And "aoni next" lists thread 1 open with the comment on line 1 in the review screen alone
+
+  @skip
+  Scenario: The review screen of an earlier round is not synced and a new one is started
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human has commented on line 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And the review screen shows no thread
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
