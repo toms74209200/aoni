@@ -1693,3 +1693,27 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has not been told to stop
     And stderr names the URL of the first review screen
     And stderr names the process of the first review screen
+
+  @skip
+  Scenario: A review screen stopped when the change left HumanReview is not told to stop by the review screen of a new round
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the review screen has been opened
+    And the review screen has stopped
+    And the human's resolution of thread 1 has been recorded
+    And "aoni next" has been run
+    And another review screen answers on the port of the review screen
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the first review screen has not been told to stop
+    And stderr does not name the URL of the first review screen

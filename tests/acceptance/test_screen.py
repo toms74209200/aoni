@@ -425,6 +425,13 @@ def screen_stopped(screen):
     write_screen(screen, {**held, "running": False})
 
 
+@given("another review screen answers on the port of the review screen")
+def port_taken(screen):
+    """The port of the stopped screen answers again, as when another screen has taken it."""
+    held = read_screen(screen)
+    write_screen(screen, {**held, "running": True})
+
+
 @given("the review screen cannot be stopped")
 def screen_unstoppable(screen, screen_processes):
     """The process of the screen has gone while the screen still answers on its port, so it cannot be signalled."""
