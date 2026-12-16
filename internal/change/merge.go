@@ -103,15 +103,27 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	var commits []CommitID
 	var changed Changed
+	var conflict Conflict
 	var passed Decision
-	var pending Waiting
+	var pending Decision
 	switch c := counted.(type) {
 	case NoPullRequest:
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
-		commits, changed, passed, pending = c.Commits, c.Changed, MergeNow{Number: c.Number}, Waiting{Approval: approval, Since: c.Latest}
+		commits, changed = c.Commits, c.Changed
+		waiting := Waiting{Approval: approval, Since: c.Latest}
+		switch c.Mergeability.(type) {
+		case Mergeable:
+			conflict, passed, pending = NoConflict{}, MergeNow{Number: c.Number}, waiting
+		case Conflicting:
+			conflicting := ConflictWith{Base: c.Changed.Base}
+			back := Settled{State: Failing{Failures: []Failure{}, Conflict: conflicting}}
+			conflict, passed, pending = conflicting, back, back
+		case MergeUnknown:
+			conflict, passed, pending = NoConflict{}, waiting, waiting
+		}
 	case ClosedPullRequest:
-		commits, changed, passed, pending = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
+		commits, changed, conflict, passed, pending = c.Commits, c.Changed, NoConflict{}, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -146,7 +158,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	switch c := checks.(type) {
 	case ChecksFailed:
-		return Settled{State: Failing(c)}, nil
+		return Settled{State: Failing{Failures: c.Failures, Conflict: conflict}}, nil
 	case ChecksPending:
 		return pending, nil
 	case ChecksPassed:
