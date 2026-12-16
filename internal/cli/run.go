@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -195,6 +195,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					report = signalled
 				case change.Reviewed:
 				}
+				switch d := drop(branch, changeLedger.Name).(type) {
+				case change.DropFailed:
+					return 2, fmt.Errorf("the change is merged, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: %w", d.Err)
+				case change.Dropped:
+				}
+			case change.Abandoned:
+				switch d := drop(branch, changeLedger.Name).(type) {
+				case change.DropFailed:
+					return 2, fmt.Errorf("the change is abandoned, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: %w", d.Err)
+				case change.Dropped:
+				}
 			case change.Stuck:
 				switch c := s.Cause.(type) {
 				case change.FailedRuns:
@@ -211,7 +222,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Policies []string      `json:"policies"`
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
-			case change.Scoping, change.Editing, change.Asking, change.Abandoned:
+			case change.Scoping, change.Editing, change.Asking:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
