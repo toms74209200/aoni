@@ -26,6 +26,11 @@ Feature: Recording the findings of AgentReview
   PR a change whose files fall only under "agreed" or "never" rules, and
   leaves to HumanReview a file of an "always" rule, a file no applying
   rule concerns, and the files under .shampoo/ or .github/.
+  The approval it records on the move to PR is by the rules, and names
+  them: every rule that applies and concerns a file the change changed,
+  by the stem of its file under .shampoo/rules/, in the order of their
+  names, "agreed" rules lowered by the agreement among them, as
+  summary.feature states and shows.
   A rule's human_review applies only while the rule applies. A rule
   without a check, as unchecked, applies by its paths alone. A rule with
   a check applies while its check, run on the change when the change
