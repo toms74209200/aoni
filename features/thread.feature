@@ -544,7 +544,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Change farewell.txt"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:271e9611ce9a
   Scenario: The change of HumanReview passes over an approval of a "never" rule recorded without "by"
     Given a git repository with "go.sum" committed on the branch "master"
@@ -564,7 +563,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Add the rule dependency-updates"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:e4536dcd7de3
   Scenario: The change of HumanReview passes over an approval of the human recorded without "by"
     Given a git repository on the branch "add-greeting"
@@ -586,7 +584,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Initial commit"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:7898ffc95528
   Scenario: The change of HumanReview passes over an approval without "by" to the round the human reviewed before it
     Given a git repository on the branch "add-greeting"
