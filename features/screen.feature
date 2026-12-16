@@ -1345,3 +1345,38 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 0
     And the review screen shows only the note of the decisions of Scoping
+
+  @skip
+  Scenario Outline: The review screen starts with the notes on the old side of the first file a change that adds no line removes lines from
+    Given a git repository with "greeting.txt" committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "remove-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" <removed> and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping on line 1 of the old side of "greeting.txt"
+
+    Examples:
+      | removed |
+      | emptied |
+      | deleted |
+
+  @skip
+  Scenario: The review screen of a change that adds and removes no line leaves the notes to the conversation
+    Given a git repository with "greeting.txt" committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "add-logo" created from "master"
+    And the scope of the change has been agreed
+    And the binary file "logo.png" added and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen shows no note
+    And stderr contains "the notes are not in the review screen"
+    And stderr contains "the change adds and removes no line"
+    And stderr holds the note of the decisions of Scoping

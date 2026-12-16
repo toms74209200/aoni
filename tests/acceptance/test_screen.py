@@ -804,3 +804,49 @@ def screen_shows_scoping_and_task_notes(screen):
 def screen_shows_scoping_and_nit_notes(screen):
     assert notes(screen) == notes_of(SCOPING_NOTE, finding_note("nit", "accepted")), read_screen(screen)
     assert shown(screen) == [], read_screen(screen)
+
+
+REMOVALS = {
+    "emptied": lambda path: path.write_text(""),
+    "deleted": lambda path: path.unlink(),
+}
+
+
+@given(parsers.re(r'"(?P<name>[^"]+)" (?P<removed>emptied|deleted) and committed on the branch'))
+def file_removed_and_committed(workspace, environment, name, removed):
+    REMOVALS[removed](workspace / name)
+    for args in (
+        ["add", "-A", "--", name],
+        ["commit", "-q", "-m", f"Remove the lines of {name}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('the binary file "{name}" added and committed on the branch'))
+def binary_file_added_and_committed(workspace, environment, name):
+    (workspace / name).write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+    for args in (
+        ["add", "--", name],
+        ["commit", "-q", "-m", f"Add {name}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@then(
+    parsers.parse(
+        'the review screen shows only the note of the decisions of Scoping on line 1 of the old side of "{file}"'
+    )
+)
+def screen_shows_scoping_note_on_old_side(screen, file):
+    assert notes(screen) == [(file, "old", {"start": 1, "end": 1}, [("aoni", SCOPING_NOTE)])], read_screen(screen)
+    assert shown(screen) == [], read_screen(screen)
+
+
+@then("the review screen shows no note")
+def screen_shows_no_note(screen):
+    assert notes(screen) == [], read_screen(screen)
+
+
+@then("stderr holds the note of the decisions of Scoping")
+def stderr_holds_scoping_note(result):
+    assert SCOPING_NOTE in result.stderr, result.stderr
