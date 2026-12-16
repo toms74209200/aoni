@@ -467,7 +467,7 @@ func choicesOf(directions int, direction func(NextDirection) LedgerRead) ([]Choi
 	return chosen, nil
 }
 
-func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round) (AskedFrom, error) {
+func scopeOf(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead) (Scope, error) {
 	agreeing, current := Agreeing(FirstScope{}), decisions
 	for index, choice := range chosen {
 		switch choice.(type) {
@@ -478,7 +478,7 @@ func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) 
 	}
 	switch r := current.(type) {
 	case Absent:
-		return FromScoping{Agreeing: agreeing}, nil
+		return Unscoped{Agreeing: agreeing}, nil
 	case Unreadable:
 		return nil, fmt.Errorf("cannot read the ledger: %w", r.Err)
 	case Present:
@@ -486,9 +486,23 @@ func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) 
 		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: %w", err)
 		}
-		return FromEditing{Round: round, Skip: parsed.Skip}, nil
+		return Scoped{Decisions: parsed}, nil
 	}
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
+}
+
+func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round) (AskedFrom, error) {
+	scope, err := scopeOf(decisions, chosen, rescoped)
+	if err != nil {
+		return nil, err
+	}
+	switch s := scope.(type) {
+	case Unscoped:
+		return FromScoping(s), nil
+	case Scoped:
+		return FromEditing{Round: round, Skip: s.Decisions.Skip}, nil
+	}
+	return nil, fmt.Errorf("the scope of the change is in no standing: %v", scope)
 }
 
 func approvalOf(approval LedgerRead) (ApprovalRead, error) {
