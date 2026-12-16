@@ -1,0 +1,51 @@
+//go:build medium
+
+package check
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/toms74209200/aoni/internal/change"
+)
+
+func TestRun(t *testing.T) {
+	tests := []struct {
+		name     string
+		file     string
+		content  string
+		dir      string
+		command  change.Command
+		wantCode int
+		want     string
+		wantErr  bool
+	}{
+		{name: "when Run with a command that succeeds then returns code zero and its output", file: "a.txt", content: "a\n", dir: "", command: "printf 'ok\\n'", wantCode: 0, want: "ok\n", wantErr: false},
+		{name: "when Run with a command that fails then returns its exit code and its output with no error", file: "a.txt", content: "a\n", dir: "", command: "printf 'partial\\n'; exit 3", wantCode: 3, want: "partial\n", wantErr: false},
+		{name: "when Run with a command that writes to both streams then returns the output of both", file: "a.txt", content: "a\n", dir: "", command: "printf 'out\\n'; printf 'err\\n' >&2", wantCode: 0, want: "out\nerr\n", wantErr: false},
+		{name: "when Run with a command reading a relative path then returns the content of the file in the root", file: "a.txt", content: "content of a\n", dir: "", command: "cat a.txt", wantCode: 0, want: "content of a\n", wantErr: false},
+		{name: "when Run with a shell pipeline then returns the output of the whole pipeline", file: "a.txt", content: "b\na\n", dir: "", command: "sort a.txt | head -n 1", wantCode: 0, want: "a\n", wantErr: false},
+		{name: "when Run with a root that does not exist then returns an error", file: "a.txt", content: "a\n", dir: "missing", command: "true", wantCode: 0, want: "", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, tt.file), []byte(tt.content), os.ModePerm); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := Run(filepath.Join(root, tt.dir), tt.command)
+
+			if (err != nil) != tt.wantErr {
+				t.Errorf("Run() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got.Code != tt.wantCode {
+				t.Errorf("Run() code = %d, want %d", got.Code, tt.wantCode)
+			}
+			if string(got.Output) != tt.want {
+				t.Errorf("Run() output = %q, want %q", got.Output, tt.want)
+			}
+		})
+	}
+}
