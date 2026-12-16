@@ -1346,7 +1346,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the note of the decisions of Scoping
 
-  @skip
   @sha:ff2ed3753d6b
   Scenario Outline: The review screen starts with the notes on the old side of the first file a change that adds no line removes lines from
     Given a git repository with "greeting.txt" committed on the branch "master"
@@ -1365,7 +1364,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | emptied |
       | deleted |
 
-  @skip
   @sha:313f1de2dfd2
   Scenario: The review screen starts with the notes on the first file in path order that a change that adds no line removes lines from
     Given a git repository with "first.txt" and "second.txt" committed on the branch "master"
@@ -1380,7 +1378,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping on line 1 of the old side of "first.txt"
     And the review screen shows no note on "second.txt"
 
-  @skip
   @sha:939f0638e41f
   Scenario: The review screen of a change that adds and removes no line leaves the notes to the conversation
     Given a git repository with "greeting.txt" committed on the branch "master"
