@@ -1139,22 +1139,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								return 2, err
 							}
 							open := human.Threads.Listing()
-							replies, err := change.ParseReplies(recopied, open, func(thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
-								return changeLedger.ScreenShown(s.Review, r.Index, thread, entry)
+							replies, err := change.ParseReplies(recopied, open, func(mark change.ScreenMark) change.LedgerRead {
+								return changeLedger.ScreenMarked(s.Review, r.Index, mark)
 							})
 							if err != nil {
 								return 2, err
 							}
 							switch p := change.ParsePlacing(shown, recopied, open, replies).(type) {
 							case change.RepliesPlaced:
-								show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
-									return changeLedger.Screen(s.Review, r.Index, shown)
+								show := change.ShownOnce(func(mark change.ScreenMark) change.Recording {
+									return changeLedger.Screen(s.Review, r.Index, mark)
 								}, func(comment change.ScreenComment) error {
 									return addComment(root, sc.Command, copied.Opened.Port, comment)
 								})
 								for _, reply := range p.Replies {
 									if err := show(reply); err != nil {
-										return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
+										return 2, fmt.Errorf("the review screen %q at %s cannot show %q in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Comment.Body, reply.Thread, err)
 									}
 								}
 							case change.ScreenRestart:

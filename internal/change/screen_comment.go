@@ -1,9 +1,11 @@
 package change
 
 import (
+	"encoding"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -49,23 +51,76 @@ func (p ScreenPosition) MarshalJSON() ([]byte, error) {
 	return nil, fmt.Errorf("the lines %d to %d are on no side: %v", p.Start, p.End, p.Side)
 }
 
+//sumtype:decl
+type Classifying interface {
+	classifying()
+}
+
+type Unclassifying struct{}
+
+type ClassifiedAs struct {
+	Comment ScreenComment
+}
+
+func (Unclassifying) classifying() {}
+func (ClassifiedAs) classifying()  {}
+
+type spoken struct {
+	Words       ScreenComment
+	Classifying Classifying
+}
+
+func spokenOf(thread ListedThread) ([]spoken, error) {
+	position := ScreenPosition{Side: thread.At.Side, Start: thread.At.Start, End: thread.At.End}
+	said, unshown, kind := []spoken{}, error(nil), "thread"
+	for _, entry := range thread.Entries {
+		comment := ScreenComment{Type: kind, FilePath: thread.At.File, Position: position, Author: "human"}
+		given := Classification{}
+		switch e := entry.(type) {
+		case Answer:
+			comment.Body = e.Answer
+		case ThreadAnswer:
+			comment.Body, given = e.Answer, e.Classification
+		case Reply:
+			stance, err := e.Stance.MarshalText()
+			comment.Body, comment.Author, unshown = fmt.Sprintf("%s: %s", stance, e.Grounds), "agent", errors.Join(unshown, err)
+			given = e.Classification
+		}
+		read := []string{}
+		switch severity := given.Severity.(type) {
+		case ReadAsMust, ReadAsImo, ReadAsNit, ReadAsTask:
+			name, err := severity.(encoding.TextMarshaler).MarshalText()
+			read, unshown = append(read, fmt.Sprintf("read as %s", name)), errors.Join(unshown, err)
+		case Unread:
+		}
+		switch given.ShiftRight.(type) {
+		case ShiftedRight:
+			read = append(read, "shift right")
+		case NotShiftedRight:
+			read = append(read, "not shift right")
+		case Unmarked:
+		}
+		classifying := Classifying(Unclassifying{})
+		if len(read) > 0 {
+			classifying = ClassifiedAs{Comment: ScreenComment{Type: "reply", FilePath: thread.At.File, Position: position, Body: strings.Join(read, ", "), Author: "aoni"}}
+		}
+		said, kind = append(said, spoken{Words: comment, Classifying: classifying}), "reply"
+	}
+	return said, unshown
+}
+
 func PreloadComments(threads []ListedThread) ([]ScreenComment, error) {
 	comments, unshown := []ScreenComment{}, error(nil)
 	for _, thread := range threads {
-		position := ScreenPosition{Side: thread.At.Side, Start: thread.At.Start, End: thread.At.End}
-		kind := "thread"
-		for _, entry := range thread.Entries {
-			comment := ScreenComment{Type: kind, FilePath: thread.At.File, Position: position, Author: "human"}
-			switch e := entry.(type) {
-			case Answer:
-				comment.Body = e.Answer
-			case ThreadAnswer:
-				comment.Body = e.Answer
-			case Reply:
-				stance, err := e.Stance.MarshalText()
-				comment.Body, comment.Author, unshown = fmt.Sprintf("%s: %s", stance, e.Grounds), "agent", errors.Join(unshown, err)
+		said, err := spokenOf(thread)
+		unshown = errors.Join(unshown, err)
+		for _, s := range said {
+			comments = append(comments, s.Words)
+			switch c := s.Classifying.(type) {
+			case ClassifiedAs:
+				comments = append(comments, c.Comment)
+			case Unclassifying:
 			}
-			comments, kind = append(comments, comment), "reply"
 		}
 	}
 	return comments, unshown

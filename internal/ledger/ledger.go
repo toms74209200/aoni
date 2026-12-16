@@ -57,7 +57,7 @@ type Ledger struct {
 	Screens        func(change.ReviewIndex) change.Count
 	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
 	ScreenOpened   func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead
-	ScreenShown    func(change.ReviewIndex, change.ScreenIndex, change.ThreadID, change.EntryIndex) change.LedgerRead
+	ScreenMarked   func(change.ReviewIndex, change.ScreenIndex, change.ScreenMark) change.LedgerRead
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
@@ -278,14 +278,23 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 				return write(filepath.Join(screens, fmt.Sprintf("%d.json", index)), r)
 			case change.EntryShown:
 				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
+			case change.EntryClassified:
+				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "classified", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
 			}
 			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
 		},
 		ScreenOpened: func(review change.ReviewIndex, index change.ScreenIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
 		},
-		ScreenShown: func(review change.ReviewIndex, index change.ScreenIndex, thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
-			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", thread), fmt.Sprintf("%d", entry)))
+		ScreenMarked: func(review change.ReviewIndex, index change.ScreenIndex, mark change.ScreenMark) change.LedgerRead {
+			marks := filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index))
+			switch m := mark.(type) {
+			case change.EntryShown:
+				return read(filepath.Join(marks, "shown", fmt.Sprintf("%d", m.Thread), fmt.Sprintf("%d", m.Entry)))
+			case change.EntryClassified:
+				return read(filepath.Join(marks, "classified", fmt.Sprintf("%d", m.Thread), fmt.Sprintf("%d", m.Entry)))
+			}
+			return change.Unreadable{Err: fmt.Errorf("the mark of the review screen is of no kind: %v", mark)}
 		},
 		Statistics: count(statistics),
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {

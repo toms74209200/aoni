@@ -5306,7 +5306,7 @@ func TestRunScreenSync(t *testing.T) {
 			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
 		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
 			return errors.New("exit status 1")
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show the reply 0 of the agent in the thread 1: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
+		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show "push-back: g" in the thread 1: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
 			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
 		}},
 		{name: "when Run with screen in HumanReview with a screen started whose reply cannot be marked shown then returns 2 with the error adding nothing", head: func() (change.Branches, error) {
@@ -5325,7 +5325,7 @@ func TestRunScreenSync(t *testing.T) {
 			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
 		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
 			return nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show the reply 0 of the agent in the thread 1: cannot record in the ledger that the review screen shows it: permission denied`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
+		}, remarkRecording: change.Recorded{}, screenRecording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show "push-back: g" in the thread 1: cannot record in the ledger that the review screen shows it: permission denied`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
 			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
 		}},
 		{name: "when Run with screen in HumanReview with a screen started that gives no JSON then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
@@ -5494,9 +5494,14 @@ func TestRunScreenSync(t *testing.T) {
 						unheld = unheld || !held
 						return tt.opened
 					},
-					ScreenShown: func(_ change.ReviewIndex, _ change.ScreenIndex, thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
+					ScreenMarked: func(_ change.ReviewIndex, _ change.ScreenIndex, mark change.ScreenMark) change.LedgerRead {
 						unheld = unheld || !held
-						return cmp.Or[change.LedgerRead](tt.shown[thread][entry], change.Present{})
+						switch m := mark.(type) {
+						case change.EntryShown:
+							return cmp.Or[change.LedgerRead](tt.shown[m.Thread][m.Entry], change.Present{})
+						case change.EntryClassified:
+						}
+						return change.Present{}
 					},
 					Comment: func(review change.ReviewIndex, id change.ThreadID, comment change.Comment) change.Recording {
 						unheld = unheld || !held

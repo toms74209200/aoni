@@ -184,7 +184,7 @@ func ParseCopies(listing ScreenListing, copied ScreenCopy, open []ListedThread) 
 		listed[thread.ID] = true
 		human := func(messages []ScreenMessage) []ScreenMessage {
 			return slices.DeleteFunc(slices.Clone(messages), func(m ScreenMessage) bool {
-				return m.Author == "agent" || copied.Seen[m.ID]
+				return m.Author == "agent" || m.Author == "aoni" || copied.Seen[m.ID]
 			})
 		}
 		known, mapped := copied.Threads[thread.ID]

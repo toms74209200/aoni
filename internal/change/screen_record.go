@@ -49,7 +49,18 @@ type Preloaded struct {
 	Messages []ScreenID `json:"messages"`
 }
 
+//sumtype:decl
+type ScreenMark interface {
+	ScreenRecord
+	screenMark()
+}
+
 type EntryShown struct {
+	Thread ThreadID
+	Entry  EntryIndex
+}
+
+type EntryClassified struct {
 	Thread ThreadID
 	Entry  EntryIndex
 }
@@ -57,8 +68,12 @@ type EntryShown struct {
 func (ScreenUnstarted) roundScreen() {}
 func (ScreenStarted) roundScreen()   {}
 
-func (ScreenStart) screenRecord() {}
-func (EntryShown) screenRecord()  {}
+func (ScreenStart) screenRecord()     {}
+func (EntryShown) screenRecord()      {}
+func (EntryClassified) screenRecord() {}
+
+func (EntryShown) screenMark()      {}
+func (EntryClassified) screenMark() {}
 
 func ParseOpened(started []byte) (Opened, error) {
 	var opened Opened
@@ -87,7 +102,8 @@ func ParseScreenStart(opened Opened, listing []byte, notes []ScreenComment, thre
 		Threads []struct {
 			ID       ScreenID `json:"id"`
 			Messages []struct {
-				ID ScreenID `json:"id"`
+				ID     ScreenID `json:"id"`
+				Author string   `json:"author"`
 			} `json:"messages"`
 		} `json:"threads"`
 	}
@@ -107,10 +123,12 @@ func ParseScreenStart(opened Opened, listing []byte, notes []ScreenComment, thre
 	for i, thread := range shown.Threads[len(notes):] {
 		preloaded := Preloaded{Thread: threads[i].ID, ID: thread.ID, Messages: []ScreenID{}}
 		for _, message := range thread.Messages {
-			preloaded.Messages = append(preloaded.Messages, message.ID)
+			if message.Author != "aoni" {
+				preloaded.Messages = append(preloaded.Messages, message.ID)
+			}
 		}
 		if len(preloaded.Messages) != len(threads[i].Entries) {
-			return ScreenStart{}, fmt.Errorf("the thread %s of the review screen holds %d messages, but aoni started it with the %d entries of the thread %d", thread.ID, len(preloaded.Messages), len(threads[i].Entries), threads[i].ID)
+			return ScreenStart{}, fmt.Errorf("the thread %s of the review screen holds %d messages besides those of aoni, but aoni started it with the %d entries of the thread %d", thread.ID, len(preloaded.Messages), len(threads[i].Entries), threads[i].ID)
 		}
 		start.Threads = append(start.Threads, preloaded)
 	}
