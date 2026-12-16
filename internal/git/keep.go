@@ -13,6 +13,8 @@ func Keep(branch string, ledger string, keeping change.Keeping) error {
 	switch k := keeping.(type) {
 	case change.KeepingReview:
 		ref += fmt.Sprintf("reviews/%d", k.Review)
+	case change.KeepingApproval:
+		ref += fmt.Sprintf("approvals/%d", k.Review)
 	}
 	command := exec.Command("git", "update-ref", ref, "HEAD")
 	command.Stderr = os.Stderr

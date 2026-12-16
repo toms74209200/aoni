@@ -9,4 +9,9 @@ type KeepingReview struct {
 	Review ReviewIndex
 }
 
-func (KeepingReview) keeping() {}
+type KeepingApproval struct {
+	Review ReviewIndex
+}
+
+func (KeepingReview) keeping()   {}
+func (KeepingApproval) keeping() {}

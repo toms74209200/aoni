@@ -382,7 +382,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				switch s.Threads.(type) {
@@ -402,7 +402,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree, By: change.ApprovedByHuman{}})
 					switch r := recording.(type) {
 					case change.Recorded:
-						return 0, nil
+						return kept(changeLedger, branch, change.KeepingApproval{Review: s.Review}, "the approval", func() (int, error) {
+							return 0, nil
+						})
 					case change.Preempted:
 						return 1, errors.New("another aoni approve recorded the approval of this change first; it is in PR")
 					case change.RecordFailed:
@@ -669,7 +671,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule{}})
 							switch r := recording.(type) {
 							case change.Recorded:
-								return 0, nil
+								return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
 							case change.Preempted:
 								return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
 							case change.RecordFailed:
