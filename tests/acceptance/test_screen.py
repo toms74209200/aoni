@@ -788,3 +788,9 @@ def screen_shows_scoping_and_task_notes(screen):
     )
     assert notes(screen) == notes_of(SCOPING_NOTE, task), read_screen(screen)
     assert shown(screen) == [], read_screen(screen)
+
+
+@then("the review screen shows only the notes of the decisions of Scoping and of the nit finding accepted")
+def screen_shows_scoping_and_nit_notes(screen):
+    assert notes(screen) == notes_of(SCOPING_NOTE, finding_note("nit", "accepted")), read_screen(screen)
+    assert shown(screen) == [], read_screen(screen)

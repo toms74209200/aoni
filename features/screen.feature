@@ -1286,3 +1286,18 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen has been started twice
     And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
+
+  @skip
+  Scenario: The review screen leaves out the findings of a review a later one replaced
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping and of the nit finding accepted
