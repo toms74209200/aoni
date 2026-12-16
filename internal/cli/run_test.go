@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"reflect"
 	"strings"
@@ -3938,7 +3939,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "go.sum\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}, wantRuns: []string{"/repo", "go build ./...", "/repo", "scripts/bump.sh", "/repo", "scripts/judge.sh"}, wantStderr: "", wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingReview{Review: 0}, "update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{Rules: []string{"dependency-updates", "patch-updates"}}}}, wantRuns: []string{"/repo", "go build ./...", "/repo", "scripts/bump.sh", "/repo", "scripts/judge.sh"}, wantStderr: "", wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingReview{Review: 0}, "update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
 		{name: "when Run with review with no findings under a never rule whose check cannot run then returns 0 leaving it in HumanReview naming the rule and the error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -3970,7 +3971,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(created change.Known, tree change.Tree) (string, error) {
 			return map[[2]string]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "go.sum\x00"}[[2]string{string(created.Start), string(tree)}], nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}, wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingReview{Review: 0}, "update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{Rules: []string{"dependency-updates"}}}}, wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingReview{Review: 0}, "update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
 		{name: "when Run with review with no findings of a change only to the files of a never rule with a fixup commit on the branch then returns 1 naming it approving nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -4000,7 +4001,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{}}}, wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
+		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: map[change.ReviewIndex]change.Approval{0: {Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: change.ApprovedByRule{Rules: []string{"dependency-updates"}}}}, wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingApproval{Review: 0}}},
 		{name: "when Run with review with no findings of a change to a file no never rule concerns then returns 0 leaving it in HumanReview", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -4296,7 +4297,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, runCheck, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
-			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
 			}
 		})

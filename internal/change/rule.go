@@ -101,6 +101,7 @@ type Checked struct {
 }
 
 type Unchecked struct {
+	Name        string
 	Paths       []*regexp.Regexp
 	HumanReview Demand
 }
@@ -158,7 +159,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 			paths = append(paths, regexp.MustCompile("^"+expression.String()+"$"))
 		}
 		if meta.IsDefined("unchecked") {
-			rules = append(rules, Unchecked{Paths: paths, HumanReview: humanReview})
+			rules = append(rules, Unchecked{Name: file.Name, Paths: paths, HumanReview: humanReview})
 			continue
 		}
 		if fields.Check == "" {
