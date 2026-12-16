@@ -96,6 +96,14 @@ Feature: Discussing the change in threads in HumanReview
   a new review superseded in AgentReview, never reached a human, and is
   passed over.
 
+  An approval recorded before aoni recorded who gave it has no "by", and
+  nothing else in the ledger tells whether a human gave it or aoni review
+  did under a "never" rule (#357). It is read as unknown, and "from" passes
+  over it as it passes over an approval of a "never" rule: the human then
+  sees more, never less. An approval whose "by" is "human" is taken as
+  before. Read so, an approval without "by" still parses: it still approves
+  its tree, and a change it approves is in PR (next.feature).
+
   The agent classifies what each thread concludes (docs/design.md 4.5), as
   the reviewer gives each finding its severity: a reply may carry, beside
   its stance and grounds, a "severity", one of "must", "imo", "nit" and
