@@ -1009,10 +1009,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							}
 							return printed(opened.URL, 0, nil)
 						}
-						copies, err := change.ParseCopies(listing, copied, s.Threads.Listing())
+						shown, err := change.ParseScreenListing(listing)
 						if err != nil {
 							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
 						}
+						copies := change.ParseCopies(shown, copied, s.Threads.Listing())
 						refused := []error{}
 						copiedAs := func(record func(change.HumanReview) (change.Recording, error), what string, then func(change.HumanReview) (int, error)) (int, error) {
 							current, err := change.ParseState(facts, headTree)
@@ -1111,11 +1112,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err != nil {
 								return 2, err
 							}
-							placing, err := change.ParsePlacing(listing, recopied, open, replies)
-							if err != nil {
-								return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
-							}
-							switch p := placing.(type) {
+							switch p := change.ParsePlacing(shown, recopied, open, replies).(type) {
 							case change.RepliesPlaced:
 								show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
 									return changeLedger.Screen(s.Review, r.Index, shown)

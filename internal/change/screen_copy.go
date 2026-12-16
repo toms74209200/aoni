@@ -162,27 +162,8 @@ func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, open
 	return copied, nil
 }
 
-func ParseCopies(listing []byte, copied ScreenCopy, open []ListedThread) ([]ScreenCopying, error) {
-	type message struct {
-		ID     ScreenID `json:"id"`
-		Body   string   `json:"body"`
-		Author string   `json:"author"`
-	}
-	var shown struct {
-		Threads []struct {
-			ID       ScreenID `json:"id"`
-			FilePath string   `json:"filePath"`
-			Position struct {
-				Side json.RawMessage `json:"side"`
-				Line json.RawMessage `json:"line"`
-			} `json:"position"`
-			Messages []message `json:"messages"`
-		} `json:"threads"`
-	}
-	if err := json.Unmarshal(listing, &shown); err != nil {
-		return nil, fmt.Errorf("the review screen gave no JSON of its threads: %w", err)
-	}
-	said := func(m message) ScreenSaid {
+func ParseCopies(listing ScreenListing, copied ScreenCopy, open []ListedThread) []ScreenCopying {
+	said := func(m ScreenMessage) ScreenSaid {
 		body, err := json.Marshal(m.Body)
 		if err != nil {
 			return ScreenRefusal{Message: m.ID, Body: m.Body, Reason: err.Error()}
@@ -194,10 +175,10 @@ func ParseCopies(listing []byte, copied ScreenCopy, open []ListedThread) ([]Scre
 		return ScreenAnswer{Message: m.ID, Body: m.Body, Answer: answer}
 	}
 	copies, listed := []ScreenCopying{}, map[ScreenID]bool{}
-	for _, thread := range shown.Threads {
+	for _, thread := range listing.Threads {
 		listed[thread.ID] = true
-		human := func(messages []message) []message {
-			return slices.DeleteFunc(slices.Clone(messages), func(m message) bool {
+		human := func(messages []ScreenMessage) []ScreenMessage {
+			return slices.DeleteFunc(slices.Clone(messages), func(m ScreenMessage) bool {
 				return m.Author == "agent" || copied.Seen[m.ID]
 			})
 		}
@@ -209,14 +190,7 @@ func ParseCopies(listing []byte, copied ScreenCopy, open []ListedThread) ([]Scre
 			}
 		case len(thread.Messages) > 0 && thread.Messages[0].Author != "agent":
 			first := thread.Messages[0]
-			var lines struct {
-				Start json.RawMessage `json:"start"`
-				End   json.RawMessage `json:"end"`
-			}
-			if err := json.Unmarshal(thread.Position.Line, &lines); err != nil {
-				lines.Start, lines.End = thread.Position.Line, thread.Position.Line
-			}
-			opening, err := json.Marshal(map[string]any{"answer": first.Body, "at": map[string]any{"file": thread.FilePath, "side": thread.Position.Side, "start": lines.Start, "end": lines.End}})
+			opening, err := json.Marshal(map[string]any{"answer": first.Body, "at": map[string]any{"file": thread.Place.File, "side": thread.Place.Side, "start": thread.Place.Start, "end": thread.Place.End}})
 			if err != nil {
 				copies = append(copies, ScreenRefusal{Message: first.ID, Body: first.Body, Reason: err.Error()})
 				continue
@@ -242,5 +216,5 @@ func ParseCopies(listing []byte, copied ScreenCopy, open []ListedThread) ([]Scre
 			copies = append(copies, ScreenRemoval{Thread: thread.ID, Turn: Resolve{Answer: "Resolved in the review screen", Choice: Resolving{}}})
 		}
 	}
-	return copies, nil
+	return copies
 }

@@ -58,42 +58,40 @@ func TestParseScreenCopy(t *testing.T) {
 func TestParseCopies(t *testing.T) {
 	tests := []struct {
 		name    string
-		listing string
+		listing ScreenListing
 		copied  ScreenCopy
 		open    []ListedThread
 		want    []ScreenCopying
-		wantErr string
 	}{
-		{name: "when ParseCopies with no JSON then returns an error", listing: `threads`, copied: ScreenCopy{}, wantErr: `the review screen gave no JSON of its threads`},
-		{name: "when ParseCopies with no thread then returns nothing to copy", listing: `{"version": 0, "threads": []}`, copied: ScreenCopy{}, want: []ScreenCopying{}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a new thread of the human on a line then returns its opening with the human's later messages", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "new", "line": 3}, "messages": [{"id": "m1", "body": "a"}, {"id": "m2", "body": "b", "author": "agent"}, {"id": "m3", "body": "c", "author": "user"}]}]}`, copied: ScreenCopy{}, want: []ScreenCopying{
+		{name: "when ParseCopies with no thread then returns nothing to copy", listing: ScreenListing{Threads: []ScreenThread{}}, copied: ScreenCopy{}, want: []ScreenCopying{}},
+		{name: "when ParseCopies with a new thread of the human on a line then returns its opening with the human's later messages", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "new", Start: 3, End: 3}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}, {ID: "m2", Body: "b", Author: "agent"}, {ID: "m3", Body: "c", Author: "user"}}}}}, copied: ScreenCopy{}, want: []ScreenCopying{
 			ScreenOpening{Thread: "t1", Message: "m1", Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 3, End: 3}}, Answers: []ScreenSaid{ScreenAnswer{Message: "m3", Body: "c", Answer: ThreadAnswer{Answer: "c", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}}},
-		}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a new thread of the human on a range then returns its opening on the range", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "old", "line": {"start": 1, "end": 2}}, "messages": [{"id": "m1", "body": "a"}]}]}`, copied: ScreenCopy{}, want: []ScreenCopying{
+		}},
+		{name: "when ParseCopies with a new thread of the human on a range then returns its opening on the range", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "old", Start: 1, End: 2}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}}}}}, copied: ScreenCopy{}, want: []ScreenCopying{
 			ScreenOpening{Thread: "t1", Message: "m1", Comment: Comment{Answer: "a", At: Position{File: "f", Side: OldSide{}, Start: 1, End: 2}}, Answers: []ScreenSaid{}},
-		}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a new thread the agent opened then returns nothing to copy", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "new", "line": 1}, "messages": [{"id": "m1", "body": "a", "author": "agent"}, {"id": "m2", "body": "b"}]}]}`, copied: ScreenCopy{}, want: []ScreenCopying{}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a new thread of no message then returns nothing to copy", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "new", "line": 1}, "messages": []}]}`, copied: ScreenCopy{}, want: []ScreenCopying{}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a new thread on no side then returns its refusal", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "both", "line": 1}, "messages": [{"id": "m1", "body": "a"}]}]}`, copied: ScreenCopy{}, want: []ScreenCopying{
+		}},
+		{name: "when ParseCopies with a new thread the agent opened then returns nothing to copy", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "new", Start: 1, End: 1}, Messages: []ScreenMessage{{ID: "m1", Body: "a", Author: "agent"}, {ID: "m2", Body: "b"}}}}}, copied: ScreenCopy{}, want: []ScreenCopying{}},
+		{name: "when ParseCopies with a new thread of no message then returns nothing to copy", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "new", Start: 1, End: 1}, Messages: []ScreenMessage{}}}}, copied: ScreenCopy{}, want: []ScreenCopying{}},
+		{name: "when ParseCopies with a new thread on no side then returns its refusal", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "both", Start: 1, End: 1}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}}}}}, copied: ScreenCopy{}, want: []ScreenCopying{
 			ScreenRefusal{Message: "m1", Body: "a", Reason: `at.side "both" is neither "old" nor "new"`},
-		}, wantErr: `<nil>`},
-		{name: "when ParseCopies with a known thread holding a message seen, a new message of the human and one of the agent then returns the new message of the human alone", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "new", "line": 1}, "messages": [{"id": "m1", "body": "a"}, {"id": "m2", "body": "b", "author": "agent"}, {"id": "m3", "body": "c"}]}]}`, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 2}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 2}}, want: []ScreenCopying{
+		}},
+		{name: "when ParseCopies with a known thread holding a message seen, a new message of the human and one of the agent then returns the new message of the human alone", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "new", Start: 1, End: 1}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}, {ID: "m2", Body: "b", Author: "agent"}, {ID: "m3", Body: "c"}}}}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 2}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 2}}, want: []ScreenCopying{
 			ScreenAnswering{Thread: 2, Said: ScreenAnswer{Message: "m3", Body: "c", Answer: ThreadAnswer{Answer: "c", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}},
-		}, wantErr: `<nil>`},
-		{name: "when ParseCopies with an empty message of the human in a known thread then returns its refusal in the thread", listing: `{"threads": [{"id": "t1", "filePath": "f", "position": {"side": "new", "line": 1}, "messages": [{"id": "m1", "body": "a"}, {"id": "m2", "body": ""}]}]}`, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 1}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 1}}, want: []ScreenCopying{
+		}},
+		{name: "when ParseCopies with an empty message of the human in a known thread then returns its refusal in the thread", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: ScreenPlace{File: "f", Side: "new", Start: 1, End: 1}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}, {ID: "m2", Body: ""}}}}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 1}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 1}}, want: []ScreenCopying{
 			ScreenAnswering{Thread: 1, Said: ScreenRefusal{Message: "m2", Body: "", Reason: `answer is empty or null`}},
-		}, wantErr: `<nil>`},
-		{name: "when ParseCopies with known threads gone from the screen then returns the resolutions of those open in the ledger in their order", listing: `{"threads": []}`, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t3": 3, "t1": 1, "t2": 2}}, open: []ListedThread{{ID: 1}, {ID: 3}}, want: []ScreenCopying{
+		}},
+		{name: "when ParseCopies with known threads gone from the screen then returns the resolutions of those open in the ledger in their order", listing: ScreenListing{Threads: []ScreenThread{}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t3": 3, "t1": 1, "t2": 2}}, open: []ListedThread{{ID: 1}, {ID: 3}}, want: []ScreenCopying{
 			ScreenRemoval{Thread: 1, Turn: Resolve{Answer: "Resolved in the review screen", Choice: Resolving{}}},
 			ScreenRemoval{Thread: 3, Turn: Resolve{Answer: "Resolved in the review screen", Choice: Resolving{}}},
-		}, wantErr: `<nil>`},
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseCopies([]byte(tt.listing), tt.copied, tt.open)
+			got := ParseCopies(tt.listing, tt.copied, tt.open)
 
-			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
-				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
 			}
 		})
 	}
