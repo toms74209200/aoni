@@ -306,9 +306,30 @@ Feature: Discussing the change in the review screen in HumanReview
   above, taken to the other side of the diff: the same place, found the
   same way.
 
+  difit reads the diff with renames detected, as git diff does by
+  default: it runs git diff with no option on renames, so a file moved
+  with at least half of its content kept, git's threshold by default, is
+  one renamed file under its new path, and a file moved with its content
+  unchanged shows with no chunk and no line. aoni reads "git diff
+  --numstat" the same way, with no option on renames of its own, so both
+  see the same files under the same settings of git, diff.renames among
+  them. A renamed file counts, under its new path, the lines the change
+  adds to it and removes from it, and difit shows a comment on that path
+  beside the lines of the file: on the "new" side from the file at its new
+  path, and on the "old" side from the file at its old path. So a file
+  renamed with no change counts no line and is passed over, as any file
+  the diff adds and removes no line to, and a file renamed with changes
+  takes the notes on its new path, on the side the rules above choose.
+  Reading a rename as a removal and an addition, as "--no-renames" does,
+  would count lines of a file the screen shows with none, and put the
+  notes beside no line; and a threshold or a setting of aoni's own for
+  renames would be one more mechanism for what git and difit already
+  decide (#119).
+
   A change that adds and removes no line, as one that only changes binary
-  files, has no line on either side: difit shows a binary file with no
-  line, and a comment on it is never shown beside the diff. Then aoni
+  files or only renames files, has no line on either side: difit shows a
+  binary file, and a file renamed with no change, with no line, and a
+  comment on it is never shown beside the diff. Then aoni
   preloads no note, and each time it starts a screen it says on stderr
   that the notes are not in the review screen, because the change adds
   and removes no line, followed by each note as the screen would show it,
@@ -387,9 +408,10 @@ Feature: Discussing the change in the review screen in HumanReview
   tests see whether aoni signalled it. The settings are committed on the
   branch, so in the tests the first file the change adds lines to is
   .shampoo/settings.toml, where the notes go. A scenario of a change that
-  adds no line commits the settings, and the files the change removes
-  lines from, on "master" before the branch is created from it, so the
-  branch adds no line. A step that names a thread of the screen by its
+  adds no line, or that renames a file, commits the settings, and the
+  files the change removes lines from or renames, on "master" before the
+  branch is created from it, so the branch adds no line to the settings.
+  A step that names a thread of the screen by its
   number, or that says which threads the screen shows, counts the threads
   alone and passes over the notes.
 
