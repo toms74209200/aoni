@@ -9,13 +9,16 @@ the screen holds, and calls.json, the arguments of every call, oldest first. It 
 - `comment add --port <port> <json>`: adds the comments to the screen on that port. It fails while screen.json
   has a "refusal".
 
-A comment is a thread or a reply as difit imports them: a reply goes to the latest thread at the same file
-and position. Any other call fails.
+A comment is a thread or a reply as difit imports them: a reply goes to the thread at the same file and
+position that was updated last, the first of them on a tie. A comment without "createdAt" is created at the
+time of the call, the same for every comment of the call, as difit takes them within one millisecond. Any other
+call fails.
 """
 
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 state = Path(sys.argv[1])
@@ -23,6 +26,7 @@ arguments = sys.argv[2:]
 calls = json.loads((state / "calls.json").read_text())
 (state / "calls.json").write_text(json.dumps([*calls, arguments]))
 screen = json.loads((state / "screen.json").read_text())
+now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def lines(position):
@@ -34,28 +38,36 @@ def place(comment):
     return comment["filePath"], comment["position"]["side"], lines(comment["position"])
 
 
-def message(comment):
+def message(comment, created, updated):
     screen["messages"] += 1
     author = {"author": comment["author"]} if "author" in comment else {}
-    return {"id": f"m{screen['messages']}", "body": comment["body"], **author, "createdAt": "", "updatedAt": ""}
+    return {"id": f"m{screen['messages']}", "body": comment["body"], **author, "createdAt": created, "updatedAt": updated}
+
+
+def moment(time):
+    return datetime.fromisoformat(time.replace("Z", "+00:00"))
 
 
 def take(comments):
     for comment in comments if isinstance(comments, list) else [comments]:
+        created = comment.get("createdAt", now)
+        updated = comment.get("updatedAt", created)
         if comment["type"] == "thread":
             screen["ids"] += 1
             thread = {
                 "id": f"t{screen['ids']}",
                 "filePath": comment["filePath"],
                 "position": comment["position"],
-                "messages": [message(comment)],
-                "createdAt": "",
-                "updatedAt": "",
+                "messages": [message(comment, created, updated)],
+                "createdAt": created,
+                "updatedAt": updated,
             }
             screen["threads"].append(thread)
         else:
-            (thread,) = [t for t in screen["threads"] if place(t) == place(comment)][-1:]
-            thread["messages"].append(message(comment))
+            at_place = [t for t in screen["threads"] if place(t) == place(comment)]
+            (thread,) = sorted(at_place, key=lambda t: moment(t["updatedAt"]), reverse=True)[:1]
+            thread["messages"].append(message(comment, created, updated))
+            thread["updatedAt"] = max(thread["updatedAt"], updated, key=moment)
     screen["version"] += 1
 
 

@@ -1,7 +1,9 @@
 import json
+import re
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
@@ -15,6 +17,11 @@ FAKE_SCREEN = REPO_ROOT / "tests" / "acceptance" / "fake_screen.py"
 COMMENT = {
     "answer": "Greet with the name the user gave, not the login name",
     "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
+}
+
+OTHER_COMMENT = {
+    "answer": "Say hello before the name",
+    "at": COMMENT["at"],
 }
 
 RANGE_COMMENT = {
@@ -91,10 +98,16 @@ def shown(screen):
     ]
 
 
+def now():
+    """The time as difit stamps it."""
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def message_in_screen(held, body, author=None):
-    """A message written in the browser: with no author unless one is given."""
+    """A message written in the browser now: with no author unless one is given."""
     held["messages"] += 1
-    written = {"id": f"m{held['messages']}", "body": body, "createdAt": "", "updatedAt": ""}
+    written_at = now()
+    written = {"id": f"m{held['messages']}", "body": body, "createdAt": written_at, "updatedAt": written_at}
     return {**written, "author": author} if author else written
 
 
@@ -108,8 +121,8 @@ def open_in_screen(screen, line, body, author=None):
             "filePath": "greeting.txt",
             "position": {"side": "new", "line": line},
             "messages": [message],
-            "createdAt": "",
-            "updatedAt": "",
+            "createdAt": message["createdAt"],
+            "updatedAt": message["updatedAt"],
         }
     )
     held["version"] += 1
@@ -118,7 +131,9 @@ def open_in_screen(screen, line, body, author=None):
 
 def write_in_screen(screen, thread, body, author=None):
     held = read_screen(screen)
-    held["threads"][thread - 1]["messages"].append(message_in_screen(held, body, author))
+    message = message_in_screen(held, body, author)
+    held["threads"][thread - 1]["messages"].append(message)
+    held["threads"][thread - 1]["updatedAt"] = message["updatedAt"]
     held["version"] += 1
     write_screen(screen, held)
 
@@ -176,6 +191,12 @@ def screen_set_as(workspace, environment, screen, shape):
 @given("the human's comment on a line has been recorded")
 def comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the human's other comment on the same line has been recorded")
+def other_comment_recorded(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(OTHER_COMMENT))
     assert result.returncode == 0, result.stderr
 
 
@@ -312,6 +333,57 @@ def screen_shows_screen_comment(screen):
     assert shown(screen) == [("greeting.txt", "new", {"start": 1, "end": 1}, [(False, SCREEN_COMMENT)])], read_screen(screen)
 
 
+@then(
+    parsers.parse(
+        "the review screen shows the human's comment with the reply that takes the stance push-back, "
+        "and the other comment on the same line with {later}"
+    )
+)
+def screen_shows_two_threads_at_one_place(screen, later):
+    reply = REPLIES["push-back"]
+    following = {
+        "the reply that takes the stance agree": (True, f"{REPLIES['agree']['stance']}: {REPLIES['agree']['grounds']}"),
+        "the answer in the review screen": (False, SCREEN_ANSWER),
+    }[later]
+    line = {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]}
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            line,
+            [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        ),
+        (OTHER_COMMENT["at"]["file"], OTHER_COMMENT["at"]["side"], line, [(False, OTHER_COMMENT["answer"]), following]),
+    ], read_screen(screen)
+
+
+@then(
+    "the review screen shows the human's comment with the reply that takes the stance push-back, "
+    "and the human's comment on lines 1 to 2 alone"
+)
+def screen_shows_comment_with_reply_and_range_comment(screen):
+    reply = REPLIES["push-back"]
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
+            [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        ),
+        (
+            RANGE_COMMENT["at"]["file"],
+            RANGE_COMMENT["at"]["side"],
+            {"start": RANGE_COMMENT["at"]["start"], "end": RANGE_COMMENT["at"]["end"]},
+            [(False, RANGE_COMMENT["answer"])],
+        ),
+    ], read_screen(screen)
+
+
+@then(parsers.parse("stderr names thread {thread:d}"))
+def stderr_names_thread(result, thread):
+    assert re.search(rf"\bthread {thread}\b", result.stderr, re.IGNORECASE), result.stderr
+
+
 @then("stderr names the command of the review screen")
 def stderr_names_screen_command(result, screen):
     assert screen_command(screen) in result.stderr, result.stderr
@@ -371,3 +443,15 @@ def next_lists_range_comment_and_screen_answer(aoni_binary, workspace, environme
 def next_lists_no_open_thread(aoni_binary, workspace, environment):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [], threads
+
+
+@then(
+    '"aoni next" lists two open threads: thread 1 with the human\'s comment and the reply that takes the stance '
+    "push-back, and thread 2 with the other comment on the same line and the answer in the review screen"
+)
+def next_lists_two_threads_at_one_place(aoni_binary, workspace, environment):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [
+        thread_of(COMMENT, 1, REPLIES["push-back"]),
+        thread_of(OTHER_COMMENT, 2, {"answer": SCREEN_ANSWER}),
+    ], threads
