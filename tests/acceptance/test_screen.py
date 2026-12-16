@@ -1,0 +1,334 @@
+import json
+import shlex
+import subprocess
+import sys
+
+import pytest
+from pytest_bdd import given, parsers, scenarios, then
+
+from conftest import REPO_ROOT, tree_of
+
+scenarios(str(REPO_ROOT / "features" / "screen.feature"))
+
+FAKE_SCREEN = REPO_ROOT / "tests" / "acceptance" / "fake_screen.py"
+
+COMMENT = {
+    "answer": "Greet with the name the user gave, not the login name",
+    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
+}
+
+RANGE_COMMENT = {
+    "answer": "Say why the greeting spans two lines",
+    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 2},
+}
+
+REPLIES = {
+    "agree": {"stance": "agree", "grounds": "Read the name from the first argument and greet with it"},
+    "push-back": {
+        "stance": "push-back",
+        "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
+    },
+}
+
+RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
+
+SCREEN_LINES = {"line 1": 1, "lines 1 to 2": {"start": 1, "end": 2}}
+
+SCREEN_COMMENT = "Greet the user by the name in the first argument"
+
+SCREEN_ANSWER = "The first argument is what I meant"
+
+AGENT_MESSAGE = "I will read the name from the first argument"
+
+SETTINGS_SHAPES = {
+    "a header": "[screen]\ncommand = {command}\n",
+    "an inline table": "screen = {{ command = {command} }}\n",
+}
+
+
+@pytest.fixture
+def screen(tmp_path):
+    """The directory of the fake review screen: what it holds, as no screen running, and the calls it has answered."""
+    directory = tmp_path / "screen"
+    directory.mkdir()
+    initial = {"running": False, "port": 4965, "threads": [], "version": 0, "ids": 0, "messages": 0, "failure": ""}
+    (directory / "screen.json").write_text(json.dumps(initial))
+    (directory / "calls.json").write_text("[]")
+    return directory
+
+
+def read_screen(screen):
+    return json.loads((screen / "screen.json").read_text())
+
+
+def write_screen(screen, held):
+    (screen / "screen.json").write_text(json.dumps(held))
+
+
+def calls(screen):
+    return json.loads((screen / "calls.json").read_text())
+
+
+def starts(screen):
+    return [call for call in calls(screen) if call[0] != "comment"]
+
+
+def span(line):
+    """The first and last lines of a "line" of difit, a single line n being n to n."""
+    return line if isinstance(line, dict) else {"start": line, "end": line}
+
+
+def shown(screen):
+    """What the screen shows, each thread as its place and its messages, each told the agent's or not."""
+    return [
+        (
+            thread["filePath"],
+            thread["position"]["side"],
+            span(thread["position"]["line"]),
+            [(message.get("author") == "agent", message["body"]) for message in thread["messages"]],
+        )
+        for thread in read_screen(screen)["threads"]
+    ]
+
+
+def message_in_screen(held, body, author=None):
+    """A message written in the browser: with no author unless one is given."""
+    held["messages"] += 1
+    written = {"id": f"m{held['messages']}", "body": body, "createdAt": "", "updatedAt": ""}
+    return {**written, "author": author} if author else written
+
+
+def open_in_screen(screen, line, body, author=None):
+    held = read_screen(screen)
+    held["ids"] += 1
+    message = message_in_screen(held, body, author)
+    held["threads"].append(
+        {
+            "id": f"t{held['ids']}",
+            "filePath": "greeting.txt",
+            "position": {"side": "new", "line": line},
+            "messages": [message],
+            "createdAt": "",
+            "updatedAt": "",
+        }
+    )
+    held["version"] += 1
+    write_screen(screen, held)
+
+
+def write_in_screen(screen, thread, body, author=None):
+    held = read_screen(screen)
+    held["threads"][thread - 1]["messages"].append(message_in_screen(held, body, author))
+    held["version"] += 1
+    write_screen(screen, held)
+
+
+def run_aoni(aoni_binary, workspace, environment, arguments, stdin):
+    return subprocess.run(
+        [str(aoni_binary), *arguments],
+        cwd=workspace,
+        env=environment,
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
+
+
+def next_output(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["next"], None)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def open_threads(aoni_binary, workspace, environment):
+    return next_output(aoni_binary, workspace, environment)["threads"]
+
+
+def thread_of(comment, thread, *entries):
+    return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *entries]}
+
+
+def commit_settings(workspace, environment, content):
+    path = workspace / ".shampoo" / "settings.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", "Add the settings"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+def screen_command(screen):
+    return " ".join(shlex.quote(str(part)) for part in (sys.executable, FAKE_SCREEN, screen))
+
+
+@given("a review screen set in the settings committed on the branch")
+def screen_set(workspace, environment, screen):
+    commit_settings(workspace, environment, SETTINGS_SHAPES["a header"].format(command=json.dumps(screen_command(screen))))
+
+
+@given(parsers.parse("a review screen set in the settings as {shape} committed on the branch"))
+def screen_set_as(workspace, environment, screen, shape):
+    commit_settings(workspace, environment, SETTINGS_SHAPES[shape].format(command=json.dumps(screen_command(screen))))
+
+
+@given("the human's comment on a line has been recorded")
+def comment_recorded(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the human's comment on lines 1 to 2 has been recorded")
+def range_comment_recorded(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(RANGE_COMMENT))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the agent's reply to thread {thread:d} that takes the stance {stance} has been recorded"))
+def reply_recorded(aoni_binary, workspace, environment, thread, stance):
+    result = run_aoni(
+        aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(REPLIES[stance])
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
+def resolution_recorded(aoni_binary, workspace, environment, thread):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps({**RESOLUTION, "thread": thread}))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the review screen fails to start")
+def screen_fails(screen):
+    held = read_screen(screen)
+    write_screen(screen, {**held, "failure": "Error: difit could not start a server"})
+
+
+@given("the review screen has been opened")
+@given("the review screen has been synced")
+def screen_run(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["screen"], None)
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the human has commented on {lines} in the review screen"))
+def commented_in_screen(screen, lines):
+    open_in_screen(screen, SCREEN_LINES[lines], SCREEN_COMMENT)
+
+
+@given(parsers.parse("the human has answered in thread {thread:d} in the review screen"))
+def answered_in_screen(screen, thread):
+    write_in_screen(screen, thread, SCREEN_ANSWER)
+
+
+@given(parsers.parse("the human has removed thread {thread:d} in the review screen"))
+def removed_in_screen(screen, thread):
+    held = read_screen(screen)
+    del held["threads"][thread - 1]
+    held["version"] += 1
+    write_screen(screen, held)
+
+
+@given(parsers.parse("the agent has written in thread {thread:d} in the review screen"))
+def agent_wrote_in_screen(screen, thread):
+    write_in_screen(screen, thread, AGENT_MESSAGE, author="agent")
+
+
+@given("the agent has opened a thread on line 1 in the review screen")
+def agent_opened_in_screen(screen):
+    open_in_screen(screen, 1, AGENT_MESSAGE, author="agent")
+
+
+@given("the review screen has stopped")
+def screen_stopped(screen):
+    held = read_screen(screen)
+    write_screen(screen, {**held, "running": False})
+
+
+@then("the review screen has not been run")
+def screen_not_run(screen):
+    assert calls(screen) == []
+
+
+@then(parsers.re(r"the review screen has been started (?P<times>once|twice)"))
+def screen_started(screen, times):
+    assert len(starts(screen)) == {"once": 1, "twice": 2}[times], calls(screen)
+
+
+@then('the review screen has been started in the background on the "change" of "aoni next"')
+def screen_started_on_change(aoni_binary, workspace, environment, screen):
+    change = next_output(aoni_binary, workspace, environment)["change"]
+    (start,) = starts(screen)
+    target, compared, flag = start[:3]
+    assert flag == "--background", start
+    assert tree_of(workspace, environment, target) == change["to"], start
+    assert tree_of(workspace, environment, compared) == change["from"], start
+
+
+@then("the review screen shows no thread")
+def screen_shows_no_thread(screen):
+    assert shown(screen) == []
+
+
+@then("the review screen shows only the human's comment and the reply that takes the stance push-back")
+def screen_shows_comment_and_reply(screen):
+    reply = REPLIES["push-back"]
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
+            [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        )
+    ], read_screen(screen)
+
+
+@then("the review screen shows only the comment on line 1 in the review screen")
+def screen_shows_screen_comment(screen):
+    assert shown(screen) == [("greeting.txt", "new", {"start": 1, "end": 1}, [(False, SCREEN_COMMENT)])], read_screen(screen)
+
+
+@then('stdout is JSON whose "url" is the URL of the review screen')
+def stdout_url_of_screen(result, screen):
+    assert json.loads(result.stdout) == {"url": f"http://localhost:{read_screen(screen)['port']}"}, result.stdout
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment alone'))
+def next_lists_comment_alone(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread)], threads
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open with the comment on {lines} in the review screen alone'))
+def next_lists_screen_comment_alone(aoni_binary, workspace, environment, thread, lines):
+    comment = {"answer": SCREEN_COMMENT, "at": {"file": "greeting.txt", "side": "new", **span(SCREEN_LINES[lines])}}
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(comment, thread)], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment and the reply that takes the stance {stance}'
+    )
+)
+def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, stance):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, REPLIES[stance])], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment, '
+        "the reply that takes the stance {stance} and the answer in the review screen"
+    )
+)
+def next_lists_comment_reply_and_screen_answer(aoni_binary, workspace, environment, thread, stance):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, REPLIES[stance], {"answer": SCREEN_ANSWER})], threads
+
+
+@then('"aoni next" lists no open thread')
+def next_lists_no_open_thread(aoni_binary, workspace, environment):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [], threads
