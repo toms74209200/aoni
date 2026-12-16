@@ -156,6 +156,26 @@ Feature: Discussing the change in the review screen in HumanReview
   is then the last updated at its place while they are taken, and every
   reply lands in its own thread, even where two threads share a place.
 
+  After it has copied the human's words, a sync checks whether the screen
+  can show every open thread of the round in its place. It cannot when an
+  open thread of the round is not on the screen, as one the human opened
+  through aoni answer after the screen started is not; or when a reply it
+  would add belongs to a thread that shares its file, side and lines with
+  another thread on the screen, since difit would put the reply under
+  whichever of them was updated last, and the human updates them in the
+  browser. Then aoni starts a new screen of the round with the threads of
+  the ledger, as for a screen that has stopped, prints the new "url", says
+  on stderr that it started the screen again to show a thread it could
+  not place, naming the thread, and exits 0. Nothing is lost, since the
+  sync copied the human's words first, and the earlier screen keeps
+  running, as aoni never stops a screen. Otherwise aoni adds the replies
+  as above. The screen is a view of the ledger, which holds the threads,
+  and aoni's work is derived from the ledger (#119): starting the screen
+  again from the ledger is the one way aoni already has to show the
+  threads exactly, where adding a thread to a running screen, or naming
+  it and leaving it to the conversation, would be a second mechanism, or
+  a screen that does not show the discussion.
+
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
   time the human says the screen holds new words, before it replies. The
@@ -645,3 +665,60 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen has been started once
     And the review screen shows the human's comment with the reply that takes the stance push-back, and the other comment on the same line with the reply that takes the stance agree
+
+  @skip
+  Scenario: A thread opened in the conversation after the review screen started is shown in a new review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And the review screen shows only the human's comment and the reply that takes the stance push-back
+    And stderr names thread 1
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance push-back
+
+  @skip
+  Scenario: A reply to the earlier of two threads at the same place is shown in a new review screen under its own thread
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the human's other comment on the same line has been recorded
+    And the review screen has been opened
+    And the human has answered in thread 2 in the review screen
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen has been started twice
+    And the review screen shows the human's comment with the reply that takes the stance push-back, and the other comment on the same line with the answer in the review screen
+    And stderr names thread 1
+    And "aoni next" lists two open threads: thread 1 with the human's comment and the reply that takes the stance push-back, and thread 2 with the other comment on the same line and the answer in the review screen
+
+  @skip
+  Scenario: A reply to a thread alone at its place is added without starting the review screen again
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the human's comment on lines 1 to 2 has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows the human's comment with the reply that takes the stance push-back, and the human's comment on lines 1 to 2 alone

@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -342,6 +343,7 @@ def screen_shows_two_threads_at_one_place(screen, later):
     reply = REPLIES["push-back"]
     following = {
         "the reply that takes the stance agree": (True, f"{REPLIES['agree']['stance']}: {REPLIES['agree']['grounds']}"),
+        "the answer in the review screen": (False, SCREEN_ANSWER),
     }[later]
     line = {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]}
     assert shown(screen) == [
@@ -353,6 +355,33 @@ def screen_shows_two_threads_at_one_place(screen, later):
         ),
         (OTHER_COMMENT["at"]["file"], OTHER_COMMENT["at"]["side"], line, [(False, OTHER_COMMENT["answer"]), following]),
     ], read_screen(screen)
+
+
+@then(
+    "the review screen shows the human's comment with the reply that takes the stance push-back, "
+    "and the human's comment on lines 1 to 2 alone"
+)
+def screen_shows_comment_with_reply_and_range_comment(screen):
+    reply = REPLIES["push-back"]
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
+            [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        ),
+        (
+            RANGE_COMMENT["at"]["file"],
+            RANGE_COMMENT["at"]["side"],
+            {"start": RANGE_COMMENT["at"]["start"], "end": RANGE_COMMENT["at"]["end"]},
+            [(False, RANGE_COMMENT["answer"])],
+        ),
+    ], read_screen(screen)
+
+
+@then(parsers.parse("stderr names thread {thread:d}"))
+def stderr_names_thread(result, thread):
+    assert re.search(rf"\bthread {thread}\b", result.stderr, re.IGNORECASE), result.stderr
 
 
 @then("stderr names the command of the review screen")
@@ -414,3 +443,15 @@ def next_lists_range_comment_and_screen_answer(aoni_binary, workspace, environme
 def next_lists_no_open_thread(aoni_binary, workspace, environment):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [], threads
+
+
+@then(
+    '"aoni next" lists two open threads: thread 1 with the human\'s comment and the reply that takes the stance '
+    "push-back, and thread 2 with the other comment on the same line and the answer in the review screen"
+)
+def next_lists_two_threads_at_one_place(aoni_binary, workspace, environment):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [
+        thread_of(COMMENT, 1, REPLIES["push-back"]),
+        thread_of(OTHER_COMMENT, 2, {"answer": SCREEN_ANSWER}),
+    ], threads
