@@ -1247,3 +1247,25 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping and of the task finding with two cases accepted
+
+  @skip
+  Scenario Outline: A note the human has changed in the review screen is not recorded and shows as it was in the next one
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human has <changed> the note of the decisions of Scoping in the review screen
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the review screen shows only the note of the decisions of Scoping
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | changed |
+      | edited  |
+      | removed |

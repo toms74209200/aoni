@@ -56,6 +56,8 @@ CLASSIFIED_REPLY = {**REPLIES["agree"], "severity": "must", "shift-right": True}
 
 CORRECTION = {"answer": "Read this as a nit: the name is only shown", "severity": "nit"}
 
+EDITED_NOTE = "Scoping\nscope: Greet the user by the login name"
+
 TASK_WITH_TWO_CASES = {
     **FINDINGS["task"],
     "cases": [*FINDINGS["task"]["cases"], "aoni greets the user with an empty name as with no argument"],
@@ -660,6 +662,30 @@ def wrote_under_note(screen, body):
     held = read_screen(screen)
     (scoping,) = [thread for thread in held["threads"] if is_note(thread) and thread["messages"][0]["body"] == SCOPING_NOTE]
     write_under(held, scoping, body)
+    write_screen(screen, held)
+
+
+def scoping_note_in(held):
+    (scoping,) = [thread for thread in held["threads"] if is_note(thread) and thread["messages"][0]["body"] == SCOPING_NOTE]
+    return scoping
+
+
+@given("the human has edited the note of the decisions of Scoping in the review screen")
+def edited_note(screen):
+    held = read_screen(screen)
+    scoping = scoping_note_in(held)
+    edited_at = now()
+    scoping["messages"][0] = {**scoping["messages"][0], "body": EDITED_NOTE, "updatedAt": edited_at}
+    scoping["updatedAt"] = edited_at
+    held["version"] += 1
+    write_screen(screen, held)
+
+
+@given("the human has removed the note of the decisions of Scoping in the review screen")
+def removed_note(screen):
+    held = read_screen(screen)
+    held["threads"].remove(scoping_note_in(held))
+    held["version"] += 1
     write_screen(screen, held)
 
 
