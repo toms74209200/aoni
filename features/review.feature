@@ -68,12 +68,29 @@ Feature: Recording the findings of AgentReview
   review in it, counted from 0, so the ref sits beside the record whose
   tree it keeps. An approval it records under a "never" rule is kept as
   aoni approve keeps one (approve.feature). aoni reads the trees from the
-  ledger alone; the refs only keep them. A must finding
-  may name in "repeats" the id of a must finding of the latest review
-  that it finds left unfixed, as the prompt of aoni next asks in a later
-  round. A "repeats" on a finding other than must, or one that names no
-  must finding of the latest review, as in the first round, where there
-  is no latest review, is rejected with its path, such as
+  ledger alone; the refs only keep them.
+
+  The refs keep the trees only while the change can still run a round.
+  The first aoni next that finds the change Merged, whether it merged the
+  pull request or found it merged, or Abandoned deletes every ref under
+  refs/aoni/changes/<branch>/<change>/: in both states the change has
+  ended, so no round runs and no change is shown from those trees any
+  more, and they need no keeping, while refs kept past the end would pile
+  up in every clone. Nothing read in either state needs them: the
+  measures recorded the first time the change is found Merged
+  (measure.feature) read the ledger and the trees of the commit the branch
+  was created from and of the branch head, never a tree a ref keeps. A
+  later aoni next finds no ref of the change to delete and reports the
+  state as before. Only the refs of the change go: the ledger stays as it
+  was, the trees it records among them, and the refs of another change,
+  of an earlier change whose name the branch reuses or of another branch,
+  stay. git gc may then drop the trees.
+
+  A must finding may name in "repeats" the id of a must finding of the
+  latest review that it finds left unfixed, as the prompt of aoni next
+  asks in a later round. A "repeats" on a finding other than must, or one
+  that names no must finding of the latest review, as in the first round,
+  where there is no latest review, is rejected with its path, such as
   findings[0].repeats, and the change stays in AgentReview.
 
   aoni counts the reviews of the change as shampoo counts them before it
