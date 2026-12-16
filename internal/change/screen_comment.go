@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 type ScreenComment struct {
@@ -12,6 +13,11 @@ type ScreenComment struct {
 	Position ScreenPosition `json:"position"`
 	Body     string         `json:"body"`
 	Author   string         `json:"author"`
+}
+
+type PacedComment struct {
+	ScreenComment
+	CreatedAt time.Time
 }
 
 type ScreenPosition struct {
@@ -63,4 +69,12 @@ func PreloadComments(threads []ListedThread) ([]ScreenComment, error) {
 		}
 	}
 	return comments, unshown
+}
+
+func Paced(start time.Time, comments []ScreenComment) []PacedComment {
+	paced := []PacedComment{}
+	for at, comment := range comments {
+		paced = append(paced, PacedComment{ScreenComment: comment, CreatedAt: start.Add(time.Duration(at) * time.Millisecond)})
+	}
+	return paced
 }
