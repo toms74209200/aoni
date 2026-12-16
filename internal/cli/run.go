@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.ScreenComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -909,6 +909,77 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
+		"screen": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
+			switch s := state.(type) {
+			case change.HumanReview:
+				root, err := topLevel()
+				if err != nil {
+					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+				}
+				settings, err := readSettings(root)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+				}
+				screening := change.ParseScreening(settings)
+				switch sc := screening.(type) {
+				case change.NoScreen:
+					return 1, errors.New("no review screen is set in [screen] of .shampoo/settings.toml; the human comments in the conversation, through aoni answer")
+				case change.ScreenMisset:
+					return 2, sc.Err
+				case change.ScreenSet:
+					index, err := change.ParseScreenIndex(changeLedger.Screens(s.Review))
+					if err != nil {
+						return 2, err
+					}
+					commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
+						return keptRefs(branch, changeLedger.Name)
+					})
+					if err != nil {
+						return 2, err
+					}
+					threads := s.Threads.Listing()
+					comments, err := change.PreloadComments(threads)
+					if err != nil {
+						return 2, err
+					}
+					started, err := startScreen(root, sc.Command, commits, comments)
+					if err != nil {
+						return 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
+					}
+					opened, err := change.ParseOpened(started)
+					if err != nil {
+						return 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
+					}
+					listing, err := screenComments(root, sc.Command, opened.Port)
+					if err != nil {
+						return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
+					}
+					records, err := change.ParseScreenRecords(opened, listing, threads)
+					if err != nil {
+						return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
+					}
+					for _, record := range records {
+						switch r := changeLedger.Screen(s.Review, index, record).(type) {
+						case change.Recorded:
+						case change.Preempted:
+							return 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
+						case change.RecordFailed:
+							return 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, r.Err)
+						}
+					}
+					if err := json.NewEncoder(stdout).Encode(struct {
+						URL string `json:"url"`
+					}{opened.URL}); err != nil {
+						return 2, fmt.Errorf("cannot write the url of the review screen: %w", err)
+					}
+					return 0, nil
+				}
+				return 2, fmt.Errorf("the review screen is set in no way: %v", screening)
+			case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+				return 1, errors.New("the change is not in HumanReview; aoni screen opens the review screen of HumanReview only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 	}
 	parsesItsArguments := map[string]bool{"review": true}
 	settlesItsPullRequest := map[string]bool{"next": true}
@@ -920,7 +991,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|review|approve")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|review|approve|screen")
 	}
 	branches, err := head()
 	if err != nil {
