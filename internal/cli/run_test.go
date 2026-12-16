@@ -4598,7 +4598,7 @@ func TestRunScreen(t *testing.T) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("screen = { command = 1 }\n"), nil
-		}, want: 2, wantErr: errors.New("[screen] of .shampoo/settings.toml is not a table whose command is a string")},
+		}, want: 2, wantErr: errors.New("[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank")},
 		{name: "when Run with screen in HumanReview whose settings cannot be read then returns 2 running no screen", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

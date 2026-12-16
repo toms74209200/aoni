@@ -3,6 +3,7 @@ package change
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -37,9 +38,9 @@ func ParseScreening(settings []byte) Screening {
 	case nil:
 		return NoScreen{}
 	case map[string]any:
-		if command, text := s["command"].(string); text {
+		if command, text := s["command"].(string); text && strings.TrimSpace(command) != "" {
 			return ScreenSet{Command: Command(command)}
 		}
 	}
-	return ScreenMisset{Err: errors.New("[screen] of .shampoo/settings.toml is not a table whose command is a string")}
+	return ScreenMisset{Err: errors.New("[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank")}
 }
