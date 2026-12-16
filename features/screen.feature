@@ -147,6 +147,15 @@ Feature: Discussing the change in the review screen in HumanReview
   screen of an earlier round is never synced: its threads belong to that
   round. aoni leaves it running, as it never stops a screen.
 
+  difit puts a reply it takes under the thread at the same "filePath" and
+  "position" that was updated last, the first of them when two were
+  updated at the same time, and stamps a comment that carries no
+  "createdAt" with the time it takes it, which is the same for comments
+  taken at once. So aoni gives each comment it preloads a "createdAt"
+  later than the one before it: each thread, followed by its own entries,
+  is then the last updated at its place while they are taken, and every
+  reply lands in its own thread, even where two threads share a place.
+
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
   time the human says the screen holds new words, before it replies. The
@@ -619,3 +628,20 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows no thread
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists no open thread
+
+  @skip
+  Scenario: Two threads at the same place start in the review screen each with its own replies
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the human's other comment on the same line has been recorded
+    And the agent's reply to thread 2 that takes the stance agree has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows the human's comment with the reply that takes the stance push-back, and the other comment on the same line with the reply that takes the stance agree

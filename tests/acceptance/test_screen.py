@@ -18,6 +18,11 @@ COMMENT = {
     "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
 }
 
+OTHER_COMMENT = {
+    "answer": "Say hello before the name",
+    "at": COMMENT["at"],
+}
+
 RANGE_COMMENT = {
     "answer": "Say why the greeting spans two lines",
     "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 2},
@@ -188,6 +193,12 @@ def comment_recorded(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given("the human's other comment on the same line has been recorded")
+def other_comment_recorded(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(OTHER_COMMENT))
+    assert result.returncode == 0, result.stderr
+
+
 @given("the human's comment on lines 1 to 2 has been recorded")
 def range_comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(RANGE_COMMENT))
@@ -319,6 +330,29 @@ def screen_shows_comment(screen):
 @then("the review screen shows only the comment on line 1 in the review screen")
 def screen_shows_screen_comment(screen):
     assert shown(screen) == [("greeting.txt", "new", {"start": 1, "end": 1}, [(False, SCREEN_COMMENT)])], read_screen(screen)
+
+
+@then(
+    parsers.parse(
+        "the review screen shows the human's comment with the reply that takes the stance push-back, "
+        "and the other comment on the same line with {later}"
+    )
+)
+def screen_shows_two_threads_at_one_place(screen, later):
+    reply = REPLIES["push-back"]
+    following = {
+        "the reply that takes the stance agree": (True, f"{REPLIES['agree']['stance']}: {REPLIES['agree']['grounds']}"),
+    }[later]
+    line = {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]}
+    assert shown(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            line,
+            [(False, COMMENT["answer"]), (True, f"{reply['stance']}: {reply['grounds']}")],
+        ),
+        (OTHER_COMMENT["at"]["file"], OTHER_COMMENT["at"]["side"], line, [(False, OTHER_COMMENT["answer"]), following]),
+    ], read_screen(screen)
 
 
 @then("stderr names the command of the review screen")
