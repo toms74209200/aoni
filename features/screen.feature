@@ -1061,7 +1061,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | "4242" |
       | null   |
 
-  @skip
   @sha:0206564187f7
   Scenario: The review screen starts with the decisions of Scoping on the first line the change adds
     Given a git repository on the branch "add-greeting"
@@ -1075,7 +1074,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping
     And the review screen shows no thread
 
-  @skip
   @sha:5f40aac2d4bb
   Scenario: The review screen starts with each question answered in Asking after the decisions of Scoping
     Given a git repository on the branch "add-greeting"
@@ -1090,7 +1088,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping and of the answered question
 
-  @skip
   @sha:32d864056667
   Scenario: The review screen starts with the findings of AgentReview and how each was settled
     Given a git repository on the branch "add-greeting"
@@ -1105,7 +1102,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping, of the imo finding declined and of the nit finding accepted
 
-  @skip
   @sha:bd4783343cb7
   Scenario: The notes in the review screen are not recorded as threads
     Given a git repository on the branch "add-greeting"
@@ -1122,7 +1118,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And "aoni next" lists no open thread
 
-  @skip
   @sha:3d39f45d05a3
   Scenario: A message of the human under a note in the review screen is named while the rest is recorded
     Given a git repository on the branch "add-greeting"
@@ -1142,7 +1137,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And "aoni next" lists thread 1 open with the human's comment and the answer in the review screen
 
-  @skip
   @sha:65376c8adb11
   Scenario: A reply to a thread on the line of the notes is added without starting the review screen again
     Given a git repository on the branch "add-greeting"
@@ -1159,7 +1153,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
 
-  @skip
   @sha:c3e94b371409
   Scenario: A reply to a thread on the line of a note the human has written under is shown in a new review screen
     Given a git repository on the branch "add-greeting"
@@ -1178,7 +1171,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
     And stderr names "Why by name and not by login" as not held by the review screen
 
-  @skip
   @sha:6bd7b383be13
   Scenario: The classification of a thread starts in the review screen after the reply that gave it
     Given a git repository on the branch "add-greeting"
@@ -1193,7 +1185,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
 
-  @skip
   @sha:1ffbadf0729b
   Scenario: A classification given after the review screen started is added on the next sync
     Given a git repository on the branch "add-greeting"
@@ -1210,7 +1201,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
 
-  @skip
   @sha:f013b6523b4f
   Scenario: A correction of the human in the conversation is added to the review screen on the next sync
     Given a git repository on the branch "add-greeting"
@@ -1228,7 +1218,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, the message of aoni "read as must, shift right" and the message of aoni "read as nit"
 
-  @skip
   @sha:6eebdd6a27d7
   Scenario: A classification in the review screen is added once and not recorded as the human's
     Given a git repository on the branch "add-greeting"
@@ -1246,7 +1235,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
     And "aoni next" lists thread 1 open with the human's comment and the reply that reads it as must alone
 
-  @skip
   @sha:867f1cbf7db1
   Scenario: The note of a task finding in the review screen gives each of its cases a line
     Given a git repository on the branch "add-greeting"
@@ -1260,7 +1248,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping and of the task finding with two cases accepted
 
-  @skip
   @sha:697bfaecfd1d
   Scenario Outline: A note the human has changed in the review screen is not recorded and shows as it was in the next one
     Given a git repository on the branch "add-greeting"
@@ -1283,7 +1270,6 @@ Feature: Discussing the change in the review screen in HumanReview
       | edited  |
       | removed |
 
-  @skip
   @sha:74ad52c11447
   Scenario: A reply to a thread on the line of a note the human has edited is shown in a new review screen
     Given a git repository on the branch "add-greeting"
@@ -1301,7 +1287,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
 
-  @skip
   @sha:b5b4aadc3033
   Scenario: The review screen leaves out the findings of a review a later one replaced
     Given a git repository on the branch "add-greeting"
@@ -1317,7 +1302,6 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the notes of the decisions of Scoping and of the nit finding accepted
 
-  @skip
   @sha:d58e02b0544e
   Scenario: The review screen leaves out the direction of the human in Stuck
     Given a git repository on the branch "add-greeting"
