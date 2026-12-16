@@ -1133,6 +1133,7 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 1
     And stderr contains "Why by name and not by login"
+    And stderr contains "a note takes no answer"
     And the review screen has been started once
     And "aoni next" lists thread 1 open with the human's comment and the answer in the review screen
 
