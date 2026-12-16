@@ -81,6 +81,7 @@ def screen(tmp_path, screen_processes):
         "messages": 0,
         "failure": "",
         "refusal": "",
+        "printed_pid": "",
     }
     (directory / "screen.json").write_text(json.dumps(initial))
     (directory / "calls.json").write_text("[]")
@@ -261,6 +262,13 @@ def resolution_recorded(aoni_binary, workspace, environment, thread):
 def screen_fails(screen):
     held = read_screen(screen)
     write_screen(screen, {**held, "failure": "Error: difit could not start a server"})
+
+
+@given(parsers.parse("the review screen starts with the pid {pid}"))
+def screen_starts_with_pid(screen, pid):
+    """The fake prints pid, a JSON value, as the "pid" of the screens it starts."""
+    held = read_screen(screen)
+    write_screen(screen, {**held, "printed_pid": pid})
 
 
 @given("the review screen refuses comments")

@@ -131,12 +131,14 @@ Feature: Discussing the change in the review screen in HumanReview
   that aoni can stop the screen when it starts another in its place, as
   below; aoni still tells whether a screen runs by asking it, never by
   its "pid". A "pid" that is not a positive whole number is a start
-  output not in difit's shape, as a "port" that is not one is. Right
-  after it starts a screen, aoni reads it back with "comment get" and
-  takes the threads it lists as the threads it preloaded, in their
-  order, and their messages as seen: nobody has the "url" yet, so nobody
-  else has written there. aoni sets no "id" of its own on what it gives
-  difit, so it does not rest on how difit treats one.
+  output not in difit's shape, as a "port" that is not one is: aoni's
+  own failure, as a start that fails is, so aoni screen exits 2 with
+  nothing on stdout and names the command on stderr. Right after it
+  starts a screen, aoni reads it back with "comment get" and takes the
+  threads it lists as the threads it preloaded, in their order, and
+  their messages as seen: nobody has the "url" yet, so nobody else has
+  written there. aoni sets no "id" of its own on what it gives difit, so
+  it does not rest on how difit treats one.
 
   A screen of the round runs while "comment get" on its port succeeds.
   When it fails, the screen has stopped, as one whose server was killed
@@ -918,3 +920,27 @@ Feature: Discussing the change in the review screen in HumanReview
     And stdout is empty
     And the review screen has been started twice
     And the first review screen has not been told to stop
+
+  @skip
+  Scenario Outline: A review screen that starts with the pid <pid> is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen starts with the pid <pid>
+    When the agent runs "aoni screen"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr names the command of the review screen
+    And the review screen has been started once
+
+    Examples:
+      | pid    |
+      | 0      |
+      | -1     |
+      | 1.5    |
+      | "4242" |
+      | null   |

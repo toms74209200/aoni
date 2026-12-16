@@ -6,7 +6,8 @@ the screen holds, and calls.json, the arguments of every call, oldest first. It 
 - `<target> <compare-with> --background [--comment <json>]...`: starts a screen on a new port holding the
   threads of the comments, and prints {"port", "url", "pid"}. It fails while screen.json has a "failure".
   The "pid" is the next of screen.json's "pids", processes the tests hold for the servers of the screens, so a
-  test sees which screen was signalled. The screen started before it is kept in "earlier", still running.
+  test sees which screen was signalled; a "printed_pid" in screen.json, a JSON value, is printed in its place. The
+  screen started before it is kept in "earlier", still running.
 - `comment get --port <port> --format json`: prints {"version", "threads"} while the screen on that port runs.
 - `comment add --port <port> <json>`: adds the comments to the screen on that port. It fails while screen.json
   has a "refusal".
@@ -103,7 +104,8 @@ elif len(arguments) >= 3 and arguments[2] == "--background" and set(arguments[3:
     screen.update(running=True, port=screen["port"] + 1, threads=[], version=0, pid=pid)
     for comment in arguments[4::2]:
         take(screen, json.loads(comment))
-    print(json.dumps({"port": screen["port"], "url": f"http://localhost:{screen['port']}", "pid": screen["pid"]}))
+    printed = json.loads(screen["printed_pid"]) if screen["printed_pid"] else screen["pid"]
+    print(json.dumps({"port": screen["port"], "url": f"http://localhost:{screen['port']}", "pid": printed}))
 else:
     sys.exit(f"unexpected difit call: {arguments}")
 (state / "screen.json").write_text(json.dumps(screen))
