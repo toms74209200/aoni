@@ -274,7 +274,7 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 2
     And stdout is empty
-    And stderr is not empty
+    And stderr names the command of the review screen
     And the review screen has been started once
     And "aoni next" still reports the state "HumanReview"
     And "aoni next" lists thread 1 open with the human's comment alone

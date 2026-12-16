@@ -289,6 +289,11 @@ def screen_shows_screen_comment(screen):
     assert shown(screen) == [("greeting.txt", "new", {"start": 1, "end": 1}, [(False, SCREEN_COMMENT)])], read_screen(screen)
 
 
+@then("stderr names the command of the review screen")
+def stderr_names_screen_command(result, screen):
+    assert screen_command(screen) in result.stderr, result.stderr
+
+
 @then('stdout is JSON whose "url" is the URL of the review screen')
 def stdout_url_of_screen(result, screen):
     assert json.loads(result.stdout) == {"url": f"http://localhost:{read_screen(screen)['port']}"}, result.stdout
