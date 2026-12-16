@@ -9,9 +9,7 @@ type Passing interface {
 
 type RoundHeld struct{}
 
-type RoundPassed struct {
-	Progress Progress
-}
+type RoundPassed struct{}
 
 func (RoundHeld) passing()   {}
 func (RoundPassed) passing() {}
@@ -32,5 +30,30 @@ func passingAt(tree Tree, advanced Progress, headTree func() (string, error)) (P
 		}
 	case Asked, Finished:
 	}
-	return RoundPassed{Progress: advanced}, nil
+	return RoundPassed{}, nil
+}
+
+func settle(reviewed Saw, round Round, rounds int, questions int, answers int, headTree func() (string, error)) (Passing, Progress, error) {
+	switch s := reviewed.(type) {
+	case Kept:
+		advanced, err := progressOf(rounds, round+1, questions, answers)
+		if err != nil {
+			return nil, nil, err
+		}
+		passing, err := passingAt(s.Tree, advanced, headTree)
+		if err != nil {
+			return nil, nil, err
+		}
+		switch passing.(type) {
+		case RoundHeld:
+			return passing, Finished{}, nil
+		case RoundPassed:
+			return passing, advanced, nil
+		}
+		return nil, nil, fmt.Errorf("the round reaches no passing: %v", passing)
+	case Unkept:
+		unadvanced, err := progressOf(rounds, round, questions, answers)
+		return RoundHeld{}, unadvanced, err
+	}
+	return nil, nil, fmt.Errorf("the review saw no tree: %v", reviewed)
 }

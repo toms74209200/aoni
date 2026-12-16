@@ -320,29 +320,14 @@ first:
 		case Unreviewed, Unsettled, Approved:
 		}
 	}
-	var progress Progress
-	switch s := reviewed.(type) {
-	case Kept:
-		advanced, err := progressOf(rounds, round+1, questions, answers)
-		if err != nil {
-			return nil, err
-		}
-		passing, err := passingAt(s.Tree, advanced, headTree)
-		if err != nil {
-			return nil, err
-		}
-		switch p := passing.(type) {
-		case RoundHeld:
-			progress = Finished{}
-		case RoundPassed:
-			round, last, progress = round+1, Unreviewed{}, p.Progress
-		}
-	case Unkept:
-		unadvanced, err := progressOf(rounds, round, questions, answers)
-		if err != nil {
-			return nil, err
-		}
-		progress = unadvanced
+	passing, progress, err := settle(reviewed, round, rounds, questions, answers, headTree)
+	if err != nil {
+		return nil, err
+	}
+	switch passing.(type) {
+	case RoundPassed:
+		round, last = round+1, Unreviewed{}
+	case RoundHeld:
 	}
 	next := ReviewIndex(len(seen))
 	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round)
