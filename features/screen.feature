@@ -310,9 +310,12 @@ Feature: Discussing the change in the review screen in HumanReview
     And stdout is JSON whose "action" is "screen"
 
     Examples:
-      | line                          |
-      | screen = { command = "" }     |
-      | screen = { command = " \t " } |
+      | line                             |
+      | screen = "difit"                 |
+      | screen = { command = 1 }         |
+      | screen = { command = ["difit"] } |
+      | screen = { command = "" }        |
+      | screen = { command = " \t " }    |
 
   @sha:a554018f587b
   Scenario: A review screen that fails to start is aoni's own failure
