@@ -8,7 +8,7 @@ import (
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func Start(root string, command change.Command, commits change.Commits, comments []change.ScreenComment) ([]byte, error) {
+func Start(root string, command change.Command, commits change.Commits, comments []change.PacedComment) ([]byte, error) {
 	arguments := []string{"-c", string(command) + ` "$@"`, "sh", string(commits.To), string(commits.From), "--background"}
 	for _, comment := range comments {
 		encoded, err := json.Marshal(comment)
