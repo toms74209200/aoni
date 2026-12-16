@@ -92,3 +92,145 @@ Feature: Summarizing the change for its pull request
   The approval by a rule names no rule: the ledger records "by" "rule"
   and not which rule applied, so the "summary" names none. The rules
   themselves stay in .shampoo/rules/ of the merged tree.
+
+  @skip
+  Scenario: A change approved by the human gives the summary of its decisions and its approval to open the PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+
+  @skip
+  Scenario: The summary holds each question answered in Asking after the decisions of Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the answered question and of the approval by the human
+
+  @skip
+  Scenario: The summary holds the findings of the approved review and how each was settled
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as declined
+    And the finding 2 has been settled as accepted
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the imo finding declined, of the nit finding accepted and of the approval by the human
+
+  @skip
+  Scenario: The summary leaves out the findings of a review before the approved one
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the nit finding accepted and of the approval by the human
+
+  @skip
+  Scenario: The summary holds the threads of the approved round of HumanReview with what each concluded
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as imo has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of thread 1 read as imo and of the approval by the human
+
+  @skip
+  Scenario: A change that skipped HumanReview by an agreement gives the summary of the skip and of the approval by the rule
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed with skip_human_review true
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch "update-dependencies" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rule
+
+  @skip
+  Scenario: The summary of a change approved without "by" in the ledger names no approver
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the ledger holds the approval without "by"
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval with no approver
+
+  @skip
+  Scenario: The code block of the summary is fenced by a run longer than any run of backticks in its notes
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with four backticks in its scope
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block fenced by five backticks of the notes of the decisions of Scoping with four backticks and of the approval by the human
+
+  @skip
+  Scenario: Two aoni next in the same state give the same summary
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as declined
+    And the finding 2 has been settled as accepted
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And "aoni next" gives the same "summary" again
