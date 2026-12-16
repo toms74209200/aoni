@@ -47,15 +47,15 @@ func ParseEarlierRound(review ReviewIndex, screens func(ReviewIndex) Count, open
 	return ReplacingNone{}, nil
 }
 
-func Replaced(replacing Replacing, answers func(Port) error, signal func(Pid) error, url string) ([]string, error) {
+func Replaced(replacing Replacing, answers func(Port) error, signal func(Pid) error, opened Opened) ([]string, error) {
 	stop := func(earlier Opened) error {
-		if answers(earlier.Port) != nil {
+		if earlier.Port == opened.Port || answers(earlier.Port) != nil {
 			return nil
 		}
 		return signal(earlier.Pid)
 	}
 	unstopped := func(earlier Opened, err error) ([]string, error) {
-		return []string{fmt.Sprintf("the earlier review screen at %s, of the process %d, cannot be stopped (%v), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at %s", earlier.URL, earlier.Pid, err, url)}, nil
+		return []string{fmt.Sprintf("the earlier review screen at %s, of the process %d, cannot be stopped (%v), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at %s", earlier.URL, earlier.Pid, err, opened.URL)}, nil
 	}
 	switch r := replacing.(type) {
 	case ReplacingNone:
@@ -69,7 +69,7 @@ func Replaced(replacing Replacing, answers func(Port) error, signal func(Pid) er
 		if err := stop(r.Earlier); err != nil {
 			return unstopped(r.Earlier, err)
 		}
-		return []string{fmt.Sprintf("the review screen of the earlier round at %s is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at %s if it is still meant", r.Earlier.URL, url)}, nil
+		return []string{fmt.Sprintf("the review screen of the earlier round at %s is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at %s if it is still meant", r.Earlier.URL, opened.URL)}, nil
 	}
 	return nil, fmt.Errorf("the earlier review screen is replaced in no known way: %v", replacing)
 }

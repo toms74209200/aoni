@@ -975,7 +975,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							lines, err := change.Replaced(replacing, func(port change.Port) error {
 								_, err := screenComments(root, sc.Command, port)
 								return err
-							}, stopScreen, opened.URL)
+							}, stopScreen, opened)
 							if err != nil {
 								return change.Opened{}, 2, err
 							}
