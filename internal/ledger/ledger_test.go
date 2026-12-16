@@ -39,9 +39,10 @@ func TestOpen(t *testing.T) {
 		{name: "when Open with decisions recorded twice then returns no temporary file left beside the record", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			first := l.Record(change.Decisions{Scope: "first", Skip: change.Unskipped{}})
 			second := l.Record(change.Decisions{Scope: "second", Skip: change.Unskipped{}})
-			left, err := filepath.Glob(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, ".record-*"))
-			return []any{first, second, left, err}
-		}, want: []any{change.Recorded{}, change.Preempted{}, []string(nil), nil}},
+			left, err := filepath.Glob(filepath.Join(commonDir, "aoni", "*", ".record-*"))
+			beside, besideErr := filepath.Glob(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, ".record-*"))
+			return []any{first, second, left, err, beside, besideErr}
+		}, want: []any{change.Recorded{}, change.Preempted{}, []string(nil), nil, []string(nil), nil}},
 		{name: "when Open with decisions recorded under another branch then returns absent", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{Open(commonDir, "other", change.Known{Entry: "entry"}).Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Read()}
 		}, want: []any{change.Recorded{}, change.Absent{}}},
@@ -129,6 +130,9 @@ func TestOpen(t *testing.T) {
 			other := Open(commonDir, "other", change.Known{Entry: "another"})
 			return []any{other.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Statistics(), other.ReviewWorkflow(0), other.ReviewWorkflow(0), l.Statistics(), l.Statistic(0), l.Statistic(1)}
 		}, want: []any{change.Recorded{}, change.Counted{Entries: 0}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"review":"workflow"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with statistics recorded before anything of the change then returns recorded", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.ReviewWorkflow(0), l.Statistic(0)}
+		}, want: []any{change.Recorded{}, change.Present{Content: []byte(`{"review":"workflow"}` + "\n")}}},
 		{name: "when Open with a legacy done file then returns declared", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
 				return err
