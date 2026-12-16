@@ -2278,6 +2278,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "is not mergeable"
 
   @skip
+  @sha:a9c63867c6a4
   Scenario: A change in PR whose pull request conflicts with its base goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2302,6 +2303,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:e878764d5977
   Scenario: A change in PR names the base its pull request conflicts with
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2320,6 +2322,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:9f7425032afe
   Scenario: A change in PR whose pull request conflicts with its base is not merged though its checks passed
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2338,6 +2341,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:2ec2a6959960
   Scenario: A change in PR whose pull request conflicts with its base goes back to Editing though its checks are running
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2357,6 +2361,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:12b766707db4
   Scenario: A change in PR reports its failed workflows and the conflict of its pull request together
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2384,6 +2389,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:1ee14294cb71
   Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing to take it in though it conflicts
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2399,6 +2405,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "continue"
 
   @skip
+  @sha:17d7b30f57ee
   Scenario: A change in PR whose branch head is not among the commits of its conflicting pull request opens the PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2414,6 +2421,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "open-pr"
 
   @skip
+  @sha:ecd6539b8a6f
   Scenario: A change in PR whose pull request GitHub has not yet found mergeable or conflicting waits though its checks passed
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2432,6 +2440,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:92b3df4bf901
   Scenario: A change in PR whose pull request GitHub has not yet found mergeable or conflicting goes back to Editing for its failed checks
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2450,6 +2459,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON without "conflict"
 
   @skip
+  @sha:13cf9e96e33b
   Scenario: A change in PR whose pull request GitHub has not found mergeable or conflicting for longer than the maximum wait reports its own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2467,6 +2477,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:5e5c42d19989
   Scenario: A change that merges its base to resolve a conflict voids its approval
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
