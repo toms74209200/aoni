@@ -38,6 +38,10 @@ func parsePosition(path string, input json.RawMessage) (Position, error) {
 	if fields == nil {
 		return Position{}, fmt.Errorf("%s is not one JSON object: %s", path, input)
 	}
+	return positionOf(path, fields)
+}
+
+func positionOf(path string, fields map[string]json.RawMessage) (Position, error) {
 	var position Position
 	if err := parseObject(path, path+".", "a position", fields, map[string]field{
 		"file": text(&position.File),
