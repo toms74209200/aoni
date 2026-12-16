@@ -1016,7 +1016,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
 						if err != nil {
-							opened, code, startErr := start(r.Index+1, s.Threads.Listing(), change.ReplacingStopped{})
+							opened, code, startErr := start(r.Index+1, s.Threads.Listing(), change.ReplacingNone{})
 							if startErr != nil {
 								return code, startErr
 							}
