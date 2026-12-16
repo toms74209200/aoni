@@ -868,9 +868,8 @@ def tree_of(workspace, environment, revision):
     ).stdout.strip()
 
 
-@then(parsers.parse('the "change" on stdout runs from the tree of the commit "{subject}"'))
-def change_runs_from(workspace, environment, result, subject):
-    commit = subprocess.run(
+def commit_titled(workspace, environment, subject):
+    return subprocess.run(
         ["git", "log", "--all", "-1", "--format=%H", f"--grep=^{subject}$"],
         cwd=workspace,
         env=environment,
@@ -878,9 +877,35 @@ def change_runs_from(workspace, environment, result, subject):
         capture_output=True,
         text=True,
     ).stdout.strip()
+
+
+@then(parsers.parse('the "change" on stdout runs from the tree of the commit "{subject}"'))
+def change_runs_from(workspace, environment, result, subject):
+    commit = commit_titled(workspace, environment, subject)
     assert json.loads(result.stdout)["change"]["from"] == tree_of(workspace, environment, commit)
 
 
 @then('the "change" on stdout runs to the tree of the branch head')
 def change_runs_to_head(workspace, environment, result):
     assert json.loads(result.stdout)["change"]["to"] == tree_of(workspace, environment, "HEAD")
+
+
+@then(parsers.parse('the ref "{record}" of the change points at a commit whose tree is the tree of the commit "{subject}"'))
+def ref_of_change_keeps_tree(workspace, environment, record, subject):
+    """Reads refs/aoni/changes/<branch>/<change>/<record>, where <change> names the ledger of the change.
+
+    The ledger of the change is the one directory under .git/aoni/changes/<branch>, so the ref and the
+    record it keeps the tree of share the path below the branch, as reviews/0 and reviews/0.json do.
+    """
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    branch = git("branch", "--show-current")
+    common = Path(workspace) / git("rev-parse", "--git-common-dir")
+    (change,) = [entry.name for entry in (common / "aoni" / "changes" / branch).iterdir() if entry.is_dir()]
+    ref = f"refs/aoni/changes/{branch}/{change}/{record}"
+    assert git("for-each-ref", "--format=%(objecttype)", ref) == "commit", ref
+    assert git("rev-parse", f"{ref}^{{tree}}") == tree_of(workspace, environment, commit_titled(workspace, environment, subject))

@@ -59,7 +59,16 @@ Feature: Recording the findings of AgentReview
   whether they were settled or not.
 
   aoni review records, with the findings, the tree of the branch head it
-  reviewed, from which the change of the next round runs. A must finding
+  reviewed, from which the change of the next round runs. It also keeps
+  that tree reachable, so that git gc cannot drop it once the commits that
+  hold it are squashed or rebased away: it points the ref
+  refs/aoni/changes/<branch>/<change>/reviews/<review> at the commit of the
+  branch head it reviewed, whose tree is the tree it records. <change> is
+  the name of the ledger of the change, and <review> the number of the
+  review in it, counted from 0, so the ref sits beside the record whose
+  tree it keeps. An approval it records under a "never" rule is kept as
+  aoni approve keeps one (approve.feature). aoni reads the trees from the
+  ledger alone; the refs only keep them. A must finding
   may name in "repeats" the id of a must finding of the latest review
   that it finds left unfixed, as the prompt of aoni next asks in a later
   round. A "repeats" on a finding other than must, or one that names no
@@ -121,6 +130,20 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: Each review keeps the tree it reviewed under a ref of aoni's own
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And the ref "reviews/0" of the change points at a commit whose tree is the tree of the commit "Change greeting.txt"
+    And the ref "reviews/1" of the change points at a commit whose tree is the tree of the commit "Change farewell.txt"
 
   @sha:82352175d2c0
   Scenario: A review with a must finding sends the change back to Editing

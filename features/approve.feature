@@ -19,6 +19,13 @@ Feature: Recording the approval of the change
   word elsewhere, and a commit made before the branch was created, do not
   refuse it.
 
+  aoni approve keeps the approved tree reachable as aoni review keeps the
+  tree it reviewed (review.feature): it points the ref
+  refs/aoni/changes/<branch>/<change>/approvals/<review> at the commit of
+  the branch head it approved, beside the record of the approval, so that
+  the tree outlives the autosquash before the push, and a later round of
+  HumanReview can run from it (thread.feature).
+
   @sha:da3ccee155b6
   Scenario: On the default branch there is no change to approve
     Given a clone of a repository whose default branch is "trunk"
@@ -154,6 +161,17 @@ Feature: Recording the approval of the change
     Then the exit code is 0
     And "aoni next" still reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
+
+  @skip
+  Scenario: Approving keeps the approved tree under a ref of aoni's own
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And the ref "approvals/0" of the change points at a commit whose tree is the tree of the commit "Change greeting.txt"
 
   @sha:7833a1c8526a
   Scenario Outline: A fixup commit on the branch refuses the approval
