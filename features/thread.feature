@@ -65,6 +65,26 @@ Feature: Discussing the change in threads in HumanReview
   neither hold back the approval nor send the change back to Editing
   again.
 
+  In HumanReview aoni next also gives the "change", {"from", "to"}, two
+  trees for "git diff", as it does in AgentReview (next.feature), for the
+  review screen to show (docs/design.md 4.6). "to" is the tree recorded by
+  the review the round entered HumanReview from, the tree AgentReview
+  reviewed: code that no agent has reviewed is never shown to a human.
+  "from" is the tree of the round before it, as the ledger records it: the
+  latest earlier review that ended in an approval or in threads. When that
+  review was approved, and a later change to the tree voided the approval,
+  as a fix of CI or of a conflict does, "from" is the tree of the
+  approval: the last approved tree. An approval that aoni review recorded
+  under a "never" rule counts as one aoni approve recorded, as it stands
+  in its place (review.feature). Otherwise the threads of that review sent
+  the change back to Editing, and "from" is the tree that review
+  recorded: the tree the human last reviewed. While no earlier review
+  ended so, the round is the first of HumanReview, and "from" is the tree
+  of the commit the branch was created from: the human sees the whole
+  change. A review that sent the change back with a must finding, or that
+  a new review superseded in AgentReview, never reached a human, and is
+  passed over.
+
   The agent classifies what each thread concludes (docs/design.md 4.5), as
   the reviewer gives each finding its severity: a reply may carry, beside
   its stance and grounds, a "severity", one of "must", "imo", "nit" and
@@ -359,6 +379,87 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario: The change of the first round of HumanReview runs from the commit the branch was created from
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Initial commit"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of a later round of HumanReview runs from the tree the human last reviewed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "notes.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of HumanReview after an approval voided by a later commit runs from the approved tree
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And "notes.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of HumanReview runs from a round the human reviewed after a voided approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "notes.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Change farewell.txt"
+    And the "change" on stdout runs to the tree of the branch head
 
   @sha:e139459de7cd
   Scenario Outline: A reply of the agent that reads the thread as a severity classifies the thread
