@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
@@ -66,20 +67,26 @@ def finding_note(severity, resolution):
     return note(f"AgentReview {severity}, {resolution}", fields)
 
 
-def approval_note(tree, *by):
-    return note("Approval", [("tree", tree), *(("by", name) for name in by)])
+def approval_note(tree, *by, rules=()):
+    """The note of the approval: its tree, its "by" when given, and a line "rules" for each rule it names."""
+    return note("Approval", [("tree", tree), *(("by", name) for name in by), *(("rules", rule) for rule in rules)])
+
+
+def rule_names(workspace):
+    """The names of the rules committed in the scenario, the stems of their files, in the order of their names."""
+    return sorted(path.stem for path in (workspace / ".shampoo" / "rules").glob("*.toml"))
 
 
 NOTES = {
-    "the decisions of Scoping": lambda tree: scoping_note(AGREED_DECISIONS),
-    "the decisions of Scoping with the skip": lambda tree: scoping_note(AGREED_DECISIONS, ("skip_human_review", "true")),
-    "the answered question": lambda tree: note(
+    "the decisions of Scoping": lambda tree, rules: scoping_note(AGREED_DECISIONS),
+    "the decisions of Scoping with the skip": lambda tree, rules: scoping_note(AGREED_DECISIONS, ("skip_human_review", "true")),
+    "the answered question": lambda tree, rules: note(
         "Asking",
         [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
     ),
-    "the imo finding declined": lambda tree: finding_note("imo", "declined"),
-    "the nit finding accepted": lambda tree: finding_note("nit", "accepted"),
-    "thread 1 read as imo": lambda tree: note(
+    "the imo finding declined": lambda tree, rules: finding_note("imo", "declined"),
+    "the nit finding accepted": lambda tree, rules: finding_note("nit", "accepted"),
+    "thread 1 read as imo": lambda tree, rules: note(
         "HumanReview",
         [
             *COMMENT["at"].items(),
@@ -88,20 +95,31 @@ NOTES = {
             *RESOLUTION.items(),
         ],
     ),
-    "the approval by the human": lambda tree: approval_note(tree, "human"),
-    "the approval by the rule": lambda tree: approval_note(tree, "rule"),
-    "the approval with no approver": lambda tree: approval_note(tree),
+    "the approval by the human": lambda tree, rules: approval_note(tree, "human"),
+    "the approval by the rule": lambda tree, rules: approval_note(tree, "rule", rules=rules),
+    "the approval by the rules with no rule named": lambda tree, rules: approval_note(tree, "rule"),
+    "the approval with no approver": lambda tree, rules: approval_note(tree),
 }
+
+NAMED_RULES = re.compile(r'the approval by the rules? (?P<names>"[^"]+"(?: and "[^"]+")*)')
 
 
 def code_block(fence, notes):
     return f"{fence}\n" + "\n\n".join(notes) + f"\n{fence}"
 
 
-def named_notes(parts, tree):
+def named_note(name, tree, rules):
+    """The note named: the approval by the rules named in quotes, or one of NOTES, given the rules of the scenario."""
+    named = NAMED_RULES.fullmatch(name)
+    if named:
+        return approval_note(tree, "rule", rules=re.findall(r'"([^"]+)"', named["names"]))
+    return NOTES[name](tree, rules)
+
+
+def named_notes(parts, tree, rules):
     """The notes named as "X", "X and of Y" or "X, of Y and of Z", in order."""
     names = re.split(r", of | and of ", parts)
-    return [NOTES[name](tree) for name in names]
+    return [named_note(name, tree, rules) for name in names]
 
 
 @given(parsers.parse('the branch "{branch}" has no pull request'))
@@ -125,6 +143,24 @@ def pull_request_open_before_head(fake_gh, workspace, environment, branch):
 def question_answered(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
     assert result.returncode == 0, result.stderr
+
+
+@given('the ledger holds the approval by the rules without "rules"')
+def approval_by_rules_without_rules(workspace, environment):
+    """Rewrites the one approval of the ledger as aoni recorded an approval by the rules before it named them (#414)."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (approval,) = (Path(common) / "aoni" / "changes").rglob("approvals/*.json")
+    record = json.loads(approval.read_text())
+    assert record["by"] == "rule", record
+    del record["rules"]
+    approval.write_text(json.dumps(record) + "\n")
 
 
 @given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
@@ -160,7 +196,7 @@ def resolution_recorded(aoni_binary, workspace, environment, thread):
 
 @then(parsers.re(r'the "summary" on stdout is a code block of the notes of (?P<parts>.+)'))
 def summary_is(workspace, environment, result, parts):
-    notes = named_notes(parts, tree_of(workspace, environment, "HEAD"))
+    notes = named_notes(parts, tree_of(workspace, environment, "HEAD"), rule_names(workspace))
     assert json.loads(result.stdout)["summary"] == code_block("```", notes), result.stdout
 
 
