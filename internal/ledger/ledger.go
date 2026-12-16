@@ -75,6 +75,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	legacyDone := filepath.Join(dir, "done")
 	legacyApproval := filepath.Join(dir, "approval.json")
 	statistics := filepath.Join(commonDir, "aoni", "statistics")
+	temporary := filepath.Join(commonDir, "aoni", "temporary")
 	editPassed := filepath.Join(dir, "edit", "passed.json")
 	editFailed := filepath.Join(dir, "edit", "failed.json")
 	count := func(records string) func() change.Count {
@@ -103,7 +104,10 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return change.RecordFailed{Err: err}
 		}
-		file, err := os.CreateTemp(dir, ".record-*.json")
+		if err := os.MkdirAll(temporary, 0o755); err != nil {
+			return change.RecordFailed{Err: err}
+		}
+		file, err := os.CreateTemp(temporary, ".record-*.json")
 		if err != nil {
 			return change.RecordFailed{Err: err}
 		}
