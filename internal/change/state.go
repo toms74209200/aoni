@@ -320,15 +320,24 @@ first:
 		case Unreviewed, Unsettled, Approved:
 		}
 	}
+	switch reviewed.(type) {
+	case Kept:
+		round++
+	case Unkept:
+	}
+	progress, err := progressOf(rounds, round, questions, answers)
+	if err != nil {
+		return nil, err
+	}
+	passing := Passing(RoundPassed{})
 	switch s := reviewed.(type) {
 	case Kept:
-		passing, err := passingAt(s.Tree, rounds-int(round), questions-answers, headTree)
-		if err != nil {
+		if passing, err = passingAt(s.Tree, progress, headTree); err != nil {
 			return nil, err
 		}
 		switch passing.(type) {
 		case RoundPassed:
-			round, last = round+1, Unreviewed{}
+			last = Unreviewed{}
 		case RoundHeld:
 		}
 	case Unkept:
@@ -338,44 +347,40 @@ first:
 	if err != nil {
 		return nil, err
 	}
-	switch rounds - int(round) {
-	case 0:
-		switch questions - answers {
-		case 0:
+	switch progress.(type) {
+	case Working:
+		switch passing.(type) {
+		case RoundPassed:
 			halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
 			if err != nil {
 				return nil, err
 			}
 			return from.Settle(NextQuestion(answers), halt)
-		case 1:
-			return Asking{From: from, Question: OpenQuestion(answers)}, nil
+		case RoundHeld:
 		}
-		return nil, fmt.Errorf("the ledger is broken: it holds %d questions but %d answers", questions, answers)
-	case 1:
-		if questions != answers {
-			return nil, fmt.Errorf("the ledger is broken: it records the work done with %d questions but %d answers", questions, answers)
-		}
-		halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
-		if err != nil {
-			return nil, err
-		}
-		switch h := halt.(type) {
-		case Going:
-			counting := Counting{Direction: h.Direction, Reviews: []Review{}}
-			for _, record := range records {
-				if record.Direction == h.Direction {
-					counting.Reviews = append(counting.Reviews, record.Review)
-				}
-			}
-			return from.Review(last, next, latest, counting, since)
-		case Stuck:
-			return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
-		case Abandoned:
-			return h, nil
-		}
-		return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
+	case Asked:
+		return Asking{From: from, Question: OpenQuestion(answers)}, nil
+	case Finished:
 	}
-	return nil, fmt.Errorf("the ledger is broken: it records the work done in %d rounds but %d reviews sending it back", rounds, round)
+	halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
+	if err != nil {
+		return nil, err
+	}
+	switch h := halt.(type) {
+	case Going:
+		counting := Counting{Direction: h.Direction, Reviews: []Review{}}
+		for _, record := range records {
+			if record.Direction == h.Direction {
+				counting.Reviews = append(counting.Reviews, record.Review)
+			}
+		}
+		return from.Review(last, next, latest, counting, since)
+	case Stuck:
+		return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
+	case Abandoned:
+		return h, nil
+	}
+	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
 func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, discussed func(ReviewIndex, Saw) (Verdict, error)) ([]Verdict, Latest, []ReviewRecord, error) {
