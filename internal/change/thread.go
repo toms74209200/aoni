@@ -204,6 +204,8 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 
 const resolve = "resolve"
 
+const copiedFrom = "screen"
+
 func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
 	discussions, err := discussionsOf(review, opened, comment, said, recorded)
 	if err != nil {
@@ -300,6 +302,7 @@ func ParseComment(input []byte) (Comment, error) {
 	if err != nil {
 		return Comment{}, err
 	}
+	delete(fields, copiedFrom)
 	return commentOf(fields)
 }
 
@@ -308,16 +311,15 @@ func ParseTurn(input []byte) (Turn, error) {
 	if err != nil {
 		return nil, err
 	}
+	delete(fields, copiedFrom)
 	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
 		_, classifies := classifications[key]
 		return classifies
 	})
 	parse, known := map[string]func() (Turn, error){
 		"answer": func() (Turn, error) {
-			var answer ThreadAnswer
-			parsers := classifying(&answer.Classification)
-			parsers["answer"] = text(&answer.Answer)
-			if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
+			answer, err := threadAnswerOf(fields)
+			if err != nil {
 				return nil, err
 			}
 			return answer, nil
@@ -369,6 +371,16 @@ func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 		return Comment{}, err
 	}
 	return comment, nil
+}
+
+func threadAnswerOf(fields map[string]json.RawMessage) (ThreadAnswer, error) {
+	var answer ThreadAnswer
+	parsers := classifying(&answer.Classification)
+	parsers["answer"] = text(&answer.Answer)
+	if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
+		return ThreadAnswer{}, err
+	}
+	return answer, nil
 }
 
 func replyOf(fields map[string]json.RawMessage) (Reply, error) {
