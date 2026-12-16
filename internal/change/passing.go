@@ -9,25 +9,28 @@ type Passing interface {
 
 type RoundHeld struct{}
 
-type RoundPassed struct{}
+type RoundPassed struct {
+	Progress Progress
+}
 
 func (RoundHeld) passing()   {}
 func (RoundPassed) passing() {}
 
-func passingAt(tree Tree, declared int, open int, headTree func() (string, error)) (Passing, error) {
-	if declared != 1 || open != 0 {
-		return RoundPassed{}, nil
+func passingAt(tree Tree, advanced Progress, headTree func() (string, error)) (Passing, error) {
+	switch advanced.(type) {
+	case Working:
+		id, err := headTree()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+		}
+		head, err := ParseTree(id)
+		if err != nil {
+			return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
+		}
+		if head == tree {
+			return RoundHeld{}, nil
+		}
+	case Asked, Finished:
 	}
-	id, err := headTree()
-	if err != nil {
-		return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-	}
-	head, err := ParseTree(id)
-	if err != nil {
-		return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
-	}
-	if head != tree {
-		return RoundPassed{}, nil
-	}
-	return RoundHeld{}, nil
+	return RoundPassed{Progress: advanced}, nil
 }
