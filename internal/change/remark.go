@@ -78,7 +78,7 @@ func ParseRemark(input []byte) (Remark, error) {
 				"answer": text(&answer.Answer),
 				"thread": thread(&id),
 			})
-			if err := parseObject("the answer", "", "an answer in a thread", fields, parsers, slices.Collect(maps.Keys(classifications))...); err != nil {
+			if err := parseObject("the answer", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: answer}, nil
@@ -92,7 +92,7 @@ func ParseRemark(input []byte) (Remark, error) {
 				"choice": chosen(resolve),
 				"thread": thread(&id),
 			})
-			if err := parseObject("the answer", "", "a resolution of a thread", fields, parsers, slices.Collect(maps.Keys(classifications))...); err != nil {
+			if err := parseObject("the answer", "", "a resolution of a thread", fields, parsers, classificationKeys...); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: resolution}, nil

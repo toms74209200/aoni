@@ -317,7 +317,7 @@ func ParseTurn(input []byte) (Turn, error) {
 			var answer ThreadAnswer
 			parsers := classifying(&answer.Classification)
 			parsers["answer"] = text(&answer.Answer)
-			if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, slices.Collect(maps.Keys(classifications))...); err != nil {
+			if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
 				return nil, err
 			}
 			return answer, nil
@@ -329,7 +329,7 @@ func ParseTurn(input []byte) (Turn, error) {
 				"answer": text(&resolution.Answer),
 				"choice": chosen(resolve),
 			})
-			if err := parseObject("the entry", "", "a resolution", fields, parsers, slices.Collect(maps.Keys(classifications))...); err != nil {
+			if err := parseObject("the entry", "", "a resolution", fields, parsers, classificationKeys...); err != nil {
 				return nil, err
 			}
 			return resolution, nil
@@ -389,7 +389,7 @@ func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 		},
 		"grounds": text(&reply.Grounds),
 	})
-	if err := parseObject("the reply", "", "a reply", fields, parsers, slices.Collect(maps.Keys(classifications))...); err != nil {
+	if err := parseObject("the reply", "", "a reply", fields, parsers, classificationKeys...); err != nil {
 		return Reply{}, err
 	}
 	return reply, nil

@@ -3,6 +3,8 @@ package change
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 //sumtype:decl
@@ -161,6 +163,8 @@ var classifications = map[string]func(*Classification) field{
 		}
 	},
 }
+
+var classificationKeys = slices.Sorted(maps.Keys(classifications))
 
 func classifying(target *Classification) map[string]field {
 	*target = unclassified
