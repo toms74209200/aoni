@@ -21,7 +21,9 @@ Feature: Recording the approval of the change
   done and AgentReview reviews the new tree, so no tree that no agent
   reviewed is approved. A rewrite of history that keeps the tree, such as
   a rebase that changes nothing, keeps the change in HumanReview, and the
-  approval goes through.
+  approval goes through. The state is read from the tree of the branch head
+  each time: a commit reverted back to the reviewed tree leaves the change
+  in HumanReview as if nothing had moved.
 
   The PR shows no commit of a fix made during review. A commit on the
   branch since its creation whose subject starts with "fixup!" or
