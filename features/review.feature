@@ -71,20 +71,32 @@ Feature: Recording the findings of AgentReview
   ledger alone; the refs only keep them.
 
   The refs keep the trees only while the change can still run a round.
-  The first aoni next that finds the change Merged, whether it merged the
-  pull request or found it merged, or Abandoned deletes every ref under
-  refs/aoni/changes/<branch>/<change>/: in both states the change has
-  ended, so no round runs and no change is shown from those trees any
-  more, and they need no keeping, while refs kept past the end would pile
-  up in every clone. Nothing read in either state needs them: the
-  measures recorded the first time the change is found Merged
+  Every aoni next that finds the change Merged, whether it merged the
+  pull request or found it merged, or Abandoned deletes whatever refs are
+  left under refs/aoni/changes/<branch>/<change>/: in both states the
+  change has ended, so no round runs and no change is shown from those
+  trees any more, and they need no keeping, while refs kept past the end
+  would pile up in every clone. Nothing read in either state needs them:
+  the measures recorded the first time the change is found Merged
   (measure.feature) read the ledger and the trees of the commit the branch
-  was created from and of the branch head, never a tree a ref keeps. A
-  later aoni next finds no ref of the change to delete and reports the
-  state as before. Only the refs of the change go: the ledger stays as it
-  was, the trees it records among them, and the refs of another change,
-  of an earlier change whose name the branch reuses or of another branch,
-  stay. git gc may then drop the trees.
+  was created from and of the branch head, never a tree a ref keeps. Once
+  one aoni next has deleted them all, a later one finds none left,
+  deleting nothing is no error, and it reports the state as before. Only
+  the refs of the change go: the ledger stays as it was, the trees it
+  records among them, and the refs of another change, of an earlier
+  change whose name the branch reuses or of another branch, stay. git gc
+  may then drop the trees.
+
+  When git cannot delete them, aoni next exits 2, with nothing on stdout
+  and the reason on stderr: deleting its own refs is aoni's work, not the
+  agent's, so the failure is the check's own, for the human
+  (docs/requirements.md). The change stays as it is
+  recorded, Merged or Abandoned: in Merged, the pull request aoni merged
+  stays merged and the measures recorded stay, since undoing either would
+  undo what has happened for the sake of the refs. As every aoni next in
+  either state deletes what is left, a later one deletes the refs an
+  earlier one could not, with no step of the human's but making git able
+  to delete them.
 
   A must finding may name in "repeats" the id of a must finding of the
   latest review that it finds left unfixed, as the prompt of aoni next
