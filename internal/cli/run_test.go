@@ -5203,7 +5203,7 @@ func TestRunScreenSync(t *testing.T) {
 			return []byte(`{"port": 4967, "url": "http://localhost:4967", "pid": 1}`), nil
 		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStdout: "{\"url\":\"http://localhost:4967\"}\n", wantStderr: "the review screen \"difit\" at http://localhost:4966 has stopped (exit status 1), so aoni started it again at http://localhost:4967 with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
 			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
-		}, "/repo", change.Command("difit"), change.Port(4967), "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
+		}, "/repo", change.Command("difit"), change.Port(4967)}, wantRecords: []any{
 			change.ReviewIndex(0), change.ScreenIndex(1), change.ScreenStart{Opened: change.Opened{Port: 4967, URL: "http://localhost:4967", Pid: 1}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1"}}}},
 		}},
 		{name: "when Run with screen in HumanReview with a screen started that has stopped and cannot start again then returns 2 naming the command", head: func() (change.Branches, error) {

@@ -9,6 +9,8 @@ type Replacing interface {
 
 type ReplacingNone struct{}
 
+type ReplacingStopped struct{}
+
 type ReplacingRestarted struct {
 	Earlier Opened
 }
@@ -18,6 +20,7 @@ type ReplacingRound struct {
 }
 
 func (ReplacingNone) replacing()      {}
+func (ReplacingStopped) replacing()   {}
 func (ReplacingRestarted) replacing() {}
 func (ReplacingRound) replacing()     {}
 
@@ -58,7 +61,7 @@ func Replaced(replacing Replacing, answers func(Port) error, signal func(Pid) er
 		return []string{fmt.Sprintf("the earlier review screen at %s, of the process %d, cannot be stopped (%v), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at %s", earlier.URL, earlier.Pid, err, opened.URL)}, nil
 	}
 	switch r := replacing.(type) {
-	case ReplacingNone:
+	case ReplacingNone, ReplacingStopped:
 		return nil, nil
 	case ReplacingRestarted:
 		if err := stop(r.Earlier); err != nil {
