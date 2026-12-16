@@ -56,15 +56,15 @@ Feature: Discussing the change in the review screen in HumanReview
     branch was created from: difit compares commits, and takes the target
     first and the commit to compare it with second. --background starts
     a server that outlives aoni and opens no browser, and difit prints
-    {"port", "url", "pid"}. aoni preloads, with one --comment each, in
-    the order of the thread ids and of the entries, the open threads of
-    the round, so a screen started again shows the discussion: the
-    comment that opens a thread as {"type": "thread"}, every other entry
-    as {"type": "reply"} at the same "filePath" and "position", the
-    human's words with the "author" "human" and their answer as the
-    "body", and the agent's replies with the "author" "agent" and
-    "<stance>: <grounds>" as the "body", so that the human reads the
-    stance before the grounds.
+    {"port", "url", "pid"}. aoni preloads, with one --comment each, the
+    notes described below, and then, in the order of the thread ids and of
+    the entries, the open threads of the round, so a screen started again
+    shows the discussion: the comment that opens a thread as
+    {"type": "thread"}, every other entry as {"type": "reply"} at the
+    same "filePath" and "position", the human's words with the "author"
+    "human" and their answer as the "body", and the agent's replies with
+    the "author" "agent" and "<stance>: <grounds>" as the "body", so that
+    the human reads the stance before the grounds.
   - While a screen of the round is running, it syncs both ways. First it
     reads "<command> comment get --port <port> --format json" and copies
     to the ledger what the human wrote since the last sync, exactly as
@@ -84,15 +84,16 @@ Feature: Discussing the change in the review screen in HumanReview
   In both cases aoni screen prints {"url"} on stdout, the "url" difit gave
   when it started the screen, so the agent can hand it to the human again.
 
-  A message whose "author" is "agent" is never copied as the human's:
-  only what the human writes in the screen is the human's, and the agent's
-  words reach the ledger through aoni review --reply alone, with a stance
-  and grounds. A thread whose first message is the agent's is not copied
-  either: only the human opens a thread. Any other message is the
-  human's, whatever its "author", since difit gives what the human writes
-  in the browser an author of its own choosing. Only the human resolves a
-  thread, and removing a thread in the screen is the human's act: aoni
-  never runs "comment resolve".
+  A message whose "author" is "agent" or "aoni" is never copied as the
+  human's: only what the human writes in the screen is the human's, the
+  agent's words reach the ledger through aoni review --reply alone, with a
+  stance and grounds, and aoni's own messages, below, show what the ledger
+  already holds. A thread whose first message is the agent's or aoni's is
+  not copied either: only the human opens a thread. Any other message is
+  the human's, whatever its "author", since difit gives what the human
+  writes in the browser an author of its own choosing. Only the human
+  resolves a thread, and removing a thread in the screen is the human's
+  act: aoni never runs "comment resolve".
 
   The position of difit maps to the "at" of aoni answer: "filePath" is
   "file", "side" is "side", and the "line" {"start", "end"} is "start"
@@ -241,6 +242,117 @@ Feature: Discussing the change in the review screen in HumanReview
   screen set, since the human meant to set one: the agent runs aoni
   screen, and its failure names [screen] to the human.
 
+  The screen shows, beside the threads, what the human reviews the change
+  against (docs/design.md 4.5 and 4.6): the findings of AgentReview, with
+  how each was settled, and the decisions recorded in Scoping and Asking,
+  which the HumanReview screen shows beside the diff (docs/design.md 4.4).
+  aoni preloads each of them as a comment of its own, a note, with the
+  "author" "aoni": aoni puts it there from the ledger, and it is no word
+  of the human or of the agent in a thread. A note opens with a line that
+  says what it is, followed by one line "<key>: <value>" for each field
+  the ledger holds, and one for each item of a field that is a list. The
+  keys are written as aoni reads them, as the stance of a reply is
+  (#368): a label of their own would need a wording for each language.
+
+  The findings are those of the review the round entered HumanReview from,
+  the review whose tree the screen shows. A later review supersedes the
+  findings of an earlier one (review.feature), so the must findings of the
+  reviews before it, fixed since, are not among them; and the lines they
+  name are lines of trees the screen does not show. That review has no
+  must finding, or the change would have gone back to Editing, so each of
+  its findings is a task, imo or nit finding, settled before the change
+  left AgentReview, and none names a line. The note of a finding opens
+  with "AgentReview <severity>, <resolution>", such as "AgentReview nit,
+  accepted", and holds the fields of its severity: "title" and "cases" for
+  a task finding, "alternative" and "tradeoff" for an imo finding, "fix"
+  for a nit finding. The notes of the findings come in the order of their
+  ids.
+
+  The decisions are those aoni agree recorded last, which take the place
+  of those agreed before (agree.feature), and every question of the change
+  the human has answered, in the order they were asked. The note of the
+  decisions of Scoping opens with "Scoping" and holds "scope",
+  "done_when", "approach" and "commit_plan", and "skip_human_review" only
+  when it is true. The note of an answered question opens with "Asking"
+  and holds the "decision", "alternatives" and "tradeoffs" of the question
+  and the "answer" of the human. The notes of the decisions come before
+  those of the findings, since the review was made against them. The
+  directions the human gives in Stuck are not shown: docs/design.md names
+  the decisions of Scoping and Asking, and a direction answers a budget
+  that ran out, not a question of the design.
+
+  None of them has a line, and difit takes no comment without one: what it
+  imports carries a "filePath" and a "position" whose "side" is "old" or
+  "new" and whose line counts from 1, and nothing marks a comment on a
+  file as a whole. So aoni puts every note on line 1, on the "new" side,
+  of the first file the diff of the screen adds lines to, in the order
+  "git diff --numstat" lists the files from the "from" to the "to". Line 1
+  is in every file that has a line added, and difit opens the lines hidden
+  around the diff that hold a comment, so the notes show beside the diff
+  where the change starts. Leaving the notes to the conversation would
+  keep the screen to the threads, but the human reviews the diff in the
+  screen, where docs/design.md 4.5 shows them from the start; and one note
+  on each file would only repeat them. A change that adds no line to any
+  file, as one that only removes lines or changes binary files, is left to
+  a later spec.
+
+  A note is read only, and opens no thread. difit has no comment the human
+  cannot answer, change or remove: what it imports carries no such mark,
+  and the browser replies to, edits and removes any comment. But a note
+  has no place in the code: a thread opened under it would hold an "at"
+  that says nothing of what the human answered, and the agent, reading the
+  thread in aoni next, could not tell which finding or decision the human
+  meant. So a message the human writes under a note is refused as a
+  message aoni answer would reject: aoni screen names it on stderr, with
+  the reason that a note takes no answer, so the human writes it on a line
+  of the diff or in the conversation; it records the rest and exits 1. A
+  note the human removes or edits is no word of the human's to record:
+  aoni records nothing, and the next screen it starts shows the note as
+  the ledger holds it. aoni tells a note from a thread by the id difit
+  gives it, never by its "author": the record of the start holds, beside
+  the "threads", the "notes", the ids of the notes it preloaded, read back
+  in their order with the threads.
+
+  aoni preloads the notes before the threads, each with a "createdAt"
+  before the next, so a note as aoni preloaded it was updated before every
+  thread on the screen, and difit never puts a reply under it. The check
+  above, of a reply whose thread shares its file, side and lines with
+  another thread on the screen, passes over such a note, so a thread on
+  the line of the notes takes its replies without the screen being started
+  again. A note the human has written under or edited is counted as any
+  thread is, since the human updated it in the browser: one that holds
+  more than its own message, or whose "updatedAt" is not the "createdAt"
+  aoni gave it.
+
+  The classification of a thread, "read as must" and its shift-right mark,
+  shows in the thread (docs/design.md 4.5). #368, a question still open to
+  the human, shows a reply of the agent as one message whose "body" is
+  "<stance>: <grounds>", and leaves the human to correct a classification
+  in the conversation. Both still hold: aoni changes no "body" of a reply,
+  and reads no classification from what the human writes in the screen, as
+  reading one from free text could misread the human. Each entry of a
+  thread that gives a "severity" or a "shift-right", a reply of the agent
+  or an answer of the human, is followed in the thread by a message of its
+  own with the "author" "aoni", whose "body" says what the entry gave:
+  "read as <severity>" for a "severity", "shift right" for a "shift-right"
+  true and "not shift right" for one false, joined by ", " when the entry
+  gives both, such as "read as must, shift right". The latest "read as" of
+  a thread is its severity, and its latest mark of shift right is its
+  mark, as the latest "severity" and "shift-right" given in the thread are
+  (thread.feature).
+
+  aoni preloads that message right after its entry. A sync adds to a
+  running screen each one the screen does not show yet, as it adds the
+  replies of the agent, and checked for its place as a reply is: right
+  after the reply that gave it, or alone after the last message of the
+  thread for an answer the human gave in the conversation, whose words the
+  screen does not add, since the human wrote them. So a classification
+  given after the screen started reaches the screen on the next sync, with
+  no new screen; starting one again for each would change the "url" under
+  the human's eyes. Under screens/<review>/<n>/,
+  classified/<thread>/<entry> marks each such message aoni adds, claimed
+  before aoni adds it, so it is added at most once.
+
   The acceptance tests set the command to a fake that speaks the CLI of
   difit above, places replies as difit does, and records each call and
   the threads it holds in files, so the tests need no Node and the
@@ -248,7 +360,11 @@ Feature: Discussing the change in the review screen in HumanReview
   "Architecture"). A screen it started keeps answering on its port after
   it starts another, as difit's server does, and the "pid" it prints is
   that of a process the tests hold for the server of that screen, so the
-  tests see whether aoni signalled it.
+  tests see whether aoni signalled it. The settings are committed on the
+  branch, so in the tests the first file the change adds lines to is
+  .shampoo/settings.toml, where the notes go. A step that names a thread
+  of the screen by its number, or that says which threads the screen
+  shows, counts the threads alone and passes over the notes.
 
   @sha:c4f1f247eae5
   Scenario: Opening the review screen in Scoping leaves the change in Scoping
@@ -944,3 +1060,277 @@ Feature: Discussing the change in the review screen in HumanReview
       | 1.5    |
       | "4242" |
       | null   |
+
+  @skip
+  @sha:0206564187f7
+  Scenario: The review screen starts with the decisions of Scoping on the first line the change adds
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping
+    And the review screen shows no thread
+
+  @skip
+  @sha:5f40aac2d4bb
+  Scenario: The review screen starts with each question answered in Asking after the decisions of Scoping
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping and of the answered question
+
+  @skip
+  @sha:32d864056667
+  Scenario: The review screen starts with the findings of AgentReview and how each was settled
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as declined
+    And the finding 2 has been settled as accepted
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping, of the imo finding declined and of the nit finding accepted
+
+  @skip
+  @sha:bd4783343cb7
+  Scenario: The notes in the review screen are not recorded as threads
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as declined
+    And the finding 2 has been settled as accepted
+    And the review screen has been opened
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And "aoni next" lists no open thread
+
+  @skip
+  @sha:3d39f45d05a3
+  Scenario: A message of the human under a note in the review screen is named while the rest is recorded
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the human has written "Why by name and not by login" under the note of the decisions of Scoping in the review screen
+    And the human has answered in thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stderr contains "Why by name and not by login"
+    And stderr contains "a note takes no answer"
+    And the review screen has been started once
+    And "aoni next" lists thread 1 open with the human's comment and the answer in the review screen
+
+  @skip
+  @sha:65376c8adb11
+  Scenario: A reply to a thread on the line of the notes is added without starting the review screen again
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on the line of the notes has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
+
+  @skip
+  @sha:c3e94b371409
+  Scenario: A reply to a thread on the line of a note the human has written under is shown in a new review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on the line of the notes has been recorded
+    And the review screen has been opened
+    And the human has written "Why by name and not by login" under the note of the decisions of Scoping in the review screen
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And the review screen has been started twice
+    And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
+    And stderr names "Why by name and not by login" as not held by the review screen
+
+  @skip
+  @sha:6bd7b383be13
+  Scenario: The classification of a thread starts in the review screen after the reply that gave it
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+
+  @skip
+  @sha:1ffbadf0729b
+  Scenario: A classification given after the review screen started is added on the next sync
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+
+  @skip
+  @sha:f013b6523b4f
+  Scenario: A correction of the human in the conversation is added to the review screen on the next sync
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    And the review screen has been opened
+    And the human's answer in thread 1 that reads it as nit has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, the message of aoni "read as must, shift right" and the message of aoni "read as nit"
+
+  @skip
+  @sha:6eebdd6a27d7
+  Scenario: A classification in the review screen is added once and not recorded as the human's
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    And the review screen has been synced
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that reads it as must alone
+
+  @skip
+  @sha:867f1cbf7db1
+  Scenario: The note of a task finding in the review screen gives each of its cases a line
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a task finding with two cases
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping and of the task finding with two cases accepted
+
+  @skip
+  @sha:697bfaecfd1d
+  Scenario Outline: A note the human has changed in the review screen is not recorded and shows as it was in the next one
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the review screen has been opened
+    And the human has <changed> the note of the decisions of Scoping in the review screen
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the review screen shows only the note of the decisions of Scoping
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | changed |
+      | edited  |
+      | removed |
+
+  @skip
+  @sha:74ad52c11447
+  Scenario: A reply to a thread on the line of a note the human has edited is shown in a new review screen
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on the line of the notes has been recorded
+    And the review screen has been opened
+    And the human has edited the note of the decisions of Scoping in the review screen
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started twice
+    And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
+
+  @skip
+  @sha:b5b4aadc3033
+  Scenario: The review screen leaves out the findings of a review a later one replaced
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the notes of the decisions of Scoping and of the nit finding accepted
+
+  @skip
+  @sha:d58e02b0544e
+  Scenario: The review screen leaves out the direction of the human in Stuck
+    Given a git repository on the branch "add-greeting"
+    And a review screen and a budget of no charged review set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the direction of the human has been recorded
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping
