@@ -142,8 +142,14 @@ func NoteBodies(noted Noted) ([]string, error) {
 	return bodies, nil
 }
 
+type numstatCounts struct {
+	path    string
+	added   uint64
+	removed uint64
+}
+
 func ParseNotesPlace(numstat string) (NotesPlace, error) {
-	var removing NotesPlace = NotesUnplaced{}
+	counts := []numstatCounts{}
 	for record := range strings.SplitSeq(strings.TrimSuffix(numstat, "\x00"), "\x00") {
 		if record == "" {
 			continue
@@ -164,18 +170,19 @@ func ParseNotesPlace(numstat string) (NotesPlace, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the record %q of git diff --numstat counts no removed lines: %w", record, err)
 		}
-		if addedLines > 0 {
-			return NotesOn{File: path, Side: NewSide{}}, nil
-		}
-		switch removing.(type) {
-		case NotesUnplaced:
-			if removedLines > 0 {
-				removing = NotesOn{File: path, Side: OldSide{}}
-			}
-		case NotesOn:
+		counts = append(counts, numstatCounts{path: path, added: addedLines, removed: removedLines})
+	}
+	for _, c := range counts {
+		if c.added > 0 {
+			return NotesOn{File: c.path, Side: NewSide{}}, nil
 		}
 	}
-	return removing, nil
+	for _, c := range counts {
+		if c.removed > 0 {
+			return NotesOn{File: c.path, Side: OldSide{}}, nil
+		}
+	}
+	return NotesUnplaced{}, nil
 }
 
 func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
