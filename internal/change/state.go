@@ -301,7 +301,7 @@ first:
 					switch a.By.(type) {
 					case ApprovedByHuman:
 						since = Kept{Tree: a.Tree}
-					case ApprovedByRule:
+					case ApprovedByRule, ApprovedByUnknown:
 					}
 				case Unapproved:
 				}

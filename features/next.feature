@@ -674,7 +674,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:64246b4fc532
   Scenario: A change approved without "by" in the ledger is in PR
     Given a git repository on the branch "add-greeting"
@@ -689,7 +688,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
-  @skip
   @sha:4fd23e544838
   Scenario: A change approved without "by" in the old layout of the ledger is in PR
     Given a git repository on the branch "add-greeting"

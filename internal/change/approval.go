@@ -1,7 +1,6 @@
 package change
 
 import (
-	"encoding"
 	"encoding/json"
 	"fmt"
 )
@@ -13,27 +12,28 @@ type ApprovalRead interface {
 
 //sumtype:decl
 type Approver interface {
-	fmt.Stringer
-	encoding.TextMarshaler
 	approver()
 }
 
 type Unapproved struct{}
 
 type Approval struct {
-	Tree Tree     `json:"tree"`
-	By   Approver `json:"by"`
+	Tree Tree
+	By   Approver
 }
 
 type ApprovedByHuman struct{}
 
 type ApprovedByRule struct{}
 
+type ApprovedByUnknown struct{}
+
 func (Unapproved) approvalRead() {}
 func (Approval) approvalRead()   {}
 
-func (ApprovedByHuman) approver() {}
-func (ApprovedByRule) approver()  {}
+func (ApprovedByHuman) approver()   {}
+func (ApprovedByRule) approver()    {}
+func (ApprovedByUnknown) approver() {}
 
 func (ApprovedByHuman) String() string {
 	return "human"
@@ -43,12 +43,19 @@ func (ApprovedByRule) String() string {
 	return "rule"
 }
 
-func (h ApprovedByHuman) MarshalText() ([]byte, error) {
-	return []byte(h.String()), nil
-}
-
-func (r ApprovedByRule) MarshalText() ([]byte, error) {
-	return []byte(r.String()), nil
+func (a Approval) MarshalJSON() ([]byte, error) {
+	switch by := a.By.(type) {
+	case ApprovedByHuman, ApprovedByRule:
+		return json.Marshal(struct {
+			Tree Tree   `json:"tree"`
+			By   string `json:"by"`
+		}{Tree: a.Tree, By: fmt.Sprint(by)})
+	case ApprovedByUnknown:
+		return json.Marshal(struct {
+			Tree Tree `json:"tree"`
+		}{Tree: a.Tree})
+	}
+	return nil, fmt.Errorf("the approval has no approver: %v", a.By)
 }
 
 func ParseApproval(input []byte) (Approval, error) {
@@ -56,7 +63,7 @@ func ParseApproval(input []byte) (Approval, error) {
 	if err != nil {
 		return Approval{}, err
 	}
-	approval := Approval{By: ApprovedByHuman{}}
+	approval := Approval{By: ApprovedByUnknown{}}
 	if err := parseObject("the approval", "", "an approval", fields, map[string]field{
 		"tree": func(path string, value json.RawMessage) error {
 			var id string
