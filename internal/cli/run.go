@@ -972,15 +972,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						recording := changeLedger.Screen(s.Review, index, record)
 						switch w := recording.(type) {
 						case change.Recorded:
-							lines, err := change.Replaced(replacing, func(earlier change.Opened) change.ScreenStopping {
-								if _, err := screenComments(root, sc.Command, earlier.Port); err != nil {
-									return change.ScreenGone{}
-								}
-								if err := stopScreen(earlier.Pid); err != nil {
-									return change.ScreenUnstopped{Err: err}
-								}
-								return change.ScreenStopped{}
-							}, opened.URL)
+							lines, err := change.Replaced(replacing, func(port change.Port) error {
+								_, err := screenComments(root, sc.Command, port)
+								return err
+							}, stopScreen, opened.URL)
 							if err != nil {
 								return change.Opened{}, 2, err
 							}

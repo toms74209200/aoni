@@ -44,36 +44,40 @@ func TestParseEarlierRound(t *testing.T) {
 
 func TestReplaced(t *testing.T) {
 	tests := []struct {
-		name      string
-		replacing Replacing
-		stopping  ScreenStopping
-		url       string
-		want      []string
-		wantStops []Opened
-		wantErr   string
+		name        string
+		replacing   Replacing
+		answers     error
+		signal      error
+		url         string
+		want        []string
+		wantAsked   []Port
+		wantSignals []Pid
+		wantErr     string
 	}{
-		{name: "when Replaced with no screen to replace then returns no line stopping nothing", replacing: ReplacingNone{}, want: nil, wantStops: nil, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of the round started again that is gone then returns no line", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenGone{}, want: nil, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of the round started again that stops then returns no line", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenStopped{}, want: nil, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of the round started again that cannot be stopped then returns a line naming it by its url and pid", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenUnstopped{Err: errors.New("os: process already finished")}, want: []string{"the earlier review screen at http://localhost:4966, of the process 41, cannot be stopped (os: process already finished), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4967"}, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of an earlier round that stops then returns a line saying its url is stopped and what was written there is not recorded", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenStopped{}, want: []string{"the review screen of the earlier round at http://localhost:4966 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4967 if it is still meant"}, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of an earlier round that is gone then returns a line saying its url is stopped and what was written there is not recorded", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenGone{}, want: []string{"the review screen of the earlier round at http://localhost:4966 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4967 if it is still meant"}, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of an earlier round that cannot be stopped then returns a line naming it by its url and pid", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: ScreenUnstopped{Err: errors.New("operation not permitted")}, want: []string{"the earlier review screen at http://localhost:4966, of the process 41, cannot be stopped (operation not permitted), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4967"}, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `<nil>`},
-		{name: "when Replaced with a screen of the round started again stopped in no way then returns an error", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: nil, want: nil, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `the earlier review screen at http://localhost:4966 was stopped in no known way`},
-		{name: "when Replaced with a screen of an earlier round stopped in no way then returns an error", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, stopping: nil, want: nil, wantStops: []Opened{{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, url: "http://localhost:4967", wantErr: `the earlier review screen at http://localhost:4966 was stopped in no known way`},
-		{name: "when Replaced with a screen replaced in no way then returns an error", replacing: nil, want: nil, wantStops: nil, url: "http://localhost:4967", wantErr: `the earlier review screen is replaced in no known way: <nil>`},
+		{name: "when Replaced with no screen to replace then returns no line asking and signalling nothing", replacing: ReplacingNone{}, answers: nil, signal: nil, url: "http://localhost:4967", want: nil, wantAsked: nil, wantSignals: nil, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of the round started again that does not answer then returns no line signalling nothing", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: errors.New("exit status 1"), signal: nil, url: "http://localhost:4967", want: nil, wantAsked: []Port{4966}, wantSignals: nil, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of the round started again that answers then returns no line signalling its pid", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: nil, signal: nil, url: "http://localhost:4967", want: nil, wantAsked: []Port{4966}, wantSignals: []Pid{41}, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of the round started again that cannot be signalled then returns a line naming it by its url and pid", replacing: ReplacingRestarted{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: nil, signal: errors.New("operation not permitted"), url: "http://localhost:4967", want: []string{"the earlier review screen at http://localhost:4966, of the process 41, cannot be stopped (operation not permitted), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4967"}, wantAsked: []Port{4966}, wantSignals: []Pid{41}, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of an earlier round that answers then returns a line saying its url is stopped and what was written there is not recorded", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: nil, signal: nil, url: "http://localhost:4967", want: []string{"the review screen of the earlier round at http://localhost:4966 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4967 if it is still meant"}, wantAsked: []Port{4966}, wantSignals: []Pid{41}, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of an earlier round that does not answer then returns a line saying its url is stopped signalling nothing", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: errors.New("exit status 1"), signal: nil, url: "http://localhost:4967", want: []string{"the review screen of the earlier round at http://localhost:4966 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4967 if it is still meant"}, wantAsked: []Port{4966}, wantSignals: nil, wantErr: `<nil>`},
+		{name: "when Replaced with a screen of an earlier round that cannot be signalled then returns a line naming it by its url and pid", replacing: ReplacingRound{Earlier: Opened{Port: 4966, URL: "http://localhost:4966", Pid: 41}}, answers: nil, signal: errors.New("operation not permitted"), url: "http://localhost:4967", want: []string{"the earlier review screen at http://localhost:4966, of the process 41, cannot be stopped (operation not permitted), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4967"}, wantAsked: []Port{4966}, wantSignals: []Pid{41}, wantErr: `<nil>`},
+		{name: "when Replaced with a screen replaced in no way then returns an error", replacing: nil, answers: nil, signal: nil, url: "http://localhost:4967", want: nil, wantAsked: nil, wantSignals: nil, wantErr: `the earlier review screen is replaced in no known way: <nil>`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var stops []Opened
+			var asked []Port
+			var signals []Pid
 
-			got, err := Replaced(tt.replacing, func(screen Opened) ScreenStopping {
-				stops = append(stops, screen)
-				return tt.stopping
+			got, err := Replaced(tt.replacing, func(port Port) error {
+				asked = append(asked, port)
+				return tt.answers
+			}, func(pid Pid) error {
+				signals = append(signals, pid)
+				return tt.signal
 			}, tt.url)
 
-			if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(stops, tt.wantStops) || fmt.Sprint(err) != tt.wantErr {
-				t.Errorf("got %q, stops %v, %v, want %q, stops %v, %v", got, stops, err, tt.want, tt.wantStops, tt.wantErr)
+			if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(asked, tt.wantAsked) || !reflect.DeepEqual(signals, tt.wantSignals) || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %q, asked %v, signals %v, %v, want %q, asked %v, signals %v, %v", got, asked, signals, err, tt.want, tt.wantAsked, tt.wantSignals, tt.wantErr)
 			}
 		})
 	}
