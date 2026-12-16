@@ -80,8 +80,12 @@ func TestParseScreeningProperties(t *testing.T) {
 			for _, space := range spaces {
 				command += []string{" ", "\t", "\n", "\r", "\v", "\f", "\u00a0", "\u2003"}[int(space)%8]
 			}
-			_, misset := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command))).(ScreenMisset)
-			return misset
+			content, err := toml.Marshal(map[string]map[string]string{"screen": {"command": command}})
+			if err != nil {
+				return false
+			}
+			misset, isMisset := ParseScreening(content).(ScreenMisset)
+			return isMisset && strings.HasPrefix(fmt.Sprint(misset.Err), "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank")
 		}},
 	}
 	for _, tt := range tests {
