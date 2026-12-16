@@ -717,6 +717,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
 
   @skip
+  @sha:cd506ddc7afb
   Scenario: Finding the pull request merged deletes the refs that keep the trees of the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -732,6 +733,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:e95a623d21cd
   Scenario: Merging the pull request deletes the refs that keep the trees of the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -747,6 +749,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:b3a082ebf16e
   Scenario: Finding the change abandoned deletes the refs that keep its trees
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -761,6 +764,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:2f9c9c5c0005
   Scenario: A later aoni next in Merged goes on with the refs of the change gone
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -776,6 +780,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:c09aeb8c842b
   Scenario: A later aoni next in Abandoned goes on with the refs of the change gone
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -790,6 +795,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:7014e2e8e708
   Scenario: Failing to delete the refs of the change after merging it is aoni's own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -807,6 +813,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:5d22dd50add1
   Scenario: Failing to delete the refs of an abandoned change is aoni's own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -822,6 +829,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:a99286552a61
   Scenario: A later aoni next in Merged deletes the refs an earlier one failed to delete
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -838,6 +846,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:4cbc1c76697d
   Scenario: A later aoni next in Abandoned deletes the refs an earlier one failed to delete
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -853,6 +862,7 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  @sha:7b47e2e6253f
   Scenario: A merged change leaves the refs of another branch as they were
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -874,6 +884,7 @@ Feature: Telling the agent the state of the change
     And the refs of aoni are the recorded ones
 
   @skip
+  @sha:5ad5dd5865a9
   Scenario: An abandoned change leaves the refs of an earlier change of its name as they were
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
