@@ -260,6 +260,34 @@ Feature: Recording the approval of the change
     And "aoni next" reports the state "PR"
     And "aoni next" reports as "approval" the tree of the branch head
 
+  @skip
+  Scenario: A commit reverted back to the reviewed tree in HumanReview keeps the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    And the last commit on the branch has been reverted
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A commit reverted back to the reviewed tree in HumanReview lets the approval through
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "farewell.txt" changed and committed on the branch
+    And the last commit on the branch has been reverted
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
+
   @sha:7833a1c8526a
   Scenario Outline: A fixup commit on the branch refuses the approval
     Given a git repository on the branch "add-greeting"
