@@ -41,23 +41,11 @@ func ParseReviewing(review AgentReview, branch string, created Known, root func(
 	if err != nil {
 		return Reviewing{}, err
 	}
-	start, err := treeOf(created.Start)
+	ends, err := ParseEnds(created, treeOf, headTree)
 	if err != nil {
-		return Reviewing{}, fmt.Errorf("cannot read the tree of the commit the branch was created from: %w", err)
+		return Reviewing{}, err
 	}
-	from, err := ParseTree(start)
-	if err != nil {
-		return Reviewing{}, fmt.Errorf("git gave no tree of the commit the branch was created from: %w", err)
-	}
-	id, err := headTree()
-	if err != nil {
-		return Reviewing{}, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-	}
-	head, err := ParseTree(id)
-	if err != nil {
-		return Reviewing{}, fmt.Errorf("git gave no tree of the branch head: %w", err)
-	}
-	return Reviewing{Review: review, Branch: branch, Policies: policies, Requirements: settings.Requirements, Change: review.Latest.Span(from, head)}, nil
+	return Reviewing{Review: review, Branch: branch, Policies: policies, Requirements: settings.Requirements, Change: review.Latest.Span(ends.Created, ends.Head)}, nil
 }
 
 func (r Reviewing) MarshalJSON() ([]byte, error) {
