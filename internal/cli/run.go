@@ -912,7 +912,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"screen": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
+		"screen": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				root, err := topLevel()
@@ -930,52 +930,162 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.ScreenMisset:
 					return 2, sc.Err
 				case change.ScreenSet:
-					index, err := change.ParseScreenIndex(changeLedger.Screens(s.Review))
+					round, err := change.ParseRoundScreen(changeLedger.Screens(s.Review))
 					if err != nil {
 						return 2, err
 					}
-					commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
-						return keptRefs(branch, changeLedger.Name)
-					})
-					if err != nil {
-						return 2, err
-					}
-					threads := s.Threads.Listing()
-					comments, err := change.PreloadComments(threads)
-					if err != nil {
-						return 2, err
-					}
-					started, err := startScreen(root, sc.Command, commits, comments)
-					if err != nil {
-						return 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
-					}
-					opened, err := change.ParseOpened(started)
-					if err != nil {
-						return 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
-					}
-					listing, err := screenComments(root, sc.Command, opened.Port)
-					if err != nil {
-						return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
-					}
-					records, err := change.ParseScreenRecords(opened, listing, threads)
-					if err != nil {
-						return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
-					}
-					for _, record := range records {
-						switch r := changeLedger.Screen(s.Review, index, record).(type) {
-						case change.Recorded:
-						case change.Preempted:
-							return 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
-						case change.RecordFailed:
-							return 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, r.Err)
+					printed := func(url string, code int, err error) (int, error) {
+						if writeErr := json.NewEncoder(stdout).Encode(struct {
+							URL string `json:"url"`
+						}{url}); writeErr != nil {
+							return 2, errors.Join(err, fmt.Errorf("cannot write the url of the review screen: %w", writeErr))
 						}
+						return code, err
 					}
-					if err := json.NewEncoder(stdout).Encode(struct {
-						URL string `json:"url"`
-					}{opened.URL}); err != nil {
-						return 2, fmt.Errorf("cannot write the url of the review screen: %w", err)
+					switch r := round.(type) {
+					case change.ScreenUnstarted:
+						commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
+							return keptRefs(branch, changeLedger.Name)
+						})
+						if err != nil {
+							return 2, err
+						}
+						threads := s.Threads.Listing()
+						comments, err := change.PreloadComments(threads)
+						if err != nil {
+							return 2, err
+						}
+						started, err := startScreen(root, sc.Command, commits, comments)
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
+						}
+						opened, err := change.ParseOpened(started)
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q started, but aoni cannot tell where: %w", sc.Command, err)
+						}
+						listing, err := screenComments(root, sc.Command, opened.Port)
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
+						}
+						records, err := change.ParseScreenRecords(opened, listing, threads)
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
+						}
+						for _, record := range records {
+							switch w := changeLedger.Screen(s.Review, r.Index, record).(type) {
+							case change.Recorded:
+							case change.Preempted:
+								return 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
+							case change.RecordFailed:
+								return 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
+							}
+						}
+						return printed(opened.URL, 0, nil)
+					case change.ScreenStarted:
+						copied, err := change.ParseScreenCopy(changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
+							return changeLedger.ScreenThread(s.Review, r.Index, thread)
+						}, changeLedger.Sightings(s.Review, r.Index), func(seen change.SeenIndex) change.LedgerRead {
+							return changeLedger.Sighting(s.Review, r.Index, seen)
+						})
+						if err != nil {
+							return 2, err
+						}
+						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, copied.Opened.URL, err)
+						}
+						copies, err := change.ParseCopies(listing, copied, s.Threads.Listing())
+						if err != nil {
+							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
+						}
+						seen, refused := copied.Next, []error{}
+						screened := func(record change.ScreenRecord) (int, error) {
+							switch w := changeLedger.Screen(s.Review, r.Index, record).(type) {
+							case change.Recorded:
+								return 0, nil
+							case change.Preempted:
+								return 1, fmt.Errorf("another aoni screen copied the review screen at %s first; run aoni screen again", copied.Opened.URL)
+							case change.RecordFailed:
+								return 2, fmt.Errorf("what aoni copied from the review screen at %s cannot be recorded: %w", copied.Opened.URL, w.Err)
+							}
+							return 2, fmt.Errorf("what aoni copied from the review screen at %s was not recorded: %v", copied.Opened.URL, record)
+						}
+						copiedAs := func(remark change.Remark, what string, then func(change.HumanReview) (int, error)) (int, error) {
+							current, err := change.ParseState(facts, headTree)
+							if err != nil {
+								return 2, err
+							}
+							switch human := current.(type) {
+							case change.HumanReview:
+								recording, err := remarked(changeLedger, human, remark)
+								if err != nil {
+									refused = append(refused, fmt.Errorf("%s is not recorded: %w", what, err))
+									return 0, nil
+								}
+								switch w := recording.(type) {
+								case change.Recorded:
+									return then(human)
+								case change.Preempted:
+									return 1, fmt.Errorf("another aoni recorded in the threads first, so %s is not recorded; run aoni screen again", what)
+								case change.RecordFailed:
+									return 2, fmt.Errorf("cannot record %s: %w", what, w.Err)
+								}
+								return 2, fmt.Errorf("%s was not recorded: %v", what, recording)
+							case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+							}
+							return 2, fmt.Errorf("the change left HumanReview before %s was recorded", what)
+						}
+						said := func(thread change.ThreadID, message change.ScreenSaid) (int, error) {
+							switch m := message.(type) {
+							case change.ScreenAnswer:
+								return copiedAs(change.Following{Thread: thread, Turn: m.Turn}, fmt.Sprintf("the message %s %q of the review screen", m.Message, m.Body), func(change.HumanReview) (int, error) {
+									seen++
+									return screened(change.MessageSeen{Seen: seen - 1, ID: m.Message})
+								})
+							case change.ScreenRefusal:
+								refused = append(refused, fmt.Errorf("the message %s %q of the review screen is not recorded: %s", m.Message, m.Body, m.Reason))
+								return 0, nil
+							}
+							return 2, fmt.Errorf("the message of the review screen is of no kind: %v", message)
+						}
+						for _, copying := range copies {
+							code, err := 0, error(nil)
+							switch c := copying.(type) {
+							case change.ScreenOpening:
+								code, err = copiedAs(change.Commenting{Comment: c.Comment}, fmt.Sprintf("the message %s %q of the review screen", c.Message, c.Comment.Answer), func(human change.HumanReview) (int, error) {
+									thread := human.Threads.NextThread()
+									seen++
+									for _, record := range []change.ScreenRecord{change.ThreadMapped{Thread: thread, ID: c.Thread}, change.MessageSeen{Seen: seen - 1, ID: c.Message}} {
+										if code, err := screened(record); err != nil {
+											return code, err
+										}
+									}
+									for _, answer := range c.Answers {
+										if code, err := said(thread, answer); err != nil {
+											return code, err
+										}
+									}
+									return 0, nil
+								})
+							case change.ScreenAnswering:
+								code, err = said(c.Thread, c.Said)
+							case change.ScreenRemoval:
+								code, err = copiedAs(change.Following(c), fmt.Sprintf("the removal of the thread %d in the review screen", c.Thread), func(change.HumanReview) (int, error) {
+									return 0, nil
+								})
+							case change.ScreenRefusal:
+								refused = append(refused, fmt.Errorf("the message %s %q of the review screen is not recorded: %s", c.Message, c.Body, c.Reason))
+							}
+							if err != nil {
+								return code, err
+							}
+						}
+						if rejected := errors.Join(refused...); rejected != nil {
+							return printed(copied.Opened.URL, 1, rejected)
+						}
+						return printed(copied.Opened.URL, 0, nil)
 					}
-					return 0, nil
+					return 2, fmt.Errorf("the review screens of the round are in no standing: %v", round)
 				}
 				return 2, fmt.Errorf("the review screen is set in no way: %v", screening)
 			case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
