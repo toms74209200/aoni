@@ -86,7 +86,7 @@ type PR struct {
 }
 
 type Failing struct {
-	Failures []Failure
+	Fault Fault
 }
 
 type Merged struct{}

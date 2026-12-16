@@ -34,7 +34,8 @@ type Checks interface {
 }
 
 type ChecksFailed struct {
-	Failures []Failure
+	First Failure
+	Rest  []Failure
 }
 
 type ChecksPending struct{}
@@ -119,7 +120,7 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 		}
 	}
 	if len(failures) > 0 {
-		return ChecksFailed{Failures: failures}, nil
+		return ChecksFailed{First: failures[0], Rest: failures[1:]}, nil
 	}
 	return checks, nil
 }

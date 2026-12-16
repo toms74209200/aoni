@@ -174,11 +174,25 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.ToScreen:
 				}
 			case change.Failing:
-				report = struct {
-					State    change.State     `json:"state"`
-					Action   change.Action    `json:"action"`
-					Failures []change.Failure `json:"failures"`
-				}{state, change.FixPR{}, s.Failures}
+				switch f := s.Fault.(type) {
+				case change.ChecksFailed:
+					report = struct {
+						State    change.State     `json:"state"`
+						Action   change.Action    `json:"action"`
+						Failures []change.Failure `json:"failures"`
+					}{state, change.FixPR{}, append([]change.Failure{f.First}, f.Rest...)}
+				case change.Conflicted:
+					report = struct {
+						State    change.State     `json:"state"`
+						Action   change.Action    `json:"action"`
+						Failures []change.Failure `json:"failures"`
+						Conflict struct {
+							Base string `json:"base"`
+						} `json:"conflict"`
+					}{state, change.FixPR{}, f.Failures, struct {
+						Base string `json:"base"`
+					}{f.Base}}
+				}
 			case change.Overtaken:
 				report = struct {
 					State  change.State  `json:"state"`
