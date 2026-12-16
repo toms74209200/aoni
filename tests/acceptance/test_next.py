@@ -561,9 +561,28 @@ def refs_as_recorded(workspace, environment, recorded_refs):
     assert refs_of_aoni(workspace, environment) == recorded_refs
 
 
+def refs_of_change(workspace, environment):
+    """Lists refs/aoni/changes/<branch>/<change>/ as internal/git/keep.go names it.
+
+    <branch> is the whole name of the branch, slashes and all, and <change> the name of the one ledger of the change.
+    """
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    prefix = f"refs/aoni/changes/{branch}/{ledger(workspace, environment).name}/"
+    return refs_of_aoni(workspace, environment, prefix)
+
+
+@given("the refs of the change have been kept")
+def refs_of_change_kept(workspace, environment):
+    assert refs_of_change(workspace, environment), "no ref of the change has been kept"
+
+
 @then("no ref of the change is left")
 def no_ref_of_change(workspace, environment):
-    """Lists refs/aoni/changes/<branch>/<change>/, where <change> names the one ledger of the change."""
-    directory = ledger(workspace, environment)
-    prefix = f"refs/aoni/changes/{directory.parent.name}/{directory.name}/"
-    assert refs_of_aoni(workspace, environment, prefix) == []
+    assert refs_of_change(workspace, environment) == []

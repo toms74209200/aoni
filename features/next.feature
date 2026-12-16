@@ -725,6 +725,7 @@ Feature: Telling the agent the state of the change
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" has been merged
+    And the refs of the change have been kept
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
@@ -739,6 +740,7 @@ Feature: Telling the agent the state of the change
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" is open
+    And the refs of the change have been kept
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
@@ -752,6 +754,7 @@ Feature: Telling the agent the state of the change
     And the work of the change has been declared done
     And the review has found no findings
     And the human's choice to abandon has been recorded
+    And the refs of the change have been kept
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Abandoned"
@@ -766,6 +769,7 @@ Feature: Telling the agent the state of the change
     And the review has found no findings
     And the change has been approved
     And the pull request of the branch "add-greeting" has been merged
+    And the refs of the change have been kept
     When the agent runs "aoni next"
     Then the exit code is 0
     And "aoni next" still reports the state "Merged"
@@ -779,6 +783,7 @@ Feature: Telling the agent the state of the change
     And the work of the change has been declared done
     And the review has found no findings
     And the human's choice to abandon has been recorded
+    And the refs of the change have been kept
     When the agent runs "aoni next"
     Then the exit code is 0
     And "aoni next" still reports the state "Abandoned"
