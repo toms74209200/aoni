@@ -780,7 +780,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started once
     And the review screen shows the human's comment with the reply that takes the stance push-back, and the human's comment on lines 1 to 2 alone
 
-  @skip
   @sha:966ce5dbdbf9
   Scenario: A review screen started again to show a thread it could not place stops the earlier one
     Given a git repository on the branch "add-greeting"
@@ -798,7 +797,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the first review screen has been told to stop
     And the second review screen has not been told to stop
 
-  @skip
   @sha:0ea2bae8dd0e
   Scenario: The review screen of a new round stops the review screen of the earlier round
     Given a git repository on the branch "add-greeting"
@@ -823,7 +821,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names the URL of the first review screen
     And "aoni next" lists no open thread
 
-  @skip
   @sha:542bc3490ca4
   Scenario: A review screen of an earlier round that does not answer is not told to stop
     Given a git repository on the branch "add-greeting"
@@ -845,7 +842,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the first review screen has not been told to stop
 
-  @skip
   @sha:d7e15a607d50
   Scenario: A review screen that has stopped is not told to stop when it is started again
     Given a git repository on the branch "add-greeting"
@@ -861,7 +857,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the first review screen has not been told to stop
 
-  @skip
   @sha:3523671aa25a
   Scenario: A review screen of an earlier round that cannot be stopped is named while the new one opens
     Given a git repository on the branch "add-greeting"
@@ -885,7 +880,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr names the URL of the first review screen
     And stderr names the process of the first review screen
 
-  @skip
   @sha:6ec35c53d85d
   Scenario: A message refused in a sync that starts the review screen again is named as not held by the new one
     Given a git repository on the branch "add-greeting"
@@ -905,7 +899,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And stderr names "Keep the login name after all" as not held by the review screen
 
-  @skip
   @sha:35e88abad6d8
   Scenario: A review screen of a new round that fails to start leaves the review screen of the earlier round running
     Given a git repository on the branch "add-greeting"
@@ -928,7 +921,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the first review screen has not been told to stop
 
-  @skip
   @sha:512cbd1609e6
   Scenario Outline: A review screen that starts with the pid <pid> is aoni's own failure
     Given a git repository on the branch "add-greeting"
