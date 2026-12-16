@@ -3,6 +3,8 @@ package change
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 //sumtype:decl
@@ -120,7 +122,7 @@ func (c *Classification) Take(given Classification) {
 }
 
 func (t Talk) Classification() Classification {
-	classified := Classification{Severity: Unread{}, ShiftRight: Unmarked{}}
+	classified := unclassified
 	for _, entry := range t {
 		switch e := entry.(type) {
 		case Answer:
@@ -133,10 +135,11 @@ func (t Talk) Classification() Classification {
 	return classified
 }
 
-func classifying(target *Classification) map[string]field {
-	*target = Classification{Severity: Unread{}, ShiftRight: Unmarked{}}
-	return map[string]field{
-		"severity": func(path string, value json.RawMessage) error {
+var unclassified = Classification{Severity: Unread{}, ShiftRight: Unmarked{}}
+
+var classifications = map[string]func(*Classification) field{
+	"severity": func(target *Classification) field {
+		return func(path string, value json.RawMessage) error {
 			var name string
 			if err := json.Unmarshal(value, &name); err != nil {
 				return fmt.Errorf("%s is of the wrong type: %w", path, err)
@@ -147,14 +150,27 @@ func classifying(target *Classification) map[string]field {
 			}
 			target.Severity = severity
 			return nil
-		},
-		"shift-right": func(path string, value json.RawMessage) error {
+		}
+	},
+	"shift-right": func(target *Classification) field {
+		return func(path string, value json.RawMessage) error {
 			mark, known := map[string]ShiftRight{"true": ShiftedRight{}, "false": NotShiftedRight{}}[string(value)]
 			if !known {
 				return fmt.Errorf("%s %s is neither true nor false", path, value)
 			}
 			target.ShiftRight = mark
 			return nil
-		},
+		}
+	},
+}
+
+var classificationKeys = slices.Sorted(maps.Keys(classifications))
+
+func classifying(target *Classification) map[string]field {
+	*target = unclassified
+	parsers := make(map[string]field, len(classifications))
+	for key, parse := range classifications {
+		parsers[key] = parse(target)
 	}
+	return parsers
 }
