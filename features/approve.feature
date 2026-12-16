@@ -8,7 +8,8 @@ Feature: Recording the approval of the change
   history. In PR, aoni next reports it under "approval". A change
   to the tree of the branch head after the approval voids it and sends the
   change back to Editing, while a rewrite of history that keeps the tree,
-  such as an autosquash, keeps the approval. While a thread of the round
+  such as an autosquash or a rebase that changes nothing, keeps the
+  approval: the same tree needs no new review. While a thread of the round
   of HumanReview is open, aoni approve is refused (thread.feature).
 
   The PR shows no commit of a fix made during review. A commit on the
@@ -172,6 +173,21 @@ Feature: Recording the approval of the change
     When the agent runs "aoni approve"
     Then the exit code is 0
     And the ref "approvals/0" of the change points at a commit whose tree is the tree of the commit "Change greeting.txt"
+
+  @skip
+  Scenario: A rebase that keeps the tree after the approval keeps the approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch has been rebased onto "master" with every commit rewritten
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" still reports the state "PR"
+    And "aoni next" reports as "approval" the tree of the branch head
 
   @sha:7833a1c8526a
   Scenario Outline: A fixup commit on the branch refuses the approval
