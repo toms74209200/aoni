@@ -106,8 +106,10 @@ func Summary(summarized Summarized) (string, error) {
 	}
 	approval := []noteField{{key: "tree", items: []string{string(summarized.Approval.Tree)}}}
 	switch by := summarized.Approval.By.(type) {
-	case ApprovedByHuman, ApprovedByRule:
+	case ApprovedByHuman:
 		approval = append(approval, noteField{key: "by", items: []string{fmt.Sprint(by)}})
+	case ApprovedByRule:
+		approval = append(approval, noteField{key: "by", items: []string{fmt.Sprint(by)}}, noteField{key: "rules", items: by.Rules})
 	case ApprovedByUnknown:
 	}
 	notes := strings.Join(append(bodies, noteBody("Approval", approval...)), "\n\n")
