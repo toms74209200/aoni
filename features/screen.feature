@@ -278,6 +278,7 @@ Feature: Discussing the change in the review screen in HumanReview
       | screen = { command = ["difit"] } |
 
   @skip
+  @sha:52dcf0c279d1
   Scenario Outline: A review screen command that is <command> is aoni's own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
@@ -297,6 +298,7 @@ Feature: Discussing the change in the review screen in HumanReview
       | of only white space | screen = { command = " \t " } |
 
   @skip
+  @sha:228fa98bcf3b
   Scenario Outline: The next step of the agent in HumanReview with a setting of the review screen that is not in its shape is to run aoni screen
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
