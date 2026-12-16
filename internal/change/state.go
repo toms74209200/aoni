@@ -320,27 +320,22 @@ first:
 		case Unreviewed, Unsettled, Approved:
 		}
 	}
-	switch reviewed.(type) {
+	switch s := reviewed.(type) {
 	case Kept:
-		round++
+		passing, err := passingAt(s.Tree, rounds-int(round), questions-answers, headTree)
+		if err != nil {
+			return nil, err
+		}
+		switch passing.(type) {
+		case RoundPassed:
+			round, last = round+1, Unreviewed{}
+		case RoundHeld:
+		}
 	case Unkept:
 	}
 	progress, err := progressOf(rounds, round, questions, answers)
 	if err != nil {
 		return nil, err
-	}
-	passing := Passing(RoundPassed{})
-	switch s := reviewed.(type) {
-	case Kept:
-		if passing, err = passingAt(s.Tree, progress, headTree); err != nil {
-			return nil, err
-		}
-		switch passing.(type) {
-		case RoundPassed:
-			last = Unreviewed{}
-		case RoundHeld:
-		}
-	case Unkept:
 	}
 	next := ReviewIndex(len(seen))
 	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round)
@@ -349,15 +344,11 @@ first:
 	}
 	switch progress.(type) {
 	case Working:
-		switch passing.(type) {
-		case RoundPassed:
-			halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
-			if err != nil {
-				return nil, err
-			}
-			return from.Settle(NextQuestion(answers), halt)
-		case RoundHeld:
+		halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
+		if err != nil {
+			return nil, err
 		}
+		return from.Settle(NextQuestion(answers), halt)
 	case Asked:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	case Finished:

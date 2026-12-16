@@ -14,11 +14,9 @@ type RoundPassed struct{}
 func (RoundHeld) passing()   {}
 func (RoundPassed) passing() {}
 
-func passingAt(tree Tree, progress Progress, headTree func() (string, error)) (Passing, error) {
-	switch progress.(type) {
-	case Asked, Finished:
+func passingAt(tree Tree, declared int, open int, headTree func() (string, error)) (Passing, error) {
+	if declared != 1 || open != 0 {
 		return RoundPassed{}, nil
-	case Working:
 	}
 	id, err := headTree()
 	if err != nil {
