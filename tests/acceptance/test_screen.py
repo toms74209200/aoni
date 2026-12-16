@@ -222,6 +222,11 @@ def answered_in_screen(screen, thread):
     write_in_screen(screen, thread, SCREEN_ANSWER)
 
 
+@given(parsers.parse('the human has written "{body}" in thread {thread:d} in the review screen'))
+def wrote_in_screen(screen, body, thread):
+    write_in_screen(screen, thread, body)
+
+
 @given(parsers.parse("the human has removed thread {thread:d} in the review screen"))
 def removed_in_screen(screen, thread):
     held = read_screen(screen)
@@ -331,6 +336,17 @@ def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, st
 def next_lists_comment_reply_and_screen_answer(aoni_binary, workspace, environment, thread, stance):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(COMMENT, thread, REPLIES[stance], {"answer": SCREEN_ANSWER})], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment on lines 1 to 2 '
+        "and the answer in the review screen"
+    )
+)
+def next_lists_range_comment_and_screen_answer(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(RANGE_COMMENT, thread, {"answer": SCREEN_ANSWER})], threads
 
 
 @then('"aoni next" lists no open thread')

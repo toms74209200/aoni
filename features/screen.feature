@@ -475,6 +475,27 @@ Feature: Discussing the change in the review screen in HumanReview
     And "aoni next" lists no open thread
 
   @skip
+  Scenario: A message of the review screen that aoni answer would reject is named while the rest is recorded
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the human's comment on lines 1 to 2 has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And the human has written "Keep the login name after all" in thread 1 in the review screen
+    And the human has answered in thread 2 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And stderr contains "Keep the login name after all"
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 2 open with the human's comment on lines 1 to 2 and the answer in the review screen
+
+  @skip
   Scenario: A review screen that has stopped is started again with the threads of the ledger
     Given a git repository on the branch "add-greeting"
     And a review screen set in the settings committed on the branch
