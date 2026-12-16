@@ -17,16 +17,19 @@ Feature: Discussing the change in the review screen in HumanReview
   header or an inline table, as any table of TOML; shampoo reads no
   [screen], so no other shape is to be taken in. A [screen] that is not a
   table, or a "command" that is not a string, is aoni's own failure, as a
-  settings file that is not TOML is: aoni screen exits 2 and starts no
-  screen.
+  settings file that is not TOML is: aoni screen exits 2, starts no
+  screen, and names [screen] on stderr, so the human sees which setting to
+  fix.
 
   With no screen set, the human comments, answers and resolves in the
   conversation, as thread.feature describes: aoni screen exits 1 with
   nothing on stdout and says so on stderr, since the place it works in
   has no screen to open, and the ledger stays as it was. A screen command
   that cannot run or that fails is aoni's own failure: aoni screen exits 2
-  with nothing on stdout and the reason on stderr. The screen is outside
-  aoni, and it is the human's tool, not the agent's work, that broke.
+  with nothing on stdout and the reason on stderr, naming the command as
+  the settings give it, so the human sees which command to fix. The screen
+  is outside aoni, and it is the human's tool, not the agent's work, that
+  broke.
 
   aoni screen is accepted in HumanReview alone. In every other state it is
   refused as the commands of the threads are: it exits 1 with nothing on
@@ -249,7 +252,7 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 2
     And stdout is empty
-    And stderr is not empty
+    And stderr contains "[screen]"
     And "aoni next" still reports the state "HumanReview"
 
     Examples:
@@ -287,7 +290,7 @@ Feature: Discussing the change in the review screen in HumanReview
     When the agent runs "aoni screen"
     Then the exit code is 2
     And stdout is empty
-    And stderr is not empty
+    And stderr contains "aoni-no-such-screen"
     And "aoni next" still reports the state "HumanReview"
 
   @skip
