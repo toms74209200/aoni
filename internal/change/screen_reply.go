@@ -37,3 +37,17 @@ func ParseReplies(copied ScreenCopy, open []ListedThread, shown func(ThreadID, E
 	}
 	return replies, nil
 }
+
+func ShownOnce(claim func(EntryShown) Recording, add func(ScreenComment) error) func(ScreenReply) error {
+	return func(reply ScreenReply) error {
+		switch c := claim(reply.Shown).(type) {
+		case Recorded:
+			return add(reply.Comment)
+		case Preempted:
+			return nil
+		case RecordFailed:
+			return fmt.Errorf("cannot record in the ledger that the review screen shows it: %w", c.Err)
+		}
+		return fmt.Errorf("whether the review screen shows it was not recorded in the ledger: %v", reply.Shown)
+	}
+}

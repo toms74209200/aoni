@@ -1106,12 +1106,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err != nil {
 								return 2, err
 							}
+							show := change.ShownOnce(func(shown change.EntryShown) change.Recording {
+								return changeLedger.Screen(s.Review, r.Index, shown)
+							}, func(comment change.ScreenComment) error {
+								return addComment(root, sc.Command, copied.Opened.Port, comment)
+							})
 							for _, reply := range replies {
-								if err := addComment(root, sc.Command, copied.Opened.Port, reply.Comment); err != nil {
-									return 2, fmt.Errorf("the review screen %q at %s refuses the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
-								}
-								if code, err := screened(reply.Shown); err != nil {
-									return code, err
+								if err := show(reply); err != nil {
+									return 2, fmt.Errorf("the review screen %q at %s cannot show the reply %d of the agent in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Shown.Entry, reply.Shown.Thread, err)
 								}
 							}
 						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:

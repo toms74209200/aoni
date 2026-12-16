@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -41,6 +42,48 @@ func TestParseReplies(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestShownOnce(t *testing.T) {
+	tests := []struct {
+		name      string
+		reply     ScreenReply
+		unclaimed error
+		adds      []error
+		wantAdded []ScreenComment
+		wantErrs  string
+	}{
+		{name: "when ShownOnce with the claim recorded then returns nil adding the reply after the claim", reply: ScreenReply{Shown: EntryShown{Thread: 1, Entry: 0}, Comment: ScreenComment{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, adds: []error{nil}, wantAdded: []ScreenComment{{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantErrs: `[<nil>]`},
+		{name: "when ShownOnce with two runs claiming the same reply then returns nil adding it once", reply: ScreenReply{Shown: EntryShown{Thread: 2, Entry: 1}, Comment: ScreenComment{Type: "reply", FilePath: "g", Position: ScreenPosition{Side: OldSide{}, Start: 2, End: 3}, Body: "agree: h", Author: "agent"}}, adds: []error{nil, nil}, wantAdded: []ScreenComment{{Type: "reply", FilePath: "g", Position: ScreenPosition{Side: OldSide{}, Start: 2, End: 3}, Body: "agree: h", Author: "agent"}}, wantErrs: `[<nil> <nil>]`},
+		{name: "when ShownOnce with a run failing between the claim and the add then returns its failure and nil to the next run adding nothing twice", reply: ScreenReply{Shown: EntryShown{Thread: 1, Entry: 2}, Comment: ScreenComment{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "ask: i", Author: "agent"}}, adds: []error{errors.New("killed"), nil}, wantAdded: []ScreenComment{{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "ask: i", Author: "agent"}}, wantErrs: `[killed <nil>]`},
+		{name: "when ShownOnce with the claim failed then returns an error adding nothing", reply: ScreenReply{Shown: EntryShown{Thread: 1, Entry: 0}, Comment: ScreenComment{Type: "reply", FilePath: "f", Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, unclaimed: errors.New("permission denied"), adds: []error{nil}, wantAdded: nil, wantErrs: `[cannot record in the ledger that the review screen shows it: permission denied]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claimed, added, errs := []EntryShown{}, []ScreenComment(nil), []error{}
+			claim := func(shown EntryShown) Recording {
+				switch {
+				case tt.unclaimed != nil:
+					return RecordFailed{Err: tt.unclaimed}
+				case slices.Contains(claimed, shown):
+					return Preempted{}
+				}
+				claimed = append(claimed, shown)
+				return Recorded{}
+			}
+
+			for _, outcome := range tt.adds {
+				errs = append(errs, ShownOnce(claim, func(comment ScreenComment) error {
+					added = append(added, comment)
+					return outcome
+				})(tt.reply))
+			}
+
+			if !reflect.DeepEqual(added, tt.wantAdded) || fmt.Sprint(errs) != tt.wantErrs {
+				t.Errorf("got added %v, %v, want added %v, %v", added, errs, tt.wantAdded, tt.wantErrs)
 			}
 		})
 	}
