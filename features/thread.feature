@@ -75,8 +75,8 @@ Feature: Discussing the change in threads in HumanReview
   review was approved, and a later change to the tree voided the approval,
   as a fix of CI or of a conflict does, "from" is the tree of the
   approval: the last approved tree. An approval that aoni review recorded
-  under a "never" rule counts as one aoni approve recorded, as it stands
-  in its place (review.feature). Otherwise the threads of that review sent
+  under a "never" rule is passed over: no human saw that tree, so the human
+  sees what no human has reviewed. Otherwise the threads of that review sent
   the change back to Editing, and "from" is the tree that review
   recorded: the tree the human last reviewed. While no earlier review
   ended so, the round is the first of HumanReview, and "from" is the tree
@@ -416,6 +416,24 @@ Feature: Discussing the change in threads in HumanReview
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
     And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
+    And the "change" on stdout runs to the tree of the branch head
+
+  @skip
+  Scenario: The change of HumanReview passes over an approval no human gave
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And "main.go" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And the "change" on stdout runs from the tree of the commit "Add the rule dependency-updates"
     And the "change" on stdout runs to the tree of the branch head
 
   @skip
