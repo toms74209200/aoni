@@ -270,6 +270,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rule
 
   @skip
+  @sha:1ab87f9260b0
   Scenario: A change that skipped HumanReview by a rule gives the summary of the approval naming the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -285,6 +286,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
 
   @skip
+  @sha:1249694441a4
   Scenario: The summary names every rule that let the change skip HumanReview in the order of their names
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -301,6 +303,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rules "dependency-updates" and "lock-files"
 
   @skip
+  @sha:9bdd287b206c
   Scenario: The summary names no rule that does not apply
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -317,6 +320,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
 
   @skip
+  @sha:c6c8e29f8719
   Scenario: The summary names no rule whose paths the change left unchanged
     Given a git repository with "go.sum" and "go.mod" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -333,6 +337,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
 
   @skip
+  @sha:15787dbd869f
   Scenario: The summary of a change that skipped HumanReview by an agreement names the agreed rule beside a never rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
@@ -349,6 +354,7 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rules "dependency-updates" and "lock-files"
 
   @skip
+  @sha:47a39ab6ac1e
   Scenario: The summary of an approval by the rules recorded without "rules" names no rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
