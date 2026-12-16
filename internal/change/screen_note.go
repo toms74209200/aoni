@@ -85,21 +85,23 @@ func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func
 	return noted, nil
 }
 
-func NoteBodies(noted Noted) ([]string, error) {
-	type field struct {
-		key   string
-		items []string
-	}
-	note := func(heading string, fields ...field) string {
-		lines := []string{heading}
-		for _, f := range fields {
-			for _, item := range f.items {
-				lines = append(lines, fmt.Sprintf("%s: %s", f.key, item))
-			}
+type noteField struct {
+	key   string
+	items []string
+}
+
+func noteBody(heading string, fields ...noteField) string {
+	lines := []string{heading}
+	for _, f := range fields {
+		for _, item := range f.items {
+			lines = append(lines, fmt.Sprintf("%s: %s", f.key, item))
 		}
-		return strings.Join(lines, "\n")
 	}
-	scoping := []field{
+	return strings.Join(lines, "\n")
+}
+
+func NoteBodies(noted Noted) ([]string, error) {
+	scoping := []noteField{
 		{key: "scope", items: []string{noted.Decisions.Scope}},
 		{key: "done_when", items: noted.Decisions.DoneWhen},
 		{key: "approach", items: []string{noted.Decisions.Approach}},
@@ -107,16 +109,16 @@ func NoteBodies(noted Noted) ([]string, error) {
 	}
 	switch noted.Decisions.Skip.(type) {
 	case Skipped:
-		scoping = append(scoping, field{key: skipKey, items: []string{"true"}})
+		scoping = append(scoping, noteField{key: skipKey, items: []string{"true"}})
 	case Unskipped:
 	}
-	bodies := []string{note("Scoping", scoping...)}
+	bodies := []string{noteBody("Scoping", scoping...)}
 	for _, asked := range noted.Answered {
-		bodies = append(bodies, note("Asking",
-			field{key: "decision", items: []string{asked.Question.Decision}},
-			field{key: "alternatives", items: []string{asked.Question.Alternatives}},
-			field{key: "tradeoffs", items: []string{asked.Question.Tradeoffs}},
-			field{key: "answer", items: []string{asked.Answer.Answer}},
+		bodies = append(bodies, noteBody("Asking",
+			noteField{key: "decision", items: []string{asked.Question.Decision}},
+			noteField{key: "alternatives", items: []string{asked.Question.Alternatives}},
+			noteField{key: "tradeoffs", items: []string{asked.Question.Tradeoffs}},
+			noteField{key: "answer", items: []string{asked.Answer.Answer}},
 		))
 	}
 	for _, listed := range noted.Findings {
@@ -130,11 +132,11 @@ func NoteBodies(noted Noted) ([]string, error) {
 		heading := fmt.Sprintf("AgentReview %s, %s", listed.Finding.Severity(), settled)
 		switch f := listed.Finding.(type) {
 		case Task:
-			bodies = append(bodies, note(heading, field{key: "title", items: []string{f.Title}}, field{key: "cases", items: f.Cases}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{f.Title}}, noteField{key: "cases", items: f.Cases}))
 		case Imo:
-			bodies = append(bodies, note(heading, field{key: "alternative", items: []string{f.Alternative}}, field{key: "tradeoff", items: []string{f.Tradeoff}}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{f.Alternative}}, noteField{key: "tradeoff", items: []string{f.Tradeoff}}))
 		case Nit:
-			bodies = append(bodies, note(heading, field{key: "fix", items: []string{f.Fix}}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{f.Fix}}))
 		case Must:
 			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
 		}

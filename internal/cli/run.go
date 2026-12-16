@@ -155,6 +155,24 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Approval change.Tree   `json:"approval"`
 					Action   change.Action `json:"action"`
 				}{state, s.Approval.Tree, s.Action}
+				switch s.Action.(type) {
+				case change.OpenPR:
+					summarized, err := change.ParseSummarized(facts, s.Approval, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
+					if err != nil {
+						return 2, err
+					}
+					summary, err := change.Summary(summarized)
+					if err != nil {
+						return 2, err
+					}
+					report = struct {
+						State    change.State  `json:"state"`
+						Approval change.Tree   `json:"approval"`
+						Action   change.Action `json:"action"`
+						Summary  string        `json:"summary"`
+					}{state, s.Approval.Tree, s.Action, summary}
+				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.ToScreen:
+				}
 			case change.Failing:
 				report = struct {
 					State    change.State     `json:"state"`

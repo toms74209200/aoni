@@ -96,6 +96,11 @@ type SettledThreads struct {
 	Discussions
 }
 
+type RecordedThread struct {
+	Comment Comment
+	Turns   []Turn
+}
+
 type ListedThread struct {
 	ID      ThreadID
 	At      Position
@@ -231,12 +236,43 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 }
 
 func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Discussions, error) {
+	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
+	if err != nil {
+		return nil, err
+	}
+	discussions := make(Discussions, 0, len(threads))
+threads:
+	for index, thread := range threads {
+		talk, closing := make(Talk, 0, len(thread.Turns)), func(classified Classification) Discussion {
+			return ResolvedThread{Classification: classified}
+		}
+		for at, turn := range thread.Turns {
+			switch t := turn.(type) {
+			case ThreadAnswer:
+				talk = append(talk, t)
+			case Reply:
+				talk, closing = append(talk, t), t.Stance.Closing
+			case Resolve:
+				if at+1 < len(thread.Turns) {
+					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", len(thread.Turns)-at-1, index+1, review)
+				}
+				classified := talk.Classification()
+				classified.Take(t.Classification)
+				discussions = append(discussions, closing(classified))
+				continue threads
+			}
+		}
+		discussions = append(discussions, OpenThread{Comment: thread.Comment, Entries: talk})
+	}
+	return discussions, nil
+}
+
+func recordedThreadsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) ([]RecordedThread, error) {
 	count, err := entries(fmt.Sprintf("threads of the review %d", review), opened)
 	if err != nil {
 		return nil, err
 	}
-	discussions := make(Discussions, 0, count)
-threads:
+	threads := make([]RecordedThread, 0, count)
 	for index := range count {
 		id := ThreadID(index + 1)
 		var content []byte
@@ -258,9 +294,7 @@ threads:
 		if err != nil {
 			return nil, err
 		}
-		talk, closing := make(Talk, 0, spoken), func(classified Classification) Discussion {
-			return ResolvedThread{Classification: classified}
-		}
+		turns := make([]Turn, 0, spoken)
 		for at := range EntryIndex(spoken) {
 			var record []byte
 			switch r := recorded(id, at).(type) {
@@ -277,24 +311,11 @@ threads:
 			if err != nil {
 				return nil, fmt.Errorf("the ledger is broken: the entry %d of the thread %d of the review %d: %w", at, id, review, err)
 			}
-			switch t := turn.(type) {
-			case ThreadAnswer:
-				talk = append(talk, t)
-			case Reply:
-				talk, closing = append(talk, t), t.Stance.Closing
-			case Resolve:
-				if int(at)+1 < spoken {
-					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", spoken-int(at)-1, id, review)
-				}
-				classified := talk.Classification()
-				classified.Take(t.Classification)
-				discussions = append(discussions, closing(classified))
-				continue threads
-			}
+			turns = append(turns, turn)
 		}
-		discussions = append(discussions, OpenThread{Comment: opening, Entries: talk})
+		threads = append(threads, RecordedThread{Comment: opening, Turns: turns})
 	}
-	return discussions, nil
+	return threads, nil
 }
 
 func ParseComment(input []byte) (Comment, error) {
