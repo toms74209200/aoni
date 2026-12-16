@@ -45,21 +45,17 @@ func (ApprovedByRule) String() string {
 
 func (a Approval) MarshalJSON() ([]byte, error) {
 	switch by := a.By.(type) {
-	case ApprovedByHuman:
+	case ApprovedByHuman, ApprovedByRule:
 		return json.Marshal(struct {
 			Tree Tree   `json:"tree"`
 			By   string `json:"by"`
-		}{Tree: a.Tree, By: by.String()})
-	case ApprovedByRule:
-		return json.Marshal(struct {
-			Tree Tree   `json:"tree"`
-			By   string `json:"by"`
-		}{Tree: a.Tree, By: by.String()})
+		}{Tree: a.Tree, By: fmt.Sprint(by)})
 	case ApprovedByUnknown:
+		return json.Marshal(struct {
+			Tree Tree `json:"tree"`
+		}{Tree: a.Tree})
 	}
-	return json.Marshal(struct {
-		Tree Tree `json:"tree"`
-	}{Tree: a.Tree})
+	return nil, fmt.Errorf("the approval has no approver: %v", a.By)
 }
 
 func ParseApproval(input []byte) (Approval, error) {
