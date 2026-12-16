@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shlex
 import signal
@@ -838,11 +839,11 @@ def binary_file_added_and_committed(workspace, environment, name):
 
 @then(
     parsers.parse(
-        'the review screen shows only the note of the decisions of Scoping on line 1 of the old side of "{file}"'
+        'the review screen shows only the note of the decisions of Scoping on line 1 of the {side} side of "{file}"'
     )
 )
-def screen_shows_scoping_note_on_old_side(screen, file):
-    assert notes(screen) == [(file, "old", {"start": 1, "end": 1}, [("aoni", SCOPING_NOTE)])], read_screen(screen)
+def screen_shows_scoping_note_on_side(screen, side, file):
+    assert notes(screen) == [(file, side, {"start": 1, "end": 1}, [("aoni", SCOPING_NOTE)])], read_screen(screen)
     assert shown(screen) == [], read_screen(screen)
 
 
@@ -859,3 +860,53 @@ def screen_shows_no_note(screen):
 @then("stderr holds the note of the decisions of Scoping")
 def stderr_holds_scoping_note(result):
     assert SCOPING_NOTE in result.stderr, result.stderr
+
+
+THREE_LINES = ["first", "second", "third"]
+
+RENAME_CHANGES = {
+    "added": [*THREE_LINES, "fourth"],
+    "removed": THREE_LINES[:-1],
+}
+
+
+@given(
+    parsers.parse('a git repository with "{name}" of three lines committed on the branch "{branch}"'),
+    target_fixture="environment",
+)
+def git_repository_with_three_lines(workspace, name, branch):
+    environment = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "aoni",
+        "GIT_AUTHOR_EMAIL": "aoni@example.com",
+        "GIT_COMMITTER_NAME": "aoni",
+        "GIT_COMMITTER_EMAIL": "aoni@example.com",
+    }
+    (workspace / name).write_text("".join(f"{line}\n" for line in THREE_LINES))
+    for args in (
+        ["init", "-q", "-b", branch],
+        ["add", "-A"],
+        ["commit", "-q", "-m", "Initial commit"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    return environment
+
+
+@given(parsers.parse('"{name}" renamed to "{renamed}" and committed on the branch'))
+def file_renamed_and_committed(workspace, environment, name, renamed):
+    for args in (
+        ["mv", "--", name, renamed],
+        ["commit", "-q", "-m", f"Rename {name} to {renamed}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('"{name}" renamed to "{renamed}" with a line {changed} and committed on the branch'))
+def file_renamed_with_change_and_committed(workspace, environment, name, renamed, changed):
+    subprocess.run(["git", "mv", "--", name, renamed], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / renamed).write_text("".join(f"{line}\n" for line in RENAME_CHANGES[changed]))
+    for args in (
+        ["add", "--", renamed],
+        ["commit", "-q", "-m", f"Rename {name} to {renamed} with a line {changed}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
