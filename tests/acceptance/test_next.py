@@ -535,3 +535,84 @@ def prompt_contains_change(result):
     report = json.loads(result.stdout)
     command = f"git diff {report['change']['from']} {report['change']['to']}"
     assert command in report["prompt"], report["prompt"]
+
+
+def refs_of_aoni(workspace, environment, prefix="refs/aoni/"):
+    """Gives each ref under prefix with the commit it points at, as git for-each-ref lists them."""
+    return subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname) %(objectname)", prefix],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+
+
+@given("the refs of aoni have been recorded", target_fixture="recorded_refs")
+def refs_recorded(workspace, environment):
+    recorded = refs_of_aoni(workspace, environment)
+    assert recorded, "no ref of aoni to record"
+    return recorded
+
+
+@then("the refs of aoni are the recorded ones")
+def refs_as_recorded(workspace, environment, recorded_refs):
+    assert refs_of_aoni(workspace, environment) == recorded_refs
+
+
+def refs_of_change(workspace, environment):
+    """Lists refs/aoni/changes/<branch>/<change>/ as internal/git/keep.go names it.
+
+    <branch> is the whole name of the branch, slashes and all, and <change> the name of the one ledger of the change.
+    """
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    prefix = f"refs/aoni/changes/{branch}/{ledger(workspace, environment).name}/"
+    return refs_of_aoni(workspace, environment, prefix)
+
+
+@given("the refs of the change have been kept")
+def refs_of_change_kept(workspace, environment):
+    assert refs_of_change(workspace, environment), "no ref of the change has been kept"
+
+
+@then("no ref of the change is left")
+def no_ref_of_change(workspace, environment):
+    assert refs_of_change(workspace, environment) == []
+
+
+def lock_refs_of_change(workspace, environment):
+    """Holds a lock file beside each ref of the change, as a git that is writing it does, so git cannot delete it."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    locks = [Path(common) / f"{line.split()[0]}.lock" for line in refs_of_change(workspace, environment)]
+    for lock in locks:
+        lock.touch()
+    return locks
+
+
+@given("git cannot delete the refs of the change")
+def refs_of_change_undeletable(workspace, environment):
+    assert lock_refs_of_change(workspace, environment), "no ref of the change to lock"
+
+
+@given(parsers.parse('an "aoni next" has failed to delete the refs of the change'))
+def next_failed_to_delete(aoni_binary, workspace, environment):
+    locks = lock_refs_of_change(workspace, environment)
+    subprocess.run([str(aoni_binary), "next"], cwd=workspace, env=environment, capture_output=True, text=True)
+    for lock in locks:
+        lock.unlink()
+    assert refs_of_change(workspace, environment), "the failed aoni next left no ref of the change"
