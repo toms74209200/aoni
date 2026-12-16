@@ -108,6 +108,20 @@ Feature: Summarizing the change for its pull request
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
 
   @skip
+  Scenario: An open-pr given while the pull request is open gives the summary as well
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with the commit before the branch head as its last
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+
+  @skip
   Scenario: The summary holds each question answered in Asking after the decisions of Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
