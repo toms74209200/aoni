@@ -103,7 +103,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	var commits []CommitID
 	var changed Changed
-	var conflict Conflict
+	failed := func(c ChecksFailed) Fault { return c }
 	var passed Decision
 	var pending Decision
 	switch c := counted.(type) {
@@ -114,16 +114,18 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		waiting := Waiting{Approval: approval, Since: c.Latest}
 		switch c.Mergeability.(type) {
 		case Mergeable:
-			conflict, passed, pending = NoConflict{}, MergeNow{Number: c.Number}, waiting
+			passed, pending = MergeNow{Number: c.Number}, waiting
 		case Conflicting:
-			conflicting := ConflictWith{Base: c.Changed.Base}
-			back := Settled{State: Failing{Failures: []Failure{}, Conflict: conflicting}}
-			conflict, passed, pending = conflicting, back, back
+			back := Settled{State: Failing{Fault: Conflicted{Base: c.Changed.Base, Failures: []Failure{}}}}
+			failed = func(f ChecksFailed) Fault {
+				return Conflicted{Base: c.Changed.Base, Failures: append([]Failure{f.First}, f.Rest...)}
+			}
+			passed, pending = back, back
 		case MergeUnknown:
-			conflict, passed, pending = NoConflict{}, waiting, waiting
+			passed, pending = waiting, waiting
 		}
 	case ClosedPullRequest:
-		commits, changed, conflict, passed, pending = c.Commits, c.Changed, NoConflict{}, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
+		commits, changed, passed, pending = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -158,7 +160,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	switch c := checks.(type) {
 	case ChecksFailed:
-		return Settled{State: Failing{Failures: c.Failures, Conflict: conflict}}, nil
+		return Settled{State: Failing{Fault: failed(c)}}, nil
 	case ChecksPending:
 		return pending, nil
 	case ChecksPassed:
