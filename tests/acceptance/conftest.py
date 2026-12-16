@@ -855,3 +855,32 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "headRepository": {"id": f"R_{owner}_{name}", "name": name},
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+def tree_of(workspace, environment, revision):
+    return subprocess.run(
+        ["git", "rev-parse", f"{revision}^{{tree}}"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@then(parsers.parse('the "change" on stdout runs from the tree of the commit "{subject}"'))
+def change_runs_from(workspace, environment, result, subject):
+    commit = subprocess.run(
+        ["git", "log", "--all", "-1", "--format=%H", f"--grep=^{subject}$"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert json.loads(result.stdout)["change"]["from"] == tree_of(workspace, environment, commit)
+
+
+@then('the "change" on stdout runs to the tree of the branch head')
+def change_runs_to_head(workspace, environment, result):
+    assert json.loads(result.stdout)["change"]["to"] == tree_of(workspace, environment, "HEAD")
