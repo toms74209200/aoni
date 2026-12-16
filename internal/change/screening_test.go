@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/quick"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestParseScreening(t *testing.T) {
@@ -66,7 +68,11 @@ func TestParseScreeningProperties(t *testing.T) {
 	}{
 		{name: "when ParseScreening with a command of any text around a letter then returns it", property: func(before string, after string) bool {
 			command := before + "d" + after
-			got := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command)))
+			content, err := toml.Marshal(map[string]map[string]string{"screen": {"command": command}})
+			if err != nil {
+				return false
+			}
+			got := ParseScreening(content)
 			return reflect.DeepEqual(got, ScreenSet{Command: Command(command)})
 		}},
 		{name: "when ParseScreening with a command of only white space then returns ScreenMisset", property: func(spaces []uint8) bool {
