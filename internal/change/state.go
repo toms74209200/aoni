@@ -281,7 +281,7 @@ first:
 		case Unreviewed, SentBack, Unsettled, Approved, Fixing:
 		}
 	}
-	round, last, since := Round(0), Verdict(Unreviewed{}), Saw(Unkept{})
+	round, last, since, reviewed := Round(0), Verdict(Unreviewed{}), Saw(Unkept{}), Saw(Unkept{})
 	for index, verdict := range seen {
 		last = verdict
 		switch v := verdict.(type) {
@@ -309,37 +309,29 @@ first:
 			}
 			switch a := approved.(type) {
 			case Approval:
-				passing, err := passingAt(a.Tree, rounds-int(round), questions-answers, headTree)
-				if err != nil {
-					return nil, err
-				}
-				switch passing.(type) {
-				case RoundHeld:
-					last = Approved{Approval: a}
-				case RoundPassed:
-					round, last = round+1, Unreviewed{}
-				}
+				last, reviewed = Approved{Approval: a}, Kept{Tree: a.Tree}
 			case Unapproved:
 				switch v.Threads.(type) {
 				case SettledThreads:
-					switch s := v.Saw.(type) {
-					case Kept:
-						passing, err := passingAt(s.Tree, rounds-int(round), questions-answers, headTree)
-						if err != nil {
-							return nil, err
-						}
-						switch passing.(type) {
-						case RoundPassed:
-							round, last = round+1, Unreviewed{}
-						case RoundHeld:
-						}
-					case Unkept:
-					}
+					reviewed = v.Saw
 				case OpenThreads:
 				}
 			}
 		case Unreviewed, Unsettled, Approved:
 		}
+	}
+	switch s := reviewed.(type) {
+	case Kept:
+		passing, err := passingAt(s.Tree, rounds-int(round), questions-answers, headTree)
+		if err != nil {
+			return nil, err
+		}
+		switch passing.(type) {
+		case RoundPassed:
+			round, last = round+1, Unreviewed{}
+		case RoundHeld:
+		}
+	case Unkept:
 	}
 	next := ReviewIndex(len(seen))
 	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round)
