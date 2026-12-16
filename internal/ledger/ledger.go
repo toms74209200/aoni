@@ -21,6 +21,8 @@ type Ledger struct {
 	Rounds         func() change.Count
 	Asked          func() change.Count
 	Answered       func() change.Count
+	AskedQuestion  func(change.OpenQuestion) change.LedgerRead
+	GivenAnswer    func(change.OpenQuestion) change.LedgerRead
 	Stopped        func() change.Count
 	Directed       func() change.Count
 	Direction      func(change.NextDirection) change.LedgerRead
@@ -169,6 +171,12 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Rounds:   count(filepath.Join(dir, "declarations")),
 		Asked:    count(filepath.Join(dir, "questions")),
 		Answered: count(filepath.Join(dir, "answers")),
+		AskedQuestion: func(question change.OpenQuestion) change.LedgerRead {
+			return read(filepath.Join(dir, "questions", fmt.Sprintf("%d.json", question)))
+		},
+		GivenAnswer: func(question change.OpenQuestion) change.LedgerRead {
+			return read(filepath.Join(dir, "answers", fmt.Sprintf("%d.json", question)))
+		},
 		Stopped:  count(filepath.Join(dir, "stops")),
 		Directed: count(filepath.Join(dir, "directions")),
 		Direction: func(direction change.NextDirection) change.LedgerRead {

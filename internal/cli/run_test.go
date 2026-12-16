@@ -2671,7 +2671,7 @@ func TestRun(t *testing.T) {
 				return tt.dropping
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, nil, nil, nil, now, strings.NewReader(tt.stdin), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, nil, readWorkflows, tt.readPolicies, tt.treeOf, keep, drop, nil, nil, nil, nil, nil, nil, now, strings.NewReader(tt.stdin), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(recorded) != fmt.Sprint(tt.wantLedger) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped)
@@ -2796,7 +2796,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -2901,7 +2901,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -3568,7 +3568,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				return tt.changed(created, tree)
 			}
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, released, run only while held", got, err, runs, declared, failed, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed)
@@ -3887,7 +3887,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 				return tt.workingTree()
 			}
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, released, run only while held", got, err, runs, recorded, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded)
@@ -4294,7 +4294,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, runCheck, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, runCheck, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(approvals) != fmt.Sprint(tt.wantApproval) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -4528,7 +4528,7 @@ func TestRunReviewBudget(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(reviewed, tt.wantReviews) || !reflect.DeepEqual(stopped, tt.wantStop) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, released, recorded only while held", got, err, reviewed, stopped, buffer.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantReviews, tt.wantStop, tt.wantStderr, tt.wantKept)
@@ -4557,6 +4557,7 @@ func TestRunScreen(t *testing.T) {
 		opened         change.LedgerRead
 		stopScreen     func(change.Pid) error
 		keptRefs       func(string, string) (change.KeptRefs, error)
+		numstat        string
 		now            time.Time
 		startScreen    func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error)
 		screenComments func(string, change.Command, change.Port) ([]byte, error)
@@ -4727,7 +4728,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
 		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}]}]}`), nil
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966: the review screen shows 1 threads, but aoni started it with the 0 open threads of the round`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}},
+		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966: the review screen shows 1 threads, but aoni started it with 0 notes and the 0 open threads of the round`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}},
 		{name: "when Run with screen in HumanReview with a thread open then returns 0 with the url recording the screen with the thread preloaded", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4750,7 +4751,32 @@ func TestRunScreen(t *testing.T) {
 			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
 			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 1000000)},
 		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
+			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
+		}},
+		{name: "when Run with screen in HumanReview with a change that adds lines then returns 0 with the url recording the note of Scoping preloaded before the thread on line 1 of the first file with lines added", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		}, headTree: func() (string, error) {
+			return "2222222222222222222222222222222222222222", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[screen]\ncommand = \"difit\"\n"), nil
+		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
+			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
+		}, numstat: "0\t1\te\x002\t0\tg\x00", startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
+			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
+		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
+			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1", "author": "aoni"}]}, {"id": "t2", "messages": [{"id": "m2"}, {"id": "m3", "author": "agent"}]}]}`), nil
+		}, recording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
+			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "g", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "Scoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c", Author: "aoni"}, CreatedAt: time.Unix(1700000000, 0)},
+			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 1000000)},
+			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 2000000)},
+		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
+			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{"t1"}, Threads: []change.Preloaded{{Thread: 1, ID: "t2", Messages: []change.ScreenID{"m2", "m3"}}}},
 		}},
 		{name: "when Run with screen in HumanReview with a thread open whose screen cannot be recorded then returns 2 with the error having tried the one record of the screen with the thread preloaded", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -4774,7 +4800,7 @@ func TestRunScreen(t *testing.T) {
 			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
 			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 1000000)},
 		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
+			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
 		}},
 		{name: "when Run with screen in HumanReview whose screen another aoni screen recorded first then returns 1 recording no more", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -4794,7 +4820,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
 		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.Preempted{}, want: 1, wantErr: errors.New("the review screen at http://localhost:4966 is open, but another aoni screen recorded a screen in its place first; run aoni screen again"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Threads: []change.Preloaded{}}}},
+		}, recording: change.Preempted{}, want: 1, wantErr: errors.New("the review screen at http://localhost:4966 is open, but another aoni screen recorded a screen in its place first; run aoni screen again"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 		{name: "when Run with screen in HumanReview whose screen cannot be recorded then returns 2 with the error", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4813,7 +4839,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
 		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("the review screen at http://localhost:4966 is open, but it cannot be recorded: permission denied"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Threads: []change.Preloaded{}}}},
+		}, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("the review screen at http://localhost:4966 is open, but it cannot be recorded: permission denied"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 		{name: "when Run with screen in HumanReview with the screen of an earlier round answering then returns 0 with the url having stopped the earlier screen by its pid saying so on stderr", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4834,7 +4860,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Threads: []change.Preloaded{}}}},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 		{name: "when Run with screen in HumanReview with the screen of an earlier round not answering then returns 0 with the url signalling nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4858,7 +4884,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Threads: []change.Preloaded{}}}},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 		{name: "when Run with screen in HumanReview with the screen of an earlier round that cannot be stopped then returns 0 with the url naming the earlier screen by its url and pid", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4879,7 +4905,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"version": 0, "threads": []}`), nil
 		}, stopScreen: func(change.Pid) error {
 			return os.ErrProcessDone
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the earlier review screen at http://localhost:4900, of the process 41, cannot be stopped (os: process already finished), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4966\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Threads: []change.Preloaded{}}}},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the earlier review screen at http://localhost:4900, of the process 41, cannot be stopped (os: process already finished), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4966\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 		{name: "when Run with screen in HumanReview whose earlier screens cannot be counted then returns 2 starting no screen", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -4919,7 +4945,7 @@ func TestRunScreen(t *testing.T) {
 			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
 		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
 			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.Recorded{}, stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the url of the review screen: invalid argument"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Threads: []change.Preloaded{}}}},
+		}, recording: change.Recorded{}, stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the url of the review screen: invalid argument"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -5021,10 +5047,14 @@ func TestRunScreen(t *testing.T) {
 				calls = append(calls, pid)
 				return tt.stopScreen(pid)
 			}
+			addedLines := func(change.Commits) (string, error) {
+				unheld = unheld || !held
+				return tt.numstat, nil
+			}
 			var buffer, stderr bytes.Buffer
 			stdout := cmp.Or[io.Writer](tt.stdout, &buffer)
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, stopScreen, func() time.Time { return tt.now }, bytes.NewReader(nil), stdout, &stderr)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, stopScreen, addedLines, func() time.Time { return tt.now }, bytes.NewReader(nil), stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || buffer.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
 				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, buffer.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
@@ -5053,6 +5083,7 @@ func TestRunScreenSync(t *testing.T) {
 		shown           map[change.ThreadID]map[change.EntryIndex]change.LedgerRead
 		screenComments  func(string, change.Command, change.Port) ([]byte, error)
 		keptRefs        func(string, string) (change.KeptRefs, error)
+		numstat         string
 		now             time.Time
 		startScreen     func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error)
 		addComment      func(string, change.Command, change.Port, change.ScreenComment) error
@@ -5204,7 +5235,7 @@ func TestRunScreenSync(t *testing.T) {
 		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStdout: "{\"url\":\"http://localhost:4967\"}\n", wantStderr: "the review screen \"difit\" at http://localhost:4966 has stopped (exit status 1), so aoni started it again at http://localhost:4967 with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
 			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
 		}, "/repo", change.Command("difit"), change.Port(4967)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(1), change.ScreenStart{Opened: change.Opened{Port: 4967, URL: "http://localhost:4967", Pid: 1}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1"}}}},
+			change.ReviewIndex(0), change.ScreenIndex(1), change.ScreenStart{Opened: change.Opened{Port: 4967, URL: "http://localhost:4967", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1"}}}},
 		}},
 		{name: "when Run with screen in HumanReview with a screen started that has stopped and cannot start again then returns 2 naming the command", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -5549,9 +5580,13 @@ func TestRunScreenSync(t *testing.T) {
 				calls = append(calls, pid)
 				return tt.stopScreen(pid)
 			}
+			addedLines := func(change.Commits) (string, error) {
+				unheld = unheld || !held
+				return tt.numstat, nil
+			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, stopScreen, func() time.Time { return tt.now }, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, stopScreen, addedLines, func() time.Time { return tt.now }, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
 				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, stdout.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)

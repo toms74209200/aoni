@@ -8,6 +8,7 @@ import (
 
 type ScreenCopy struct {
 	Opened  Opened
+	Notes   map[ScreenID]bool
 	Threads map[ScreenID]ThreadID
 	Seen    map[ScreenID]bool
 	Shown   map[EntryShown]bool
@@ -103,12 +104,16 @@ func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, open
 		return ScreenCopy{}, fmt.Errorf("the ledger is broken: %w", err)
 	}
 	var start struct {
+		Notes   []ScreenID  `json:"notes"`
 		Threads []Preloaded `json:"threads"`
 	}
 	if err := json.Unmarshal(content, &start); err != nil || start.Threads == nil {
 		return ScreenCopy{}, fmt.Errorf("the ledger is broken: the review screen of the round holds no threads it preloaded: %s", content)
 	}
-	copied := ScreenCopy{Opened: opened, Threads: map[ScreenID]ThreadID{}, Seen: map[ScreenID]bool{}, Shown: map[EntryShown]bool{}}
+	copied := ScreenCopy{Opened: opened, Notes: map[ScreenID]bool{}, Threads: map[ScreenID]ThreadID{}, Seen: map[ScreenID]bool{}, Shown: map[EntryShown]bool{}}
+	for _, note := range start.Notes {
+		copied.Notes[note] = true
+	}
 	for _, preloaded := range start.Threads {
 		copied.Threads[preloaded.ID] = preloaded.Thread
 		for _, message := range preloaded.Messages {
@@ -184,11 +189,15 @@ func ParseCopies(listing ScreenListing, copied ScreenCopy, open []ListedThread) 
 		}
 		known, mapped := copied.Threads[thread.ID]
 		switch {
+		case copied.Notes[thread.ID]:
+			for _, m := range human(thread.Messages[min(1, len(thread.Messages)):]) {
+				copies = append(copies, ScreenRefusal{Message: m.ID, Body: m.Body, Reason: "a note takes no answer"})
+			}
 		case mapped:
 			for _, m := range human(thread.Messages) {
 				copies = append(copies, ScreenAnswering{Thread: known, Said: said(m)})
 			}
-		case len(thread.Messages) > 0 && thread.Messages[0].Author != "agent":
+		case len(thread.Messages) > 0 && thread.Messages[0].Author != "agent" && thread.Messages[0].Author != "aoni":
 			first := thread.Messages[0]
 			switch opening := said(first).(type) {
 			case ScreenRefusal:

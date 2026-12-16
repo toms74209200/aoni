@@ -65,22 +65,25 @@ func TestParseScreenStart(t *testing.T) {
 		name    string
 		opened  Opened
 		listing string
+		notes   []ScreenComment
 		threads []ListedThread
 		want    ScreenStart
 		wantErr string
 	}{
-		{name: "when ParseScreenStart with no thread then returns the screen preloading no thread", opened: Opened{Port: 1, URL: "u"}, listing: `{"version": 0, "threads": []}`, threads: []ListedThread{}, want: ScreenStart{Opened: Opened{Port: 1, URL: "u"}, Threads: []Preloaded{}}, wantErr: `<nil>`},
-		{name: "when ParseScreenStart with threads shown as preloaded then returns the screen with the id of each thread and of its messages in one record", opened: Opened{Port: 1, URL: "u"}, listing: `{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}, {"id": "m2"}]}, {"id": "t2", "messages": [{"id": "m3"}]}]}`, threads: []ListedThread{{ID: 1, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: Ask{}, Grounds: "g"}}}, {ID: 3, Entries: Talk{Answer{Answer: "b"}}}}, want: ScreenStart{Opened: Opened{Port: 1, URL: "u"}, Threads: []Preloaded{
+		{name: "when ParseScreenStart with no thread then returns the screen preloading no thread", opened: Opened{Port: 1, URL: "u"}, listing: `{"version": 0, "threads": []}`, threads: []ListedThread{}, want: ScreenStart{Opened: Opened{Port: 1, URL: "u"}, Notes: []ScreenID{}, Threads: []Preloaded{}}, wantErr: `<nil>`},
+		{name: "when ParseScreenStart with threads shown as preloaded then returns the screen with the id of each thread and of its messages in one record", opened: Opened{Port: 1, URL: "u"}, listing: `{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}, {"id": "m2"}]}, {"id": "t2", "messages": [{"id": "m3"}]}]}`, threads: []ListedThread{{ID: 1, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: Ask{}, Grounds: "g"}}}, {ID: 3, Entries: Talk{Answer{Answer: "b"}}}}, want: ScreenStart{Opened: Opened{Port: 1, URL: "u"}, Notes: []ScreenID{}, Threads: []Preloaded{
 			{Thread: 1, ID: "t1", Messages: []ScreenID{"m1", "m2"}},
 			{Thread: 3, ID: "t2", Messages: []ScreenID{"m3"}},
 		}}, wantErr: `<nil>`},
+		{name: "when ParseScreenStart with notes before a thread then returns the notes apart from the thread", opened: Opened{Port: 1, URL: "u"}, listing: `{"threads": [{"id": "t1", "messages": [{"id": "m1", "author": "aoni"}]}, {"id": "t2", "messages": [{"id": "m2", "author": "aoni"}]}, {"id": "t3", "messages": [{"id": "m3", "author": "human"}, {"id": "m4", "author": "agent"}]}]}`, notes: []ScreenComment{{Body: "Scoping"}, {Body: "Asking"}}, threads: []ListedThread{{ID: 1, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: Agree{}, Grounds: "g"}}}}, want: ScreenStart{Opened: Opened{Port: 1, URL: "u"}, Notes: []ScreenID{"t1", "t2"}, Threads: []Preloaded{{Thread: 1, ID: "t3", Messages: []ScreenID{"m3", "m4"}}}}, wantErr: `<nil>`},
+		{name: "when ParseScreenStart with a note of two messages then returns an error", opened: Opened{Port: 1, URL: "u"}, listing: `{"threads": [{"id": "t1", "messages": [{"id": "m1", "author": "aoni"}, {"id": "m2"}]}]}`, notes: []ScreenComment{{Body: "Scoping"}}, threads: []ListedThread{}, wantErr: `the note t1 of the review screen holds 2 messages, but aoni started it with one`},
 		{name: "when ParseScreenStart with no JSON then returns an error", opened: Opened{Port: 1, URL: "u"}, listing: `threads`, threads: []ListedThread{}, wantErr: `the review screen gave no JSON of its threads`},
-		{name: "when ParseScreenStart with more threads than preloaded then returns an error counting both", opened: Opened{Port: 1, URL: "u"}, listing: `{"threads": [{"id": "t1", "messages": [{"id": "m1"}]}]}`, threads: []ListedThread{}, wantErr: `the review screen shows 1 threads, but aoni started it with the 0 open threads of the round`},
+		{name: "when ParseScreenStart with more threads than preloaded then returns an error counting both", opened: Opened{Port: 1, URL: "u"}, listing: `{"threads": [{"id": "t1", "messages": [{"id": "m1"}]}]}`, threads: []ListedThread{}, wantErr: `the review screen shows 1 threads, but aoni started it with 0 notes and the 0 open threads of the round`},
 		{name: "when ParseScreenStart with a thread of fewer messages than entries then returns an error counting both", opened: Opened{Port: 1, URL: "u"}, listing: `{"threads": [{"id": "t1", "messages": [{"id": "m1"}]}]}`, threads: []ListedThread{{ID: 2, Entries: Talk{Answer{Answer: "a"}, ThreadAnswer{Answer: "b"}}}}, wantErr: `the thread t1 of the review screen holds 1 messages, but aoni started it with the 2 entries of the thread 2`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseScreenStart(tt.opened, []byte(tt.listing), tt.threads)
+			got, err := ParseScreenStart(tt.opened, []byte(tt.listing), tt.notes, tt.threads)
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
