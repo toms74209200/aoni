@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import REPO_ROOT, tree_of
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, tree_of
 
 scenarios(str(REPO_ROOT / "features" / "screen.feature"))
 
@@ -47,6 +47,10 @@ SCREEN_COMMENT = "Greet the user by the name in the first argument"
 SCREEN_ANSWER = "The first argument is what I meant"
 
 AGENT_MESSAGE = "I will read the name from the first argument"
+
+NOTES_AT = {"file": ".shampoo/settings.toml", "side": "new", "start": 1, "end": 1}
+
+NOTES_COMMENT = {"answer": "Name the screen by the command that starts it", "at": NOTES_AT}
 
 SETTINGS_SHAPES = {
     "a header": "[screen]\ncommand = {command}\n",
@@ -110,6 +114,68 @@ def started(screen):
     return [*reversed(held["earlier"]), held]
 
 
+def is_note(thread):
+    """A note: a comment aoni preloads from the ledger, its first message aoni's."""
+    return thread["messages"][0].get("author") == "aoni"
+
+
+def discussion(held):
+    """The threads the screen holds, the notes passed over."""
+    return [thread for thread in held["threads"] if not is_note(thread)]
+
+
+def note(heading, fields):
+    """The body of a note: its heading, then a line "<key>: <value>" for each field and each item of a list."""
+    lines = [heading]
+    for key, value in fields:
+        lines += [f"{key}: {item}" for item in (value if isinstance(value, list) else [value])]
+    return "\n".join(lines)
+
+
+SCOPING_NOTE = note("Scoping", [(key, AGREED_DECISIONS[key]) for key in ("scope", "done_when", "approach", "commit_plan")])
+
+ASKING_NOTE = note(
+    "Asking",
+    [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
+)
+
+
+def finding_note(severity, resolution):
+    fields = [(key, value) for key, value in FINDINGS[severity].items() if key != "severity"]
+    return note(f"AgentReview {severity}, {resolution}", fields)
+
+
+def notes(screen):
+    """The notes the screen shows, each as its place, its author and its body."""
+    return [
+        (
+            thread["filePath"],
+            thread["position"]["side"],
+            span(thread["position"]["line"]),
+            [(message.get("author"), message["body"]) for message in thread["messages"]],
+        )
+        for thread in read_screen(screen)["threads"]
+        if is_note(thread)
+    ]
+
+
+def notes_of(*bodies):
+    return [(NOTES_AT["file"], NOTES_AT["side"], {"start": 1, "end": 1}, [("aoni", body)]) for body in bodies]
+
+
+def written(screen):
+    """The threads the screen shows, the notes passed over, each message with its author."""
+    return [
+        (
+            thread["filePath"],
+            thread["position"]["side"],
+            span(thread["position"]["line"]),
+            [(message.get("author"), message["body"]) for message in thread["messages"]],
+        )
+        for thread in discussion(read_screen(screen))
+    ]
+
+
 def process_of(screen_processes, pid):
     (process,) = [process for process in screen_processes if process.pid == pid]
     return process
@@ -132,7 +198,7 @@ def shown(screen):
             span(thread["position"]["line"]),
             [(message.get("author") == "agent", message["body"]) for message in thread["messages"]],
         )
-        for thread in read_screen(screen)["threads"]
+        for thread in discussion(read_screen(screen))
     ]
 
 
@@ -167,12 +233,16 @@ def open_in_screen(screen, line, body, author=None):
     write_screen(screen, held)
 
 
+def write_under(held, written_in, body, author=None):
+    message = message_in_screen(held, body, author)
+    written_in["messages"].append(message)
+    written_in["updatedAt"] = message["updatedAt"]
+    held["version"] += 1
+
+
 def write_in_screen(screen, thread, body, author=None):
     held = read_screen(screen)
-    message = message_in_screen(held, body, author)
-    held["threads"][thread - 1]["messages"].append(message)
-    held["threads"][thread - 1]["updatedAt"] = message["updatedAt"]
-    held["version"] += 1
+    write_under(held, discussion(held)[thread - 1], body, author)
     write_screen(screen, held)
 
 
@@ -302,7 +372,7 @@ def wrote_in_screen(screen, body, thread):
 @given(parsers.parse("the human has removed thread {thread:d} in the review screen"))
 def removed_in_screen(screen, thread):
     held = read_screen(screen)
-    del held["threads"][thread - 1]
+    held["threads"].remove(discussion(held)[thread - 1])
     held["version"] += 1
     write_screen(screen, held)
 
@@ -544,3 +614,67 @@ def next_lists_two_threads_at_one_place(aoni_binary, workspace, environment):
         thread_of(COMMENT, 1, REPLIES["push-back"]),
         thread_of(OTHER_COMMENT, 2, {"answer": SCREEN_ANSWER}),
     ], threads
+
+
+@given("the question has been answered")
+def question_answered(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the human's comment on the line of the notes has been recorded")
+def notes_comment_recorded(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(NOTES_COMMENT))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse('the human has written "{body}" under the note of the decisions of Scoping in the review screen'))
+def wrote_under_note(screen, body):
+    held = read_screen(screen)
+    (scoping,) = [thread for thread in held["threads"] if is_note(thread) and thread["messages"][0]["body"] == SCOPING_NOTE]
+    write_under(held, scoping, body)
+    write_screen(screen, held)
+
+
+@then("the review screen shows only the note of the decisions of Scoping")
+def screen_shows_scoping_note(screen):
+    assert notes(screen) == notes_of(SCOPING_NOTE), read_screen(screen)
+
+
+@then("the review screen shows only the notes of the decisions of Scoping and of the answered question")
+def screen_shows_scoping_and_asking_notes(screen):
+    assert notes(screen) == notes_of(SCOPING_NOTE, ASKING_NOTE), read_screen(screen)
+    assert shown(screen) == [], read_screen(screen)
+
+
+@then(
+    "the review screen shows only the notes of the decisions of Scoping, "
+    "of the imo finding declined and of the nit finding accepted"
+)
+def screen_shows_scoping_and_finding_notes(screen):
+    expected = notes_of(SCOPING_NOTE, finding_note("imo", "declined"), finding_note("nit", "accepted"))
+    assert notes(screen) == expected, read_screen(screen)
+    assert shown(screen) == [], read_screen(screen)
+
+
+@then(
+    "the review screen shows the note of the decisions of Scoping, "
+    "and the comment on the line of the notes with the reply that takes the stance push-back"
+)
+def screen_shows_note_and_thread_on_its_line(screen):
+    reply = REPLIES["push-back"]
+    assert notes(screen) == notes_of(SCOPING_NOTE), read_screen(screen)
+    assert written(screen) == [
+        (
+            NOTES_AT["file"],
+            NOTES_AT["side"],
+            {"start": 1, "end": 1},
+            [("human", NOTES_COMMENT["answer"]), ("agent", f"{reply['stance']}: {reply['grounds']}")],
+        )
+    ], read_screen(screen)
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment and the answer in the review screen'))
+def next_lists_comment_and_screen_answer(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, {"answer": SCREEN_ANSWER})], threads
