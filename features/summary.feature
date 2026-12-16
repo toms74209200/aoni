@@ -93,7 +93,6 @@ Feature: Summarizing the change for its pull request
   and not which rule applied, so the "summary" names none. The rules
   themselves stay in .shampoo/rules/ of the merged tree.
 
-  @skip
   @sha:b3594b59be99
   Scenario: A change approved by the human gives the summary of its decisions and its approval to open the PR
     Given a git repository on the branch "add-greeting"
@@ -108,7 +107,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
 
-  @skip
   @sha:5b0d0ed6192d
   Scenario: An open-pr given while the pull request is open gives the summary as well
     Given a git repository on the branch "add-greeting"
@@ -125,7 +123,6 @@ Feature: Summarizing the change for its pull request
 
   # The two scenarios below pass before aoni gives any "summary": they guard
   # that it is given with "open-pr" alone.
-  @skip
   @sha:80de1aca89ae
   Scenario: A change in a state other than PR gives no summary
     Given a git repository on the branch "add-greeting"
@@ -138,7 +135,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON without "summary"
 
-  @skip
   @sha:0ffb397fdabf
   Scenario: A change in PR given an action other than open-pr gives no summary
     Given a git repository on the branch "add-greeting"
@@ -153,7 +149,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "summary"
 
-  @skip
   @sha:15a19f3def01
   Scenario: The summary holds each question answered in Asking after the decisions of Scoping
     Given a git repository on the branch "add-greeting"
@@ -170,7 +165,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the answered question and of the approval by the human
 
-  @skip
   @sha:ecfe65fd5292
   Scenario: The summary holds the findings of the approved review and how each was settled
     Given a git repository on the branch "add-greeting"
@@ -187,7 +181,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the imo finding declined, of the nit finding accepted and of the approval by the human
 
-  @skip
   @sha:e5774592f7f9
   Scenario: The summary leaves out the findings of a review before the approved one
     Given a git repository on the branch "add-greeting"
@@ -205,7 +198,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the nit finding accepted and of the approval by the human
 
-  @skip
   @sha:ed2ffa0213f1
   Scenario: The summary holds the threads of the approved round of HumanReview with what each concluded
     Given a git repository on the branch "add-greeting"
@@ -223,7 +215,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of thread 1 read as imo and of the approval by the human
 
-  @skip
   @sha:96eab1cc264b
   Scenario: A change that skipped HumanReview by an agreement gives the summary of the skip and of the approval by the rule
     Given a git repository with "go.sum" committed on the branch "master"
@@ -239,7 +230,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rule
 
-  @skip
   @sha:a32e0975d16a
   Scenario: The summary of a change approved without "by" in the ledger names no approver
     Given a git repository on the branch "add-greeting"
@@ -255,7 +245,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval with no approver
 
-  @skip
   @sha:35707038aaac
   Scenario Outline: The code block of the summary is fenced by a run longer than any run of backticks in its notes, and at least three
     Given a git repository on the branch "add-greeting"
@@ -277,7 +266,6 @@ Feature: Summarizing the change for its pull request
       | 3   | 4     |
       | 4   | 5     |
 
-  @skip
   @sha:e7b76deb5c41
   Scenario: Two aoni next in the same state give the same summary
     Given a git repository on the branch "add-greeting"
