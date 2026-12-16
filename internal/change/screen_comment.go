@@ -75,7 +75,7 @@ func spokenOf(thread ListedThread) ([]spoken, error) {
 	said, unshown, kind := []spoken{}, error(nil), "thread"
 	for _, entry := range thread.Entries {
 		comment := ScreenComment{Type: kind, FilePath: thread.At.File, Position: position, Author: "human"}
-		given := Classification{}
+		given := unclassified
 		switch e := entry.(type) {
 		case Answer:
 			comment.Body = e.Answer
