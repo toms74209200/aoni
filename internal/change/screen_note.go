@@ -150,14 +150,24 @@ type numstatCounts struct {
 
 func ParseNotesPlace(numstat string) (NotesPlace, error) {
 	counts := []numstatCounts{}
-	for record := range strings.SplitSeq(strings.TrimSuffix(numstat, "\x00"), "\x00") {
-		if record == "" {
-			continue
-		}
+	fields := []string{}
+	if numstat != "" {
+		fields = strings.Split(strings.TrimSuffix(numstat, "\x00"), "\x00")
+	}
+	for len(fields) > 0 {
+		record := fields[0]
+		fields = fields[1:]
 		added, rest, _ := strings.Cut(record, "\t")
 		removed, path, found := strings.Cut(rest, "\t")
-		if !found || path == "" {
+		if !found {
 			return nil, fmt.Errorf("the record %q of git diff --numstat names no file", record)
+		}
+		if path == "" {
+			if len(fields) < 2 || fields[0] == "" || fields[1] == "" {
+				return nil, fmt.Errorf("the rename record %q of git diff --numstat names no old and new path", record)
+			}
+			path = fields[1]
+			fields = fields[2:]
 		}
 		if added == "-" {
 			continue

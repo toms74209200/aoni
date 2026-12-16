@@ -1418,7 +1418,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr contains "the change adds and removes no line"
     And stderr holds the note of the decisions of Scoping
 
-  @skip
   @sha:d678de6b09e0
   Scenario: The review screen starts with the notes on the first file a change adds lines to after a file it only renames
     Given a git repository with "greeting.txt" committed on the branch "master"
@@ -1434,7 +1433,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping on line 1 of the new side of "world.txt"
     And the review screen shows no note on "hello.txt"
 
-  @skip
   @sha:b5560ec085f0
   Scenario: The review screen of a change that only renames a file leaves the notes to the conversation
     Given a git repository with "greeting.txt" committed on the branch "master"
@@ -1452,7 +1450,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr contains "the change adds and removes no line"
     And stderr holds the note of the decisions of Scoping
 
-  @skip
   @sha:f738e1f68d42
   Scenario Outline: The review screen starts with the notes on the new path of a file a change renames with changes
     Given a git repository with "greeting.txt" of three lines committed on the branch "master"
