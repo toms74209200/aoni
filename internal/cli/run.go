@@ -13,7 +13,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -34,6 +34,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.Squashed:
 		}
 		return then()
+	}
+	kept := func(changeLedger ledger.Ledger, branch string, keeping change.Keeping, what string, then func() (int, error)) (int, error) {
+		keepErr := keep(branch, changeLedger.Name, keeping)
+		code, err := then()
+		if keepErr != nil {
+			return 2, errors.Join(err, fmt.Errorf("%s is recorded in the ledger, but git cannot point a ref of aoni's own at its tree, so git gc may drop that tree: %w", what, keepErr))
+		}
+		return code, err
 	}
 	configured := func(root string) ([]change.Check, []change.Rule, error) {
 		files, err := readChecks(root)
@@ -99,10 +107,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					report = reviewing
 				}
 			case change.HumanReview:
+				ends, err := change.ParseEnds(created, treeOf, headTree)
+				if err != nil {
+					return 2, err
+				}
 				report = struct {
 					State   change.State          `json:"state"`
 					Threads []change.ListedThread `json:"threads"`
-				}{state, s.Threads.Listing()}
+					Change  change.Span           `json:"change"`
+				}{state, s.Threads.Listing(), s.Change.Span(ends)}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -369,7 +382,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, _ string) (int, error) {
+		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
 				switch s.Threads.(type) {
@@ -386,10 +399,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
 				return squashed(created, func() (int, error) {
-					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree})
+					recording := changeLedger.Approve(s.Review, change.Approval{Tree: tree, By: change.ApprovedByHuman{}})
 					switch r := recording.(type) {
 					case change.Recorded:
-						return 0, nil
+						return kept(changeLedger, branch, change.KeepingApproval{Review: s.Review}, "the approval", func() (int, error) {
+							return 0, nil
+						})
 					case change.Preempted:
 						return 1, errors.New("another aoni approve recorded the approval of this change first; it is in PR")
 					case change.RecordFailed:
@@ -574,7 +589,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, _ string) (int, error) {
+		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
 			if err != nil {
 				return 1, err
@@ -653,10 +668,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return squashed(created, func() (int, error) {
 						return record(func() (int, error) {
-							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree})
+							recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule{}})
 							switch r := recording.(type) {
 							case change.Recorded:
-								return 0, nil
+								return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
 							case change.Preempted:
 								return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
 							case change.RecordFailed:
@@ -784,7 +799,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						recording := changeLedger.Review(s.Review, record)
 						switch r := recording.(type) {
 						case change.Recorded:
-							return after()
+							return kept(changeLedger, branch, change.KeepingReview{Review: s.Review}, "the review", after)
 						case change.Preempted:
 							return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
 						case change.RecordFailed:

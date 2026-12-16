@@ -14,6 +14,7 @@ import (
 )
 
 type Ledger struct {
+	Name           string
 	Hold           func() change.Holding
 	Read           func() change.LedgerRead
 	LegacyDone     func() change.Declaration
@@ -60,7 +61,8 @@ type Ledger struct {
 }
 
 func Open(commonDir string, branch string, creation change.Known) Ledger {
-	dir := filepath.Join(commonDir, "aoni", "changes", branch, fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry))))
+	name := fmt.Sprintf("%x", sha256.Sum256([]byte(creation.Entry)))
+	dir := filepath.Join(commonDir, "aoni", "changes", branch, name)
 	path := filepath.Join(dir, "decisions.json")
 	legacyDone := filepath.Join(dir, "done")
 	legacyApproval := filepath.Join(dir, "approval.json")
@@ -134,6 +136,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		return nil
 	}
 	return Ledger{
+		Name: name,
 		Hold: func() change.Holding {
 			lock, err := os.Open(commonDir)
 			if err != nil {

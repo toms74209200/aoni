@@ -424,7 +424,6 @@ Feature: Discussing the change in threads in HumanReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:01036e5a4aa1
   Scenario: The change of the first round of HumanReview runs from the commit the branch was created from
     Given a git repository on the branch "add-greeting"
@@ -441,7 +440,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Initial commit"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:9af09799c071
   Scenario: The change of a later round of HumanReview runs from the tree the human last reviewed
     Given a git repository on the branch "add-greeting"
@@ -464,7 +462,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:9d6342fb07e0
   Scenario: The change of HumanReview passes over an approval no human gave
     Given a git repository with "go.sum" committed on the branch "master"
@@ -483,7 +480,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Add the rule dependency-updates"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:b9a9aed3e946
   Scenario: The change of HumanReview passes over a review superseded in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -499,7 +495,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Initial commit"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:b3b81664c5a3
   Scenario: The change of HumanReview after an approval voided by a later commit runs from the approved tree
     Given a git repository on the branch "add-greeting"
@@ -520,7 +515,6 @@ Feature: Discussing the change in threads in HumanReview
     And the "change" on stdout runs from the tree of the commit "Change greeting.txt"
     And the "change" on stdout runs to the tree of the branch head
 
-  @skip
   @sha:d620604c3dcc
   Scenario: The change of HumanReview runs from a round the human reviewed after a voided approval
     Given a git repository on the branch "add-greeting"
