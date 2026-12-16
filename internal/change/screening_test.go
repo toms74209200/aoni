@@ -39,10 +39,12 @@ func TestParseScreeningMisset(t *testing.T) {
 		settings string
 		wantErr  string
 	}{
-		{name: "when ParseScreening with a screen that is a string then returns ScreenMisset naming [screen]", settings: "screen = \"difit\"\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string"},
-		{name: "when ParseScreening with a command that is an integer then returns ScreenMisset naming [screen]", settings: "screen = { command = 1 }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string"},
-		{name: "when ParseScreening with a command that is an array then returns ScreenMisset naming [screen]", settings: "screen = { command = [\"difit\"] }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string"},
-		{name: "when ParseScreening with a screen without a command then returns ScreenMisset naming [screen]", settings: "[screen]\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string"},
+		{name: "when ParseScreening with a screen that is a string then returns ScreenMisset naming [screen]", settings: "screen = \"difit\"\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
+		{name: "when ParseScreening with a command that is an integer then returns ScreenMisset naming [screen]", settings: "screen = { command = 1 }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
+		{name: "when ParseScreening with a command that is an array then returns ScreenMisset naming [screen]", settings: "screen = { command = [\"difit\"] }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
+		{name: "when ParseScreening with an empty command then returns ScreenMisset naming [screen]", settings: "screen = { command = \"\" }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
+		{name: "when ParseScreening with a command of only white space then returns ScreenMisset naming [screen]", settings: "screen = { command = \" \\t \" }\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
+		{name: "when ParseScreening with a screen without a command then returns ScreenMisset naming [screen]", settings: "[screen]\n", wantErr: "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank"},
 		{name: "when ParseScreening with settings that are not TOML then returns ScreenMisset naming [screen]", settings: "[screen\ncommand = \"difit\"\n", wantErr: ".shampoo/settings.toml is not TOML, so [screen] cannot be read from it"},
 	}
 	for _, tt := range tests {
@@ -62,9 +64,18 @@ func TestParseScreeningProperties(t *testing.T) {
 		name     string
 		property any
 	}{
-		{name: "when ParseScreening with a command of any text then returns it", property: func(command string) bool {
+		{name: "when ParseScreening with a command of any text around a letter then returns it", property: func(before string, after string) bool {
+			command := before + "d" + after
 			got := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command)))
 			return reflect.DeepEqual(got, ScreenSet{Command: Command(command)})
+		}},
+		{name: "when ParseScreening with a command of only white space then returns ScreenMisset", property: func(spaces []uint8) bool {
+			command := ""
+			for _, space := range spaces {
+				command += []string{" ", "\t", "\n", "\r", "\v", "\f", "\u00a0", "\u2003"}[int(space)%8]
+			}
+			_, misset := ParseScreening([]byte(fmt.Sprintf("[screen]\ncommand = %q\n", command))).(ScreenMisset)
+			return misset
 		}},
 	}
 	for _, tt := range tests {
