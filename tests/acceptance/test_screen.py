@@ -52,6 +52,10 @@ NOTES_AT = {"file": ".shampoo/settings.toml", "side": "new", "start": 1, "end": 
 
 NOTES_COMMENT = {"answer": "Name the screen by the command that starts it", "at": NOTES_AT}
 
+CLASSIFIED_REPLY = {**REPLIES["agree"], "severity": "must", "shift-right": True}
+
+CORRECTION = {"answer": "Read this as a nit: the name is only shown", "severity": "nit"}
+
 SETTINGS_SHAPES = {
     "a header": "[screen]\ncommand = {command}\n",
     "an inline table": "screen = {{ command = {command} }}\n",
@@ -628,6 +632,24 @@ def notes_comment_recorded(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given(
+    parsers.parse(
+        "the agent's reply to thread {thread:d} that reads it as must and marks it shift right has been recorded"
+    )
+)
+def classified_reply_recorded(aoni_binary, workspace, environment, thread):
+    result = run_aoni(
+        aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(CLASSIFIED_REPLY)
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the human's answer in thread {thread:d} that reads it as nit has been recorded"))
+def correction_recorded(aoni_binary, workspace, environment, thread):
+    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps({**CORRECTION, "thread": thread}))
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse('the human has written "{body}" under the note of the decisions of Scoping in the review screen'))
 def wrote_under_note(screen, body):
     held = read_screen(screen)
@@ -674,7 +696,48 @@ def screen_shows_note_and_thread_on_its_line(screen):
     ], read_screen(screen)
 
 
+@then(
+    parsers.parse(
+        "the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, "
+        "{classifications}"
+    )
+)
+def screen_shows_classified_thread(screen, classifications):
+    messages = {
+        'and the message of aoni "read as must, shift right"': [("aoni", "read as must, shift right")],
+        'the message of aoni "read as must, shift right" and the message of aoni "read as nit"': [
+            ("aoni", "read as must, shift right"),
+            ("aoni", "read as nit"),
+        ],
+    }[classifications]
+    assert written(screen) == [
+        (
+            COMMENT["at"]["file"],
+            COMMENT["at"]["side"],
+            {"start": COMMENT["at"]["start"], "end": COMMENT["at"]["end"]},
+            [
+                ("human", COMMENT["answer"]),
+                ("agent", f"{CLASSIFIED_REPLY['stance']}: {CLASSIFIED_REPLY['grounds']}"),
+                *messages,
+            ],
+        )
+    ], read_screen(screen)
+
+
 @then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment and the answer in the review screen'))
 def next_lists_comment_and_screen_answer(aoni_binary, workspace, environment, thread):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(COMMENT, thread, {"answer": SCREEN_ANSWER})], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment and the reply that reads it as must alone'
+    )
+)
+def next_lists_comment_and_classified_reply(aoni_binary, workspace, environment, thread):
+    (listed,) = open_threads(aoni_binary, workspace, environment)
+    assert listed["id"] == thread, listed
+    assert listed["entries"][0] == {"answer": COMMENT["answer"]}, listed
+    assert [entry for entry in listed["entries"][1:] if "answer" in entry] == [], listed
+    assert len(listed["entries"]) == 2, listed

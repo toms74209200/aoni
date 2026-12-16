@@ -324,6 +324,35 @@ Feature: Discussing the change in the review screen in HumanReview
   more than its own message, or whose "updatedAt" is not the "createdAt"
   aoni gave it.
 
+  The classification of a thread, "read as must" and its shift-right mark,
+  shows in the thread (docs/design.md 4.5). #368, a question still open to
+  the human, shows a reply of the agent as one message whose "body" is
+  "<stance>: <grounds>", and leaves the human to correct a classification
+  in the conversation. Both still hold: aoni changes no "body" of a reply,
+  and reads no classification from what the human writes in the screen, as
+  reading one from free text could misread the human. Each entry of a
+  thread that gives a "severity" or a "shift-right", a reply of the agent
+  or an answer of the human, is followed in the thread by a message of its
+  own with the "author" "aoni", whose "body" says what the entry gave:
+  "read as <severity>" for a "severity", "shift right" for a "shift-right"
+  true and "not shift right" for one false, joined by ", " when the entry
+  gives both, such as "read as must, shift right". The latest "read as" of
+  a thread is its severity, and its latest mark of shift right is its
+  mark, as the latest "severity" and "shift-right" given in the thread are
+  (thread.feature).
+
+  aoni preloads that message right after its entry. A sync adds to a
+  running screen each one the screen does not show yet, as it adds the
+  replies of the agent, and checked for its place as a reply is: right
+  after the reply that gave it, or alone after the last message of the
+  thread for an answer the human gave in the conversation, whose words the
+  screen does not add, since the human wrote them. So a classification
+  given after the screen started reaches the screen on the next sync, with
+  no new screen; starting one again for each would change the "url" under
+  the human's eyes. Under screens/<review>/<n>/,
+  classified/<thread>/<entry> marks each such message aoni adds, claimed
+  before aoni adds it, so it is added at most once.
+
   The acceptance tests set the command to a fake that speaks the CLI of
   difit above, places replies as difit does, and records each call and
   the threads it holds in files, so the tests need no Node and the
@@ -1140,3 +1169,67 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And the review screen shows the note of the decisions of Scoping, and the comment on the line of the notes with the reply that takes the stance push-back
     And stderr names "Why by name and not by login" as not held by the review screen
+
+  @skip
+  Scenario: The classification of a thread starts in the review screen after the reply that gave it
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+
+  @skip
+  Scenario: A classification given after the review screen started is added on the next sync
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+
+  @skip
+  Scenario: A correction of the human in the conversation is added to the review screen on the next sync
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    And the review screen has been opened
+    And the human's answer in thread 1 that reads it as nit has been recorded
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen has been started once
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, the message of aoni "read as must, shift right" and the message of aoni "read as nit"
+
+  @skip
+  Scenario: A classification in the review screen is added once and not recorded as the human's
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the review screen has been opened
+    And the agent's reply to thread 1 that reads it as must and marks it shift right has been recorded
+    And the review screen has been synced
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the human's comment, the reply that reads it as must with its body unchanged, and the message of aoni "read as must, shift right"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that reads it as must alone
