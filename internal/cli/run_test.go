@@ -5047,14 +5047,14 @@ func TestRunScreen(t *testing.T) {
 				calls = append(calls, pid)
 				return tt.stopScreen(pid)
 			}
-			addedLines := func(change.Commits) (string, error) {
+			lineCounts := func(change.Commits) (string, error) {
 				unheld = unheld || !held
 				return tt.numstat, nil
 			}
 			var buffer, stderr bytes.Buffer
 			stdout := cmp.Or[io.Writer](tt.stdout, &buffer)
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, stopScreen, addedLines, func() time.Time { return tt.now }, bytes.NewReader(nil), stdout, &stderr)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, stopScreen, lineCounts, func() time.Time { return tt.now }, bytes.NewReader(nil), stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || buffer.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
 				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, buffer.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
@@ -5585,13 +5585,13 @@ func TestRunScreenSync(t *testing.T) {
 				calls = append(calls, pid)
 				return tt.stopScreen(pid)
 			}
-			addedLines := func(change.Commits) (string, error) {
+			lineCounts := func(change.Commits) (string, error) {
 				unheld = unheld || !held
 				return tt.numstat, nil
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, stopScreen, addedLines, func() time.Time { return tt.now }, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, func() time.Time { return tt.now }, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
 				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, stdout.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
