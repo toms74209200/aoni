@@ -586,3 +586,33 @@ def refs_of_change_kept(workspace, environment):
 @then("no ref of the change is left")
 def no_ref_of_change(workspace, environment):
     assert refs_of_change(workspace, environment) == []
+
+
+def lock_refs_of_change(workspace, environment):
+    """Holds a lock file beside each ref of the change, as a git that is writing it does, so git cannot delete it."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    locks = [Path(common) / f"{line.split()[0]}.lock" for line in refs_of_change(workspace, environment)]
+    for lock in locks:
+        lock.touch()
+    return locks
+
+
+@given("git cannot delete the refs of the change")
+def refs_of_change_undeletable(workspace, environment):
+    assert lock_refs_of_change(workspace, environment), "no ref of the change to lock"
+
+
+@given(parsers.parse('an "aoni next" has failed to delete the refs of the change'))
+def next_failed_to_delete(aoni_binary, workspace, environment):
+    locks = lock_refs_of_change(workspace, environment)
+    subprocess.run([str(aoni_binary), "next"], cwd=workspace, env=environment, capture_output=True, text=True)
+    for lock in locks:
+        lock.unlink()
+    assert refs_of_change(workspace, environment), "the failed aoni next left no ref of the change"

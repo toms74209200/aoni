@@ -790,6 +790,69 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  Scenario: Failing to delete the refs of the change after merging it is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the refs of the change have been kept
+    And git cannot delete the refs of the change
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  Scenario: Failing to delete the refs of an abandoned change is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's choice to abandon has been recorded
+    And the refs of the change have been kept
+    And git cannot delete the refs of the change
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+  @skip
+  Scenario: A later aoni next in Merged deletes the refs an earlier one failed to delete
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    And the refs of the change have been kept
+    And an "aoni next" has failed to delete the refs of the change
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And no ref of the change is left
+
+  @skip
+  Scenario: A later aoni next in Abandoned deletes the refs an earlier one failed to delete
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's choice to abandon has been recorded
+    And the refs of the change have been kept
+    And an "aoni next" has failed to delete the refs of the change
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And no ref of the change is left
+
+  @skip
   Scenario: A merged change leaves the refs of another branch as they were
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
