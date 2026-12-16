@@ -24,6 +24,7 @@ type NotesPlace interface {
 
 type NotesOn struct {
 	File string
+	Side Side
 }
 
 type NotesUnplaced struct{}
@@ -141,25 +142,44 @@ func NoteBodies(noted Noted) ([]string, error) {
 	return bodies, nil
 }
 
+type numstatCounts struct {
+	path    string
+	added   uint64
+	removed uint64
+}
+
 func ParseNotesPlace(numstat string) (NotesPlace, error) {
+	counts := []numstatCounts{}
 	for record := range strings.SplitSeq(strings.TrimSuffix(numstat, "\x00"), "\x00") {
 		if record == "" {
 			continue
 		}
 		added, rest, _ := strings.Cut(record, "\t")
-		_, path, found := strings.Cut(rest, "\t")
+		removed, path, found := strings.Cut(rest, "\t")
 		if !found || path == "" {
 			return nil, fmt.Errorf("the record %q of git diff --numstat names no file", record)
 		}
 		if added == "-" {
 			continue
 		}
-		lines, err := strconv.ParseUint(added, 10, 31)
+		addedLines, err := strconv.ParseUint(added, 10, 31)
 		if err != nil {
 			return nil, fmt.Errorf("the record %q of git diff --numstat counts no added lines: %w", record, err)
 		}
-		if lines > 0 {
-			return NotesOn{File: path}, nil
+		removedLines, err := strconv.ParseUint(removed, 10, 31)
+		if err != nil {
+			return nil, fmt.Errorf("the record %q of git diff --numstat counts no removed lines: %w", record, err)
+		}
+		counts = append(counts, numstatCounts{path: path, added: addedLines, removed: removedLines})
+	}
+	for _, c := range counts {
+		if c.added > 0 {
+			return NotesOn{File: c.path, Side: NewSide{}}, nil
+		}
+	}
+	for _, c := range counts {
+		if c.removed > 0 {
+			return NotesOn{File: c.path, Side: OldSide{}}, nil
 		}
 	}
 	return NotesUnplaced{}, nil
@@ -170,9 +190,22 @@ func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
 	switch p := place.(type) {
 	case NotesOn:
 		for _, body := range bodies {
-			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: NewSide{}, Start: 1, End: 1}, Body: body, Author: "aoni"})
+			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: p.Side, Start: 1, End: 1}, Body: body, Author: "aoni"})
 		}
 	case NotesUnplaced:
 	}
 	return notes
+}
+
+func NotesAside(place NotesPlace, bodies []string) []string {
+	aside := []string{}
+	switch place.(type) {
+	case NotesOn:
+	case NotesUnplaced:
+		aside = append(aside, "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:")
+		for _, body := range bodies {
+			aside = append(aside, "", body)
+		}
+	}
+	return aside
 }
