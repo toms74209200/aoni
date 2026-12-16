@@ -812,12 +812,16 @@ REMOVALS = {
 }
 
 
-@given(parsers.re(r'"(?P<name>[^"]+)" (?P<removed>emptied|deleted) and committed on the branch'))
-def file_removed_and_committed(workspace, environment, name, removed):
-    REMOVALS[removed](workspace / name)
+@given(
+    parsers.re(r'(?P<files>"[^"]+"(?: and "[^"]+")*) (?P<removed>emptied|deleted) and committed on the branch')
+)
+def files_removed_and_committed(workspace, environment, files, removed):
+    names = re.findall(r'"([^"]+)"', files)
+    for name in names:
+        REMOVALS[removed](workspace / name)
     for args in (
-        ["add", "-A", "--", name],
-        ["commit", "-q", "-m", f"Remove the lines of {name}"],
+        ["add", "-A", "--", *names],
+        ["commit", "-q", "-m", f"Remove the lines of {' and '.join(names)}"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
@@ -840,6 +844,11 @@ def binary_file_added_and_committed(workspace, environment, name):
 def screen_shows_scoping_note_on_old_side(screen, file):
     assert notes(screen) == [(file, "old", {"start": 1, "end": 1}, [("aoni", SCOPING_NOTE)])], read_screen(screen)
     assert shown(screen) == [], read_screen(screen)
+
+
+@then(parsers.parse('the review screen shows no note on "{file}"'))
+def screen_shows_no_note_on(screen, file):
+    assert [place for place in notes(screen) if place[0] == file] == [], read_screen(screen)
 
 
 @then("the review screen shows no note")

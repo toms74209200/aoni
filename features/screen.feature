@@ -387,7 +387,7 @@ Feature: Discussing the change in the review screen in HumanReview
   tests see whether aoni signalled it. The settings are committed on the
   branch, so in the tests the first file the change adds lines to is
   .shampoo/settings.toml, where the notes go. A scenario of a change that
-  adds no line commits the settings, and the file the change removes
+  adds no line commits the settings, and the files the change removes
   lines from, on "master" before the branch is created from it, so the
   branch adds no line. A step that names a thread of the screen by its
   number, or that says which threads the screen shows, counts the threads
@@ -1363,6 +1363,20 @@ Feature: Discussing the change in the review screen in HumanReview
       | removed |
       | emptied |
       | deleted |
+
+  @skip
+  Scenario: The review screen starts with the notes on the first file in path order that a change that adds no line removes lines from
+    Given a git repository with "first.txt" and "second.txt" committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "empty-files" created from "master"
+    And the scope of the change has been agreed
+    And "first.txt" and "second.txt" emptied and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping on line 1 of the old side of "first.txt"
+    And the review screen shows no note on "second.txt"
 
   @skip
   Scenario: The review screen of a change that adds and removes no line leaves the notes to the conversation
