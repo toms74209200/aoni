@@ -75,14 +75,24 @@ func Summary(summarized Summarized) (string, error) {
 			case Resolve:
 				fields, given = append(fields, noteField{key: "answer", items: []string{t.Answer}}, noteField{key: "choice", items: []string{resolve}}), t.Classification
 			}
+			named := []encoding.TextMarshaler{}
 			switch severity := given.Severity.(type) {
-			case ReadAsMust, ReadAsImo, ReadAsNit, ReadAsTask:
-				name, err := severity.(encoding.TextMarshaler).MarshalText()
+			case ReadAsMust:
+				named = append(named, severity)
+			case ReadAsImo:
+				named = append(named, severity)
+			case ReadAsNit:
+				named = append(named, severity)
+			case ReadAsTask:
+				named = append(named, severity)
+			case Unread:
+			}
+			for _, severity := range named {
+				name, err := severity.MarshalText()
 				if err != nil {
 					return "", err
 				}
 				fields = append(fields, noteField{key: "severity", items: []string{string(name)}})
-			case Unread:
 			}
 			switch given.ShiftRight.(type) {
 			case ShiftedRight:
