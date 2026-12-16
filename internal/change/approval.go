@@ -24,7 +24,9 @@ type Approval struct {
 
 type ApprovedByHuman struct{}
 
-type ApprovedByRule struct{}
+type ApprovedByRule struct {
+	Rules []string
+}
 
 type ApprovedByUnknown struct{}
 
@@ -45,11 +47,17 @@ func (ApprovedByRule) String() string {
 
 func (a Approval) MarshalJSON() ([]byte, error) {
 	switch by := a.By.(type) {
-	case ApprovedByHuman, ApprovedByRule:
+	case ApprovedByHuman:
 		return json.Marshal(struct {
 			Tree Tree   `json:"tree"`
 			By   string `json:"by"`
 		}{Tree: a.Tree, By: fmt.Sprint(by)})
+	case ApprovedByRule:
+		return json.Marshal(struct {
+			Tree  Tree     `json:"tree"`
+			By    string   `json:"by"`
+			Rules []string `json:"rules,omitempty"`
+		}{Tree: a.Tree, By: fmt.Sprint(by), Rules: by.Rules})
 	case ApprovedByUnknown:
 		return json.Marshal(struct {
 			Tree Tree `json:"tree"`
@@ -64,6 +72,7 @@ func ParseApproval(input []byte) (Approval, error) {
 		return Approval{}, err
 	}
 	approval := Approval{By: ApprovedByUnknown{}}
+	var rules []string
 	if err := parseObject("the approval", "", "an approval", fields, map[string]field{
 		"tree": func(path string, value json.RawMessage) error {
 			var id string
@@ -89,8 +98,31 @@ func ParseApproval(input []byte) (Approval, error) {
 			approval.By = by
 			return nil
 		},
-	}, "by"); err != nil {
+		"rules": func(path string, value json.RawMessage) error {
+			names, err := parseList(path, value, func(at string, item json.RawMessage) (string, error) {
+				var name string
+				err := text(&name)(at, item)
+				return name, err
+			})
+			if err != nil {
+				return err
+			}
+			if len(names) == 0 {
+				return fmt.Errorf("%s names no rule", path)
+			}
+			rules = names
+			return nil
+		},
+	}, "by", "rules"); err != nil {
 		return Approval{}, err
 	}
-	return approval, nil
+	if rules == nil {
+		return approval, nil
+	}
+	switch approval.By.(type) {
+	case ApprovedByRule:
+		return Approval{Tree: approval.Tree, By: ApprovedByRule{Rules: rules}}, nil
+	case ApprovedByHuman, ApprovedByUnknown:
+	}
+	return Approval{}, fmt.Errorf("the approval names the rules %q but is not by %q", rules, ApprovedByRule{})
 }

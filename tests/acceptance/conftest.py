@@ -382,7 +382,7 @@ def change_approved(aoni_binary, workspace, environment):
 
 @given('the ledger holds the approval without "by"')
 def approval_without_by(workspace, environment):
-    """Rewrites the one approval of the ledger as aoni recorded it before it recorded who gave it (#350)."""
+    """Rewrites the one approval of the ledger as aoni recorded it before it recorded who gave it (#350), which was before it named the rules (#414)."""
     common = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=workspace,
@@ -394,6 +394,7 @@ def approval_without_by(workspace, environment):
     (approval,) = (Path(common) / "aoni" / "changes").rglob("approvals/*.json")
     record = json.loads(approval.read_text())
     del record["by"]
+    record.pop("rules", None)
     approval.write_text(json.dumps(record) + "\n")
 
 
