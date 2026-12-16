@@ -36,9 +36,13 @@ func ParsePlacing(listing ScreenListing, copied ScreenCopy, open []ListedThread,
 	for _, reply := range replies {
 		id := screened[reply.Shown.Thread]
 		at, listed := places[id]
+		if !listed || slices.Contains(unplaced, reply.Shown.Thread) {
+			continue
+		}
 		for other, there := range places {
-			if listed && other != id && there == at && !slices.Contains(unplaced, reply.Shown.Thread) {
+			if other != id && there == at {
 				unplaced = append(unplaced, reply.Shown.Thread)
+				break
 			}
 		}
 	}
