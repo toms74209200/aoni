@@ -55,9 +55,6 @@ type Ledger struct {
 	Screens        func(change.ReviewIndex) change.Count
 	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
 	ScreenOpened   func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead
-	ScreenThread   func(change.ReviewIndex, change.ScreenIndex, change.ThreadID) change.LedgerRead
-	Sightings      func(change.ReviewIndex, change.ScreenIndex) change.Count
-	Sighting       func(change.ReviewIndex, change.ScreenIndex, change.SeenIndex) change.LedgerRead
 	ScreenShown    func(change.ReviewIndex, change.ScreenIndex, change.ThreadID, change.EntryIndex) change.LedgerRead
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
@@ -268,33 +265,16 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
 			screens := filepath.Join(dir, "screens", fmt.Sprintf("%d", review))
-			copied := filepath.Join(screens, fmt.Sprintf("%d", index))
-			type id struct {
-				ID change.ScreenID `json:"id"`
-			}
 			switch r := record.(type) {
-			case change.Opened:
+			case change.ScreenStart:
 				return write(filepath.Join(screens, fmt.Sprintf("%d.json", index)), r)
-			case change.ThreadMapped:
-				return write(filepath.Join(copied, "threads", fmt.Sprintf("%d.json", r.Thread)), id{ID: r.ID})
-			case change.MessageSeen:
-				return write(filepath.Join(copied, "seen", fmt.Sprintf("%d.json", r.Seen)), id{ID: r.ID})
 			case change.EntryShown:
-				return link(filepath.Join(copied, "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
+				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
 			}
 			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
 		},
 		ScreenOpened: func(review change.ReviewIndex, index change.ScreenIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
-		},
-		ScreenThread: func(review change.ReviewIndex, index change.ScreenIndex, thread change.ThreadID) change.LedgerRead {
-			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "threads", fmt.Sprintf("%d.json", thread)))
-		},
-		Sightings: func(review change.ReviewIndex, index change.ScreenIndex) change.Count {
-			return count(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "seen"))()
-		},
-		Sighting: func(review change.ReviewIndex, index change.ScreenIndex, seen change.SeenIndex) change.LedgerRead {
-			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "seen", fmt.Sprintf("%d.json", seen)))
 		},
 		ScreenShown: func(review change.ReviewIndex, index change.ScreenIndex, thread change.ThreadID, entry change.EntryIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", thread), fmt.Sprintf("%d", entry)))

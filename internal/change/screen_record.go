@@ -11,8 +11,6 @@ type ScreenID string
 
 type ScreenIndex int
 
-type SeenIndex int
-
 //sumtype:decl
 type RoundScreen interface {
 	roundScreen()
@@ -36,14 +34,15 @@ type Opened struct {
 	URL  string `json:"url"`
 }
 
-type ThreadMapped struct {
-	Thread ThreadID
-	ID     ScreenID
+type ScreenStart struct {
+	Opened
+	Threads []Preloaded `json:"threads"`
 }
 
-type MessageSeen struct {
-	Seen SeenIndex
-	ID   ScreenID
+type Preloaded struct {
+	Thread   ThreadID   `json:"thread"`
+	ID       ScreenID   `json:"id"`
+	Messages []ScreenID `json:"messages"`
 }
 
 type EntryShown struct {
@@ -54,10 +53,8 @@ type EntryShown struct {
 func (ScreenUnstarted) roundScreen() {}
 func (ScreenStarted) roundScreen()   {}
 
-func (Opened) screenRecord()       {}
-func (ThreadMapped) screenRecord() {}
-func (MessageSeen) screenRecord()  {}
-func (EntryShown) screenRecord()   {}
+func (ScreenStart) screenRecord() {}
+func (EntryShown) screenRecord()  {}
 
 func ParseOpened(started []byte) (Opened, error) {
 	var opened Opened
@@ -81,7 +78,7 @@ func ParseRoundScreen(screens Count) (RoundScreen, error) {
 	return ScreenStarted{Index: ScreenIndex(started - 1)}, nil
 }
 
-func ParseScreenRecords(opened Opened, listing []byte, threads []ListedThread) ([]ScreenRecord, error) {
+func ParseScreenStart(opened Opened, listing []byte, threads []ListedThread) (ScreenStart, error) {
 	var shown struct {
 		Threads []struct {
 			ID       ScreenID `json:"id"`
@@ -91,23 +88,21 @@ func ParseScreenRecords(opened Opened, listing []byte, threads []ListedThread) (
 		} `json:"threads"`
 	}
 	if err := json.Unmarshal(listing, &shown); err != nil {
-		return nil, fmt.Errorf("the review screen gave no JSON of its threads: %w", err)
+		return ScreenStart{}, fmt.Errorf("the review screen gave no JSON of its threads: %w", err)
 	}
 	if len(shown.Threads) != len(threads) {
-		return nil, fmt.Errorf("the review screen shows %d threads, but aoni started it with the %d open threads of the round", len(shown.Threads), len(threads))
+		return ScreenStart{}, fmt.Errorf("the review screen shows %d threads, but aoni started it with the %d open threads of the round", len(shown.Threads), len(threads))
 	}
-	records, seen := []ScreenRecord{opened}, SeenIndex(0)
+	start := ScreenStart{Opened: opened, Threads: []Preloaded{}}
 	for i, thread := range shown.Threads {
 		if len(thread.Messages) != len(threads[i].Entries) {
-			return nil, fmt.Errorf("the thread %s of the review screen holds %d messages, but aoni started it with the %d entries of the thread %d", thread.ID, len(thread.Messages), len(threads[i].Entries), threads[i].ID)
+			return ScreenStart{}, fmt.Errorf("the thread %s of the review screen holds %d messages, but aoni started it with the %d entries of the thread %d", thread.ID, len(thread.Messages), len(threads[i].Entries), threads[i].ID)
 		}
-		records = append(records, ThreadMapped{Thread: threads[i].ID, ID: thread.ID})
+		preloaded := Preloaded{Thread: threads[i].ID, ID: thread.ID, Messages: []ScreenID{}}
 		for _, message := range thread.Messages {
-			records, seen = append(records, MessageSeen{Seen: seen, ID: message.ID}), seen+1
+			preloaded.Messages = append(preloaded.Messages, message.ID)
 		}
-		for at := range EntryIndex(len(threads[i].Entries) - 1) {
-			records = append(records, EntryShown{Thread: threads[i].ID, Entry: at})
-		}
+		start.Threads = append(start.Threads, preloaded)
 	}
-	return records, nil
+	return start, nil
 }

@@ -10,6 +10,7 @@ type ScreenCopy struct {
 	Opened  Opened
 	Threads map[ScreenID]ThreadID
 	Seen    map[ScreenID]bool
+	Shown   map[EntryShown]bool
 }
 
 type ThreadCopied struct {
@@ -81,7 +82,7 @@ func (ScreenRefusal) screenCopying()   {}
 func (ScreenAnswer) screenSaid()  {}
 func (ScreenRefusal) screenSaid() {}
 
-func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, mapped func(ThreadID) LedgerRead, opening func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, sightings Count, sighting func(SeenIndex) LedgerRead) (ScreenCopy, error) {
+func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, opening func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (ScreenCopy, error) {
 	present := func(what string, read LedgerRead) ([]byte, error) {
 		switch r := read.(type) {
 		case Present:
@@ -93,15 +94,6 @@ func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, mapp
 		}
 		return nil, fmt.Errorf("the %s in the ledger was not read: %v", what, read)
 	}
-	id := func(what string, content []byte) (ScreenID, error) {
-		var record struct {
-			ID ScreenID `json:"id"`
-		}
-		if err := json.Unmarshal(content, &record); err != nil || record.ID == "" {
-			return "", fmt.Errorf("the ledger is broken: the %s holds no id: %s", what, content)
-		}
-		return record.ID, nil
-	}
 	content, err := present("review screen of the round", started)
 	if err != nil {
 		return ScreenCopy{}, err
@@ -110,26 +102,29 @@ func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, mapp
 	if err != nil {
 		return ScreenCopy{}, fmt.Errorf("the ledger is broken: %w", err)
 	}
+	var start struct {
+		Threads []Preloaded `json:"threads"`
+	}
+	if err := json.Unmarshal(content, &start); err != nil || start.Threads == nil {
+		return ScreenCopy{}, fmt.Errorf("the ledger is broken: the review screen of the round holds no threads it preloaded: %s", content)
+	}
+	copied := ScreenCopy{Opened: opened, Threads: map[ScreenID]ThreadID{}, Seen: map[ScreenID]bool{}, Shown: map[EntryShown]bool{}}
+	for _, preloaded := range start.Threads {
+		copied.Threads[preloaded.ID] = preloaded.Thread
+		for _, message := range preloaded.Messages {
+			copied.Seen[message] = true
+		}
+		for at := range EntryIndex(len(preloaded.Messages) - 1) {
+			copied.Shown[EntryShown{Thread: preloaded.Thread, Entry: at}] = true
+		}
+	}
 	count, err := entries("threads of the round", threads)
 	if err != nil {
 		return ScreenCopy{}, err
 	}
-	copied := ScreenCopy{Opened: opened, Threads: map[ScreenID]ThreadID{}, Seen: map[ScreenID]bool{}}
 	for index := range count {
 		thread := ThreadID(index + 1)
-		what := fmt.Sprintf("id the review screen gives the thread %d", thread)
-		switch r := mapped(thread).(type) {
-		case Absent:
-		case Present:
-			screened, err := id(what, r.Content)
-			if err != nil {
-				return ScreenCopy{}, err
-			}
-			copied.Threads[screened] = thread
-		case Unreadable:
-			return ScreenCopy{}, fmt.Errorf("cannot read the %s in the ledger: %w", what, r.Err)
-		}
-		what = fmt.Sprintf("thread %d of the round", thread)
+		what := fmt.Sprintf("thread %d of the round", thread)
 		content, err := present(what, opening(thread))
 		if err != nil {
 			return ScreenCopy{}, err
@@ -163,22 +158,6 @@ func ParseScreenCopy(screen ScreenIndex, started LedgerRead, threads Count, mapp
 				copied.Seen[entry.Copied.Message] = true
 			}
 		}
-	}
-	seen, err := entries("messages of the review screen seen", sightings)
-	if err != nil {
-		return ScreenCopy{}, err
-	}
-	for index := range SeenIndex(seen) {
-		what := fmt.Sprintf("message %d of the review screen seen", index)
-		content, err := present(what, sighting(index))
-		if err != nil {
-			return ScreenCopy{}, err
-		}
-		message, err := id(what, content)
-		if err != nil {
-			return ScreenCopy{}, err
-		}
-		copied.Seen[message] = true
 	}
 	return copied, nil
 }
