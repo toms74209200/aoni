@@ -716,6 +716,48 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
 
+  @skip
+  Scenario: Finding the pull request merged deletes the refs that keep the trees of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And no ref of the change is left
+
+  @skip
+  Scenario: Merging the pull request deletes the refs that keep the trees of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And no ref of the change is left
+
+  @skip
+  Scenario: A later aoni next in Merged goes on with the refs of the change gone
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" still reports the state "Merged"
+    And no ref of the change is left
+
   @sha:14327294ee3d
   Scenario: A change in PR whose pull request is open stays in PR
     Given a git repository on the branch "add-greeting"

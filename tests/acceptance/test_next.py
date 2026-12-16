@@ -535,3 +535,23 @@ def prompt_contains_change(result):
     report = json.loads(result.stdout)
     command = f"git diff {report['change']['from']} {report['change']['to']}"
     assert command in report["prompt"], report["prompt"]
+
+
+def refs_of_aoni(workspace, environment, prefix="refs/aoni/"):
+    """Gives each ref under prefix with the commit it points at, as git for-each-ref lists them."""
+    return subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname) %(objectname)", prefix],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+
+
+@then("no ref of the change is left")
+def no_ref_of_change(workspace, environment):
+    """Lists refs/aoni/changes/<branch>/<change>/, where <change> names the one ledger of the change."""
+    directory = ledger(workspace, environment)
+    prefix = f"refs/aoni/changes/{directory.parent.name}/{directory.name}/"
+    assert refs_of_aoni(workspace, environment, prefix) == []
