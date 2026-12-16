@@ -117,6 +117,15 @@ func TestOpen(t *testing.T) {
 				l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}),
 			}
 		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":42,"notes":[],"threads":[]}` + "\n")}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with the stop of a screen marked twice then returns preempted the second time apart from the screens", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{
+				l.Screen(1, 0, change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}),
+				l.Screen(1, 0, change.ScreenStop{}),
+				l.Screen(1, 0, change.ScreenStop{}),
+				l.Screen(1, 1, change.ScreenStop{}),
+				l.Screens(1),
+			}
+		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 1}}},
 		{name: "when Open with an entry classified then returns the classified mark apart from the shown one", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.Screen(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryShown{Thread: 3, Entry: 4})}
 		}, want: []any{change.Recorded{}, change.Present{Content: []byte{}}, change.Absent{}}},
