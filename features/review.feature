@@ -131,7 +131,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:8749c7035258
   Scenario: Each review keeps the tree it reviewed under a ref of aoni's own
     Given a git repository on the branch "add-greeting"
