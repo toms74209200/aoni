@@ -26,34 +26,34 @@ func TestParseRequirementProperties(t *testing.T) {
 			}
 			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff, skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Waived naming the rule", property: func(first string, names []string, skipped bool) bool {
+		{name: "when ParseRequirement with changed files that only a never rule without paths concerns then returns Waived naming the rule", property: func(rule string, first string, names []string, skipped bool) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, diff, skips[skipped]), Requirement(Waived{Rules: []string{"dependency-updates"}}))
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: rule, HumanReview: Never{}}}}, diff, skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
-		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Waived naming the rule", property: func(code int, first string, skipped bool) bool {
-			rule := Checked{Name: "dependency-updates", HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
-			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{"dependency-updates"}}))
+		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to applies then returns Waived naming the rule", property: func(rule string, code int, first string, skipped bool) bool {
+			checked := Checked{Name: rule, HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: checked, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with a never rule whose judge maps the exit of its check to workflow-failure then returns Always", property: func(code int, first string, skipped bool) bool {
 			rule := Checked{Name: "dependency-updates", HumanReview: Never{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: WorkflowFailure{}}, Other: Applies{}}}}
 			return ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Waived naming the rule", property: func(code int, first string, skipped bool) bool {
-			rule := Checked{HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
-			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{"dependency-updates"}}))
+		{name: "when ParseRequirement with an always rule whose judge maps the exit of its check to not-applies beside a never rule then returns Waived naming the rule", property: func(rule string, code int, first string, skipped bool) bool {
+			always := Checked{HumanReview: Always{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: always, Exited: Exited{Code: code}}, ByPaths{Rule: Unchecked{Name: rule, HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with a never rule whose check did not run then returns Always", property: func(first string, skipped bool) bool {
 			return ParseRequirement([]Ruling{Unrun{Rule: Checked{Name: "dependency-updates", HumanReview: Never{}}}}, "x"+first+"\x00", skips[skipped]) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns with the skip then returns Waived naming the rule", property: func(first string, names []string) bool {
+		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns with the skip then returns Waived naming the rule", property: func(rule string, first string, names []string) bool {
 			diff := "x" + first + "\x00"
 			for _, name := range names {
 				diff += "x" + name + "\x00"
 			}
-			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}}, diff, Skipped{}), Requirement(Waived{Rules: []string{"dependency-updates"}}))
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: rule, HumanReview: Agreed{}}}}, diff, Skipped{}), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with changed files that only an agreed rule without paths concerns without the skip then returns Always", property: func(first string, names []string) bool {
 			diff := "x" + first + "\x00"
@@ -69,9 +69,9 @@ func TestParseRequirementProperties(t *testing.T) {
 			}
 			return ParseRequirement([]Ruling{ByPaths{Rule: Unchecked{Name: "dependency-updates", HumanReview: Agreed{}}}}, diff, Skipped{}) == Requirement(Always{})
 		}},
-		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to applies with the skip then returns Waived naming the rule", property: func(code int, first string) bool {
-			rule := Checked{Name: "dependency-updates", HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
-			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: rule, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}), Requirement(Waived{Rules: []string{"dependency-updates"}}))
+		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to applies with the skip then returns Waived naming the rule", property: func(rule string, code int, first string) bool {
+			checked := Checked{Name: rule, HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: Applies{}}, Other: WorkflowFailure{}}}}
+			return reflect.DeepEqual(ParseRequirement([]Ruling{ByCheck{Rule: checked, Exited: Exited{Code: code}}}, "x"+first+"\x00", Skipped{}), Requirement(Waived{Rules: []string{rule}}))
 		}},
 		{name: "when ParseRequirement with an agreed rule whose judge maps the exit of its check to not-applies with the skip then returns Always", property: func(code int, first string) bool {
 			rule := Checked{Name: "dependency-updates", HumanReview: Agreed{}, Judge: ByExit{Exit: Exit{Codes: map[int]Judgment{code: NotApplies{}}, Other: Applies{}}}}
