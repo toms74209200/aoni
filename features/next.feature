@@ -745,6 +745,19 @@ Feature: Telling the agent the state of the change
     And no ref of the change is left
 
   @skip
+  Scenario: Finding the change abandoned deletes the refs that keep its trees
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Abandoned"
+    And no ref of the change is left
+
+  @skip
   Scenario: A later aoni next in Merged goes on with the refs of the change gone
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -756,6 +769,19 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And "aoni next" still reports the state "Merged"
+    And no ref of the change is left
+
+  @skip
+  Scenario: A later aoni next in Abandoned goes on with the refs of the change gone
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's choice to abandon has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And "aoni next" still reports the state "Abandoned"
     And no ref of the change is left
 
   @sha:14327294ee3d
