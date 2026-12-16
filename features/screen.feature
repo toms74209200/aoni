@@ -306,9 +306,31 @@ Feature: Discussing the change in the review screen in HumanReview
   above, taken to the other side of the diff: the same place, found the
   same way.
 
+  difit reads the diff with renames detected, as git diff does by
+  default: it runs git diff with no option on renames, so a file moved
+  with at least half of its content kept, git's threshold by default, is
+  one renamed file under its new path, and a file moved with its content
+  unchanged shows with no chunk and no line. aoni reads "git diff
+  --numstat" the same way, with no option on renames of its own, so both
+  see the same files under the same settings of git, diff.renames among
+  them. A renamed file counts, under its new path, the lines the change
+  adds to it and removes from it, and difit shows a comment on that path
+  beside the lines of the file: on the "new" side from the file at its new
+  path, and on the "old" side from the file at its old path. So a file
+  renamed with no change counts no line and is passed over, as any file
+  the diff adds no line to and removes no line from, and a file renamed
+  with changes takes the notes on its new path, on the side the rules
+  above choose.
+  Reading a rename as a removal and an addition, as "--no-renames" does,
+  would count lines of a file the screen shows with none, and put the
+  notes beside no line; and a threshold or a setting of aoni's own for
+  renames would be one more mechanism for what git and difit already
+  decide (#119).
+
   A change that adds and removes no line, as one that only changes binary
-  files, has no line on either side: difit shows a binary file with no
-  line, and a comment on it is never shown beside the diff. Then aoni
+  files or only renames files, has no line on either side: difit shows a
+  binary file, and a file renamed with no change, with no line, and a
+  comment on it is never shown beside the diff. Then aoni
   preloads no note, and each time it starts a screen it says on stderr
   that the notes are not in the review screen, because the change adds
   and removes no line, followed by each note as the screen would show it,
@@ -387,9 +409,10 @@ Feature: Discussing the change in the review screen in HumanReview
   tests see whether aoni signalled it. The settings are committed on the
   branch, so in the tests the first file the change adds lines to is
   .shampoo/settings.toml, where the notes go. A scenario of a change that
-  adds no line commits the settings, and the files the change removes
-  lines from, on "master" before the branch is created from it, so the
-  branch adds no line. A step that names a thread of the screen by its
+  adds no line, or that renames a file, commits the settings, and the
+  files the change removes lines from or renames, on "master" before the
+  branch is created from it, so the branch adds no line to the settings.
+  A step that names a thread of the screen by its
   number, or that says which threads the screen shows, counts the threads
   alone and passes over the notes.
 
@@ -1394,3 +1417,57 @@ Feature: Discussing the change in the review screen in HumanReview
     And stderr contains "the notes are not in the review screen"
     And stderr contains "the change adds and removes no line"
     And stderr holds the note of the decisions of Scoping
+
+  @skip
+  @sha:d678de6b09e0
+  Scenario: The review screen starts with the notes on the first file a change adds lines to after a file it only renames
+    Given a git repository with "greeting.txt" committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "add-world" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" renamed to "hello.txt" and committed on the branch
+    And "world.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping on line 1 of the new side of "world.txt"
+    And the review screen shows no note on "hello.txt"
+
+  @skip
+  @sha:b5560ec085f0
+  Scenario: The review screen of a change that only renames a file leaves the notes to the conversation
+    Given a git repository with "greeting.txt" committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "rename-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" renamed to "hello.txt" and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And stdout is JSON whose "url" is the URL of the review screen
+    And the review screen shows no note
+    And stderr contains "the notes are not in the review screen"
+    And stderr contains "the change adds and removes no line"
+    And stderr holds the note of the decisions of Scoping
+
+  @skip
+  @sha:f738e1f68d42
+  Scenario Outline: The review screen starts with the notes on the new path of a file a change renames with changes
+    Given a git repository with "greeting.txt" of three lines committed on the branch "master"
+    And a review screen set in the settings committed on the branch
+    And the branch "rename-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" renamed to "hello.txt" with a line <changed> and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping on line 1 of the <side> side of "hello.txt"
+    And the review screen shows no note on "greeting.txt"
+
+    Examples:
+      | changed | side |
+      | added   | new  |
+      | removed | old  |
