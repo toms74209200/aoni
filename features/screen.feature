@@ -219,6 +219,15 @@ Feature: Discussing the change in the review screen in HumanReview
   was synced just before, so only what the human wrote there between
   that sync and the stop is lost.
 
+  A sync may both refuse a message of the human, as above, and then
+  start the screen again. The new screen holds only the threads of the
+  ledger, so the refused message is gone from it, and the human, who
+  wrote it in the screen, would not see that it went nowhere. So aoni
+  names each such message on stderr with its text, beside the "url" of
+  the new screen, says that the new screen does not hold it, and that
+  the human must write it again if it is still meant. aoni exits 1, as
+  for any refusal.
+
   In HumanReview with a screen set, aoni next gives the "action"
   "screen": the agent runs aoni screen to open the screen, and again each
   time the human says the screen holds new words, before it replies. The
@@ -868,3 +877,22 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen has been started twice
     And stderr names the URL of the first review screen
     And stderr names the process of the first review screen
+
+  @skip
+  Scenario: A message refused in a sync that starts the review screen again is named as not held by the new one
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the review screen has been opened
+    And the human's resolution of thread 1 has been recorded
+    And the human's comment on lines 1 to 2 has been recorded
+    And the human has written "Keep the login name after all" in thread 1 in the review screen
+    When the agent runs "aoni screen"
+    Then the exit code is 1
+    And the review screen has been started twice
+    And stderr names "Keep the login name after all" as not held by the review screen

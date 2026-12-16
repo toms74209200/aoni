@@ -449,6 +449,13 @@ def stderr_names_screen_process(result, screen, ordinal):
     assert re.search(rf"\b{pid}\b", result.stderr), result.stderr
 
 
+@then(parsers.parse('stderr names "{body}" as not held by the review screen'))
+def stderr_names_message_not_held(result, screen, body):
+    url = f"http://localhost:{read_screen(screen)['port']}"
+    lines = [line for line in result.stderr.splitlines() if body in line and re.search(rf"{re.escape(url)}\b", line)]
+    assert lines, result.stderr
+
+
 @then(parsers.parse("stderr names thread {thread:d}"))
 def stderr_names_thread(result, thread):
     assert re.search(rf"\bthread {thread}\b", result.stderr, re.IGNORECASE), result.stderr
