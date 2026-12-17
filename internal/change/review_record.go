@@ -77,13 +77,27 @@ func (FirstRound) Listing() []Listed {
 func (r ReviewRecord) Listing() []Listed {
 	listed := make([]Listed, 0, len(r.Review.Findings))
 	for i, finding := range r.Review.Findings {
-		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}, Dispute: Undisputed{}})
+		var shown ListedFinding
+		switch f := finding.(type) {
+		case Must:
+			must := ListedMust{Must: f, Dispute: Undisputed{}}
+			for _, d := range r.disputes {
+				if d.id == FindingID(i+1) {
+					must.Dispute = d.dispute
+				}
+			}
+			shown = must
+		case Task:
+			shown = f
+		case Imo:
+			shown = f
+		case Nit:
+			shown = f
+		}
+		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: shown, Standing: Unresolved{}})
 	}
 	for _, resolution := range r.closed {
 		listed[resolution.ID-1].Standing = resolution.Settlement
-	}
-	for _, d := range r.disputes {
-		listed[d.id-1].Dispute = d.dispute
 	}
 	return listed
 }

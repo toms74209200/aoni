@@ -8,14 +8,29 @@ import (
 
 type FindingID int
 
-type Listed struct {
-	ID       FindingID
-	Finding  Finding
-	Standing Standing
-	Dispute  Disputing
+//sumtype:decl
+type ListedFinding interface {
+	Severity() string
+	listedFinding()
 }
 
-func (Must) Severity() string {
+type Listed struct {
+	ID       FindingID
+	Finding  ListedFinding
+	Standing Standing
+}
+
+type ListedMust struct {
+	Must    Must
+	Dispute Disputing
+}
+
+func (ListedMust) listedFinding() {}
+func (Task) listedFinding()       {}
+func (Imo) listedFinding()        {}
+func (Nit) listedFinding()        {}
+
+func (ListedMust) Severity() string {
 	return "must"
 }
 
@@ -32,13 +47,18 @@ func (Nit) Severity() string {
 }
 
 func (l Listed) MarshalJSON() ([]byte, error) {
-	var reason Word
-	switch d := l.Dispute.(type) {
-	case Dispute:
-		reason = d.Reason
-	case Undisputed:
+	shown, reason := any(l.Finding), Word("")
+	switch f := l.Finding.(type) {
+	case ListedMust:
+		shown = f.Must
+		switch d := f.Dispute.(type) {
+		case Dispute:
+			reason = d.Reason
+		case Undisputed:
+		}
+	case Task, Imo, Nit:
 	}
-	finding, findingErr := json.Marshal(l.Finding)
+	finding, findingErr := json.Marshal(shown)
 	listing, listingErr := json.Marshal(struct {
 		ID         FindingID `json:"id"`
 		Severity   string    `json:"severity"`

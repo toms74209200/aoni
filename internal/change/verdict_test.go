@@ -48,7 +48,7 @@ func TestFindings(t *testing.T) {
 		want     []Listed
 	}{
 		{name: "when Findings with Unreviewed then returns no findings", awaiting: Unreviewed{}, want: []Listed{}},
-		{name: "when Findings with Unsettled then returns its listed findings", awaiting: Unsettled{Listed: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}, Dispute: Undisputed{}}}}, want: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}, Dispute: Undisputed{}}}},
+		{name: "when Findings with Unsettled then returns its listed findings", awaiting: Unsettled{Listed: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}, want: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

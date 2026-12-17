@@ -149,7 +149,7 @@ func NoteBodies(noted Noted) ([]string, error) {
 			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{string(f.Alternative)}}, noteField{key: "tradeoff", items: []string{string(f.Tradeoff)}}))
 		case Nit:
 			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{string(f.Fix)}}))
-		case Must:
+		case ListedMust:
 			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
 		}
 	}

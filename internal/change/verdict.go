@@ -2,7 +2,6 @@ package change
 
 import (
 	"fmt"
-	"slices"
 )
 
 //sumtype:decl
@@ -89,13 +88,18 @@ func (Unsent) Dispute(id FindingID) (ReviewIndex, error) {
 }
 
 func (s SentBack) Dispute(id FindingID) (ReviewIndex, error) {
-	if !slices.Contains(s.Latest.Musts(), id) {
-		return 0, fmt.Errorf("the id %d names no must finding of the latest review; only a must finding is disputed, and aoni review --resolve settles the others in AgentReview", id)
+	listing := s.Latest.Listing()
+	if 0 < id && int(id) <= len(listing) {
+		switch f := listing[id-1].Finding.(type) {
+		case ListedMust:
+			switch d := f.Dispute.(type) {
+			case Dispute:
+				return 0, fmt.Errorf("the must finding %d is disputed already, because %q; a must finding is disputed once", id, d.Reason)
+			case Undisputed:
+			}
+			return s.Review, nil
+		case Task, Imo, Nit:
+		}
 	}
-	switch d := s.Latest.Listing()[id-1].Dispute.(type) {
-	case Dispute:
-		return 0, fmt.Errorf("the must finding %d is disputed already, because %q; a must finding is disputed once", id, d.Reason)
-	case Undisputed:
-	}
-	return s.Review, nil
+	return 0, fmt.Errorf("the id %d names no must finding of the latest review; only a must finding is disputed, and aoni review --resolve settles the others in AgentReview", id)
 }
