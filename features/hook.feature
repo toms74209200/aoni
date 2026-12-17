@@ -75,7 +75,6 @@ Feature: Answering the hooks of the agent
   human. The policies that shampoo gives at the start of a session are
   for a later feature.
 
-  @skip
   @sha:c3554bec5d1c
   Scenario: A passing edit answers the hook in JSON that lets the agent go on
     Given a git repository on the branch "add-greeting"
@@ -90,7 +89,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:923db4404a03
   Scenario: A failing edit check answers the hook in JSON that sends the agent back
     Given a git repository on the branch "add-greeting"
@@ -108,7 +106,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:5f22a0d83f7b
   Scenario: A misbehaving edit check answers the hook in JSON that shows it to the human
     Given a git repository on the branch "add-greeting"
@@ -123,7 +120,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "lint"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:18432041de62
   Scenario: An edit check moving the change to Stuck answers the hook in JSON that shows it to the human
     Given a git repository on the branch "add-greeting"
@@ -138,7 +134,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:ecfd8154d0b1
   Scenario: An edit outside Editing answers the hook as a pass
     Given a git repository on the branch "add-greeting"
@@ -152,7 +147,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And the check "lint" has not run
 
-  @skip
   @sha:c042510e82ce
   Scenario: An edit on the default branch answers the hook as a pass
     Given a clone of a repository whose default branch is "trunk"
@@ -166,7 +160,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And the check "lint" has not run
 
-  @skip
   @sha:99421d2dee8d
   Scenario: A tree aoni guard edit has failed answers the hook with the same report without running the check
     Given a git repository on the branch "add-greeting"
@@ -182,7 +175,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "reason" contains "found TODO"
     And the check "lint" has run once
 
-  @skip
   @sha:69da907565d7
   Scenario: A stop with every check passing sends the agent on to aoni next
     Given a git repository on the branch "add-greeting"
@@ -196,7 +188,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:7336f45034be
   Scenario: A failing check answers the stop in JSON that sends the agent back
     Given a git repository on the branch "add-greeting"
@@ -212,7 +203,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:5b57a0f571b4
   Scenario: A misbehaving check answers the stop in JSON that shows it to the human
     Given a git repository on the branch "add-greeting"
@@ -225,7 +215,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "lint"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:e964fbacced1
   Scenario: A stop after the failed runs of aoni guard task moving the change to Stuck lets the agent stop
     Given a git repository on the branch "add-greeting"
@@ -239,7 +228,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:b6b5306231c3
   Scenario: A stop sent back by aoni hook task counts among the failed runs of aoni guard task
     Given a git repository on the branch "add-greeting"
@@ -252,7 +240,6 @@ Feature: Answering the hooks of the agent
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:8207c050ee92
   Scenario: A stop the hook has already blocked is sent back again on a violation
     Given a git repository on the branch "add-greeting"
@@ -263,7 +250,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "decision" is "block"
     And stdout is JSON whose "reason" contains "found TODO"
 
-  @skip
   @sha:e63972a8e17b
   Scenario: A stop in Scoping lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
@@ -276,7 +262,6 @@ Feature: Answering the hooks of the agent
     And the check "lint" has not run
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:af00c1f4afa8
   Scenario: A stop in Asking lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
@@ -289,7 +274,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "aoni answer"
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:45d1cce1ecbd
   Scenario: A stop in AgentReview lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
@@ -302,7 +286,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "AgentReview"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:ffb454a1c245
   Scenario: A stop in Stuck lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
@@ -315,7 +298,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "Stuck"
     And "aoni next" still reports the state "Stuck"
 
-  @skip
   @sha:c1d68c52a3da
   Scenario: A stop in HumanReview lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
@@ -329,7 +311,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "HumanReview"
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:65d4cd179477
   Scenario: A stop on the default branch lets the agent stop
     Given a clone of a repository whose default branch is "trunk"
@@ -339,7 +320,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "decision"
     And stdout is JSON whose "systemMessage" contains "trunk"
 
-  @skip
   @sha:01cca6c18598
   Scenario: A stop on a detached HEAD lets the agent stop
     Given a git repository on a detached HEAD

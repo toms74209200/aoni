@@ -20,6 +20,47 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
+	hooks := map[string]struct {
+		guard  []string
+		passed hookAnswer
+	}{
+		"hook edit": {guard: []string{"guard", "edit"}, passed: letting{}},
+		"hook task": {guard: []string{"guard", "task"}, passed: blocking{reason: "aoni guard task passed and the change is in AgentReview; run aoni next for what to do there"}},
+	}
+	if hook, hooked := hooks[strings.Join(flags.Args(), " ")]; hooked {
+		var written strings.Builder
+		code, err := Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, treeOf, keep, drop, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, now, strings.NewReader(""), io.Discard, &written)
+		report := written.String()
+		var answer hookAnswer
+		switch err.(type) {
+		case nil:
+			answer = hook.passed
+		case sentBack:
+			report += fmt.Sprintf("Error: %s\n", err)
+			answer = blocking{reason: report}
+		default:
+			report += fmt.Sprintf("Error: %s\n", err)
+			answer = showing{message: report}
+		}
+		output := struct {
+			Code          int    `json:"code"`
+			Report        string `json:"report"`
+			Decision      string `json:"decision,omitempty"`
+			Reason        string `json:"reason,omitempty"`
+			SystemMessage string `json:"systemMessage,omitempty"`
+		}{Code: code, Report: report}
+		switch a := answer.(type) {
+		case letting:
+		case blocking:
+			output.Decision, output.Reason = "block", a.reason
+		case showing:
+			output.SystemMessage = a.message
+		}
+		if err := json.NewEncoder(stdout).Encode(output); err != nil {
+			return 2, fmt.Errorf("cannot write the answer of the hook: %w", err)
+		}
+		return 0, nil
+	}
 	squashed := func(created change.Known, then func() (int, error)) (int, error) {
 		log, err := subjects(created)
 		if err != nil {
@@ -730,7 +771,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 0, nil
 				}
-				failed := func(code int, cause error) (int, error) {
+				failed := func(code int, cause error, wrap func(...error) error) (int, error) {
 					content, err := readSettings(root)
 					if err != nil {
 						return 2, errors.Join(cause, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err))
@@ -746,12 +787,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if code, err := recordRuns(); err != nil {
 						return code, errors.Join(cause, err)
 					}
-					recorded := func(recording change.Recording, cause error) (int, error) {
+					recorded := func(recording change.Recording, wrap func(...error) error, cause error) (int, error) {
 						switch r := recording.(type) {
 						case change.Recorded:
-							return code, cause
+							return code, wrap(cause)
 						case change.Preempted:
-							return 1, errors.Join(cause, errors.New("another aoni guard task recorded a failed run of this change first"))
+							return 1, wrap(cause, errors.New("another aoni guard task recorded a failed run of this change first"))
 						case change.RecordFailed:
 							return 2, errors.Join(cause, fmt.Errorf("cannot record the failed run: %w", r.Err))
 						}
@@ -759,18 +800,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch c := charge.(type) {
 					case change.Charged:
-						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), cause)
+						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), wrap, cause)
 					case change.Spent:
-						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
+						return recorded(changeLedger.Stop(s.Direction), errors.Join, errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
 					}
 					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
 				}
 				settled := func() (int, error) {
 					switch o := outcome.(type) {
 					case change.Failed:
-						return failed(1, o.Err)
+						return failed(1, o.Err, func(errs ...error) error { return sentBack{errors.Join(errs...)} })
 					case change.Misbehaved:
-						return failed(2, o.Err)
+						return failed(2, o.Err, errors.Join)
 					case change.Passed:
 					}
 					if code, err := recordRuns(); err != nil {
@@ -841,7 +882,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Unedited:
 					return 0, nil
 				case change.Refailed:
-					return 1, errors.New(e.Report)
+					return 1, sentBack{errors.New(e.Report)}
 				case change.Remisbehaved:
 					return 2, errors.New(e.Report)
 				case change.Edited:
@@ -891,6 +932,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.UnderCeilings:
 						if code, err := recordRuns(); err != nil {
 							return code, errors.Join(verdict.Cause, err)
+						}
+						switch verdict.Entry.(type) {
+						case change.EditFailure:
+							return verdict.Code, sentBack{verdict.Cause}
+						case change.EditPass, change.EditMisbehavior:
 						}
 						return verdict.Code, verdict.Cause
 					case change.OverCeilings:
@@ -1504,7 +1550,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|review|approve|screen")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")
 	}
 	branches, err := head()
 	if err != nil {
