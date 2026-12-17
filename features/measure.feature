@@ -428,15 +428,20 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "must-threads"
 
   @skip
-  Scenario: Only the must threads of the latest 20 changes are listed
+  Scenario Outline: Only the must threads of the latest 20 changes, the change of the branch among them, are listed
     Given a git repository on the branch "add-greeting"
     And a merged change of 1 changed line that had a thread read as must breaking the policy "tests"
-    And 20 merged changes of 1 to 20 changed lines
+    And <later> merged changes of 1 to <later> changed lines
     And the change has come to an open pull request with 100 changed lines
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
-    And stdout is JSON without "must-threads"
+    And the "must-threads" on stdout are <listed>
+
+    Examples:
+      | later | listed                                                        |
+      | 18    | a thread of the change "merged-1" breaking the policy "tests" |
+      | 19    | none                                                          |
 
   @skip
   Scenario: A merged change with a must thread that signals nothing gives no must threads

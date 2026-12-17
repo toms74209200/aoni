@@ -354,3 +354,8 @@ def must_threads_of_merged(result, merged, policy):
     threads = json.loads(result.stdout)["must-threads"]
     assert len(threads) == len(merged), threads
     assert all(lists_must_thread(listed, branch, policy) for listed, branch in zip(threads, merged)), threads
+
+
+@then('the "must-threads" on stdout are none')
+def no_must_threads(result):
+    assert "must-threads" not in json.loads(result.stdout), result.stdout
