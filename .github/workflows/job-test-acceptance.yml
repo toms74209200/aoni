@@ -21,3 +21,5 @@ jobs:
           python-version: "3.13"
       - name: Run acceptance tests
         run: make test-acceptance
+      - name: Report coverage
+        run: go tool cover -func=out/acceptance.cover | tail -n 1 >> "$GITHUB_STEP_SUMMARY"
