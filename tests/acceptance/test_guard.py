@@ -254,15 +254,18 @@ def rule_charging_budget(workspace, rule, check, code):
 
 
 @given(
-    parsers.re(r'a rule "(?P<rule>[^"]+)" guarding task with check "(?P<check>[^"]+)" and (?P<counts>(?:budget|stop|exceptions) = .+)')
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r" and (?P<counts>(?:budget|stop|exceptions) = .+)"
+    )
 )
-def rule_with_counts(workspace, rule, check, counts):
+def rule_with_counts(workspace, rule, transition, check, counts):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The check {check} passes.')}\n"
         f"check = {json.dumps(check)}\n"
-        'transitions = ["task"]\n'
+        f"transitions = [{json.dumps(transition)}]\n"
         f"judge = {TASK_FAILURE_JUDGE}\n"
         f"{counts}\n"
     )
@@ -576,6 +579,20 @@ def edit_checks_ran(aoni_binary, workspace, environment, outcome):
         text=True,
     )
     assert result.returncode == {"passed": 0, "failed": 1}[outcome], result.stderr
+
+
+@given(parsers.re(r"the edit checks have failed on (?P<count>\d+) edits?"))
+def edit_checks_failed_on_edits(aoni_binary, workspace, environment, count):
+    for edit in range(int(count)):
+        (workspace / "main.go").write_text(f"edit {edit}\n")
+        result = subprocess.run(
+            [str(aoni_binary), "guard", "edit"],
+            cwd=workspace,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 1, result.stderr
 
 
 @then("stderr is empty")

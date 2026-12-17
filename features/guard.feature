@@ -1675,6 +1675,83 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And the check "lint" has run once
 
+  @skip
+  Scenario Outline: A rule's first violation at edit moves the change to Stuck under a budget of none or a stop of one
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and <counts>
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | counts                                           |
+      | budget = { violations = 0, runs = 1 }            |
+      | budget = { edit = { violations = 0, runs = 1 } } |
+      | stop = { violations = 1, runs = 1 }              |
+      | stop = { edit = { violations = 1, runs = 1 } }   |
+
+  @skip
+  Scenario: A rule's violation at edit reaching its budget is reported and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and budget = { violations = 1, runs = 20 }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And stderr contains "budget"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario Outline: A rule that gives only its budget at edit stops at 8 violations in its latest 10 runs
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and <counts>
+    And the edit checks have failed on 7 edits
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | counts                                             |
+      | budget = { violations = 10, runs = 20 }            |
+      | budget = { edit = { violations = 10, runs = 20 } } |
+
+  @skip
+  Scenario Outline: A rule that gives only its stop at edit reports its budget at 10 violations in its latest 20 runs
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and <counts>
+    And the edit checks have failed on 9 edits
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "budget"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | counts                                           |
+      | stop = { violations = 20, runs = 20 }            |
+      | stop = { edit = { violations = 20, runs = 20 } } |
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
