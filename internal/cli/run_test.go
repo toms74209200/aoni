@@ -395,7 +395,7 @@ func TestRun(t *testing.T) {
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readPolicies: func(string) ([]change.PolicyFile, error) {
-			return []change.PolicyFile{{Name: "functions", Content: []byte("review = true")}}, nil
+			return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 't'")}}, nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review.requirements]\nmodel = \"m\""), nil
 		}, treeOf: func(change.Hash) (string, error) {
@@ -415,7 +415,7 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readPolicies: func(string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "functions", Content: []byte("review = ")}}, nil
-		}, legacyDone: change.Declared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New(`.shampoo/policies/functions.toml is not TOML in the shape of a policy, with its review a boolean: toml: line 1 (last key "review"): unexpected EOF; expected value`)},
+		}, legacyDone: change.Declared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New(`.shampoo/policies/functions.toml is not TOML in the shape of a policy, with its text and its example strings and its review a boolean: toml: line 1 (last key "review"): unexpected EOF; expected value`)},
 		{name: "when Run with next on a change branch whose review found findings to settle then returns 0 with the state AgentReview listing them with their ids and resolutions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
