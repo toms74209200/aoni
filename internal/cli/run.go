@@ -1044,7 +1044,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Asking:
 					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
 				case change.HumanReview:
-					return 1, errors.New("the change is in HumanReview, as no finding of its latest review is left to settle; aoni review --resolve settles findings in AgentReview only")
+					thread, err := s.Threads.File(a.Resolution)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.File(s.Review, thread)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, fmt.Errorf("another aoni review --resolve filed the task of the thread %d first", thread)
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the task of the thread %d filed: %w", thread, r.Err)
+					}
+					return 2, fmt.Errorf("the task of the thread %d was not recorded filed: %v", thread, recording)
 				case change.PR, change.Failing, change.Overtaken:
 					return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
 				case change.Merged:
