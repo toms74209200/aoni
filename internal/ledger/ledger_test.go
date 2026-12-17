@@ -113,6 +113,25 @@ func TestOpen(t *testing.T) {
 			_, err := os.Stat(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "filed", "0", "1"))
 			return []any{recording, err}
 		}, want: []any{change.Recorded{}, nil}},
+		{name: "when Open with a finding disputed twice then returns preempted for the second and reads the first under its review and id only", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Dispute(1, 2, change.Dispute{Reason: "first"}), l.Dispute(1, 2, change.Dispute{Reason: "second"}), l.Disputed(1, 2), l.Disputed(1, 1), l.Disputed(0, 2)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Present{Content: []byte(`{"reason":"first"}` + "\n")}, change.Absent{}, change.Absent{}}},
+		{name: "when Open with a finding disputed then returns it in disputes/<review>/<id>.json in the ledger of the branch", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			recording := l.Dispute(0, 1, change.Dispute{Reason: "r"})
+			content, err := os.ReadFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "disputes", "0", "1.json"))
+			return []any{recording, string(content), err}
+		}, want: []any{change.Recorded{}, `{"reason":"r"}` + "\n", nil}},
+		{name: "when Open with one finding disputed by many at once then returns one recorded and the rest preempted", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			claims := make(chan change.Recording, 16)
+			for range cap(claims) {
+				go func() { claims <- l.Dispute(0, 1, change.Dispute{Reason: "r"}) }()
+			}
+			counted := map[reflect.Type]int{}
+			for range cap(claims) {
+				counted[reflect.TypeOf(<-claims)]++
+			}
+			return counted
+		}, want: map[reflect.Type]int{reflect.TypeOf(change.Recorded{}): 1, reflect.TypeOf(change.Preempted{}): 15}},
 		{name: "when Open with a stop over time then returns the stop with its checks and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.StopOverBudget(0, change.OverBudget{Checks: []string{"lint"}}), l.Stop(0), l.Stopped(), l.Stops(0)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"checks":["lint"]}` + "\n")}}},
