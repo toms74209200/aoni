@@ -8,13 +8,20 @@ import (
 )
 
 type Step struct {
-	Check  Check
-	Judges []Judge
+	Check      Check
+	Judges     []Judge
+	Exceptions []RuleExceptions
+}
+
+type RuleExceptions struct {
+	Rule       string
+	Exceptions ExceptionsFile
 }
 
 func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string) ([]Step, error) {
 	changed := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
 	judges := map[string][]Judge{}
+	excepted := map[string][]RuleExceptions{}
 	pointed := map[string]bool{}
 	for _, r := range rules {
 		switch rule := r.(type) {
@@ -25,6 +32,11 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string)
 			})
 			if covered && slices.Contains(rule.Transitions, transition) {
 				judges[rule.Check] = append(judges[rule.Check], rule.Judge)
+				switch e := rule.Exceptions.(type) {
+				case ExceptionsFile:
+					excepted[rule.Check] = append(excepted[rule.Check], RuleExceptions{Rule: rule.Name, Exceptions: e})
+				case Unexcepted:
+				}
 			}
 		case Unchecked:
 		}
@@ -35,7 +47,11 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string)
 			judges[check.Name] = unruled
 		}
 	}
-	return orderSteps(checks, judges)
+	steps, err := orderSteps(checks, judges)
+	for i := range steps {
+		steps[i].Exceptions = excepted[steps[i].Check.Name]
+	}
+	return steps, err
 }
 
 func ParseReviewPlan(checks []Check, rules []Rule) ([]Step, error) {
