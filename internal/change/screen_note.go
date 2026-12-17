@@ -75,7 +75,7 @@ func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func
 		}
 		noted.Answered = append(noted.Answered, AnsweredQuestion{Question: parsedQuestion, Answer: parsedAnswer})
 	}
-	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, func(ReviewIndex, Saw) (Verdict, error) {
+	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
 		return Unreviewed{}, nil
 	})
 	if err != nil {

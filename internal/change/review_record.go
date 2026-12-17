@@ -29,6 +29,12 @@ type ReviewRecord struct {
 	Direction   NextDirection
 	Convergence Convergence
 	closed      []Resolution
+	disputes    []disputed
+}
+
+type disputed struct {
+	id      FindingID
+	dispute Dispute
 }
 
 type Span struct {
@@ -71,12 +77,34 @@ func (FirstRound) Listing() []Listed {
 func (r ReviewRecord) Listing() []Listed {
 	listed := make([]Listed, 0, len(r.Review.Findings))
 	for i, finding := range r.Review.Findings {
-		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}})
+		listed = append(listed, Listed{ID: FindingID(i + 1), Finding: finding, Standing: Unresolved{}, Dispute: Undisputed{}})
 	}
 	for _, resolution := range r.closed {
 		listed[resolution.ID-1].Standing = resolution.Settlement
 	}
+	for _, d := range r.disputes {
+		listed[d.id-1].Dispute = d.dispute
+	}
 	return listed
+}
+
+func (r ReviewRecord) Disputed(read func(FindingID) LedgerRead) (ReviewRecord, error) {
+	for _, id := range r.Musts() {
+		switch d := read(id).(type) {
+		case Absent:
+		case Present:
+			dispute, err := ParseDispute(d.Content)
+			if err != nil {
+				return ReviewRecord{}, fmt.Errorf("the dispute of the finding %d: %w", id, err)
+			}
+			r.disputes = append(slices.Clip(r.disputes), disputed{id: id, dispute: dispute})
+		case Unreadable:
+			return ReviewRecord{}, fmt.Errorf("cannot read the dispute of the finding %d: %w", id, d.Err)
+		default:
+			return ReviewRecord{}, fmt.Errorf("the dispute of the finding %d was not read: %v", id, d)
+		}
+	}
+	return r, nil
 }
 
 func (r ReviewRecord) Settle(resolution Resolution) (ReviewRecord, error) {

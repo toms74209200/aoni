@@ -12,6 +12,7 @@ type Listed struct {
 	ID       FindingID
 	Finding  Finding
 	Standing Standing
+	Dispute  Disputing
 }
 
 func (Must) Severity() string {
@@ -31,12 +32,19 @@ func (Nit) Severity() string {
 }
 
 func (l Listed) MarshalJSON() ([]byte, error) {
+	var reason Word
+	switch d := l.Dispute.(type) {
+	case Dispute:
+		reason = d.Reason
+	case Undisputed:
+	}
 	finding, findingErr := json.Marshal(l.Finding)
 	listing, listingErr := json.Marshal(struct {
 		ID         FindingID `json:"id"`
 		Severity   string    `json:"severity"`
 		Resolution string    `json:"resolution,omitempty"`
-	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String()})
+		Dispute    Word      `json:"dispute,omitempty"`
+	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String(), Dispute: reason})
 	fields := map[string]json.RawMessage{}
 	if err := errors.Join(findingErr, listingErr, json.Unmarshal(finding, &fields), json.Unmarshal(listing, &fields)); err != nil {
 		return nil, fmt.Errorf("the finding %d cannot be listed: %w", l.ID, err)

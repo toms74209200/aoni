@@ -2,9 +2,19 @@ package change
 
 import "fmt"
 
+//sumtype:decl
+type Disputing interface {
+	disputing()
+}
+
+type Undisputed struct{}
+
 type Dispute struct {
 	Reason Word `json:"reason"`
 }
+
+func (Undisputed) disputing() {}
+func (Dispute) disputing()    {}
 
 func ParseDispute(input []byte) (Dispute, error) {
 	fields, err := parseFields("dispute", input)
