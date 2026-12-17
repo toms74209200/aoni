@@ -1220,6 +1220,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 1, err
 					}
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					settings, err := readSettings(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					limit, err := change.ParseCommentLimit(settings)
+					if err != nil {
+						return 2, err
+					}
+					if err := limit.Judge(dispute.Words()); err != nil {
+						return 1, err
+					}
 					recording := changeLedger.Dispute(review, a.ID, dispute)
 					switch r := recording.(type) {
 					case change.Recorded:
@@ -1259,6 +1274,25 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				review, err := change.ParseReview(input, s.Latest)
 				if err != nil {
 					return 1, err
+				}
+				switch w := review.Words().(type) {
+				case change.Wordless:
+				case change.Worded:
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					settings, err := readSettings(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					limit, err := change.ParseCommentLimit(settings)
+					if err != nil {
+						return 2, err
+					}
+					if err := limit.Judge(w); err != nil {
+						return 1, err
+					}
 				}
 				id, err := headTree()
 				if err != nil {
