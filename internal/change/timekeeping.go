@@ -62,7 +62,7 @@ func ParseTimekeeping(settings []byte) (Timekeeping, error) {
 		}
 		whole, integer := seconds.(int64)
 		if !integer || whole < 1 {
-			return Timekeeping{}, fmt.Errorf("[test-sizes.%s] max-seconds of .shampoo/settings.toml is %v, not a positive integer", name, seconds)
+			return Timekeeping{}, fmt.Errorf("[test-sizes.%s] max-seconds of .shampoo/settings.toml is %#v, not a positive integer", name, seconds)
 		}
 		*limit = time.Duration(whole) * time.Second
 	}
@@ -96,7 +96,7 @@ func ParseTimekeeping(settings []byte) (Timekeeping, error) {
 			}
 			whole, integer := number.(int64)
 			if !integer {
-				return Timekeeping{}, fmt.Errorf("[time-budget] %s.%s of .shampoo/settings.toml is %v, not an integer", name, key, number)
+				return Timekeeping{}, fmt.Errorf("[time-budget] %s.%s of .shampoo/settings.toml is %#v, not an integer", name, key, number)
 			}
 			*f.value = int(whole)
 		}
