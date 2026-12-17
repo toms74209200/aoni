@@ -1409,11 +1409,18 @@ Feature: Recording the findings of AgentReview
     And a settings file committed on the branch with the line state-machine.review.findings.max-comment-length = 10
     And "farewell.txt" changed and committed on the branch
     And the work of the change has been declared done
-    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "farewell.txt", "line": 1}], "evidence": "aaaaaaaaaaa", "fix": "aaaaaaaaaaa"}, {"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "must", "policy": "functions", "at": [{"file": "greeting.txt", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "nit", "fix": ""}, {"severity": "imo", "alternative": "a", "tradeoff": "a", "fix": "a"}]}
+    When the agent runs "aoni review" with the input {"findings": [{"fix": "aaaaaaaaaaa", "evidence": "aaaaaaaaaaa", "at": [{"file": "farewell.txt", "line": 1}], "policy": "functions", "severity": "must"}, {"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "must", "policy": "functions", "at": [{"file": "greeting.txt", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "nit", "fix": ""}, {"severity": "imo", "alternative": "a", "tradeoff": "a", "fix": "a"}]}
     Then the exit code is 1
     And stdout is empty
-    And stderr names, one line each and in this order, "findings[0].evidence", "findings[0].fix", "findings[1].at", "findings[2].at", "findings[3].fix" and "findings[4].fix"
-    And stderr contains "late"
+    And stderr names, one line each and in this order:
+      | path                 | words                        |
+      | findings[0].evidence | more than max-comment-length |
+      | findings[0].fix      | more than max-comment-length |
+      | findings[1].at[0]    | is outside the change        |
+      | findings[1].at       | is late                      |
+      | findings[2].at       | is late                      |
+      | findings[3].fix      | empty                        |
+      | findings[4].fix      | is not a field               |
     And "aoni next" still reports the state "AgentReview"
 
   @sha:dc0f0654b840

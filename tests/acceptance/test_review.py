@@ -88,14 +88,14 @@ def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
     )
 
 
-@then(parsers.re(r"stderr names, one line each and in this order, (?P<paths>.+)"))
-def stderr_names_in_order(result, paths):
-    """Each path is on a line of stderr after the line of the path before it."""
+@then("stderr names, one line each and in this order:")
+def stderr_names_in_order(result, datatable):
+    """Each path is on a line of stderr with its words, after the line of the row before it."""
     lines = result.stderr.splitlines()
     at = -1
-    for path in re.findall(r'"([^"]+)"', paths):
-        at = next((i for i in range(at + 1, len(lines)) if path in lines[i]), None)
-        assert at is not None, f"{path} not on a line after the one before it:\n{result.stderr}"
+    for path, words in datatable[1:]:
+        at = next((i for i in range(at + 1, len(lines)) if path in lines[i] and words in lines[i]), None)
+        assert at is not None, f"{path} with {words!r} not on a line after the one before it:\n{result.stderr}"
 
 
 @when('the agent runs "aoni review" with findings that are not JSON', target_fixture="result")
