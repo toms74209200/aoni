@@ -51,6 +51,7 @@ type Ledger struct {
 	Timing         func(change.NextDirection, change.TimingIndex) change.LedgerRead
 	Time           func(change.NextDirection, change.TimingIndex, change.Overruns) change.Recording
 	TaskRuleRuns   RuleRuns
+	EditRuleRuns   RuleRuns
 	Direct         func(change.NextDirection, change.Direction) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
@@ -281,6 +282,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 			return write(filepath.Join(dir, "timings", fmt.Sprintf("%d", direction), fmt.Sprintf("%d.json", index)), overruns)
 		},
 		TaskRuleRuns: ruleRuns(filepath.Join(dir, "rule-runs")),
+		EditRuleRuns: ruleRuns(filepath.Join(dir, "edit", "rule-runs")),
 		Direct: func(next change.NextDirection, direction change.Direction) change.Recording {
 			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", next)), direction)
 		},
