@@ -855,9 +855,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return code, err
 					}
 					recordRuns := func() (int, error) {
-						if code, err := ruleRecord(); err != nil {
-							return code, err
-						}
 						switch e := verdict.Entry.(type) {
 						case change.EditPass:
 							if err := changeLedger.PassEdit(e); err != nil {
@@ -869,7 +866,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							}
 						case change.Unentered:
 						}
-						return 0, nil
+						return ruleRecord()
 					}
 					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
 					switch c := ceiling.(type) {
