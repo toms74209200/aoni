@@ -210,6 +210,7 @@ Feature: Asking a human a question the agent cannot settle
       | tradeoffs    |
 
   @skip
+  @sha:a8cc543484df
   Scenario Outline: Asking with a part of the question of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni ask" with a question but <key> of only white space
@@ -245,6 +246,7 @@ Feature: Asking a human a question the agent cannot settle
     And "aoni next" still reports the state "Asking"
 
   @skip
+  @sha:1c6635fe3128
   Scenario: Answering with an answer of only white space leaves the change in Asking
     Given a git repository on the branch "add-greeting"
     And a question has been asked
@@ -358,6 +360,7 @@ Feature: Asking a human a question the agent cannot settle
       | an answer of the wrong type   |
 
   @skip
+  @sha:118b9fe4d492
   Scenario: Answering in Stuck with an answer of only white space leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

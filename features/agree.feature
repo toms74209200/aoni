@@ -76,6 +76,7 @@ Feature: Recording the agreed scope of the change
       | commit_plan |
 
   @skip
+  @sha:bf26827092de
   Scenario Outline: Agreeing with a decision of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but <key> of only white space
@@ -138,6 +139,7 @@ Feature: Recording the agreed scope of the change
       | commit_plan |
 
   @skip
+  @sha:1dfaf3bd139a
   Scenario Outline: Agreeing with an item of only white space in a list leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but an item of only white space in <key>
