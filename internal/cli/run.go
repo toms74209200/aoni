@@ -88,6 +88,30 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return judged, elapsed, nil
 	}
+	excepted := func(root string, steps []change.Step) (change.Excepting, []change.Elapsed, error) {
+		for _, step := range steps {
+			for _, excepted := range step.Exceptions {
+				if err := clearExceptions(root, excepted.Exceptions); err != nil {
+					return change.Excepting{}, nil, fmt.Errorf("cannot remove %q, the exceptions file of the rule %q, before its check runs: %w", excepted.Exceptions.File, excepted.Rule, err)
+				}
+			}
+		}
+		judged, elapsed, err := ran(root, steps)
+		if err != nil {
+			return change.Excepting{}, nil, err
+		}
+		written := []change.Written{}
+		for _, step := range steps {
+			for _, excepted := range step.Exceptions {
+				written = append(written, change.Written{Check: step.Check.Name, Exceptions: excepted, Read: readExceptions(root, excepted.Exceptions)})
+			}
+		}
+		excepting, err := change.ParseExceptions(written, judged)
+		if err != nil {
+			return change.Excepting{}, nil, err
+		}
+		return excepting, elapsed, nil
+	}
 	chargedRules := func(changeLedger ledger.Ledger, root string, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
@@ -639,24 +663,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				for _, step := range steps {
-					for _, excepted := range step.Exceptions {
-						if err := clearExceptions(root, excepted.Exceptions); err != nil {
-							return 2, fmt.Errorf("cannot remove %q, the exceptions file of the rule %q, before its check runs: %w", excepted.Exceptions.File, excepted.Rule, err)
-						}
-					}
-				}
-				judged, elapsed, err := ran(root, steps)
-				if err != nil {
-					return 2, err
-				}
-				written := []change.Written{}
-				for _, step := range steps {
-					for _, excepted := range step.Exceptions {
-						written = append(written, change.Written{Check: step.Check.Name, Exceptions: excepted, Read: readExceptions(root, excepted.Exceptions)})
-					}
-				}
-				excepting, err := change.ParseExceptions(written, judged)
+				excepting, elapsed, err := excepted(root, steps)
 				if err != nil {
 					return 2, err
 				}
@@ -845,15 +852,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					judged, _, err := ran(root, steps)
+					excepting, _, err := excepted(root, steps)
 					if err != nil {
 						return 2, err
 					}
-					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(judged))
+					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), excepting.Exceeded)
 					if err != nil {
 						return 2, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }}, s.Direction, judged, rules)
+					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
 					if err != nil {
 						return code, err
 					}

@@ -2148,7 +2148,6 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:75c144d5406b
   Scenario Outline: An edit check writing more exceptions than its rule's limit moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -2169,7 +2168,6 @@ Feature: Checking the work of the change
       | 4     | exceptions = { file = "out/exceptions/lint.txt" }            |
       | 1     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
-  @skip
   @sha:f0cf33a94861
   Scenario Outline: An edit check writing exceptions within its rule's limit passes
     Given a git repository on the branch "add-greeting"
@@ -2187,7 +2185,6 @@ Feature: Checking the work of the change
       | 3     | exceptions = { file = "out/exceptions/lint.txt" }            |
       | 0     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
-  @skip
   @sha:45f3bf79b6d0
   Scenario: The empty lines of an exceptions file are not counted at edit
     Given a git repository on the branch "add-greeting"
@@ -2200,7 +2197,6 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:d4a9b2432a52
   Scenario: An exceptions file left from before an edit check is not counted for it
     Given a git repository on the branch "add-greeting"
@@ -2216,7 +2212,6 @@ Feature: Checking the work of the change
     And stderr contains "out/exceptions/lint.txt"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:482ae6ad859b
   Scenario: An edit check that does not write the exceptions file of its rule is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -2231,7 +2226,6 @@ Feature: Checking the work of the change
     And stderr contains "out/exceptions/lint.txt"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:c60ed2371c42
   Scenario: An edit check not writing the exceptions file of its rule reaching the stop of [workflow-failure] moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -2251,7 +2245,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:f380931c0fab
   Scenario: A misbehaving edit check writing more exceptions than its rule's limit moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -2267,7 +2260,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:859e50be2c54
   Scenario: An edit check writing more exceptions than its rule's limit does not pass
     Given a git repository on the branch "add-greeting"
@@ -2286,7 +2278,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:7f9c68f44d7e
   Scenario Outline: A tree unchanged since an edit check over the limit of its exceptions gets the same report without moving the change to Stuck
     Given a git repository on the branch "add-greeting"

@@ -18,23 +18,43 @@ func TestParseEditVerdictProperties(t *testing.T) {
 	}{
 		{name: "when ParseEditVerdict with a passed outcome then returns 0 entering the tree as passed", property: func(id [20]byte) bool {
 			tree := Tree(hex.EncodeToString(id[:]))
-			got, err := ParseEditVerdict(tree, Passed{})
+			got, err := ParseEditVerdict(tree, Passed{}, []Exceeded{})
 			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 0, Cause: nil, Entry: EditPass{Tree: tree}})
 		}},
 		{name: "when ParseEditVerdict with a failed outcome then returns 1 with its error entering the tree as failed with its report", property: func(id [20]byte, report string) bool {
 			tree := Tree(hex.EncodeToString(id[:]))
 			cause := errors.New(report)
-			got, err := ParseEditVerdict(tree, Failed{Err: cause})
+			got, err := ParseEditVerdict(tree, Failed{Err: cause}, []Exceeded{})
 			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 1, Cause: cause, Entry: EditFailure{Tree: tree, Report: report}})
 		}},
 		{name: "when ParseEditVerdict with a misbehaved outcome then returns 2 with its error entering the tree as misbehaving with its report", property: func(id [20]byte, report string) bool {
 			tree := Tree(hex.EncodeToString(id[:]))
 			cause := errors.New(report)
-			got, err := ParseEditVerdict(tree, Misbehaved{Err: cause})
+			got, err := ParseEditVerdict(tree, Misbehaved{Err: cause}, []Exceeded{})
 			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 2, Cause: cause, Entry: EditMisbehavior{Tree: tree, Report: report}})
 		}},
+		{name: "when ParseEditVerdict with a passed outcome over the limit of exceptions then returns 1 entering the tree as failed with the exceptions", property: func(id [20]byte, rule string, file string, exceptions uint8) bool {
+			tree := Tree(hex.EncodeToString(id[:]))
+			exceeded := Exceeded{Rule: rule, File: file, Exceptions: int(exceptions) + 1, Limit: int(exceptions)}
+			got, err := ParseEditVerdict(tree, Passed{}, []Exceeded{exceeded})
+			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 1, Cause: nil, Entry: EditFailure{Tree: tree, Report: exceeded.String()}})
+		}},
+		{name: "when ParseEditVerdict with a failed outcome over the limit of exceptions then returns 1 with its error entering the tree as failed with its report and the exceptions", property: func(id [20]byte, report string, rule string, file string, exceptions uint8) bool {
+			tree := Tree(hex.EncodeToString(id[:]))
+			cause := errors.New(report)
+			exceeded := Exceeded{Rule: rule, File: file, Exceptions: int(exceptions) + 1, Limit: int(exceptions)}
+			got, err := ParseEditVerdict(tree, Failed{Err: cause}, []Exceeded{exceeded})
+			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 1, Cause: cause, Entry: EditFailure{Tree: tree, Report: report + "\n" + exceeded.String()}})
+		}},
+		{name: "when ParseEditVerdict with a misbehaved outcome over the limit of exceptions then returns 2 with its error entering the tree as misbehaving with its report and the exceptions", property: func(id [20]byte, report string, rule string, file string, exceptions uint8) bool {
+			tree := Tree(hex.EncodeToString(id[:]))
+			cause := errors.New(report)
+			exceeded := Exceeded{Rule: rule, File: file, Exceptions: int(exceptions) + 1, Limit: int(exceptions)}
+			got, err := ParseEditVerdict(tree, Misbehaved{Err: cause}, []Exceeded{exceeded})
+			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 2, Cause: cause, Entry: EditMisbehavior{Tree: tree, Report: report + "\n" + exceeded.String()}})
+		}},
 		{name: "when ParseEditVerdict with an outcome of no known case then returns an error", property: func(id [20]byte) bool {
-			_, err := ParseEditVerdict(Tree(hex.EncodeToString(id[:])), nil)
+			_, err := ParseEditVerdict(Tree(hex.EncodeToString(id[:])), nil, []Exceeded{})
 			return fmt.Sprint(err) == "the edit checks came to no outcome: <nil>"
 		}},
 	}
