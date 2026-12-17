@@ -246,6 +246,48 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return nil, nil, 2, fmt.Errorf("the rules were not judged: %v", judging)
 	}
+	timed := func(changeLedger ledger.Ledger, root string, direction change.NextDirection, elapsed []change.Elapsed, command string) (change.TimeStop, func() (int, error), int, error) {
+		timing := change.ParseTiming(elapsed)
+		switch t := timing.(type) {
+		case change.Untimed:
+			return change.InTime{}, func() (int, error) { return 0, nil }, 0, nil
+		case change.Timed:
+			content, err := readSettings(root)
+			if err != nil {
+				return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+			}
+			keeping, err := change.ParseTimekeeping(content)
+			if err != nil {
+				return nil, nil, 2, err
+			}
+			earlier, err := change.ParseOverruns(changeLedger.Timings(direction), func(index change.TimingIndex) change.LedgerRead {
+				return changeLedger.Timing(direction, index)
+			})
+			if err != nil {
+				return nil, nil, 2, err
+			}
+			current := t.Overruns(keeping.Sizes)
+			charge := change.ParseTimeCharge(earlier, current, keeping)
+			return charge.Stop, func() (int, error) {
+				switch r := changeLedger.Time(direction, change.TimingIndex(len(earlier)), current).(type) {
+				case change.Recorded:
+				case change.Preempted:
+					return 1, fmt.Errorf("another %s recorded a timed run of this change first", command)
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record whether the checks ran over the time of their size: %w", r.Err)
+				default:
+					return 2, fmt.Errorf("the timed run was not recorded: %v", r)
+				}
+				for _, burnt := range charge.Burnt {
+					if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size in %d of its latest %d runs, which reaches the budget of its time budget, { violations = %d, runs = %d }\n", burnt.Check, burnt.Overruns, burnt.Counted, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
+						return 2, fmt.Errorf("cannot report the budget of a time budget: %w", err)
+					}
+				}
+				return 0, nil
+			}, 0, nil
+		}
+		return nil, nil, 2, fmt.Errorf("the checks were not timed: %v", timing)
+	}
 	stopped := func(changeLedger ledger.Ledger, direction change.NextDirection, code int, cause error, c change.OverCeilings, recordRuns func() (int, error), command string) (int, error) {
 		over := change.OverBudget{}
 		for _, spent := range c.Checks {
@@ -756,48 +798,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 2, err
 				}
 				outcome := change.ParseRuns(excepting.Judged)
-				timeStop, timeRecord, code, err := func() (change.TimeStop, func() (int, error), int, error) {
-					timing := change.ParseTiming(elapsed)
-					switch t := timing.(type) {
-					case change.Untimed:
-						return change.InTime{}, func() (int, error) { return 0, nil }, 0, nil
-					case change.Timed:
-						content, err := readSettings(root)
-						if err != nil {
-							return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-						}
-						keeping, err := change.ParseTimekeeping(content)
-						if err != nil {
-							return nil, nil, 2, err
-						}
-						earlier, err := change.ParseOverruns(changeLedger.Timings(s.Direction), func(index change.TimingIndex) change.LedgerRead {
-							return changeLedger.Timing(s.Direction, index)
-						})
-						if err != nil {
-							return nil, nil, 2, err
-						}
-						current := t.Overruns(keeping.Sizes)
-						charge := change.ParseTimeCharge(earlier, current, keeping)
-						return charge.Stop, func() (int, error) {
-							switch r := changeLedger.Time(s.Direction, change.TimingIndex(len(earlier)), current).(type) {
-							case change.Recorded:
-							case change.Preempted:
-								return 1, errors.New("another aoni guard task recorded a timed run of this change first")
-							case change.RecordFailed:
-								return 2, fmt.Errorf("cannot record whether the checks ran over the time of their size: %w", r.Err)
-							default:
-								return 2, fmt.Errorf("the timed run was not recorded: %v", r)
-							}
-							for _, burnt := range charge.Burnt {
-								if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size in %d of its latest %d runs, which reaches the budget of its time budget, { violations = %d, runs = %d }\n", burnt.Check, burnt.Overruns, burnt.Counted, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
-									return 2, fmt.Errorf("cannot report the budget of a time budget: %w", err)
-								}
-							}
-							return 0, nil
-						}, 0, nil
-					}
-					return nil, nil, 2, fmt.Errorf("the checks were not timed: %v", timing)
-				}()
+				timeStop, timeRecord, code, err := timed(changeLedger, root, s.Direction, elapsed, "aoni guard task")
 				if err != nil {
 					return code, err
 				}
