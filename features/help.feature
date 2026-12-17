@@ -32,6 +32,7 @@ Feature: Printing what the commands do
   does not turn every unknown command or flag into the help.
 
   @skip
+  @sha:56bebf800752
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <argument>"
@@ -58,6 +59,7 @@ Feature: Printing what the commands do
       | --help   |
 
   @skip
+  @sha:dac2f3fd5999
   Scenario: An unknown command is a usage error
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni greet"
@@ -66,6 +68,7 @@ Feature: Printing what the commands do
     And stderr contains "usage: aoni"
 
   @skip
+  @sha:e7831c7cf5ba
   Scenario: An unknown flag is a usage error
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni --greet"
