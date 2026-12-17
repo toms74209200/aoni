@@ -168,8 +168,7 @@ Feature: Checking the work of the change
   for a stop, a transition the rule does not guard, an "exceptions" that
   is not a table or has no "file", a file that is empty, absolute or
   outside the repository, and a limit below 0 make the rule malformed,
-  told to the human with exit 2, and the change stays in Editing. aoni
-  guard edit does not count the rules' budgets yet.
+  told to the human with exit 2, and the change stays in Editing.
 
   aoni guard edit runs the checks on every edit, as shampoo guard edit
   does, for the hook that runs after every tool call. In Editing it judges
@@ -183,12 +182,45 @@ Feature: Checking the work of the change
   check gets the same report again without running the check. It reports
   as aoni guard task does: exit 0 on pass, 1 with the violation on stderr
   for the agent, and 2 when a check misbehaves, for the human; stdout is
-  empty. An edit check never moves the change and is not counted among
-  the failed runs, as shampoo charges the violations at edit only to the
-  rules' budgets at edit, which aoni does not count yet. Outside Editing,
-  and on a branch that holds no change, aoni guard edit runs no check,
-  prints nothing and exits 0, since shampoo's edit hook never refuses a
-  tool call for the phase of the work.
+  empty. An edit check is not counted among the failed runs, as shampoo
+  charges the violations at edit only to the rules' budgets at edit.
+  Outside Editing, and on a branch that holds no change, aoni guard edit
+  runs no check, prints nothing and exits 0, since shampoo's edit hook
+  never refuses a tool call for the phase of the work.
+
+  aoni guard edit counts the budget and the stop of each rule it judges
+  at edit, as aoni guard task counts them at task and as shampoo charges
+  a rule at every transition it guards (#119: what shampoo has, aoni does
+  the same way). A violation is a judgment of "task-failure" or "budget",
+  counted in the latest runs of aoni guard edit in the change that judged
+  the rule, apart from those of aoni guard task, as shampoo counts a
+  rule's violations by transition: a violation at edit is feedback in the
+  middle of the work, one at task work declared done that is not. aoni
+  counts a rule at edit only when its budget or its stop gives a count
+  for edit, one count for every transition it guards or one under edit,
+  and the other then has shampoo's default at edit: a budget of 10 in the
+  latest 20 and a stop of 8 in the latest 10. A rule that gives neither
+  is not counted at edit, as at task. A violation that brings the count
+  to the stop, or any violation under a budget of 0 violations, moves the
+  change to Stuck, though an edit check otherwise moves nothing: aoni
+  guard edit names the rule, its budget and Stuck on stderr, and exits 1,
+  or 2 when a check misbehaved. shampoo's edit hook blocks the agent on
+  the same stop and sends the work to harness repair, counted among the
+  repairs of the task as a stop at task is; aoni has no state to repair
+  the harness in, as for the stop at task, so a human decides
+  (docs/design.md §4.3: "Editing --> Stuck: budget exceeded"), and no
+  later edit is checked until then. A violation that brings the count to
+  a budget above 0 names the rule and its budget on stderr and moves
+  nothing. A tree unchanged since a failed edit check gets the same
+  report without being counted again: its violations were counted once,
+  by the run that checked it, as shampoo answers a tree it has judged
+  from its last attempt without charging the rules again; the work has
+  not changed since, and counting each tool call that changes nothing
+  would reach the stop without any new violation. The counts at edit
+  start again with the direction of the human recorded in Stuck, and a
+  run of aoni guard task moving the change to AgentReview leaves them, as
+  the counts at task. aoni guard edit does not count the workflow
+  failures and the exceptions of a rule yet.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
