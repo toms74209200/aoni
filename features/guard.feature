@@ -1279,6 +1279,21 @@ Feature: Checking the work of the change
       | stop = { task = { violations = 5, runs = 20 } } |
 
   @skip
+  Scenario: A rule whose counts are a table without task leaves its violations to the budget of failed runs
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task and pr with check "lint" and stop = { pr = { violations = 1, runs = 1 } }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
   Scenario: A check judged a charge to its rule's budget reaching the budget is reported and moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
     And a check "test" that exits 3
