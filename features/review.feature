@@ -1218,6 +1218,18 @@ Feature: Recording the findings of AgentReview
       | [orchestrator]                                                          | nit      | fix         | a         | 501   | findings[0].fix         |
 
   @skip
+  Scenario: Reviewing with a text over the limit in the second finding records neither finding
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.findings.max-comment-length = 10
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "greeting", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "nit", "fix": "aaaaaaaaaaa"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[1].fix"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
   Scenario Outline: A limit of the texts of a finding that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
