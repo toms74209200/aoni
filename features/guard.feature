@@ -277,6 +277,25 @@ Feature: Checking the work of the change
   the work, the first call that changes nothing would otherwise send the
   change back to Stuck before the agent could act on the direction.
 
+  An edit check that reaches a stop, of a rule's violations or of
+  [workflow-failure], does not pass, even when every check and judge
+  passed, as a judgment of "budget" sends nothing back: shampoo records
+  no passed tree for a run that reaches a stop, as for a run over the
+  limit of its exceptions (#119: what shampoo has, aoni does the same
+  way), so the next edit is checked against the last edit check that
+  passed. aoni records the tree as a failed edit check, or a misbehaving
+  one when a check misbehaved, with the report of the run, the stops it
+  reached included, as shampoo keeps the report of its last attempt with
+  the stops in it; the report does not name Stuck, as the change is in
+  Editing again before aoni guard edit gives it. A tree unchanged since
+  such an edit check gets the same report, with the same exit, 1, or 2
+  when a check misbehaved, without running the check and without moving
+  the change to Stuck again, as a tree unchanged since an edit check over
+  the limit of its exceptions is answered: once the human has directed
+  the work, the first tool call that changes nothing would otherwise pass
+  a tree that reached a stop, or send the change back to Stuck before the
+  agent could act on the direction.
+
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
     Given a clone of a repository whose default branch is "trunk"
@@ -2147,6 +2166,65 @@ Feature: Checking the work of the change
     And stdout is empty
     And stderr contains "tests"
     And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:b0ee520cf0dc
+  Scenario Outline: An edit check reaching a stop does not pass
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits <exit>
+    And a rule "coverage" guarding edit for paths "**.go" with check "test" judging exit <exit> as "<judgment>", with stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | exit | judgment         | code |
+      | 3    | budget           | 1    |
+      | 1    | task-failure     | 1    |
+      | 3    | workflow-failure | 2    |
+
+  @skip
+  @sha:d66e82537e36
+  Scenario Outline: A tree unchanged since an edit check reaching a stop gets the same report without moving the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that records that it ran, prints "lines uncovered" and exits <exit>
+    And a rule "coverage" guarding edit with check "test" judging exit <exit> as "<judgment>", with stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    When the agent runs "aoni guard edit"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "stop"
+    And stderr does not contain "Stuck"
+    And the check "test" has run once
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | exit | judgment         | code |
+      | 3    | budget           | 1    |
+      | 1    | task-failure     | 1    |
+      | 3    | workflow-failure | 2    |
 
   @sha:75c144d5406b
   Scenario Outline: An edit check writing more exceptions than its rule's limit moves the change to Stuck

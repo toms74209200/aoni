@@ -303,18 +303,20 @@ def rule_guarding_two_transitions_with_counts(workspace, rule, transition, check
 
 @given(
     parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
-        r" judging exit (?P<code>\d+) as a charge to its budget, with (?P<counts>(?:budget|stop) = .+)"
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task)(?: for paths "(?P<paths>[^"]+)")?'
+        r' with check "(?P<check>[^"]+)" judging exit (?P<code>\d+)'
+        r' as (?:a charge to its budget|"(?P<judgment>[^"]+)"), with (?P<counts>(?:budget|stop) = .+)'
     )
 )
-def rule_charging_budget_with_counts(workspace, rule, transition, check, code, counts):
+def rule_judging_exit_with_counts(workspace, rule, transition, paths, check, code, judgment, counts):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
         f"check = {json.dumps(check)}\n"
         f"transitions = [{json.dumps(transition)}]\n"
-        f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
+        + (f"paths = [{json.dumps(paths)}]\n" if paths else "")
+        + f'judge = {{ exit = {{ {code} = {json.dumps(judgment or "budget")}, other = "workflow-failure" }} }}\n'
         f"{counts}\n"
     )
 
@@ -645,8 +647,12 @@ def edit_checks_ran_on_edits(aoni_binary, workspace, environment, outcome, count
         assert result.returncode == {"failed": 1, "misbehaved": 2}[outcome], result.stderr
 
 
-@given("the edit checks have written more exceptions than the limit")
-def edit_checks_over_exceptions(aoni_binary, workspace, environment):
+@given(
+    parsers.re(
+        r"the edit checks have (?P<outcome>written more exceptions than the limit|reached a stop)"
+    )
+)
+def edit_checks_moved_to_stuck(aoni_binary, workspace, environment, outcome):
     result = subprocess.run(
         [str(aoni_binary), "guard", "edit"],
         cwd=workspace,
@@ -655,7 +661,9 @@ def edit_checks_over_exceptions(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode in (1, 2), result.stderr
-    assert "exceptions" in result.stderr, result.stderr
+    assert {"written more exceptions than the limit": "exceptions", "reached a stop": "stop"}[outcome] in result.stderr, (
+        result.stderr
+    )
     assert "Stuck" in result.stderr, result.stderr
 
 
