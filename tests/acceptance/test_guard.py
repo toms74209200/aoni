@@ -301,6 +301,21 @@ def check_of_size(workspace, name, size, output, code):
     configuration.write_text(f"command = {json.dumps(f'echo {output}; exit {code}')}\nsize = {json.dumps(size)}\n")
 
 
+@given(
+    parsers.parse(
+        'a check "{name}" that sleeps {seconds:d} seconds, prints "{output}" and exits {code:d} with size "{size}"'
+    )
+)
+def check_that_sleeps(workspace, name, seconds, output, code, size):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nsleep {seconds}\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\nsize = {json.dumps(size)}\n')
+
+
 SHAMPOO_RULES = {
     "acceptance-tests": """\
 rule = "A commit that changes scenario content changes no production code."

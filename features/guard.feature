@@ -27,8 +27,8 @@ Feature: Checking the work of the change
   "other", means the judge misbehaved and is told to the human, with what
   the judge printed. aoni does not count
   a rule's budgets yet: a judgment of "budget" sends nothing back, and a
-  rule's budget, stop and exceptions, like a check's size, are read and
-  ignored.
+  rule's budget, stop and exceptions are read and ignored. aoni counts the
+  time budget of a check by its size, as below.
 
   aoni counts instead the failed runs of aoni guard task in Editing, as
   shampoo counts failed attempts before it hands the task to a human. A
@@ -47,6 +47,45 @@ Feature: Checking the work of the change
   not TOML are aoni's own failure, and the change stays in Editing. In
   Stuck, aoni guard task runs no check: it exits 1, names Stuck on stderr,
   and the change stays in Stuck.
+
+  aoni guard task counts the time budget of each check it runs, as
+  shampoo charges a check's time budget by its size after every run of
+  the check (#119: what shampoo has, aoni does the same way). A check's
+  "size" is "small", "medium" or "large", as in shampoo; any other value
+  makes its configuration malformed. The time of a size is "max-seconds"
+  under [test-sizes.<size>] of .shampoo/settings.toml, 60, 300 and 900
+  seconds while the file or the key is absent, as in shampoo. A run of a
+  check that lasts longer than the time of its size is an overrun. A
+  count is "violations" overruns in the latest "runs" runs of the check,
+  the run just made included, as shampoo counts the latest runs of a
+  check in its ledger. "stop" under [time-budget], 2 in the latest 5 while
+  absent, moves the change to Stuck once reached, whatever the checks and
+  judges decided: aoni guard task names the check, its time budget and
+  Stuck on stderr, and exits 1, or 2 when a check or a judge misbehaved.
+  shampoo answers the same count with "repair-harness" and hands the task
+  to a human after repeated repairs; aoni has no state to repair the
+  harness in (docs/design.md §4.3: "Editing --> Stuck: budget exceeded"),
+  as aoni next already decides for the failed runs and the reviews, so a
+  human decides. The exit is 1 even when every check passed, as shampoo
+  blocks the agent on a budget exceeded and aoni guard task exits 1 in
+  Stuck. "budget" under [time-budget], 2 in the latest 20 while absent,
+  names the check and its time budget on stderr once reached, and moves
+  nothing, as shampoo reports a budget burnt. aoni counts the runs of aoni
+  guard task in the change from its ledger, as it counts the failed runs,
+  and the count starts again with the direction of the human recorded in
+  Stuck, as theirs does: in Stuck no check runs, so overruns counted from
+  before the direction would send the change back to Stuck at its next
+  run, however fast the check has become. Unlike the failed runs, a run
+  moving the change to AgentReview leaves the count, as shampoo's does:
+  the time of a check is the harness's, not the work's. A check without a
+  size, which shampoo does not accept, is not timed. aoni reads
+  [test-sizes] and [time-budget] from the working tree once a check with
+  a size has run, in any shape of TOML, beside other keys it ignores. A
+  size under [test-sizes] other than the three, a "max-seconds" that is
+  not a positive integer, a count whose "runs" is below 1 or whose
+  "violations" is below 1 or above its "runs", and a [test-sizes] or
+  [time-budget] that is not a table are aoni's own failure, and the
+  change stays in Editing. aoni guard edit does not time its checks yet.
 
   aoni guard edit runs the checks on every edit, as shampoo guard edit
   does, for the hook that runs after every tool call. In Editing it judges
@@ -821,6 +860,92 @@ Feature: Checking the work of the change
     And stdout is empty
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
+
+  @skip
+  Scenario Outline: A check over the time of its size twice in its latest five runs moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.<size>.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "<size>"
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | size   |
+      | small  |
+      | medium |
+      | large  |
+
+  @skip
+  Scenario: A passing check over the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A check reaching the budget of its time budget is reported and moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      budget = { violations = 1, runs = 20 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: Overruns count among the latest runs of a check whatever runs come between them
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 2, runs = 3 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And declaring done has failed 1 time
+    And a check "lint" that prints "found TODO" and exits 1 with size "small"
+    And declaring done has failed 1 time
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
 
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
