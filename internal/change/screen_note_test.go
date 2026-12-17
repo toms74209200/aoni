@@ -62,6 +62,9 @@ func TestParseNoted(t *testing.T) {
 				Resolution: func(review ReviewIndex, index ResolutionIndex) LedgerRead {
 					return tt.resolutions[review][index]
 				},
+				Dispute: func(ReviewIndex, FindingID) LedgerRead {
+					return Absent{}
+				},
 			}
 
 			got, err := ParseNoted(facts, func(index OpenQuestion) LedgerRead {
@@ -89,7 +92,7 @@ func TestNoteBodies(t *testing.T) {
 		{name: "when NoteBodies with an answered question then returns its note of Asking after the note of Scoping", noted: Noted{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Answered: []AnsweredQuestion{{Question: Question{Decision: "q", Alternatives: "o", Tradeoffs: "t"}, Answer: Answer{Answer: "x"}}}}, want: []string{"Scoping\nscope: s\ndone_when: d1\ndone_when: d2\napproach: a\ncommit_plan: c", "Asking\ndecision: q\nalternatives: o\ntradeoffs: t\nanswer: x"}, wantErr: `<nil>`},
 		{name: "when NoteBodies with a task, an imo and a nit finding settled then returns a note of each with its settlement and fields", noted: Noted{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Findings: []Listed{{ID: 1, Finding: Task{Title: "t", Cases: []Word{"c1", "c2"}}, Standing: Accepted{}}, {ID: 2, Finding: Imo{Alternative: "a", Tradeoff: "t"}, Standing: Declined{}}, {ID: 3, Finding: Nit{Fix: "f"}, Standing: Accepted{}}}}, want: []string{"Scoping\nscope: s\ndone_when: d1\ndone_when: d2\napproach: a\ncommit_plan: c", "AgentReview task, accepted\ntitle: t\ncases: c1\ncases: c2", "AgentReview imo, declined\nalternative: a\ntradeoff: t", "AgentReview nit, accepted\nfix: f"}, wantErr: `<nil>`},
 		{name: "when NoteBodies with a finding unsettled then returns an error", noted: Noted{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Findings: []Listed{{ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}, wantErr: `the finding 2 of the review is not settled, so the change is not in HumanReview`},
-		{name: "when NoteBodies with a must finding then returns an error", noted: Noted{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Findings: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Accepted{}}}}, wantErr: `the finding 1 of the review is a must finding, so the change is not in HumanReview`},
+		{name: "when NoteBodies with a must finding then returns an error", noted: Noted{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Findings: []Listed{{ID: 1, Finding: ListedMust{Must: Must{Policy: "p"}, Dispute: Undisputed{}}, Standing: Accepted{}}}}, wantErr: `the finding 1 of the review is a must finding, so the change is not in HumanReview`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

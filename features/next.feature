@@ -663,7 +663,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON without "action"
     And stdout is JSON without "prompt"
 
-  @skip
   @sha:f642f108f2c5
   Scenario: A change sent back to Editing by a must finding is given the findings of the review
     Given a git repository on the branch "add-greeting"
@@ -677,7 +676,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" lists the must finding with id 1 unsettled
     And "aoni next" lists the nit finding with id 2 unsettled
 
-  @skip
   @sha:37663bbd6e56
   Scenario: The prompt of a later round carries the disputes of the latest review
     Given a git repository on the branch "add-greeting"

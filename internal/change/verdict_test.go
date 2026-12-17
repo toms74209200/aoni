@@ -5,6 +5,7 @@ package change
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"testing/quick"
 )
@@ -55,6 +56,56 @@ func TestFindings(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDisputeProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when Dispute with Unsent then returns an error naming the id", property: func(id uint16) bool {
+			_, err := Unsent{}.Dispute(FindingID(id))
+			return fmt.Sprint(err) == fmt.Sprintf("no review sent this change back with a must finding, so the id %d names no must finding to dispute", id)
+		}},
+		{name: "when Dispute with SentBack and an undisputed must finding then returns the review that sent the change back", property: func(review uint16, policy string) bool {
+			got, err := SentBack{Review: ReviewIndex(review), Latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: Word(policy)}, Must{Policy: Word(policy)}}}}}.Dispute(2)
+			return err == nil && got == ReviewIndex(review)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestDispute(t *testing.T) {
+	tests := []struct {
+		name    string
+		sent    Sent
+		id      FindingID
+		want    ReviewIndex
+		wantErr string
+	}{
+		{name: "when Dispute with SentBack and a must finding then returns the review", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}}}, id: 1, want: 3, wantErr: `<nil>`},
+		{name: "when Dispute with SentBack and a nit finding then returns an error naming the id", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}}}, id: 2, wantErr: `the id 2 names no must finding of the latest review; only a must finding is disputed, and aoni review --resolve settles the others in AgentReview`},
+		{name: "when Dispute with SentBack and an id past its findings then returns an error naming the id", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}}}, id: 2, wantErr: `the id 2 names no must finding of the latest review`},
+		{name: "when Dispute with SentBack and the id 0 then returns an error naming the id", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}}}, id: 0, wantErr: `the id 0 names no must finding of the latest review`},
+		{name: "when Dispute with SentBack and a must finding disputed then returns an error naming its reason", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}, disputes: []disputed{{id: 1, dispute: Dispute{Reason: "r"}}}}}, id: 1, wantErr: `the must finding 1 is disputed already, because "r"; a must finding is disputed once`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.sent.Dispute(tt.id)
+
+			if got != tt.want || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %v, %v, want %v, %s", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

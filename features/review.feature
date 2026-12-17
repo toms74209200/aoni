@@ -1336,7 +1336,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:e9c80edd1729
   Scenario: A dispute of a must finding is recorded and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1350,7 +1349,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
     And "aoni next" lists the nit finding with id 2 unsettled
 
-  @skip
   @sha:f379f2da79e9
   Scenario: A disputed must finding goes to the next review once the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -1363,7 +1361,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "AgentReview"
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
 
-  @skip
   @sha:c9289bbba0ea
   Scenario Outline: Disputing an id that names no must finding leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1384,7 +1381,6 @@ Feature: Recording the findings of AgentReview
       | 3  |
       | 0  |
 
-  @skip
   @sha:1036ac0a8370
   Scenario Outline: Disputing with malformed arguments leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1405,7 +1401,6 @@ Feature: Recording the findings of AgentReview
       | 1.5       |
       | 1 2       |
 
-  @skip
   @sha:7a6ff7ec55bc
   Scenario: Disputing without an id leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1419,7 +1414,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
     And "aoni next" lists the must finding with id 1 unsettled
 
-  @skip
   @sha:e6ed65316fed
   Scenario Outline: Disputing with input that is not a reason leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1443,7 +1437,6 @@ Feature: Recording the findings of AgentReview
       | ["greet parses the name into a greeting"]                              |
       | reason: greet parses the name into a greeting                          |
 
-  @skip
   @sha:3b95b5951bcf
   Scenario: Disputing with no input leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1457,7 +1450,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
     And "aoni next" lists the must finding with id 1 unsettled
 
-  @skip
   @sha:556530774008
   Scenario: Disputing a disputed must finding again keeps the first dispute
     Given a git repository on the branch "add-greeting"
@@ -1472,7 +1464,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
 
-  @skip
   @sha:135121ab729a
   Scenario: Disputing in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -1482,7 +1473,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:c2269404bf6d
   Scenario: Disputing in Editing before any review leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1493,7 +1483,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:ab0eb7af421d
   Scenario: Disputing in AgentReview leaves the must finding undisputed
     Given a git repository on the branch "add-greeting"
@@ -1508,7 +1497,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
     And "aoni next" lists the must finding with id 1 unsettled
 
-  @skip
   @sha:ab12e9f9322f
   Scenario: Disputing in Asking leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -1522,7 +1510,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:40378ba477a5
   Scenario: Disputing in Stuck leaves the change in Stuck
     Given a git repository on the branch "add-greeting"
@@ -1534,7 +1521,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Stuck"
 
-  @skip
   @sha:0ba3459d063a
   Scenario: Disputing in HumanReview leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
@@ -1548,7 +1534,6 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
 
-  @skip
   @sha:360c50c81e3f
   Scenario: A must finding kept after a dispute sends the change back to Editing
     Given a git repository on the branch "add-greeting"
@@ -1562,7 +1547,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:83946ef53e21
   Scenario: A dispute the next review withdraws lets the change leave AgentReview
     Given a git repository on the branch "add-greeting"
@@ -1576,7 +1560,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:a915dd99d9d6
   Scenario: A review after a dispute counts toward the budget of reviews
     Given a git repository on the branch "add-greeting"

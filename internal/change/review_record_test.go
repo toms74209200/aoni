@@ -4,6 +4,7 @@ package change
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -116,12 +117,44 @@ func TestReviewRecordListing(t *testing.T) {
 		record ReviewRecord
 		want   []Listed
 	}{
-		{name: "when Listing with a finding closed twice then returns each finding with its last settlement", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, closed: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}, Convergence: Converging{}}, want: []Listed{{ID: 1, Finding: Must{Policy: "p"}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
+		{name: "when Listing with a finding closed twice then returns each finding with its last settlement", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, closed: []Resolution{{ID: 2, Settlement: Accepted{}}, {ID: 2, Settlement: Declined{}}}, Convergence: Converging{}}, want: []Listed{{ID: 1, Finding: ListedMust{Must: Must{Policy: "p"}, Dispute: Undisputed{}}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Declined{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.record.Listing(); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReviewRecordDisputed(t *testing.T) {
+	tests := []struct {
+		name     string
+		record   ReviewRecord
+		disputes map[FindingID]LedgerRead
+		want     []Listed
+		wantRead []FindingID
+		wantErr  string
+	}{
+		{name: "when Disputed with a dispute of a must finding then returns the record listing it disputed", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{1: Present{Content: []byte(`{"reason":"r"}`)}}, want: []Listed{{ID: 1, Finding: ListedMust{Must: Must{Policy: "p"}, Dispute: Dispute{Reason: "r"}}, Standing: Unresolved{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}, wantRead: []FindingID{1}, wantErr: `<nil>`},
+		{name: "when Disputed with no dispute recorded then returns the record listing every finding undisputed", record: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{2: Absent{}}, want: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}, {ID: 2, Finding: ListedMust{Must: Must{Policy: "p"}, Dispute: Undisputed{}}, Standing: Unresolved{}}}, wantRead: []FindingID{2}, wantErr: `<nil>`},
+		{name: "when Disputed with no must finding then returns the record reading no dispute", record: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{}, want: []Listed{{ID: 1, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}, wantRead: nil, wantErr: `<nil>`},
+		{name: "when Disputed with a dispute that cannot be read then returns an error naming the finding", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{1: Unreadable{Err: errors.New("permission denied")}}, want: []Listed{}, wantRead: []FindingID{1}, wantErr: `cannot read the dispute of the finding 1: permission denied`},
+		{name: "when Disputed with a dispute not in its shape then returns an error naming the finding", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{1: Present{Content: []byte(`{}`)}}, want: []Listed{}, wantRead: []FindingID{1}, wantErr: `the dispute of the finding 1: the dispute lacks "reason"`},
+		{name: "when Disputed with a dispute not read then returns an error naming the finding", record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}, Convergence: Converging{}}, disputes: map[FindingID]LedgerRead{1: nil}, want: []Listed{}, wantRead: []FindingID{1}, wantErr: `the dispute of the finding 1 was not read: <nil>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var read []FindingID
+
+			got, err := tt.record.Disputed(func(id FindingID) LedgerRead {
+				read = append(read, id)
+				return tt.disputes[id]
+			})
+
+			if !reflect.DeepEqual(got.Listing(), tt.want) || !reflect.DeepEqual(read, tt.wantRead) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, %v, want %#v, %v, %s", got.Listing(), read, err, tt.want, tt.wantRead, tt.wantErr)
 			}
 		})
 	}

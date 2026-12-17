@@ -8,13 +8,29 @@ import (
 
 type FindingID int
 
+//sumtype:decl
+type ListedFinding interface {
+	Severity() string
+	listedFinding()
+}
+
 type Listed struct {
 	ID       FindingID
-	Finding  Finding
+	Finding  ListedFinding
 	Standing Standing
 }
 
-func (Must) Severity() string {
+type ListedMust struct {
+	Must    Must
+	Dispute Disputing
+}
+
+func (ListedMust) listedFinding() {}
+func (Task) listedFinding()       {}
+func (Imo) listedFinding()        {}
+func (Nit) listedFinding()        {}
+
+func (ListedMust) Severity() string {
 	return "must"
 }
 
@@ -31,12 +47,24 @@ func (Nit) Severity() string {
 }
 
 func (l Listed) MarshalJSON() ([]byte, error) {
-	finding, findingErr := json.Marshal(l.Finding)
+	shown, reason := any(l.Finding), Word("")
+	switch f := l.Finding.(type) {
+	case ListedMust:
+		shown = f.Must
+		switch d := f.Dispute.(type) {
+		case Dispute:
+			reason = d.Reason
+		case Undisputed:
+		}
+	case Task, Imo, Nit:
+	}
+	finding, findingErr := json.Marshal(shown)
 	listing, listingErr := json.Marshal(struct {
 		ID         FindingID `json:"id"`
 		Severity   string    `json:"severity"`
 		Resolution string    `json:"resolution,omitempty"`
-	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String()})
+		Dispute    Word      `json:"dispute,omitempty"`
+	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String(), Dispute: reason})
 	fields := map[string]json.RawMessage{}
 	if err := errors.Join(findingErr, listingErr, json.Unmarshal(finding, &fields), json.Unmarshal(listing, &fields)); err != nil {
 		return nil, fmt.Errorf("the finding %d cannot be listed: %w", l.ID, err)

@@ -75,7 +75,7 @@ func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func
 		}
 		noted.Answered = append(noted.Answered, AnsweredQuestion{Question: parsedQuestion, Answer: parsedAnswer})
 	}
-	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, func(ReviewIndex, Saw) (Verdict, error) {
+	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
 		return Unreviewed{}, nil
 	})
 	if err != nil {
@@ -149,7 +149,7 @@ func NoteBodies(noted Noted) ([]string, error) {
 			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{string(f.Alternative)}}, noteField{key: "tradeoff", items: []string{string(f.Tradeoff)}}))
 		case Nit:
 			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{string(f.Fix)}}))
-		case Must:
+		case ListedMust:
 			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
 		}
 	}

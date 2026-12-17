@@ -556,7 +556,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Policies []string      `json:"policies"`
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
-			case change.Scoping, change.Editing, change.Asking:
+			case change.Editing:
+				switch sent := s.Sent.(type) {
+				case change.SentBack:
+					report = struct {
+						State    change.State    `json:"state"`
+						Findings []change.Listed `json:"findings"`
+					}{state, sent.Latest.Listing()}
+				case change.Unsent:
+				}
+			case change.Scoping, change.Asking:
 			}
 			if err := json.NewEncoder(stdout).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
@@ -1196,6 +1205,49 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
 				}
 				return 2, fmt.Errorf("the change is in no state: %v", state)
+			case change.DisputeFinding:
+				switch s := state.(type) {
+				case change.Editing:
+					review, err := s.Sent.Dispute(a.ID)
+					if err != nil {
+						return 1, err
+					}
+					input, err := io.ReadAll(stdin)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the dispute: %w", err)
+					}
+					dispute, err := change.ParseDispute(input)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.Dispute(review, a.ID, dispute)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, fmt.Errorf("another aoni review --dispute recorded a dispute of the must finding %d first; a must finding is disputed once", a.ID)
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the dispute: %w", r.Err)
+					}
+					return 2, fmt.Errorf("the dispute was not recorded: %v", recording)
+				case change.Scoping:
+					return 1, errors.New("the scope of this change is not agreed; aoni review --dispute disputes a must finding in Editing only")
+				case change.AgentReview:
+					return 1, errors.New("the work of this change is declared done and in AgentReview, where the next review would not see a dispute; aoni review --dispute disputes a must finding in Editing only, before the work is declared done")
+				case change.Asking:
+					return 1, fmt.Errorf("a question asked in %s is open; aoni review --dispute waits for aoni answer", s.From)
+				case change.HumanReview:
+					return 1, errors.New("the review of this change found no must finding and it is in HumanReview; aoni review --dispute disputes a must finding in Editing only")
+				case change.PR, change.Failing, change.Overtaken:
+					return 1, errors.New("the change is approved and in PR; aoni review --dispute disputes a must finding in Editing only")
+				case change.Merged:
+					return 1, errors.New("the pull request of this change is merged; aoni review --dispute disputes a must finding in Editing only")
+				case change.Stuck:
+					return 1, fmt.Errorf("%s and it is in Stuck; aoni review --dispute disputes a must finding in Editing only", s.Cause)
+				case change.Abandoned:
+					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --dispute disputes a must finding in Editing only")
+				}
+				return 2, fmt.Errorf("the change is in no state: %v", state)
 			case change.ReadFindings:
 			}
 			switch s := state.(type) {
@@ -1667,7 +1719,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Dispute: changeLedger.Disputed, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
 				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:

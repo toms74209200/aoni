@@ -1,6 +1,8 @@
 package change
 
-import "fmt"
+import (
+	"fmt"
+)
 
 //sumtype:decl
 type Verdict interface {
@@ -14,9 +16,20 @@ type Awaiting interface {
 	awaiting()
 }
 
+//sumtype:decl
+type Sent interface {
+	Dispute(FindingID) (ReviewIndex, error)
+	sent()
+}
+
 type Unreviewed struct{}
 
-type SentBack struct{}
+type Unsent struct{}
+
+type SentBack struct {
+	Review ReviewIndex
+	Latest ReviewRecord
+}
 
 type Unsettled struct {
 	Review ReviewIndex
@@ -45,6 +58,9 @@ func (Clean) verdict()      {}
 func (Approved) verdict()   {}
 func (Fixing) verdict()     {}
 
+func (Unsent) sent()   {}
+func (SentBack) sent() {}
+
 func (Unreviewed) awaiting() {}
 func (Unsettled) awaiting()  {}
 
@@ -65,4 +81,25 @@ func (u Unsettled) Resolve(r Resolution) (ReviewIndex, ResolutionIndex, error) {
 		return 0, 0, fmt.Errorf("the latest review holds %d findings, so the id %d names none of them", len(u.Listed), r.ID)
 	}
 	return u.Review, u.Next, nil
+}
+
+func (Unsent) Dispute(id FindingID) (ReviewIndex, error) {
+	return 0, fmt.Errorf("no review sent this change back with a must finding, so the id %d names no must finding to dispute", id)
+}
+
+func (s SentBack) Dispute(id FindingID) (ReviewIndex, error) {
+	listing := s.Latest.Listing()
+	if 0 < id && int(id) <= len(listing) {
+		switch f := listing[id-1].Finding.(type) {
+		case ListedMust:
+			switch d := f.Dispute.(type) {
+			case Dispute:
+				return 0, fmt.Errorf("the must finding %d is disputed already, because %q; a must finding is disputed once", id, d.Reason)
+			case Undisputed:
+			}
+			return s.Review, nil
+		case Task, Imo, Nit:
+		}
+	}
+	return 0, fmt.Errorf("the id %d names no must finding of the latest review; only a must finding is disputed, and aoni review --resolve settles the others in AgentReview", id)
 }

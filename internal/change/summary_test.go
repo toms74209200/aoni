@@ -35,6 +35,7 @@ func TestParseSummarized(t *testing.T) {
 				Reviews:     func() Count { return Counted{Entries: len(tt.reviews)} },
 				Review:      func(index ReviewIndex) LedgerRead { return tt.reviews[index] },
 				Resolutions: func(ReviewIndex) Count { return tt.answered },
+				Dispute:     func(ReviewIndex, FindingID) LedgerRead { return Absent{} },
 				Threads: func(index ReviewIndex) Count {
 					return Counted{Entries: len(tt.threads[index])}
 				},

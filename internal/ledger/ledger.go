@@ -33,6 +33,7 @@ type Ledger struct {
 	Findings       func(change.ReviewIndex) change.LedgerRead
 	Resolved       func(change.ReviewIndex) change.Count
 	Settled        func(change.ReviewIndex, change.ResolutionIndex) change.LedgerRead
+	Disputed       func(change.ReviewIndex, change.FindingID) change.LedgerRead
 	Threads        func(change.ReviewIndex) change.Count
 	Thread         func(change.ReviewIndex, change.ThreadID) change.LedgerRead
 	Entries        func(change.ReviewIndex, change.ThreadID) change.Count
@@ -55,6 +56,7 @@ type Ledger struct {
 	Direct         func(change.NextDirection, change.Direction) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
+	Dispute        func(change.ReviewIndex, change.FindingID, change.Dispute) change.Recording
 	Comment        func(change.ReviewIndex, change.ThreadID, change.Comment) change.Recording
 	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
 	CopyComment    func(change.ReviewIndex, change.ThreadID, change.CopiedComment) change.Recording
@@ -221,6 +223,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Settled: func(review change.ReviewIndex, index change.ResolutionIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
 		},
+		Disputed: func(review change.ReviewIndex, id change.FindingID) change.LedgerRead {
+			return read(filepath.Join(dir, "disputes", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)))
+		},
 		Threads: func(review change.ReviewIndex) change.Count {
 			return count(filepath.Join(dir, "threads", fmt.Sprintf("%d", review)))()
 		},
@@ -294,6 +299,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Resolve: func(review change.ReviewIndex, index change.ResolutionIndex, resolution change.Resolution) change.Recording {
 			return write(filepath.Join(dir, "resolutions", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)), resolution)
+		},
+		Dispute: func(review change.ReviewIndex, id change.FindingID, dispute change.Dispute) change.Recording {
+			return write(filepath.Join(dir, "disputes", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)), dispute)
 		},
 		Comment: func(review change.ReviewIndex, id change.ThreadID, comment change.Comment) change.Recording {
 			return write(filepath.Join(dir, "threads", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)), comment)
