@@ -48,7 +48,7 @@ func TestParseMusts(t *testing.T) {
 	}{
 		{name: "when ParseMusts with no findings then returns no must", review: Review{Findings: []Finding{}}, want: NoMust{}},
 		{name: "when ParseMusts with task, imo and nit findings then returns no must", review: Review{Findings: []Finding{Task{Title: "t", Cases: []Word{"c"}}, Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, want: NoMust{}},
-		{name: "when ParseMusts with one must finding then returns it alone", review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, want: MustFindings{First: Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}, Rest: []Must{}}},
+		{name: "when ParseMusts with one must finding then returns it alone", review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, want: MustFindings{First: Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}, Rest: []Must{}}},
 		{name: "when ParseMusts with must findings then returns the first and the rest in order", review: Review{Findings: []Finding{Must{Policy: "p", Repeats: RepeatsNothing{}}, Nit{Fix: "f"}, Must{Policy: "q", Repeats: RepeatsNothing{}}, Must{Policy: "r", Repeats: RepeatsNothing{}}}}, want: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}, Rest: []Must{{Policy: "q", Repeats: RepeatsNothing{}}, {Policy: "r", Repeats: RepeatsNothing{}}}}},
 	}
 	for _, tt := range tests {
