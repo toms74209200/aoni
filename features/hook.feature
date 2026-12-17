@@ -299,6 +299,19 @@ Feature: Answering the hooks of the agent
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  Scenario: A stop in HumanReview lets the agent stop and shows the human why
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni hook task"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 1
+    And stdout is JSON without "decision"
+    And stdout is JSON whose "systemMessage" contains "HumanReview"
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
   Scenario: A stop on the default branch lets the agent stop
     Given a clone of a repository whose default branch is "trunk"
     When the agent runs "aoni hook task"
