@@ -3500,7 +3500,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("major bump\n")}, nil
-		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"dependency-updates": change.RulePassed{}}}},
+		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"dependency-updates": change.RulePassed{}}}}},
 		{name: "when Run with guard task in Editing with a check exiting 2 that a rule judges workflow-failure then returns 2 naming the rule declaring nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3519,7 +3519,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 2, Output: []byte("usage\n")}, nil
-		}, want: 2, wantErr: errors.New("the check \"dependency-bump\" exited 2, which the judge of the rule \"dependency-updates\" maps to workflow-failure, so it misbehaved:\nusage\n"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"dependency-updates": change.RuleWorkflowFailed{}}}},
+		}, want: 2, wantErr: errors.New("the check \"dependency-bump\" exited 2, which the judge of the rule \"dependency-updates\" maps to workflow-failure, so it misbehaved:\nusage\n"), wantRuns: []string{"/repo", "scripts/dependency-bump.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"dependency-updates": change.RuleWorkflowFailed{}}}}},
 		{name: "when Run with guard task in Editing with a malformed rule configuration then returns 2 naming it running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3652,7 +3652,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return map[[2]string]string{{"0000", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "internal/x.go\x00"}[[2]string{string(created.Start), string(tree)}], nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}},
+		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}},
 		{name: "when Run with guard task in Editing with a rule whose paths miss what changed then returns 0 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3690,7 +3690,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return map[change.Command]change.Exited{"scripts/test.sh": {Code: 0}, "scripts/judge.sh": {Code: 1, Output: []byte("too low\n")}}[command], nil
-		}, want: 1, wantErr: errors.New("the judge of the rule \"coverage\" exited 1 after the check \"test\", which it maps to task-failure, so the check failed:\ntoo low\n"), wantRuns: []string{"/repo", "scripts/test.sh", "/repo", "scripts/judge.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"coverage": change.RuleViolated{}}}},
+		}, want: 1, wantErr: errors.New("the judge of the rule \"coverage\" exited 1 after the check \"test\", which it maps to task-failure, so the check failed:\ntoo low\n"), wantRuns: []string{"/repo", "scripts/test.sh", "/repo", "scripts/judge.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"coverage": change.RuleViolated{}}}}},
 		{name: "when Run with guard task in Editing with a judge command exiting 0 after a failing check then returns 0 declaring the work done", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3709,7 +3709,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(_ string, command change.Command) (change.Exited, error) {
 			return map[change.Command]change.Exited{"scripts/test.sh": {Code: 1}, "scripts/judge.sh": {Code: 0, Output: []byte("high enough\n")}}[command], nil
-		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/test.sh", "/repo", "scripts/judge.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"coverage": change.RulePassed{}}}},
+		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/test.sh", "/repo", "scripts/judge.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"coverage": change.RulePassed{}}}}},
 		{name: "when Run with guard task in Editing with a judge command whose shell cannot start then returns 2 naming the rule declaring nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3747,7 +3747,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
 		{name: "when Run with guard task in Editing with a first violation of a rule reaching its budget and its stop then returns 1 stopping the change over the rule once", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3766,7 +3766,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 0, runs = 1 }\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 0, runs = 1 }\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
 		{name: "when Run with guard task in Editing with a violation of a rule within the stop of its earlier runs then returns 1 stopping the change over the rule", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3785,7 +3785,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its stop, { violations = 2, runs = 5 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"no-todo":"violated"}`)}}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}, wantStderr: "the rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its budget, { violations = 2, runs = 20 }\n"},
+		}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its stop, { violations = 2, runs = 5 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"transition":"task","rules":{"no-todo":"violated"}}`)}}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}, wantStderr: "the rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its budget, { violations = 2, runs = 20 }\n"},
 		{name: "when Run with guard task in Editing with a judgment of budget reaching the budget of its rule then returns 0 declaring the work done with the budget reported", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3804,7 +3804,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 3}, nil
-		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"coverage": change.RuleViolated{}}}, wantStderr: "the rule \"coverage\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 1, runs = 20 }\n"},
+		}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: true, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"coverage": change.RuleViolated{}}}}, wantStderr: "the rule \"coverage\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 1, runs = 20 }\n"},
 		{name: "when Run with guard task in Editing with a check that did not write the exceptions file of its rule then returns 2 naming the rule and the file", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3823,7 +3823,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 2, wantErr: errors.New("the check \"lint\" did not write \"out/lint.txt\", the exceptions file of the rule \"linter\", so the judgment of the rule is workflow-failure"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, exceptions: change.Absent{}, wantCleared: []string{"/repo", "out/lint.txt"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"linter": change.RuleWorkflowFailed{}}}},
+		}, want: 2, wantErr: errors.New("the check \"lint\" did not write \"out/lint.txt\", the exceptions file of the rule \"linter\", so the judgment of the rule is workflow-failure"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, wantFailed: []any{change.Round(0), change.NextDirection(0), change.FailedRun(0)}, exceptions: change.Absent{}, wantCleared: []string{"/repo", "out/lint.txt"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"linter": change.RuleWorkflowFailed{}}}}},
 		{name: "when Run with guard task in Editing with more exceptions than the limit of their rule then returns 1 stopping the change over the rule", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3842,7 +3842,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, want: 1, wantErr: errors.New("the check of the rule \"linter\" wrote 4 exceptions to \"out/lint.txt\", 1 more than the limit of its exceptions, 3\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, exceptions: change.Present{Content: []byte("a\nb\nc\nd\n")}, wantCleared: []string{"/repo", "out/lint.txt"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"linter": change.RulePassed{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"linter"}}}},
+		}, want: 1, wantErr: errors.New("the check of the rule \"linter\" wrote 4 exceptions to \"out/lint.txt\", 1 more than the limit of its exceptions, 3\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, recording: change.Recorded{}, exceptions: change.Present{Content: []byte("a\nb\nc\nd\n")}, wantCleared: []string{"/repo", "out/lint.txt"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"linter": change.RulePassed{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"linter"}}}},
 		{name: "when Run with guard task in Editing with an exceptions file that cannot be removed then returns 2 running no check", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -3899,7 +3899,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 2, Output: []byte("cannot measure\n")}, nil
-		}, want: 2, wantErr: errors.New("the check \"lint\" exited 2, which the judge of the rule \"coverage\" maps to workflow-failure, so it misbehaved:\ncannot measure\n\nthe workflow of the rule \"coverage\" failed in 1 of its latest 1 runs, which reaches the stop of [workflow-failure], { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, settings: "[workflow-failure]\nstop = { violations = 1, runs = 1 }\n", recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"coverage": change.RuleWorkflowFailed{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"coverage"}}}},
+		}, want: 2, wantErr: errors.New("the check \"lint\" exited 2, which the judge of the rule \"coverage\" maps to workflow-failure, so it misbehaved:\ncannot measure\n\nthe workflow of the rule \"coverage\" failed in 1 of its latest 1 runs, which reaches the stop of [workflow-failure], { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, settings: "[workflow-failure]\nstop = { violations = 1, runs = 1 }\n", recording: change.Recorded{}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"coverage": change.RuleWorkflowFailed{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"coverage"}}}},
 		{name: "when Run with guard task in Editing with a workflow failure and a [workflow-failure] aoni cannot read then returns 2 recording nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4013,7 +4013,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, want: 1, wantErr: errors.New("another aoni guard task recorded the rules of a run of this change first"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRecording: change.Preempted{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RulePassed{}}}},
+		}, want: 1, wantErr: errors.New("another run of aoni guard recorded the rule run 0 of this change first"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRecording: change.Preempted{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RulePassed{}}}}},
 		{name: "when Run with guard task in Editing with the rules of a run that cannot be recorded then returns 2", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4032,7 +4032,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, want: 2, wantErr: errors.New("cannot record the violations and the workflow failures of the rules: disk full"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRecording: change.RecordFailed{Err: errors.New("disk full")}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RulePassed{}}}},
+		}, want: 2, wantErr: errors.New("cannot record the violations and the workflow failures of the rules: disk full"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRecording: change.RecordFailed{Err: errors.New("disk full")}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RulePassed{}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4107,14 +4107,14 @@ func TestRunGuardTaskChecks(t *testing.T) {
 						timed = []any{direction, index, overruns}
 						return change.Recorded{}
 					},
-					TaskRuleRuns: ledger.RuleRuns{
+					RuleRuns: ledger.RuleRuns{
 						Count: func(change.NextDirection) change.Count {
 							return change.Counted{Entries: len(tt.ruleRuns)}
 						},
 						Read: func(_ change.NextDirection, index change.RuleRunIndex) change.LedgerRead {
 							return tt.ruleRuns[index]
 						},
-						Record: func(direction change.NextDirection, index change.RuleRunIndex, run change.RuleRun) change.Recording {
+						Record: func(direction change.NextDirection, index change.RuleRunIndex, run change.TransitionRun) change.Recording {
 							ruled = []any{direction, index, run}
 							return tt.ruleRecording
 						},
@@ -4522,6 +4522,9 @@ func TestRunGuardEditChecks(t *testing.T) {
 		runCheck      func(string, change.Command) (change.Exited, error)
 		passed        change.LedgerRead
 		failed        change.LedgerRead
+		misbehaved    change.LedgerRead
+		settings      string
+		settingsErr   error
 		recordErr     error
 		ruleRuns      []change.LedgerRead
 		ruleRecording change.Recording
@@ -4544,7 +4547,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, passed: change.Absent{}, failed: change.Absent{}, want: 0, wantErr: nil, wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Absent{}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 0, wantErr: nil, wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing on the tree of a failed edit check then returns 1 with its report running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4553,7 +4556,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, passed: change.Absent{}, failed: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","report":"found TODO"}`)}, want: 1, wantErr: errors.New("found TODO"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Absent{}, failed: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","report":"found TODO"}`)}, misbehaved: change.Absent{}, want: 1, wantErr: errors.New("found TODO"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with the checks of edit passing then returns 0 recording the passed tree after running only them from the root", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4572,7 +4575,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0, Output: []byte("")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditPass{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RulePassed{}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 0, wantErr: nil, wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditPass{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RulePassed{}}}}},
 		{name: "when Run with guard edit in Editing with a check of edit failing then returns 1 recording the failed tree with the report", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4591,7 +4594,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}},
 		{name: "when Run with guard edit in Editing with a rule's first violation at edit reaching its stop then returns 1 moving the change to Stuck after recording the run", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4610,7 +4613,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
 		{name: "when Run with guard edit in Editing with a rule's violation at edit after an earlier one reaching its stop then returns 1 moving the change to Stuck", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4629,7 +4632,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"no-todo":"violated"}`)}}, ruleRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its stop, { violations = 2, runs = 5 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"transition":"edit","rules":{"no-todo":"violated"}}`)}}, ruleRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 2 of its latest 2 runs, which reaches its stop, { violations = 2, runs = 5 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
 		{name: "when Run with guard edit in Editing with a rule's violation at edit reaching its budget then returns 1 reporting the budget in Editing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4648,7 +4651,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStderr: "the rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 1, runs = 20 }\n"},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRecording: change.Recorded{}, want: 1, wantErr: errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStderr: "the rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its budget, { violations = 1, runs = 20 }\n"},
 		{name: "when Run with guard edit in Editing with a broken rule run at edit in the ledger then returns 2 recording nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4667,8 +4670,8 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRuns: []change.LedgerRead{change.Absent{}}, want: 2, wantErr: errors.New("the ledger is broken: it counts 1 rule runs but holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
-		{name: "when Run with guard edit in Editing with the rules of the run at edit recorded first by another run then returns 1 after recording the failed tree", head: func() (change.Branches, error) {
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRuns: []change.LedgerRead{change.Absent{}}, want: 2, wantErr: errors.New("the ledger is broken: it counts 1 rule runs but holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
+		{name: "when Run with guard edit in Editing after a rule run at task with the rule run at edit recorded first by another run then returns 1 after recording the failed tree", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -4686,7 +4689,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRecording: change.Preempted{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("another aoni guard edit recorded the rules of a run of this change first")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"transition":"task","rules":{"no-todo":"passed"}}`)}}, ruleRecording: change.Preempted{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("another run of aoni guard recorded the rule run 1 of this change first")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}},
 		{name: "when Run with guard edit in Editing with the stop at edit recorded first by another run then returns 1 with the stop and the preemption", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4705,8 +4708,8 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, ruleRecording: change.Recorded{}, stopRecording: change.Preempted{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), errors.New("another aoni guard edit stopped this change first")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
-		{name: "when Run with guard edit in Editing with a check of edit misbehaving then returns 2 recording its rules but no tree", head: func() (change.Branches, error) {
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRecording: change.Recorded{}, stopRecording: change.Preempted{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n\nthe rule \"no-todo\" was violated in 1 of its latest 1 runs, which reaches its stop, { violations = 1, runs = 1 }\nthe change is in Stuck, for a human to direct through aoni answer"), errors.New("another aoni guard edit stopped this change first")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		{name: "when Run with guard edit in Editing with a check of edit misbehaving then returns 2 recording its rules and its tree as misbehaving", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -4724,7 +4727,54 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 3, Output: []byte("panic\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.New("the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleWorkflowFailed{}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditMisbehavior{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n"}, ruleRecording: change.Recorded{}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleWorkflowFailed{}}}}},
+		{name: "when Run with guard edit in Editing on the tree of a misbehaving edit check then returns 2 with its report running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, passed: change.Absent{}, failed: change.Absent{}, misbehaved: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","report":"cannot measure"}`)}, want: 2, wantErr: errors.New("cannot measure"), wantRuns: nil, wantRecorded: nil},
+		{name: "when Run with guard edit in Editing with a check of edit misbehaving after a workflow failure at task reaching the stop of [workflow-failure] then returns 2 moving the change to Stuck", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(root string) ([]change.CheckFile, error) {
+			return map[string][]change.CheckFile{"/repo": {{Name: "format", Content: []byte("command = \"scripts/format.sh\"\n")}, {Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}}[root], nil
+		}, readRules: func(root string) ([]change.RuleFile, error) {
+			return map[string][]change.RuleFile{"/repo": {{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}}[root], nil
+		}, changedSince: func(base change.Tree, tree change.Tree) (string, error) {
+			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 3, Output: []byte("panic\n")}, nil
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, settings: "[workflow-failure]\nbudget = { violations = 3, runs = 20 }\nstop = { violations = 2, runs = 5 }\n", ruleRuns: []change.LedgerRead{change.Present{Content: []byte(`{"transition":"task","rules":{"no-todo":"workflow-failure"}}`)}}, ruleRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 2, wantErr: errors.New("the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n\nthe workflow of the rule \"no-todo\" failed in 2 of its latest 2 runs, which reaches the stop of [workflow-failure], { violations = 2, runs = 5 }\nthe change is in Stuck, for a human to direct through aoni answer"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditMisbehavior{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n"}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(1), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleWorkflowFailed{}}}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Rules: []string{"no-todo"}}}},
+		{name: "when Run with guard edit in Editing with a check of edit misbehaving under a [workflow-failure] that is not a table then returns 2 recording nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(root string) ([]change.CheckFile, error) {
+			return map[string][]change.CheckFile{"/repo": {{Name: "format", Content: []byte("command = \"scripts/format.sh\"\n")}, {Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}}[root], nil
+		}, readRules: func(root string) ([]change.RuleFile, error) {
+			return map[string][]change.RuleFile{"/repo": {{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}}[root], nil
+		}, changedSince: func(base change.Tree, tree change.Tree) (string, error) {
+			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 3, Output: []byte("panic\n")}, nil
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, settings: "workflow-failure = 3\n", want: 2, wantErr: errors.New("[workflow-failure] of .shampoo/settings.toml is 3, not a table"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with the passed tree not recordable then returns 2 with the write error leaving the run unrecorded to count once on the next run", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4743,7 +4793,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0, Output: []byte("")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.New("cannot record the edit check that passed: disk full"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.New("cannot record the edit check that passed: disk full"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
 		{name: "when Run with guard edit in Editing with the failed tree not recordable then returns 2 with the report and the write error leaving the run unrecorded to count once on the next run", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4762,7 +4812,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("cannot record the failed edit check: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("cannot record the failed edit check: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
 		{name: "when Run with guard edit in Editing with the rule run not recordable after the failed tree then returns 2 with the report and the write error leaving the tree failed and the run uncounted", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4781,7 +4831,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("cannot record the violations and the workflow failures of the rules: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, ruleRecording: change.RecordFailed{Err: errors.New("disk full")}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.RuleRun{"no-todo": change.RuleViolated{}}}},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("cannot record the violations and the workflow failures of the rules: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"}, ruleRecording: change.RecordFailed{Err: errors.New("disk full")}, wantRuled: []any{change.NextDirection(0), change.RuleRunIndex(0), change.TransitionRun{Transition: "edit", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}},
 		{name: "when Run with guard edit in Editing with the working tree unreadable then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4790,7 +4840,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
 			return "", errors.New("exit status 128")
-		}, passed: change.Absent{}, failed: change.Absent{}, want: 2, wantErr: errors.New("cannot compute the hash of the working tree: exit status 128"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Absent{}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("cannot compute the hash of the working tree: exit status 128"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with no hash of the working tree then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4799,7 +4849,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
 			return "", nil
-		}, passed: change.Absent{}, failed: change.Absent{}, want: 2, wantErr: errors.New("git gave no hash of the working tree: \"\" is not a hex object id of 40 or 64 digits"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Absent{}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("git gave no hash of the working tree: \"\" is not a hex object id of 40 or 64 digits"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with an unreadable passed edit check then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4808,7 +4858,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, workingTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, passed: change.Unreadable{Err: errors.New("permission denied")}, failed: change.Absent{}, want: 2, wantErr: errors.New("cannot read the passed edit check from the ledger: permission denied"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Unreadable{Err: errors.New("permission denied")}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("cannot read the passed edit check from the ledger: permission denied"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with the root of the repository unknown then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4821,7 +4871,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, topLevel: func() (string, error) {
 			return "", errors.New("exit status 128")
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with the checks unreadable then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4836,7 +4886,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return nil, errors.New("permission denied")
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: permission denied"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: permission denied"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with checks needing each other then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4853,7 +4903,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, readChecks: func(string) ([]change.CheckFile, error) {
 			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nneeds = [\"lint\"]\n")}}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.New("the checks \"lint\" need each other in a cycle"), wantRuns: nil, wantRecorded: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("the checks \"lint\" need each other in a cycle"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with a check whose shell cannot start then returns 2 recording nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -4872,7 +4922,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{}, errors.New("exec: \"sh\": executable file not found in $PATH")
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, want: 2, wantErr: errors.New("cannot run the check \"lint\": exec: \"sh\": executable file not found in $PATH"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, want: 2, wantErr: errors.New("cannot run the check \"lint\": exec: \"sh\": executable file not found in $PATH"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4947,14 +4997,25 @@ func TestRunGuardEditChecks(t *testing.T) {
 						}
 						return tt.recordErr
 					},
-					EditRuleRuns: ledger.RuleRuns{
+					EditMisbehaved: func() change.LedgerRead {
+						unheld = unheld || !held
+						return tt.misbehaved
+					},
+					MisbehaveEdit: func(misbehavior change.EditMisbehavior) error {
+						unheld = unheld || !held
+						if tt.recordErr == nil {
+							recorded = misbehavior
+						}
+						return tt.recordErr
+					},
+					RuleRuns: ledger.RuleRuns{
 						Count: func(change.NextDirection) change.Count {
 							return change.Counted{Entries: len(tt.ruleRuns)}
 						},
 						Read: func(_ change.NextDirection, index change.RuleRunIndex) change.LedgerRead {
 							return tt.ruleRuns[index]
 						},
-						Record: func(direction change.NextDirection, index change.RuleRunIndex, run change.RuleRun) change.Recording {
+						Record: func(direction change.NextDirection, index change.RuleRunIndex, run change.TransitionRun) change.Recording {
 							unheld = unheld || !held
 							ruled = []any{direction, index, run}
 							return tt.ruleRecording
@@ -4979,7 +5040,12 @@ func TestRunGuardEditChecks(t *testing.T) {
 
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			readSettings := func(string) ([]byte, error) {
+				unheld = unheld || !held
+				return []byte(tt.settings), tt.settingsErr
+			}
+
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(ruled, tt.wantRuled) || !reflect.DeepEqual(stopped, tt.wantStopped) || stderr.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, released, run only while held", got, err, runs, recorded, ruled, stopped, stderr.String(), held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded, tt.wantRuled, tt.wantStopped, tt.wantStderr)

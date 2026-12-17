@@ -27,11 +27,11 @@ func TestParseEditVerdictProperties(t *testing.T) {
 			got, err := ParseEditVerdict(tree, Failed{Err: cause})
 			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 1, Cause: cause, Entry: EditFailure{Tree: tree, Report: report}})
 		}},
-		{name: "when ParseEditVerdict with a misbehaved outcome then returns 2 with its error entering no tree", property: func(id [20]byte, report string) bool {
+		{name: "when ParseEditVerdict with a misbehaved outcome then returns 2 with its error entering the tree as misbehaving with its report", property: func(id [20]byte, report string) bool {
 			tree := Tree(hex.EncodeToString(id[:]))
 			cause := errors.New(report)
 			got, err := ParseEditVerdict(tree, Misbehaved{Err: cause})
-			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 2, Cause: cause, Entry: Unentered{}})
+			return err == nil && reflect.DeepEqual(got, EditVerdict{Code: 2, Cause: cause, Entry: EditMisbehavior{Tree: tree, Report: report}})
 		}},
 		{name: "when ParseEditVerdict with an outcome of no known case then returns an error", property: func(id [20]byte) bool {
 			_, err := ParseEditVerdict(Tree(hex.EncodeToString(id[:])), nil)
