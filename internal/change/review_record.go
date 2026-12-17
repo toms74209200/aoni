@@ -34,7 +34,7 @@ type ReviewRecord struct {
 
 type disputed struct {
 	id      FindingID
-	dispute Dispute
+	dispute Disputing
 }
 
 type Span struct {
@@ -102,8 +102,24 @@ func (r ReviewRecord) Listing() []Listed {
 	return listed
 }
 
-func (r ReviewRecord) Disputed(read func(FindingID) LedgerRead) (ReviewRecord, error) {
-	for _, id := range r.Musts() {
+func (r ReviewRecord) Disputed(before Latest, read func(FindingID) LedgerRead) (ReviewRecord, error) {
+	earlier := before.Listing()
+	for i, finding := range r.Review.Findings {
+		id := FindingID(i + 1)
+		must, isMust := finding.(Must)
+		if !isMust {
+			continue
+		}
+		if 0 < must.Repeats && int(must.Repeats) <= len(earlier) {
+			if repeated, isMust := earlier[must.Repeats-1].Finding.(ListedMust); isMust {
+				switch repeated.Dispute.(type) {
+				case Dispute, KeptAfterDispute:
+					r.disputes = append(slices.Clip(r.disputes), disputed{id: id, dispute: KeptAfterDispute{}})
+					continue
+				case Undisputed:
+				}
+			}
+		}
 		switch d := read(id).(type) {
 		case Absent:
 		case Present:

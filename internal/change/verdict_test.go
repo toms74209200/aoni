@@ -99,6 +99,7 @@ func TestDispute(t *testing.T) {
 		{name: "when Dispute with SentBack and an id past its findings then returns an error naming the id", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}}}, id: 2, wantErr: `the id 2 names no must finding of the latest review`},
 		{name: "when Dispute with SentBack and the id 0 then returns an error naming the id", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}}}, id: 0, wantErr: `the id 0 names no must finding of the latest review`},
 		{name: "when Dispute with SentBack and a must finding disputed then returns an error naming its reason", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p"}}}, disputes: []disputed{{id: 1, dispute: Dispute{Reason: "r"}}}}}, id: 1, wantErr: `the must finding 1 is disputed already, because "r"; a must finding is disputed once`},
+		{name: "when Dispute with SentBack and a must finding kept after a dispute then returns an error", sent: SentBack{Review: 3, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", Repeats: 1}}}, disputes: []disputed{{id: 1, dispute: KeptAfterDispute{}}}}}, id: 1, wantErr: `the must finding 1 was kept by the review after its dispute; a must finding kept after a dispute is fixed, not disputed again`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

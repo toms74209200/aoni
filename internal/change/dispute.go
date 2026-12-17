@@ -13,8 +13,11 @@ type Dispute struct {
 	Reason Word `json:"reason"`
 }
 
-func (Undisputed) disputing() {}
-func (Dispute) disputing()    {}
+type KeptAfterDispute struct{}
+
+func (Undisputed) disputing()       {}
+func (Dispute) disputing()          {}
+func (KeptAfterDispute) disputing() {}
 
 func ParseDispute(input []byte) (Dispute, error) {
 	fields, err := parseFields("dispute", input)

@@ -47,13 +47,15 @@ func (Nit) Severity() string {
 }
 
 func (l Listed) MarshalJSON() ([]byte, error) {
-	shown, reason := any(l.Finding), Word("")
+	shown, reason, kept := any(l.Finding), Word(""), false
 	switch f := l.Finding.(type) {
 	case ListedMust:
 		shown = f.Must
 		switch d := f.Dispute.(type) {
 		case Dispute:
 			reason = d.Reason
+		case KeptAfterDispute:
+			kept = true
 		case Undisputed:
 		}
 	case Task, Imo, Nit:
@@ -64,7 +66,8 @@ func (l Listed) MarshalJSON() ([]byte, error) {
 		Severity   string    `json:"severity"`
 		Resolution string    `json:"resolution,omitempty"`
 		Dispute    Word      `json:"dispute,omitempty"`
-	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String(), Dispute: reason})
+		Kept       bool      `json:"kept,omitempty"`
+	}{ID: l.ID, Severity: l.Finding.Severity(), Resolution: l.Standing.String(), Dispute: reason, Kept: kept})
 	fields := map[string]json.RawMessage{}
 	if err := errors.Join(findingErr, listingErr, json.Unmarshal(finding, &fields), json.Unmarshal(listing, &fields)); err != nil {
 		return nil, fmt.Errorf("the finding %d cannot be listed: %w", l.ID, err)
