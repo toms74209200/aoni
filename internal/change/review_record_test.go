@@ -127,6 +127,32 @@ func TestReviewRecordListing(t *testing.T) {
 	}
 }
 
+func TestSeenProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when Seen with the first round then returns that no tree was kept", property: func() bool {
+			return FirstRound{}.Seen() == Saw(Unkept{})
+		}},
+		{name: "when Seen with a review that kept its tree then returns that tree", property: func(seen Tree) bool {
+			return ReviewRecord{Saw: Kept{Tree: seen}, Convergence: Converging{}}.Seen() == Saw(Kept{Tree: seen})
+		}},
+		{name: "when Seen with a review that kept no tree then returns that no tree was kept", property: func() bool {
+			return ReviewRecord{Saw: Unkept{}, Convergence: Converging{}}.Seen() == Saw(Unkept{})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 func TestSpanProperties(t *testing.T) {
 	tests := []struct {
 		name     string
