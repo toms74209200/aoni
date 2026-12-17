@@ -188,6 +188,15 @@ def run_with_flawed_reply(aoni_binary, workspace, environment, arguments, flaw):
 
 
 @when(
+    parsers.parse('the agent runs "aoni {arguments}" with a reply that agrees on the grounds "{grounds}"'),
+    target_fixture="result",
+)
+def run_with_acknowledging_reply(aoni_binary, workspace, environment, arguments, grounds):
+    reply = {"stance": "agree", "grounds": grounds}
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(reply))
+
+
+@when(
     parsers.parse('the agent runs "aoni {arguments}" with a reply that reads the thread as {severity}'),
     target_fixture="result",
 )
@@ -288,6 +297,17 @@ def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, st
 def next_lists_comment_reply_and_answer(aoni_binary, workspace, environment, thread, stance):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(COMMENT, thread, REPLIES[stance], HUMAN_ANSWER)], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment '
+        'and the reply that agrees on the grounds "{grounds}"'
+    )
+)
+def next_lists_comment_and_acknowledging_reply(aoni_binary, workspace, environment, thread, grounds):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, {"stance": "agree", "grounds": grounds})], threads
 
 
 @then('"aoni next" lists no open thread')

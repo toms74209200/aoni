@@ -285,6 +285,28 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's answer in thread 1 but an answer of only white space     |
       | answer           | the human's resolution of thread 1 but an answer of only white space |
 
+  @skip
+  Scenario Outline: A reply of the agent that agrees on grounds that only acknowledge is added to the thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that agrees on the grounds "<grounds>"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that agrees on the grounds "<grounds>"
+
+    Examples:
+      | grounds    |
+      | understood |
+      | OK.        |
+      | Noted!     |
+      | will do    |
+      | Done       |
+
   @sha:56449d3faa5f
   Scenario Outline: A thread never opened takes no entry
     Given a git repository on the branch "add-greeting"
