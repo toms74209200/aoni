@@ -262,7 +262,7 @@ Feature: Answering the hooks of the agent
     And "aoni next" still reports the state "Asking"
 
   @skip
-  Scenario: A stop in AgentReview lets the agent stop
+  Scenario: A stop in AgentReview lets the agent stop and shows the human why
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
