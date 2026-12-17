@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import parsers, scenarios, when
 
-from conftest import ANSWER, QUESTION, REPO_ROOT
+from conftest import ANSWER, QUESTION, REPO_ROOT, WHITE_SPACE
 
 scenarios(str(REPO_ROOT / "features" / "ask.feature"))
 
@@ -68,6 +68,34 @@ def run_aoni_with_empty_answer(aoni_binary, workspace, environment, arguments):
         cwd=workspace,
         env=environment,
         input=json.dumps({**ANSWER, "answer": ""}),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a question but {key} of only white space'),
+    target_fixture="result",
+)
+def run_aoni_with_question_with_white_space_part(aoni_binary, workspace, environment, arguments, key):
+    question = {**QUESTION, key: WHITE_SPACE}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(question),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with an answer of only white space'), target_fixture="result")
+def run_aoni_with_white_space_answer(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**ANSWER, "answer": WHITE_SPACE}),
         capture_output=True,
         text=True,
     )

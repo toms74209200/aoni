@@ -209,6 +209,21 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
+  @skip
+  Scenario Outline: Asking with a part of the question of only white space leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni ask" with a question but <key> of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key          |
+      | decision     |
+      | alternatives |
+      | tradeoffs    |
+
   @sha:73f243e4282c
   Scenario: Answering with an empty answer leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -224,6 +239,16 @@ Feature: Asking a human a question the agent cannot settle
     Given a git repository on the branch "add-greeting"
     And a question has been asked
     When the agent runs "aoni answer" with an empty JSON object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Answering with an answer of only white space leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an answer of only white space
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
@@ -331,6 +356,17 @@ Feature: Asking a human a question the agent cannot settle
       | an answer that is not JSON    |
       | an answer inside a JSON array |
       | an answer of the wrong type   |
+
+  @skip
+  Scenario: Answering in Stuck with an answer of only white space leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
 
   @sha:b73a010293d9
   Scenario: Asking a question in Stuck leaves the change in Stuck
