@@ -703,7 +703,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, errors.Join(cause, err)
 					}
 					if code, err := recordRuns(); err != nil {
-						return code, err
+						return code, errors.Join(cause, err)
 					}
 					recorded := func(recording change.Recording, cause error) (int, error) {
 						switch r := recording.(type) {
@@ -772,7 +772,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
 					if code, err := recordRuns(); err != nil {
-						return code, err
+						return code, errors.Join(cause, err)
 					}
 					recording := changeLedger.StopOverBudget(s.Direction, over)
 					switch r := recording.(type) {
