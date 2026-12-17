@@ -1223,6 +1223,103 @@ Feature: Checking the work of the change
       | time-budget.stop = { violations = "1", runs = 5 }  | time-budget |
       | time-budget.stop = { runs = 1 }                    | time-budget |
 
+  @skip
+  Scenario: A rule that gives neither budget nor stop leaves its violations to the budget of failed runs
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint"
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 2 times
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario Outline: A rule that gives only its budget at task stops at 2 violations in its latest 5 runs
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and <counts>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | counts                                            |
+      | budget = { violations = 5, runs = 20 }            |
+      | budget = { task = { violations = 5, runs = 20 } } |
+
+  @skip
+  Scenario: A check judged a charge to its rule's budget reaching the budget is reported and moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 3
+    And a rule "coverage" guarding task with check "test" judging exit 3 as a charge to its budget, with budget = { violations = 1, runs = 20 }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "budget"
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: A check judged a charge to its rule's budget reaching the stop moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a check "test" that exits 3
+    And a rule "coverage" guarding task with check "test" judging exit 3 as a charge to its budget, with stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A run moving the change to AgentReview leaves the count of a rule's violations
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and stop = { violations = 2, runs = 3 }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 1 time
+    And a check "lint" that exits 0
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And a check "lint" that prints "found TODO" and exits 1
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: The direction of the human starts the count of a rule's violations again
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and stop = { violations = 1, runs = 2 }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 1 time
+    And the direction of the human has been recorded
+    And a check "lint" that exits 0
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"

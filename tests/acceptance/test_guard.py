@@ -268,6 +268,24 @@ def rule_with_counts(workspace, rule, check, counts):
     )
 
 
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding task with check "(?P<check>[^"]+)" judging exit (?P<code>\d+)'
+        r" as a charge to its budget, with (?P<counts>(?:budget|stop) = .+)"
+    )
+)
+def rule_charging_budget_with_counts(workspace, rule, check, code, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
+        f"{counts}\n"
+    )
+
+
 @given(parsers.parse('a rule "{rule}" without a check'))
 def rule_without_check(workspace, rule):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
