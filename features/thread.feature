@@ -86,7 +86,8 @@ Feature: Discussing the change in threads in HumanReview
   to be fixed when the last reply of the agent in it takes the stance
   "agree": the agent has said what it will fix, and the human resolved the
   thread after it. Once every thread of the round is resolved and one of
-  them is to be fixed, the change returns to Editing. Otherwise it stays
+  them is to be fixed, the change returns to Editing, once its tasks to
+  file are filed too (below). Otherwise it stays
   in HumanReview until aoni approve moves it on. The threads stay in the
   ledger: when the change comes back to HumanReview from a new review, a
   new round starts with no thread, and the threads of an earlier round
@@ -99,8 +100,9 @@ Feature: Discussing the change in threads in HumanReview
   open: only the human resolves a thread, so the change stays in
   HumanReview, its open threads are listed as before, and the "change"
   still runs to the reviewed tree. Once every thread of the round is
-  resolved, the change returns to Editing whether or not one of them is to
-  be fixed, as a commit that changes the tree in HumanReview with no open
+  resolved, and its tasks to file are filed (below), the change returns to
+  Editing whether or not one of them is to be fixed, as a commit that
+  changes the tree in HumanReview with no open
   thread does (approve.feature): AgentReview reviews the new tree before
   any human approves it.
 
