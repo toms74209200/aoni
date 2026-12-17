@@ -665,6 +665,7 @@ Feature: Recording the findings of AgentReview
       | nit      |
 
   @skip
+  @sha:6be727113798
   Scenario Outline: Reviewing with a must finding at a place outside the change leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -686,6 +687,7 @@ Feature: Recording the findings of AgentReview
       | the line 1 of the body of the commit "Initial commit"  |
 
   @skip
+  @sha:fbdbe86695a1
   Scenario Outline: A review with a must finding at a place of the change sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -705,6 +707,7 @@ Feature: Recording the findings of AgentReview
       | the line 1 of the body of the commit "Change README.md"  |
 
   @skip
+  @sha:ca63db2e0875
   Scenario: Reviewing with a must finding at a line of the change and a line outside it leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -718,6 +721,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:80252a0a2f28
   Scenario: A review with a must finding outside the change caused by a line of the change sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -730,6 +734,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:2c7ff80b8dfe
   Scenario Outline: Reviewing with a must finding caused by a place outside the change leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -749,6 +754,7 @@ Feature: Recording the findings of AgentReview
       | line 1 of "greeting.txt" and line 1 of "README.md"   |
 
   @skip
+  @sha:ddaa7fa105cd
   Scenario: Reviewing with a must finding outside the change after a must finding of the change records neither
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -762,6 +768,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:a14ca4590a1b
   Scenario: A must finding of a later round that repeats one at a line an earlier round added sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -777,6 +784,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:f6f9c65facc6
   Scenario: Reviewing a later round with a must finding outside the change that repeats one leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -793,6 +801,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:53a79bbaebef
   Scenario Outline: A review of a change with no commits with only a finding to settle keeps the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
