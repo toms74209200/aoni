@@ -69,7 +69,7 @@ curl -fsSL --create-dirs -o ~/.claude/skills/aoni-start/SKILL.md https://raw.git
 
 Run `/aoni-start` in a repository with `.shampoo/`.
 
-The agent follows the skill and drives the change through `aoni next`: it agrees the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved, and aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
+The agent follows the skill and drives the change through `aoni next`: it agrees the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
 
 ## Documentation
 
