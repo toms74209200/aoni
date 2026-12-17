@@ -1018,6 +1018,49 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "AgentReview"
 
   @skip
+  Scenario: A misbehaving check reaching the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "cannot run" and exits 2 with size "small"
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A misbehaving judge in a run reaching the stop of a time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And a check "test" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "cannot measure"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
   Scenario Outline: A check of a size aoni cannot time is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
