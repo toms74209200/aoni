@@ -10,5 +10,6 @@ status=$?
 [ $status -eq 5 ] && { echo "test-acceptance: no scenario to run yet" >&2; exit 0; }
 go tool covdata percent -i="$cover" || exit 2
 go tool covdata textfmt -i="$cover" -o "$root/out/acceptance.cover" || exit 2
-go tool cover -func="$root/out/acceptance.cover" | tail -n 1 || exit 2
+funcs=$(go tool cover -func="$root/out/acceptance.cover") || exit 2
+printf '%s\n' "$funcs" | tail -n 1
 exit $status
