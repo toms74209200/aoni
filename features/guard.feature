@@ -2472,6 +2472,38 @@ Feature: Checking the work of the change
     And stderr contains "time budget"
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  Scenario: The overruns of a check at edit are counted with those at task
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have failed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: The overruns of a check at task are counted with those at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
