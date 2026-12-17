@@ -13,6 +13,8 @@ MALFORMED_CONFIGURATIONS = {
     "has no command": 'size = "small"\n',
     "has an empty command": 'command = ""\n',
     "has a command of the wrong type": 'command = ["{command}"]\n',
+    "has a size other than small, medium or large": 'command = "{command}"\nsize = "huge"\n',
+    "has a size of the wrong type": 'command = "{command}"\nsize = 1\n',
 }
 
 
@@ -299,6 +301,32 @@ def check_of_size(workspace, name, size, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f"command = {json.dumps(f'echo {output}; exit {code}')}\nsize = {json.dumps(size)}\n")
+
+
+@given(
+    parsers.parse(
+        'a check "{name}" that sleeps {seconds:d} seconds, prints "{output}" and exits {code:d} with size "{size}"'
+    )
+)
+def check_that_sleeps(workspace, name, seconds, output, code, size):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nsleep {seconds}\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\nsize = {json.dumps(size)}\n')
+
+
+@given(parsers.parse('a check "{name}" that sleeps {seconds:d} seconds, prints "{output}" and exits {code:d}'))
+def check_that_sleeps_without_size(workspace, name, seconds, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nsleep {seconds}\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
 
 SHAMPOO_RULES = {
