@@ -175,10 +175,8 @@ Feature: Recording the findings of AgentReview
   missing or of another type, and a key other than "reason", as
   aoni review --reply rejects them (thread.feature). A "reason" made
   only of white space says nothing and is rejected as an empty one is
-  (thread.feature). The reason has no limit of length, as the fields of a
-  finding have none in aoni: aoni ignores "max-comment-length" under
-  [state-machine.review.findings], as it ignores the keys of the
-  settings it does not read, where shampoo limits both by it.
+  (thread.feature). A reason longer than the limit of the texts of a
+  finding below is refused as well.
 
   Under the ledger of the change, disputes/<review>/<id>.json records the
   dispute of the must finding <id> of the review <review>, counted from
@@ -279,6 +277,47 @@ Feature: Recording the findings of AgentReview
   rejected as an empty one is, with the field named on stderr, as
   thread.feature states for every word of the human or the agent, and the
   change stays in AgentReview. A place is no word: its "file" is a name.
+
+  aoni review limits the length of the texts of a finding, as shampoo
+  does (#490): aoni keeps what shampoo has (#119), and shampoo limits
+  them so that evidence, fixes, alternatives and cases stay apart rather
+  than mixed in prose. "max-comment-length" under
+  [state-machine.review.findings] of .shampoo/settings.toml, 500 while
+  the file or the key is absent, as in shampoo, is the most characters a
+  text may have. The texts are the fields the reviewer writes in words,
+  as shampoo has them: evidence and fix of a must finding, title and each
+  item of cases of a task finding, alternative and tradeoff of an imo
+  finding, and fix of a nit finding. policy is no text, as it names a
+  policy, nor are at and caused_by, as they are places: shampoo limits
+  none of them. aoni counts the characters of a text as shampoo does, in
+  Unicode code points, not bytes, so that a text in a script of several
+  bytes a character, such as Japanese, is held to the same limit as one
+  in ASCII.
+
+  A text over the limit is refused as a finding of the wrong shape is,
+  as the agent's error and not aoni's (docs/requirements.md), where
+  shampoo exits 2: aoni review exits 1, with nothing on stdout and on
+  stderr the path of the text, such as findings[0].evidence or
+  findings[0].cases[0], records nothing, one text over the limit refusing
+  the whole review, and the change stays in AgentReview. The reason of a
+  dispute is held to the same limit, as shampoo holds it by the same
+  setting: a reason over it is refused as a malformed dispute is above,
+  aoni review --dispute exiting 1 and recording nothing, and the change
+  stays in Editing with the must finding undisputed.
+
+  aoni reads the limit from the working tree when aoni review records a
+  review with a finding, and when aoni review --dispute records a dispute,
+  as each then has a text to hold to it; a review with no findings has
+  none. A "max-comment-length" below 1, as shampoo refuses it, or not an
+  integer, a [state-machine.review.findings] that is not a table, and a
+  file that is not TOML are aoni's own failure, as for the budget of
+  reviews below: aoni review exits 2, with nothing on stdout and the
+  reason on stderr, records nothing, and the change stays as it was.
+
+  aoni next does not tell the reviewer the limit, as shampoo's prompt
+  does not: the refusal names the text over it, and the prompt already
+  tells the reviewer to fix what a refusal names and record the findings
+  again (next.feature).
 
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
@@ -1135,6 +1174,69 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.no-late-must = 0       |
       | state-machine.review.findings = 3                    |
 
+  @skip
+  Scenario Outline: A review with no text of a finding over the limit of the settings of shampoo is recorded
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding whose <field> is "<character>" repeated <count> times
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | line                                                                    | severity | field    | character | count | state       |
+      | state-machine.review.findings.max-comment-length = 10                   | nit      | fix      | a         | 10    | AgentReview |
+      | state-machine = { review = { findings = { max-comment-length = 10 } } } | nit      | fix      | a         | 10    | AgentReview |
+      | state-machine.review.findings.max-comment-length = 10                   | must     | evidence | é         | 10    | Editing     |
+      | state-machine.review.findings.max-comment-length = 10                   | task     | cases    | あ        | 10    | AgentReview |
+      | state-machine.review.findings.max-comment-length = 10                   | must     | policy   | a         | 11    | Editing     |
+      | [orchestrator]                                                          | nit      | fix      | a         | 500   | AgentReview |
+
+  @skip
+  Scenario Outline: Reviewing with a text of a finding over the limit of the settings of shampoo leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding whose <field> is "<character>" repeated <count> times
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<path>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | line                                                                    | severity | field       | character | count | path                    |
+      | state-machine.review.findings.max-comment-length = 10                   | must     | evidence    | a         | 11    | findings[0].evidence    |
+      | state-machine.review.findings.max-comment-length = 10                   | must     | fix         | a         | 11    | findings[0].fix         |
+      | state-machine.review.findings.max-comment-length = 10                   | task     | title       | a         | 11    | findings[0].title       |
+      | state-machine.review.findings.max-comment-length = 10                   | task     | cases       | あ        | 11    | findings[0].cases[0]    |
+      | state-machine.review.findings.max-comment-length = 10                   | imo      | alternative | a         | 11    | findings[0].alternative |
+      | state-machine.review.findings.max-comment-length = 10                   | imo      | tradeoff    | a         | 11    | findings[0].tradeoff    |
+      | state-machine = { review = { findings = { max-comment-length = 10 } } } | nit      | fix         | a         | 11    | findings[0].fix         |
+      | [orchestrator]                                                          | nit      | fix         | a         | 501   | findings[0].fix         |
+
+  @skip
+  Scenario Outline: A limit of the texts of a finding that is not valid is the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a nit finding
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
+
+    Examples:
+      | line                                                     |
+      | state-machine.review.findings.max-comment-length = 0     |
+      | state-machine.review.findings.max-comment-length = -1    |
+      | state-machine.review.findings.max-comment-length = "500" |
+      | state-machine.review.findings.max-comment-length = 1.5   |
+      | state-machine.review.findings = 3                        |
+
   @sha:53a79bbaebef
   Scenario Outline: A review of a change with no commits with only a finding to settle keeps the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
@@ -1449,6 +1551,64 @@ Feature: Recording the findings of AgentReview
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
     And "aoni next" lists the must finding with id 1 unsettled
+
+  @skip
+  Scenario Outline: A dispute with a reason within the limit of the settings of shampoo is recorded
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And a settings file committed on the branch with the line <line>
+    When the agent runs "aoni review --dispute 1" with a reason of "<character>" repeated <count> times
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 disputed because of "<character>" repeated <count> times
+
+    Examples:
+      | line                                                  | character | count |
+      | state-machine.review.findings.max-comment-length = 10 | a         | 10    |
+      | state-machine.review.findings.max-comment-length = 10 | あ        | 10    |
+      | [orchestrator]                                        | a         | 500   |
+
+  @skip
+  Scenario Outline: Disputing with a reason over the limit of the settings of shampoo leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And a settings file committed on the branch with the line <line>
+    When the agent runs "aoni review --dispute 1" with a reason of "<character>" repeated <count> times
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "reason"
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+    Examples:
+      | line                                                  | character | count |
+      | state-machine.review.findings.max-comment-length = 10 | a         | 11    |
+      | state-machine.review.findings.max-comment-length = 10 | あ        | 11    |
+      | [orchestrator]                                        | a         | 501   |
+
+  @skip
+  Scenario Outline: A limit of the reason of a dispute that is not valid is the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And a settings file committed on the branch with the line <line>
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing" once the settings file is removed
+    And "aoni next" lists the must finding with id 1 unsettled
+
+    Examples:
+      | line                                                 |
+      | state-machine.review.findings.max-comment-length = 0 |
+      | state-machine.review.findings = 3                    |
 
   @sha:556530774008
   Scenario: Disputing a disputed must finding again keeps the first dispute
