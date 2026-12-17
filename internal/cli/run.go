@@ -88,28 +88,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return judged, elapsed, nil
 	}
-	chargedRules := func(runs ledger.RuleRuns, direction change.NextDirection, judged []change.Judged, rules []change.Rule, at func(change.Checked) change.RuleCounting, watching func(change.RuleRun) (change.FailureWatch, error), exceeded []change.Exceeded, command string) (change.RuleStop, func() (int, error), int, error) {
+	chargedRules := func(transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
 		case change.Unruled:
 			return change.WithinRules{}, func() (int, error) { return 0, nil }, 0, nil
 		case change.Ruled:
-			watch, err := watching(j.Run)
+			watch, err := transition.watching(j.Run)
 			if err != nil {
 				return nil, nil, 2, err
 			}
-			earlier, err := change.ParseRuleRuns(runs.Count(direction), func(index change.RuleRunIndex) change.LedgerRead {
-				return runs.Read(direction, index)
+			earlier, err := change.ParseRuleRuns(transition.runs.Count(direction), func(index change.RuleRunIndex) change.LedgerRead {
+				return transition.runs.Read(direction, index)
 			})
 			if err != nil {
 				return nil, nil, 2, err
 			}
-			charge := change.ParseRuleCharge(earlier, j.Run, rules, at, watch, exceeded)
+			charge := change.ParseRuleCharge(earlier, j.Run, rules, transition.at, watch, transition.exceeded)
 			return charge.Stop, func() (int, error) {
-				switch r := runs.Record(direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
+				switch r := transition.runs.Record(direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
 				case change.Recorded:
 				case change.Preempted:
-					return 1, fmt.Errorf("another %s recorded the rules of a run of this change first", command)
+					return 1, fmt.Errorf("another %s recorded the rules of a run of this change first", transition.command)
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the violations and the workflow failures of the rules: %w", r.Err)
 				default:
@@ -692,7 +692,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return code, err
 				}
-				ruleStop, ruleRecord, code, err := chargedRules(changeLedger.TaskRuleRuns, s.Direction, excepting.Judged, rules, func(rule change.Checked) change.RuleCounting { return rule.AtTask }, func(run change.RuleRun) (change.FailureWatch, error) {
+				ruleStop, ruleRecord, code, err := chargedRules(ruleTransition{runs: changeLedger.TaskRuleRuns, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, watching: func(run change.RuleRun) (change.FailureWatch, error) {
 					faults := run.Faults()
 					switch faults.(type) {
 					case change.Faultless:
@@ -705,7 +705,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return change.ParseFailureWatch(content)
 					}
 					return nil, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
-				}, excepting.Exceeded, "aoni guard task")
+				}, exceeded: excepting.Exceeded, command: "aoni guard task"}, s.Direction, excepting.Judged, rules)
 				if err != nil {
 					return code, err
 				}
@@ -850,7 +850,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(changeLedger.EditRuleRuns, s.Direction, judged, rules, func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, func(change.RuleRun) (change.FailureWatch, error) { return change.Unwatched{}, nil }, []change.Exceeded{}, "aoni guard edit")
+					ruleStop, ruleRecord, code, err := chargedRules(ruleTransition{runs: changeLedger.EditRuleRuns, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, watching: func(change.RuleRun) (change.FailureWatch, error) { return change.Unwatched{}, nil }, command: "aoni guard edit"}, s.Direction, judged, rules)
 					if err != nil {
 						return code, err
 					}
