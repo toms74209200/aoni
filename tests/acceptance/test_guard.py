@@ -647,8 +647,12 @@ def edit_checks_ran_on_edits(aoni_binary, workspace, environment, outcome, count
         assert result.returncode == {"failed": 1, "misbehaved": 2}[outcome], result.stderr
 
 
-@given("the edit checks have written more exceptions than the limit")
-def edit_checks_over_exceptions(aoni_binary, workspace, environment):
+@given(
+    parsers.re(
+        r"the edit checks have (?P<outcome>written more exceptions than the limit|reached a stop)"
+    )
+)
+def edit_checks_moved_to_stuck(aoni_binary, workspace, environment, outcome):
     result = subprocess.run(
         [str(aoni_binary), "guard", "edit"],
         cwd=workspace,
@@ -657,21 +661,9 @@ def edit_checks_over_exceptions(aoni_binary, workspace, environment):
         text=True,
     )
     assert result.returncode in (1, 2), result.stderr
-    assert "exceptions" in result.stderr, result.stderr
-    assert "Stuck" in result.stderr, result.stderr
-
-
-@given("the edit checks have reached a stop")
-def edit_checks_reached_stop(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "guard", "edit"],
-        cwd=workspace,
-        env=environment,
-        capture_output=True,
-        text=True,
+    assert {"written more exceptions than the limit": "exceptions", "reached a stop": "stop"}[outcome] in result.stderr, (
+        result.stderr
     )
-    assert result.returncode in (1, 2), result.stderr
-    assert "stop" in result.stderr, result.stderr
     assert "Stuck" in result.stderr, result.stderr
 
 
