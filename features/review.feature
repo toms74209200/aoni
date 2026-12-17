@@ -374,7 +374,6 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
-  @skip
   @sha:cdee9ac4d723
   Scenario Outline: Reviewing with a finding with a field of only white space leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -397,7 +396,6 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
-  @skip
   @sha:ff1422e71671
   Scenario: Reviewing with a task finding with an item of only white space in cases leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
