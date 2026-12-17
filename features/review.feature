@@ -374,6 +374,28 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
+  @skip
+  Scenario Outline: Reviewing with a finding with a field of only white space leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding but <field> of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field       |
+      | must     | policy      |
+      | must     | evidence    |
+      | must     | fix         |
+      | task     | title       |
+      | task     | cases       |
+      | imo      | alternative |
+      | imo      | tradeoff    |
+      | nit      | fix         |
+
   @sha:0a5bd08cfcc9
   Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
