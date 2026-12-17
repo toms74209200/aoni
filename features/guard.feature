@@ -2625,6 +2625,34 @@ Feature: Checking the work of the change
     And stderr is empty
     And "aoni next" reports the state "Editing"
 
+  @skip
+  Scenario Outline: A time budget aoni cannot read is its own failure at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "<table>"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                               | table       |
+      | test-sizes.small.max-seconds = 0                   | test-sizes  |
+      | test-sizes.small.max-seconds = 1.5                 | test-sizes  |
+      | test-sizes.tiny.max-seconds = 1                    | test-sizes  |
+      | test-sizes = 3                                     | test-sizes  |
+      | time-budget.stop = { violations = 0, runs = 5 }    | time-budget |
+      | time-budget.stop = { violations = 6, runs = 5 }    | time-budget |
+      | time-budget.budget = { violations = 1, runs = 0 }  | time-budget |
+      | time-budget = 3                                    | time-budget |
+      | time-budget.stop = 3                               | time-budget |
+      | time-budget.stop = { violations = "1", runs = 5 }  | time-budget |
+      | time-budget.stop = { runs = 1 }                    | time-budget |
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
