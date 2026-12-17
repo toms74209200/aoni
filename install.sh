@@ -19,7 +19,7 @@ esac
 
 TAG=$(curl -sf "https://api.github.com/repos/$REPO/releases/latest" \
   | grep -o '"tag_name": "[^"]*"' \
-  | cut -d'"' -f4)
+  | cut -d'"' -f4) || TAG=""
 
 if [ -z "$TAG" ]; then
   echo "Failed to fetch latest release tag" >&2
