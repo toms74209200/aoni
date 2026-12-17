@@ -1230,6 +1230,17 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  Scenario: A review with no findings is recorded whatever the limit of the texts of a finding
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.findings.max-comment-length = 0
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
   Scenario Outline: A limit of the texts of a finding that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
