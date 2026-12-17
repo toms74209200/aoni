@@ -13,6 +13,7 @@ from conftest import (
     WHITE_SPACE,
     commit_titled,
     fix_must_finding,
+    listed_findings,
     run_review,
 )
 
@@ -170,6 +171,59 @@ def review_with_field_of_wrong_type(aoni_binary, workspace, environment, severit
 def review_with_extra_field(aoni_binary, workspace, environment, severity, field):
     finding = {**FINDINGS[severity], field: FIELDS_OF_OTHER_SEVERITIES[field]}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+TEXTS = {
+    "must": ("evidence", "fix"),
+    "task": ("title", "cases"),
+    "imo": ("alternative", "tradeoff"),
+    "nit": ("fix",),
+}
+
+
+@when(
+    parsers.re(
+        rf'the agent runs "aoni review" with an? {SEVERITY} finding '
+        r'whose (?P<field>\w+) is "(?P<character>[^"]+)" repeated (?P<count>\d+) times'
+    ),
+    target_fixture="result",
+)
+def review_with_field_of_length(aoni_binary, workspace, environment, severity, field, character, count):
+    """Records FINDINGS[severity] with field made of count characters and each other text of one, so that field
+    alone meets the limit of the length of a text (#490). cases holds the text as its one item.
+    """
+    texts = {name: ["a"] if name == "cases" else "a" for name in TEXTS[severity]}
+    text = character * int(count)
+    finding = {**FINDINGS[severity], **texts, field: [text] if field == "cases" else text}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    parsers.re(
+        r'the agent runs "aoni (?P<arguments>[^"]+)" with a reason of "(?P<character>[^"]+)" repeated (?P<count>\d+) times'
+    ),
+    target_fixture="result",
+)
+def run_aoni_with_reason_of_length(aoni_binary, workspace, environment, arguments, character, count):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({"reason": character * int(count)}),
+        capture_output=True,
+        text=True,
+    )
+
+
+@then(
+    parsers.re(
+        rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) disputed because of '
+        r'"(?P<character>[^"]+)" repeated (?P<count>\d+) times'
+    )
+)
+def next_lists_finding_disputed_with_reason_of_length(aoni_binary, workspace, environment, severity, finding_id, character, count):
+    findings = listed_findings(aoni_binary, workspace, environment)
+    assert {"id": int(finding_id), **FINDINGS[severity], "dispute": character * int(count)} in findings, findings
 
 
 @when('the agent runs "aoni review" with findings in an object', target_fixture="result")
