@@ -268,6 +268,76 @@ def rule_with_counts(workspace, rule, check, counts):
     )
 
 
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding task and (?P<transition>edit|pr|milestone) with check "(?P<check>[^"]+)"'
+        r" and (?P<counts>(?:budget|stop) = .+)"
+    )
+)
+def rule_guarding_two_transitions_with_counts(workspace, rule, transition, check, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f'transitions = ["task", {json.dumps(transition)}]\n'
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+        f"{counts}\n"
+    )
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding task with check "(?P<check>[^"]+)" judging exit (?P<code>\d+)'
+        r" as a charge to its budget, with (?P<counts>(?:budget|stop) = .+)"
+    )
+)
+def rule_charging_budget_with_counts(workspace, rule, check, code, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task"]\n'
+        f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
+        f"{counts}\n"
+    )
+
+
+@given(parsers.parse('a check "{name}" that writes {lines:d} lines to "{path}" and exits {code:d}'))
+def check_that_writes_exceptions(workspace, name, lines, path, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    writes = "".join(f"echo 'exception {line}' >> '{path}'\n" for line in range(1, lines + 1))
+    script.write_text(f"#!/bin/sh\nmkdir -p \"$(dirname '{path}')\"\n: > '{path}'\n{writes}exit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(
+    parsers.parse('a check "{name}" that writes {lines:d} lines and {empty:d} empty lines to "{path}" and exits {code:d}')
+)
+def check_that_writes_exceptions_and_empty_lines(workspace, name, lines, empty, path, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    writes = "".join(f"echo 'exception {line}' >> '{path}'\n" for line in range(1, lines + 1))
+    blanks = "".join(f"echo >> '{path}'\n" for _ in range(empty))
+    script.write_text(f"#!/bin/sh\nmkdir -p \"$(dirname '{path}')\"\n: > '{path}'\n{writes}{blanks}exit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.re(r'"(?P<path>[^"]+)" holds (?P<lines>\d+) lines? in the working tree'))
+def file_holding_lines(workspace, path, lines):
+    target = workspace / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("".join(f"exception {line}\n" for line in range(1, int(lines) + 1)))
+
+
 @given(parsers.parse('a rule "{rule}" without a check'))
 def rule_without_check(workspace, rule):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
@@ -450,6 +520,11 @@ SHAMPOO_SCRIPTS = (
 )
 
 
+SHAMPOO_SCRIPT_BODIES = {
+    "lint.sh": "#!/bin/sh\nmkdir -p out/exceptions\n: > out/exceptions/lint.txt\nexit 0\n",
+}
+
+
 @given("rules and checks in the shapes of aoni's own .shampoo/ whose checks and judges pass")
 def shampoo_shapes(workspace):
     for name, text in SHAMPOO_RULES.items():
@@ -463,7 +538,7 @@ def shampoo_shapes(workspace):
     for name in SHAMPOO_SCRIPTS:
         script = workspace / "scripts" / name
         script.parent.mkdir(exist_ok=True)
-        script.write_text("#!/bin/sh\nexit 0\n")
+        script.write_text(SHAMPOO_SCRIPT_BODIES.get(name, "#!/bin/sh\nexit 0\n"))
         script.chmod(0o755)
 
 
