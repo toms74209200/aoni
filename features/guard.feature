@@ -1963,6 +1963,30 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  Scenario Outline: A [workflow-failure] aoni cannot read is its own failure at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "[workflow-failure]"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                    |
+      | workflow-failure = 3                                    |
+      | workflow-failure.stop = 3                               |
+      | workflow-failure.stop = { violations = 0, runs = 5 }    |
+      | workflow-failure.stop = { violations = 6, runs = 5 }    |
+      | workflow-failure.budget = { violations = 1, runs = 0 }  |
+      | workflow-failure.stop = { violations = "1", runs = 5 }  |
+      | workflow-failure.stop = { runs = 1 }                    |
+
+  @skip
   Scenario: The workflow failures of a rule at edit are not counted without [workflow-failure]
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
