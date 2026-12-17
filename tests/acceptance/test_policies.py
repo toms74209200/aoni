@@ -20,6 +20,7 @@ POLICY_SHAPES = {
     " whose text is not a string": "text = 1\n",
     " whose example is not a string": "text = 'The policy {policy}.'\nexample = 1\n",
     " whose review is a string": "review = \"true\"\ntext = 'The policy {policy}.'\n",
+    " with an unknown key": "text = 'The policy {policy}.'\nfoo = 1\n",
 }
 
 

@@ -54,12 +54,18 @@ Feature: Giving the agent the policies of the project
   as shampoo reads them. aoni policies acts on "text" and "example", and
   accepts and ignores "review", which aoni next acts on. A policy file
   that is not TOML, a "text" that is absent, empty or not a string, an
-  "example" that is not a string and a "review" that is not a boolean are
+  "example" that is not a string, a "review" that is not a boolean, a key
+  other than these three and an id not of the form shampoo takes are
   aoni's own failure, as an invalid policy is shampoo's workflow failure
   and a malformed .shampoo/ file is aoni's own failure everywhere else:
   aoni exits 2, prints nothing on stdout, with or without --json, and
   names the file on stderr (docs/requirements.md: anything but 0 and 1
-  when aoni itself fails, explanations for humans on stderr). A missing
+  when aoni itself fails, explanations for humans on stderr). The last
+  two are failures because shampoo fails on them: it rejects a key it
+  does not know ("invalid policy: <id>: unknown fields [<key>]") and an id
+  that is not words of lowercase letters and digits joined by single
+  hyphens (^[a-z0-9]+(-[a-z0-9]+)*$), each with exit 2, so a policy aoni
+  takes is one shampoo takes too. A missing
   .shampoo/policies/ and one that holds no policy are no failure: aoni
   policies prints the part on asking a human alone and exits 0, as
   shampoo does, since a project may have no policies yet and asking still
@@ -190,3 +196,23 @@ Feature: Giving the agent the policies of the project
       | whose text is not a string     | policies --json |
       | whose example is not a string  | policies --json |
       | whose review is a string       | policies --json |
+      | with an unknown key            | policies        |
+      | with an unknown key            | policies --json |
+
+  @skip
+  Scenario Outline: A policy whose id is not of shampoo's form is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And a policy "layout"
+    And a policy "<id>"
+    When the agent runs "aoni policies --json"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains ".shampoo/policies/<id>.toml"
+
+    Examples:
+      | id          |
+      | Tests       |
+      | unit_tests  |
+      | unit--tests |
+      | -tests      |
+      | tests-      |
