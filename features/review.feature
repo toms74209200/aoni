@@ -1199,7 +1199,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
-  Scenario: A must finding of a later round outside the change since a latest review recorded without its tree sends the change back to Editing
+  Scenario: A must finding of a later round at a line a latest review recorded without its tree saw sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
     And the scope of the change has been agreed
