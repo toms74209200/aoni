@@ -17,8 +17,8 @@ func TestParseQuestionProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when ParseQuestion with every part given then returns them", property: func(decision, alternatives, tradeoffs string, first rune) bool {
-			want := Question{Decision: string(first) + decision, Alternatives: string(first) + alternatives, Tradeoffs: string(first) + tradeoffs}
-			input, err := json.Marshal(map[string]string{"decision": want.Decision, "alternatives": want.Alternatives, "tradeoffs": want.Tradeoffs})
+			want := Question{Decision: Word("w" + string(first) + decision), Alternatives: Word("w" + string(first) + alternatives), Tradeoffs: Word("w" + string(first) + tradeoffs)}
+			input, err := json.Marshal(map[string]string{"decision": string(want.Decision), "alternatives": string(want.Alternatives), "tradeoffs": string(want.Tradeoffs)})
 			if err != nil {
 				return false
 			}
@@ -62,9 +62,10 @@ func TestParseQuestion(t *testing.T) {
 		{name: "when ParseQuestion with no alternatives then returns an error naming it", input: `{"decision": "d", "tradeoffs": "t"}`, wantErr: `the question lacks "alternatives"`},
 		{name: "when ParseQuestion with no tradeoffs then returns an error naming it", input: `{"decision": "d", "alternatives": "a"}`, wantErr: `the question lacks "tradeoffs"`},
 		{name: "when ParseQuestion with a key differing only in case then returns an error naming it", input: `{"Decision": "d", "alternatives": "a", "tradeoffs": "t"}`, wantErr: `the question holds the unknown key "Decision"`},
-		{name: "when ParseQuestion with an empty decision then returns an error naming it", input: `{"decision": "", "alternatives": "a", "tradeoffs": "t"}`, wantErr: `the "decision" of the question is empty or null`},
-		{name: "when ParseQuestion with an empty alternatives then returns an error naming it", input: `{"decision": "d", "alternatives": "", "tradeoffs": "t"}`, wantErr: `the "alternatives" of the question is empty or null`},
-		{name: "when ParseQuestion with a null tradeoffs then returns an error naming it", input: `{"decision": "d", "alternatives": "a", "tradeoffs": null}`, wantErr: `the "tradeoffs" of the question is empty or null`},
+		{name: "when ParseQuestion with an empty decision then returns an error naming it", input: `{"decision": "", "alternatives": "a", "tradeoffs": "t"}`, wantErr: `the "decision" of the question is empty, null or only white space`},
+		{name: "when ParseQuestion with an empty alternatives then returns an error naming it", input: `{"decision": "d", "alternatives": "", "tradeoffs": "t"}`, wantErr: `the "alternatives" of the question is empty, null or only white space`},
+		{name: "when ParseQuestion with a null tradeoffs then returns an error naming it", input: `{"decision": "d", "alternatives": "a", "tradeoffs": null}`, wantErr: `the "tradeoffs" of the question is empty, null or only white space`},
+		{name: "when ParseQuestion with a decision of only white space then returns an error naming it", input: `{"decision": " \t\n  　", "alternatives": "a", "tradeoffs": "t"}`, wantErr: `the "decision" of the question is empty, null or only white space`},
 		{name: "when ParseQuestion with a number for decision then returns an error naming it", input: `{"decision": 1, "alternatives": "a", "tradeoffs": "t"}`, wantErr: `the "decision" of the question is of the wrong type: `},
 		{name: "when ParseQuestion with a list for tradeoffs then returns an error naming it", input: `{"decision": "d", "alternatives": "a", "tradeoffs": ["t"]}`, wantErr: `the "tradeoffs" of the question is of the wrong type: `},
 	}

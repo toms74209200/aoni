@@ -47,7 +47,7 @@ func TestParseMusts(t *testing.T) {
 		want   Musts
 	}{
 		{name: "when ParseMusts with no findings then returns no must", review: Review{Findings: []Finding{}}, want: NoMust{}},
-		{name: "when ParseMusts with task, imo and nit findings then returns no must", review: Review{Findings: []Finding{Task{Title: "t", Cases: []string{"c"}}, Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, want: NoMust{}},
+		{name: "when ParseMusts with task, imo and nit findings then returns no must", review: Review{Findings: []Finding{Task{Title: "t", Cases: []Word{"c"}}, Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, want: NoMust{}},
 		{name: "when ParseMusts with one must finding then returns it alone", review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, want: MustFindings{First: Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}, Rest: []Must{}}},
 		{name: "when ParseMusts with must findings then returns the first and the rest in order", review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}, Must{Policy: "q"}, Must{Policy: "r"}}}, want: MustFindings{First: Must{Policy: "p"}, Rest: []Must{{Policy: "q"}, {Policy: "r"}}}},
 	}
@@ -66,7 +66,7 @@ func TestConverge(t *testing.T) {
 	musts := func(policies ...string) Review {
 		findings := []Finding{}
 		for _, policy := range policies {
-			findings = append(findings, Must{Policy: policy})
+			findings = append(findings, Must{Policy: Word(policy)})
 		}
 		return Review{Findings: findings}
 	}

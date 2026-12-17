@@ -75,7 +75,6 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @skip
   @sha:bf26827092de
   Scenario Outline: Agreeing with a decision of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -138,7 +137,6 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | commit_plan |
 
-  @skip
   @sha:1dfaf3bd139a
   Scenario Outline: Agreeing with an item of only white space in a list leaves the change in Scoping
     Given a git repository on the branch "add-greeting"

@@ -209,7 +209,6 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
-  @skip
   @sha:a8cc543484df
   Scenario Outline: Asking with a part of the question of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -245,7 +244,6 @@ Feature: Asking a human a question the agent cannot settle
     And stderr is not empty
     And "aoni next" still reports the state "Asking"
 
-  @skip
   @sha:1c6635fe3128
   Scenario: Answering with an answer of only white space leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -359,7 +357,6 @@ Feature: Asking a human a question the agent cannot settle
       | an answer inside a JSON array |
       | an answer of the wrong type   |
 
-  @skip
   @sha:118b9fe4d492
   Scenario: Answering in Stuck with an answer of only white space leaves the change in Stuck
     Given a git repository on the branch "add-greeting"

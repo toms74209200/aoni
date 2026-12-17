@@ -83,7 +83,7 @@ func TestParseCopies(t *testing.T) {
 			ScreenRefusal{Message: "m1", Body: "a", Reason: `at.side "both" is neither "old" nor "new"`},
 		}},
 		{name: "when ParseCopies with a new thread on no side whose first message is empty then returns the refusal of the empty message", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: UnknownPlace{Reason: `at.side "both" is neither "old" nor "new"`}, Messages: []ScreenMessage{{ID: "m1", Body: ""}}}}}, copied: ScreenCopy{}, want: []ScreenCopying{
-			ScreenRefusal{Message: "m1", Body: "", Reason: `answer is empty or null`},
+			ScreenRefusal{Message: "m1", Body: "", Reason: `answer is empty, null or only white space`},
 		}},
 		{name: "when ParseCopies with a known thread on no side then returns the new message of the human in the thread", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: UnknownPlace{Reason: `at.side "both" is neither "old" nor "new"`}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}, {ID: "m2", Body: "b"}}}}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 1}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 1}}, want: []ScreenCopying{
 			ScreenAnswering{Thread: 1, Said: ScreenAnswer{Message: "m2", Body: "b", Answer: ThreadAnswer{Answer: "b", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}},
@@ -92,7 +92,7 @@ func TestParseCopies(t *testing.T) {
 			ScreenAnswering{Thread: 2, Said: ScreenAnswer{Message: "m3", Body: "c", Answer: ThreadAnswer{Answer: "c", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}},
 		}},
 		{name: "when ParseCopies with an empty message of the human in a known thread then returns its refusal in the thread", listing: ScreenListing{Threads: []ScreenThread{{ID: "t1", Place: KnownPlace{At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Messages: []ScreenMessage{{ID: "m1", Body: "a"}, {ID: "m2", Body: ""}}}}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t1": 1}, Seen: map[ScreenID]bool{"m1": true}}, open: []ListedThread{{ID: 1}}, want: []ScreenCopying{
-			ScreenAnswering{Thread: 1, Said: ScreenRefusal{Message: "m2", Body: "", Reason: `answer is empty or null`}},
+			ScreenAnswering{Thread: 1, Said: ScreenRefusal{Message: "m2", Body: "", Reason: `answer is empty, null or only white space`}},
 		}},
 		{name: "when ParseCopies with known threads gone from the screen then returns the resolutions of those open in the ledger in their order", listing: ScreenListing{Threads: []ScreenThread{}}, copied: ScreenCopy{Threads: map[ScreenID]ThreadID{"t3": 3, "t1": 1, "t2": 2}}, open: []ListedThread{{ID: 1}, {ID: 3}}, want: []ScreenCopying{
 			ScreenRemoval{Thread: 1, Turn: Resolve{Answer: "Resolved in the review screen", Choice: Resolving{}}},

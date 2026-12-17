@@ -44,23 +44,23 @@ type Threads interface {
 }
 
 type Comment struct {
-	Answer string   `json:"answer"`
+	Answer Word     `json:"answer"`
 	At     Position `json:"at"`
 }
 
 type ThreadAnswer struct {
-	Answer string `json:"answer"`
+	Answer Word `json:"answer"`
 	Classification
 }
 
 type Reply struct {
 	Stance  Stance `json:"stance"`
-	Grounds string `json:"grounds"`
+	Grounds Word   `json:"grounds"`
 	Classification
 }
 
 type Resolve struct {
-	Answer string    `json:"answer"`
+	Answer Word      `json:"answer"`
 	Choice Resolving `json:"choice"`
 	Classification
 }
@@ -349,7 +349,7 @@ func ParseTurn(input []byte) (Turn, error) {
 			var resolution Resolve
 			parsers := classifying(&resolution.Classification)
 			maps.Copy(parsers, map[string]field{
-				"answer": text(&resolution.Answer),
+				"answer": wordOf(&resolution.Answer),
 				"choice": chosen(resolve),
 			})
 			if err := parseObject("the entry", "", "a resolution", fields, parsers, classificationKeys...); err != nil {
@@ -382,7 +382,7 @@ func ParseReply(input []byte) (Reply, error) {
 func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 	var comment Comment
 	if err := parseObject("the comment", "", "a comment", fields, map[string]field{
-		"answer": text(&comment.Answer),
+		"answer": wordOf(&comment.Answer),
 		"at": func(path string, value json.RawMessage) error {
 			at, err := parsePosition(path, value)
 			comment.At = at
@@ -397,7 +397,7 @@ func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 func threadAnswerOf(fields map[string]json.RawMessage) (ThreadAnswer, error) {
 	var answer ThreadAnswer
 	parsers := classifying(&answer.Classification)
-	parsers["answer"] = text(&answer.Answer)
+	parsers["answer"] = wordOf(&answer.Answer)
 	if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
 		return ThreadAnswer{}, err
 	}
@@ -420,7 +420,7 @@ func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 			reply.Stance = stance
 			return nil
 		},
-		"grounds": text(&reply.Grounds),
+		"grounds": wordOf(&reply.Grounds),
 	})
 	if err := parseObject("the reply", "", "a reply", fields, parsers, classificationKeys...); err != nil {
 		return Reply{}, err

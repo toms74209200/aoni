@@ -56,7 +56,7 @@ func ParseRemark(input []byte) (Remark, error) {
 		"answer,choice": func() (Remark, error) {
 			var answer Answer
 			if err := parseObject("the answer", "", "an abandon", fields, map[string]field{
-				"answer": text(&answer.Answer),
+				"answer": wordOf(&answer.Answer),
 				"choice": chosen(abandon),
 			}); err != nil {
 				return nil, err
@@ -75,7 +75,7 @@ func ParseRemark(input []byte) (Remark, error) {
 			var answer ThreadAnswer
 			parsers := classifying(&answer.Classification)
 			maps.Copy(parsers, map[string]field{
-				"answer": text(&answer.Answer),
+				"answer": wordOf(&answer.Answer),
 				"thread": thread(&id),
 			})
 			if err := parseObject("the answer", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
@@ -88,7 +88,7 @@ func ParseRemark(input []byte) (Remark, error) {
 			var resolution Resolve
 			parsers := classifying(&resolution.Classification)
 			maps.Copy(parsers, map[string]field{
-				"answer": text(&resolution.Answer),
+				"answer": wordOf(&resolution.Answer),
 				"choice": chosen(resolve),
 				"thread": thread(&id),
 			})

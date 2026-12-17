@@ -51,7 +51,7 @@ func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved Le
 		switch f := r.read.(type) {
 		case Present:
 			var id, report string
-			if err := parseStrings(r.what, f.Content, map[string]*string{"tree": &id, "report": &report}); err != nil {
+			if err := parseTargets(r.what, f.Content, map[string]field{"tree": text(&id), "report": text(&report)}); err != nil {
 				return nil, err
 			}
 			tree, err := ParseTree(id)
@@ -79,7 +79,7 @@ func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved Le
 	switch p := passed.(type) {
 	case Present:
 		var id string
-		if err := parseStrings("passed edit check", p.Content, map[string]*string{"tree": &id}); err != nil {
+		if err := parseTargets("passed edit check", p.Content, map[string]field{"tree": text(&id)}); err != nil {
 			return nil, err
 		}
 		tree, err := ParseTree(id)

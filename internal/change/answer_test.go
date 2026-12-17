@@ -17,8 +17,8 @@ func TestParseAnswerProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when ParseAnswer with an answer given then returns it", property: func(answer string, first rune) bool {
-			want := Answer{Answer: string(first) + answer}
-			input, err := json.Marshal(map[string]string{"answer": want.Answer})
+			want := Answer{Answer: Word("w" + string(first) + answer)}
+			input, err := json.Marshal(map[string]string{"answer": string(want.Answer)})
 			if err != nil {
 				return false
 			}
@@ -58,8 +58,9 @@ func TestParseAnswer(t *testing.T) {
 		{name: "when ParseAnswer with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the answer is not one JSON object: `},
 		{name: "when ParseAnswer with a JSON array then returns an error", input: `[{"answer": "a"}]`, wantErr: `the answer is not one JSON object: `},
 		{name: "when ParseAnswer with an empty JSON object then returns an error naming the answer", input: `{}`, wantErr: `the answer lacks "answer"`},
-		{name: "when ParseAnswer with an empty answer then returns an error", input: `{"answer": ""}`, wantErr: `the "answer" of the answer is empty or null`},
-		{name: "when ParseAnswer with a null answer then returns an error", input: `{"answer": null}`, wantErr: `the "answer" of the answer is empty or null`},
+		{name: "when ParseAnswer with an empty answer then returns an error", input: `{"answer": ""}`, wantErr: `the "answer" of the answer is empty, null or only white space`},
+		{name: "when ParseAnswer with a null answer then returns an error", input: `{"answer": null}`, wantErr: `the "answer" of the answer is empty, null or only white space`},
+		{name: "when ParseAnswer with an answer of only white space then returns an error", input: `{"answer": " \t\n  　"}`, wantErr: `the "answer" of the answer is empty, null or only white space`},
 		{name: "when ParseAnswer with a number for the answer then returns an error", input: `{"answer": 1}`, wantErr: `the "answer" of the answer is of the wrong type: `},
 	}
 	for _, tt := range tests {

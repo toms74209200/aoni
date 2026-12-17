@@ -78,9 +78,9 @@ func spokenOf(thread ListedThread) ([]spoken, error) {
 		given := unclassified
 		switch e := entry.(type) {
 		case Answer:
-			comment.Body = e.Answer
+			comment.Body = string(e.Answer)
 		case ThreadAnswer:
-			comment.Body, given = e.Answer, e.Classification
+			comment.Body, given = string(e.Answer), e.Classification
 		case Reply:
 			stance, err := e.Stance.MarshalText()
 			comment.Body, comment.Author, unshown = fmt.Sprintf("%s: %s", stance, e.Grounds), "agent", errors.Join(unshown, err)

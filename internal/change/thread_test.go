@@ -152,7 +152,7 @@ func TestParseComment(t *testing.T) {
 		{name: "when ParseComment with the screen it was copied from then returns the comment alone", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1},"screen":{"index":0,"thread":"t1","message":"m1"}}`, want: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, wantErr: `<nil>`},
 		{name: "when ParseComment with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the comment is not one JSON object: `},
 		{name: "when ParseComment with no position then returns an error", input: `{"answer":"a"}`, wantErr: `the comment lacks "at"`},
-		{name: "when ParseComment with an empty answer then returns an error", input: `{"answer":"","at":{"file":"f","side":"new","start":1,"end":1}}`, wantErr: `answer is empty or null`},
+		{name: "when ParseComment with an empty answer then returns an error", input: `{"answer":"","at":{"file":"f","side":"new","start":1,"end":1}}`, wantErr: `answer is empty, null or only white space`},
 		{name: "when ParseComment with an unknown key then returns an error naming it", input: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1},"thread":1}`, wantErr: `thread is not a field of a comment`},
 		{name: "when ParseComment with a position that is not an object then returns an error", input: `{"answer":"a","at":[1]}`, wantErr: `at is not one JSON object: `},
 		{name: "when ParseComment with a null position then returns an error", input: `{"answer":"a","at":null}`, wantErr: `at is not one JSON object: null`},
@@ -200,13 +200,13 @@ func TestParseTurn(t *testing.T) {
 		{name: "when ParseTurn with a resolution of a shift right that is not true or false then returns an error naming it", input: `{"answer":"a","choice":"resolve","shift-right":"yes"}`, wantErr: `shift-right "yes" is neither true nor false`},
 		{name: "when ParseTurn with input that is not JSON then returns an error", input: `answer: a`, wantErr: `the entry of the thread is not one JSON object: `},
 		{name: "when ParseTurn with keys of no entry then returns an error naming them", input: `{"answer":"a","thread":1}`, wantErr: `the entry of the thread holds the keys ["answer" "thread"], but it takes an "answer", an "answer" with the "choice" "resolve", or a "stance" with its "grounds"`},
-		{name: "when ParseTurn with an empty answer then returns an error", input: `{"answer":""}`, wantErr: `answer is empty or null`},
+		{name: "when ParseTurn with an empty answer then returns an error", input: `{"answer":""}`, wantErr: `answer is empty, null or only white space`},
 		{name: "when ParseTurn with a choice other than resolve then returns an error", input: `{"answer":"a","choice":"abandon"}`, wantErr: `choice "abandon" is not "resolve"`},
 		{name: "when ParseTurn with a choice that is not a string then returns an error", input: `{"answer":"a","choice":1}`, wantErr: `choice is of the wrong type: `},
-		{name: "when ParseTurn with a resolution of an empty answer then returns an error", input: `{"answer":"","choice":"resolve"}`, wantErr: `answer is empty or null`},
+		{name: "when ParseTurn with a resolution of an empty answer then returns an error", input: `{"answer":"","choice":"resolve"}`, wantErr: `answer is empty, null or only white space`},
 		{name: "when ParseTurn with a stance other than the three then returns an error", input: `{"stance":"resolve","grounds":"g"}`, wantErr: `stance "resolve" is none of "agree", "push-back" and "ask"`},
 		{name: "when ParseTurn with a stance that is not a string then returns an error", input: `{"stance":true,"grounds":"g"}`, wantErr: `stance is of the wrong type: `},
-		{name: "when ParseTurn with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty or null`},
+		{name: "when ParseTurn with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty, null or only white space`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -310,7 +310,9 @@ func TestParseReply(t *testing.T) {
 		{name: "when ParseReply with input that is not JSON then returns an error", input: `stance: agree`, wantErr: `the reply is not one JSON object: `},
 		{name: "when ParseReply with no stance then returns an error", input: `{"grounds":"g"}`, wantErr: `the reply lacks "stance"`},
 		{name: "when ParseReply with no grounds then returns an error", input: `{"stance":"agree"}`, wantErr: `the reply lacks "grounds"`},
-		{name: "when ParseReply with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty or null`},
+		{name: "when ParseReply with empty grounds then returns an error", input: `{"stance":"agree","grounds":""}`, wantErr: `grounds is empty, null or only white space`},
+		{name: "when ParseReply with grounds of only white space then returns an error", input: `{"stance":"agree","grounds":" \t\n  　"}`, wantErr: `grounds is empty, null or only white space`},
+		{name: "when ParseReply with grounds that only acknowledge then returns the reply", input: `{"stance":"agree","grounds":"understood"}`, want: Reply{Stance: Agree{}, Grounds: "understood", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, wantErr: `<nil>`},
 		{name: "when ParseReply with the stance resolve then returns an error", input: `{"stance":"resolve","grounds":"g"}`, wantErr: `stance "resolve" is none of "agree", "push-back" and "ask"`},
 		{name: "when ParseReply with a choice to resolve then returns an error naming it", input: `{"stance":"agree","grounds":"g","choice":"resolve"}`, wantErr: `choice is not a field of a reply`},
 	}

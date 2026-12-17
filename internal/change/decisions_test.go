@@ -18,10 +18,10 @@ func TestParseDecisionsProperties(t *testing.T) {
 	}{
 		{name: "when ParseDecisions with every decision given then returns them", property: func(scope, approach, doneWhen, commitPlan string, first rune) bool {
 			want := Decisions{
-				Scope:      string(first) + scope,
-				DoneWhen:   []string{string(first) + doneWhen},
-				Approach:   string(first) + approach,
-				CommitPlan: []string{string(first) + commitPlan, string(first)},
+				Scope:      Word("w" + string(first) + scope),
+				DoneWhen:   []Word{Word("w" + string(first) + doneWhen)},
+				Approach:   Word("w" + string(first) + approach),
+				CommitPlan: []Word{Word("w" + string(first) + commitPlan), Word("w" + string(first))},
 				Skip:       Unskipped{},
 			}
 			input, err := json.Marshal(map[string]any{"scope": want.Scope, "done_when": want.DoneWhen, "approach": want.Approach, "commit_plan": want.CommitPlan})
@@ -75,9 +75,9 @@ func TestParseDecisions(t *testing.T) {
 		want    Decisions
 		wantErr string
 	}{
-		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d1", "d2"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Unskipped{}}},
-		{name: "when ParseDecisions with skip_human_review true then returns the skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": true}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Skipped{}}},
-		{name: "when ParseDecisions with skip_human_review false then returns no skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": false}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with skip_human_review true then returns the skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": true}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Skipped{}}},
+		{name: "when ParseDecisions with skip_human_review false then returns no skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": false}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}},
 		{name: "when ParseDecisions with skip_human_review a string then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": "true"}`, wantErr: `the decision "skip_human_review" is neither true nor false: "true"`},
 		{name: "when ParseDecisions with skip_human_review a number then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": 1}`, wantErr: `the decision "skip_human_review" is neither true nor false: 1`},
 		{name: "when ParseDecisions with skip_human_review null then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": null}`, wantErr: `the decision "skip_human_review" is neither true nor false: null`},
@@ -92,20 +92,22 @@ func TestParseDecisions(t *testing.T) {
 		{name: "when ParseDecisions with no approach then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "commit_plan": ["c"]}`, wantErr: `the decisions lack "approach"`},
 		{name: "when ParseDecisions with no commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a"}`, wantErr: `the decisions lack "commit_plan"`},
 		{name: "when ParseDecisions with a key differing only in case then returns an error naming it", input: `{"Scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decisions hold the unknown key "Scope"`},
-		{name: "when ParseDecisions with an empty scope then returns an error naming it", input: `{"scope": "", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" holds an empty or null value`},
-		{name: "when ParseDecisions with an empty done_when then returns an error naming it", input: `{"scope": "s", "done_when": [], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" holds an empty or null value`},
-		{name: "when ParseDecisions with an empty approach then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "", "commit_plan": ["c"]}`, wantErr: `the decision "approach" holds an empty or null value`},
-		{name: "when ParseDecisions with an empty commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": []}`, wantErr: `the decision "commit_plan" holds an empty or null value`},
-		{name: "when ParseDecisions with an empty item in done_when then returns an error naming it", input: `{"scope": "s", "done_when": ["d", ""], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" holds an empty or null value`},
-		{name: "when ParseDecisions with an empty item in commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["", "c"]}`, wantErr: `the decision "commit_plan" holds an empty or null value`},
-		{name: "when ParseDecisions with a null scope then returns an error naming it", input: `{"scope": null, "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" holds an empty or null value`},
-		{name: "when ParseDecisions with a null done_when then returns an error naming it", input: `{"scope": "s", "done_when": null, "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" holds an empty or null value`},
-		{name: "when ParseDecisions with a null item in commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": [null]}`, wantErr: `the decision "commit_plan" holds an empty or null value`},
+		{name: "when ParseDecisions with an empty scope then returns an error naming it", input: `{"scope": "", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" is empty, null or only white space`},
+		{name: "when ParseDecisions with an empty done_when then returns an error naming it", input: `{"scope": "s", "done_when": [], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" holds no item`},
+		{name: "when ParseDecisions with an empty approach then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "", "commit_plan": ["c"]}`, wantErr: `the decision "approach" is empty, null or only white space`},
+		{name: "when ParseDecisions with an empty commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": []}`, wantErr: `the decision "commit_plan" holds no item`},
+		{name: "when ParseDecisions with an empty item in done_when then returns an error naming it", input: `{"scope": "s", "done_when": ["d", ""], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when"[1] is empty, null or only white space`},
+		{name: "when ParseDecisions with an empty item in commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["", "c"]}`, wantErr: `the decision "commit_plan"[0] is empty, null or only white space`},
+		{name: "when ParseDecisions with a null scope then returns an error naming it", input: `{"scope": null, "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" is empty, null or only white space`},
+		{name: "when ParseDecisions with a null done_when then returns an error naming it", input: `{"scope": "s", "done_when": null, "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" is not a JSON list: null`},
+		{name: "when ParseDecisions with a null item in commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": [null]}`, wantErr: `the decision "commit_plan"[0] is empty, null or only white space`},
+		{name: "when ParseDecisions with a scope of only white space then returns an error naming it", input: `{"scope": " \t\n  　", "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" is empty, null or only white space`},
+		{name: "when ParseDecisions with an item of only white space in done_when then returns an error naming it", input: `{"scope": "s", "done_when": ["d", " \t\n  　"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when"[1] is empty, null or only white space`},
 		{name: "when ParseDecisions with a number for approach then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": 1, "commit_plan": ["c"]}`, wantErr: `the decision "approach" is of the wrong type: `},
-		{name: "when ParseDecisions with a number for done_when then returns an error naming it", input: `{"scope": "s", "done_when": 1, "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" is of the wrong type: `},
-		{name: "when ParseDecisions with a number item in done_when then returns an error naming it", input: `{"scope": "s", "done_when": [1], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" is of the wrong type: `},
+		{name: "when ParseDecisions with a number for done_when then returns an error naming it", input: `{"scope": "s", "done_when": 1, "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when" is not a JSON list: `},
+		{name: "when ParseDecisions with a number item in done_when then returns an error naming it", input: `{"scope": "s", "done_when": [1], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "done_when"[0] is of the wrong type: `},
 		{name: "when ParseDecisions with a list for scope then returns an error naming it", input: `{"scope": ["s"], "done_when": ["d"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `the decision "scope" is of the wrong type: `},
-		{name: "when ParseDecisions with a string for commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": "c"}`, wantErr: `the decision "commit_plan" is of the wrong type: `},
+		{name: "when ParseDecisions with a string for commit_plan then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": "c"}`, wantErr: `the decision "commit_plan" is not a JSON list: `},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

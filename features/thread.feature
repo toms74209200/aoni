@@ -190,7 +190,6 @@ Feature: Discussing the change in threads in HumanReview
       | an unknown key in its position   |
       | an empty answer                  |
 
-  @skip
   @sha:5544cb8d1781
   Scenario: A comment of the human of only white space opens no thread
     Given a git repository on the branch "add-greeting"
@@ -265,7 +264,6 @@ Feature: Discussing the change in threads in HumanReview
       | a choice to resolve       |
       | input that is not JSON    |
 
-  @skip
   @sha:9d414c50e33e
   Scenario Outline: Words of only white space in a thread leave the thread as it was
     Given a git repository on the branch "add-greeting"
@@ -287,7 +285,6 @@ Feature: Discussing the change in threads in HumanReview
       | answer           | the human's answer in thread 1 but an answer of only white space     |
       | answer           | the human's resolution of thread 1 but an answer of only white space |
 
-  @skip
   @sha:348dcb6e2910
   Scenario Outline: A reply of the agent that agrees on grounds that only acknowledge is added to the thread
     Given a git repository on the branch "add-greeting"
