@@ -68,6 +68,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err := options.Parse(flags.Args()[1:]); err != nil {
 			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
 		}
+		write := map[bool]func(string) error{
+			false: func(text string) error {
+				_, err := io.WriteString(stdout, text)
+				return err
+			},
+			true: func(text string) error {
+				type context struct {
+					HookEventName     string `json:"hookEventName"`
+					AdditionalContext string `json:"additionalContext"`
+				}
+				return json.NewEncoder(stdout).Encode(struct {
+					HookSpecificOutput context `json:"hookSpecificOutput"`
+				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}})
+			},
+		}[*sessionStart]
 		if options.NArg() > 0 {
 			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
 		}
@@ -83,19 +98,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, err
 		}
-		if *sessionStart {
-			type context struct {
-				HookEventName     string `json:"hookEventName"`
-				AdditionalContext string `json:"additionalContext"`
-			}
-			if err := json.NewEncoder(stdout).Encode(struct {
-				HookSpecificOutput context `json:"hookSpecificOutput"`
-			}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: policies.Text()}}); err != nil {
-				return 2, fmt.Errorf("cannot write the policies: %w", err)
-			}
-			return 0, nil
-		}
-		if _, err := io.WriteString(stdout, policies.Text()); err != nil {
+		if err := write(policies.Text()); err != nil {
 			return 2, fmt.Errorf("cannot write the policies: %w", err)
 		}
 		return 0, nil
