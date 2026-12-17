@@ -66,3 +66,35 @@ func TestParsePoliciesID(t *testing.T) {
 		})
 	}
 }
+
+func TestPoliciesText(t *testing.T) {
+	tests := []struct {
+		name     string
+		policies Policies
+		prefix   string
+		contains []string
+		absent   []string
+	}{
+		{name: "when Text with policies then returns each under its id with its paragraphs before asking a human", policies: Policies{{ID: "layout", Paragraphs: []string{"main.go runs.", "main.go"}}, {ID: "functions", Paragraphs: []string{"No wrappers."}, Review: true}}, prefix: "# Policies of this project (.shampoo/policies/)\n\n## layout\n\nmain.go runs.\n\nmain.go\n\n## functions\n\nNo wrappers.\n\n# Asking a human (aoni)\n", contains: []string{`{"decision": "...", "alternatives": "...", "tradeoffs": "..."}' | aoni ask`, "waits in Asking", "until the answer comes.\n"}, absent: []string{"shampoo ask", "without waiting"}},
+		{name: "when Text with no policies then returns only asking a human", policies: Policies{}, prefix: "# Asking a human (aoni)\n", contains: []string{`{"decision": "...", "alternatives": "...", "tradeoffs": "..."}' | aoni ask`, "waits in Asking", "until the answer comes.\n"}, absent: []string{"# Policies of this project", "shampoo ask", "without waiting"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.policies.Text()
+
+			if !strings.HasPrefix(got, tt.prefix) {
+				t.Errorf("got %q, want it to start with %q", got, tt.prefix)
+			}
+			for _, part := range tt.contains {
+				if !strings.Contains(got, part) {
+					t.Errorf("got %q, want it with %q", got, part)
+				}
+			}
+			for _, part := range tt.absent {
+				if strings.Contains(got, part) {
+					t.Errorf("got %q, want it without %q", got, part)
+				}
+			}
+		})
+	}
+}

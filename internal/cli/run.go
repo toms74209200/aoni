@@ -61,6 +61,45 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return 0, nil
 	}
+	if flags.Arg(0) == "policies" {
+		options := flag.NewFlagSet("aoni policies", flag.ContinueOnError)
+		options.SetOutput(io.Discard)
+		sessionStart := options.Bool("json", false, "answer the SessionStart hook of Claude Code")
+		if err := options.Parse(flags.Args()[1:]); err != nil {
+			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
+		}
+		if options.NArg() > 0 {
+			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
+		}
+		root, err := topLevel()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+		}
+		files, err := readPolicies(root)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the policies: %w", err)
+		}
+		policies, err := change.ParsePolicies(files)
+		if err != nil {
+			return 2, err
+		}
+		if *sessionStart {
+			type context struct {
+				HookEventName     string `json:"hookEventName"`
+				AdditionalContext string `json:"additionalContext"`
+			}
+			if err := json.NewEncoder(stdout).Encode(struct {
+				HookSpecificOutput context `json:"hookSpecificOutput"`
+			}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: policies.Text()}}); err != nil {
+				return 2, fmt.Errorf("cannot write the policies: %w", err)
+			}
+			return 0, nil
+		}
+		if _, err := io.WriteString(stdout, policies.Text()); err != nil {
+			return 2, fmt.Errorf("cannot write the policies: %w", err)
+		}
+		return 0, nil
+	}
 	squashed := func(created change.Known, then func() (int, error)) (int, error) {
 		log, err := subjects(created)
 		if err != nil {
@@ -1550,7 +1589,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")
 	}
 	branches, err := head()
 	if err != nil {

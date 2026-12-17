@@ -56,3 +56,36 @@ func ParsePolicies(files []PolicyFile) (Policies, error) {
 	}
 	return policies, nil
 }
+
+func (p Policies) Text() string {
+	var text strings.Builder
+	if len(p) > 0 {
+		text.WriteString("# Policies of this project (.shampoo/policies/)\n")
+	}
+	for _, policy := range p {
+		fmt.Fprintf(&text, "\n## %s\n", policy.ID)
+		for _, paragraph := range policy.Paragraphs {
+			fmt.Fprintf(&text, "\n%s\n", paragraph)
+		}
+	}
+	if len(p) > 0 {
+		text.WriteString("\n")
+	}
+	text.WriteString(asking)
+	return text.String()
+}
+
+const asking = `# Asking a human (aoni)
+
+When the policies and the agreed scope of the change do not settle a decision,
+or a policy tells you to ask, do not decide it: ask a human with aoni ask,
+giving the question as JSON on stdin:
+
+    echo '{"decision": "...", "alternatives": "...", "tradeoffs": "..."}' | aoni ask
+
+- decision: what is to be decided
+- alternatives: how else it could be built
+- tradeoffs: what each costs, such as ease of use
+
+The change then waits in Asking, and the work stops until the answer comes.
+`
