@@ -1666,6 +1666,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
 
   @skip
+  @sha:6cf0f2d95d64
   Scenario Outline: A must finding kept after a dispute cannot be disputed again
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1686,6 +1687,7 @@ Feature: Recording the findings of AgentReview
       | 2 reviews |
 
   @skip
+  @sha:4f84cc9431b5
   Scenario: A must finding left unfixed with no dispute can be disputed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

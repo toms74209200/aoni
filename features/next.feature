@@ -698,6 +698,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "greet parses the name into a greeting"
 
   @skip
+  @sha:e541678b9cf0
   Scenario: The prompt of a later round carries the must findings kept after a dispute
     Given a git repository on the branch "add-greeting"
     And a policy "functions" for review
