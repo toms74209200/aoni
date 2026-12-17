@@ -8,6 +8,7 @@ import (
 //sumtype:decl
 type RuleJudgment interface {
 	ruleJudgment()
+	MarshalText() ([]byte, error)
 }
 
 type RulePassed struct{}
@@ -117,7 +118,14 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]RuleRun
 		if err := json.Unmarshal(content, &words); err != nil || len(words) == 0 {
 			return nil, fmt.Errorf("the ledger is broken: the rule run %d is not one JSON object of the judgment of each rule judged, passed, violated or workflow-failure: %s", index, content)
 		}
-		judgments := map[string]RuleJudgment{"passed": RulePassed{}, "violated": RuleViolated{}, "workflow-failure": RuleWorkflowFailed{}}
+		judgments := map[string]RuleJudgment{}
+		for _, judgment := range []RuleJudgment{RulePassed{}, RuleViolated{}, RuleWorkflowFailed{}} {
+			word, err := judgment.MarshalText()
+			if err != nil {
+				return nil, err
+			}
+			judgments[string(word)] = judgment
+		}
 		run := RuleRun{}
 		for rule, word := range words {
 			judgment, known := judgments[word]
