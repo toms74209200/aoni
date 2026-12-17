@@ -938,7 +938,6 @@ Feature: Recording the findings of AgentReview
       | the commit "Initial commit"                          |
       | line 1 of "greeting.txt" and line 1 of "README.md"   |
 
-  @skip
   @sha:1e3d2350f3e4
   Scenario Outline: A review with a must finding at a commit of the change named by a sha sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
@@ -957,7 +956,6 @@ Feature: Recording the findings of AgentReview
       | the commit "Change README.md" in capitals                             |
       | the first 7 characters of the commit "Change README.md" in capitals   |
 
-  @skip
   @sha:b5d7ae6c3cb9
   Scenario Outline: Reviewing with a must finding at a commit of a malformed sha leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
@@ -977,7 +975,6 @@ Feature: Recording the findings of AgentReview
       | the commit hash "g1b2c3d"                                   | line 1 of "greeting.txt"                                    | findings[0].at        |
       | line 1 of "README.md"                                       | the first 6 characters of the commit "Change greeting.txt"  | findings[0].caused_by |
 
-  @skip
   @sha:52dfde2b9db6
   Scenario: A must finding at a commit named in capitals is listed in lower case
     Given a git repository with "README.md" committed on the branch "master"

@@ -179,7 +179,18 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 	if _, commit := fields["commit"]; commit {
 		place := Commit{Part: WholeCommit{}}
 		if err := parseObject(path, prefix, "a commit", fields, map[string]field{
-			"commit": text(&place.Sha),
+			"commit": func(path string, value json.RawMessage) error {
+				var given string
+				if err := text(&given)(path, value); err != nil {
+					return err
+				}
+				sha, err := ParseSha(given)
+				if err != nil {
+					return fmt.Errorf("%s: %w", path, err)
+				}
+				place.Sha = sha
+				return nil
+			},
 			"body-line": number(func(line int) {
 				place.Part = BodyLine{Line: line}
 			}),

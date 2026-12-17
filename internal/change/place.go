@@ -27,7 +27,7 @@ type FileLine struct {
 }
 
 type Commit struct {
-	Sha  string
+	Sha  Sha
 	Part CommitPart
 }
 
@@ -71,12 +71,12 @@ func (c Commit) MarshalJSON() ([]byte, error) {
 	switch p := c.Part.(type) {
 	case WholeCommit:
 		return json.Marshal(struct {
-			Commit string `json:"commit"`
+			Commit Sha `json:"commit"`
 		}{Commit: c.Sha})
 	case BodyLine:
 		return json.Marshal(struct {
-			Commit   string `json:"commit"`
-			BodyLine int    `json:"body-line"`
+			Commit   Sha `json:"commit"`
+			BodyLine int `json:"body-line"`
 		}{Commit: c.Sha, BodyLine: p.Line})
 	}
 	return nil, fmt.Errorf("the commit %q has no part: %v", c.Sha, c.Part)
