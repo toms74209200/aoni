@@ -2065,6 +2065,28 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" reports the state "Editing"
 
+  @skip
+  @sha:41c8ce7f7311
+  Scenario: The direction of the human after aoni guard task reaches the stop of [workflow-failure] starts the count at edit again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding task and edit with check "test"
+    And "main.go" changed in the working tree
+    And declaring done has failed 2 times
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And "aoni next" reports the state "Editing"
+
   @sha:081e446327ef
   Scenario: A tree unchanged since a misbehaving edit check gets the same report without running the check
     Given a git repository on the branch "add-greeting"
