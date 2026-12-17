@@ -900,6 +900,25 @@ def finding_settled(aoni_binary, workspace, environment, finding_id, resolution)
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.re(r'the finding (?P<finding_id>\d+) has been disputed because "(?P<reason>[^"]+)"'))
+def finding_disputed(aoni_binary, workspace, environment, finding_id, reason):
+    result = subprocess.run(
+        [str(aoni_binary), "review", "--dispute", finding_id],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({"reason": reason}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@then(parsers.re(rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) disputed because "(?P<reason>[^"]+)"'))
+def next_lists_disputed_finding(aoni_binary, workspace, environment, severity, finding_id, reason):
+    findings = listed_findings(aoni_binary, workspace, environment)
+    assert {"id": int(finding_id), **FINDINGS[severity], "dispute": reason} in findings, findings
+
+
 @then(
     parsers.re(
         rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) settled as (?P<resolution>accepted|declined)'
