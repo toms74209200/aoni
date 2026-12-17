@@ -19,6 +19,11 @@ func TestParseStop(t *testing.T) {
 	}{
 		{name: "when ParseStop with an empty stop then returns the failed runs as its cause", stop: Present{Content: []byte{}}, want: FailedRuns{}, wantErr: `<nil>`},
 		{name: "when ParseStop with the policies of the reviews then returns them diverged", stop: Present{Content: []byte(`{"policies":["functions","dead-code"]}`)}, want: Diverged{Policies: []string{"functions", "dead-code"}}, wantErr: `<nil>`},
+		{name: "when ParseStop with the checks of a time budget then returns them over time", stop: Present{Content: []byte(`{"checks":["lint","test"]}` + "\n")}, want: OverTime{Checks: []string{"lint", "test"}}, wantErr: `<nil>`},
+		{name: "when ParseStop with a key besides the checks then returns an error naming it", stop: Present{Content: []byte(`{"checks":["lint"],"review":1}`)}, wantErr: `the ledger is broken: review is not a field of the stop`},
+		{name: "when ParseStop with checks that are not a list then returns an error", stop: Present{Content: []byte(`{"checks":"lint"}`)}, wantErr: `the ledger is broken: checks is not a JSON list: `},
+		{name: "when ParseStop with no check then returns an error", stop: Present{Content: []byte(`{"checks":[]}`)}, wantErr: `the ledger is broken: checks holds no check`},
+		{name: "when ParseStop with an empty check then returns an error naming it", stop: Present{Content: []byte(`{"checks":["lint",""]}`)}, wantErr: `the ledger is broken: checks[1] is empty or null`},
 		{name: "when ParseStop with no stop then returns an error", stop: Absent{}, wantErr: `the ledger is broken: it counts the stop but holds none`},
 		{name: "when ParseStop with a stop that cannot be read then returns the error", stop: Unreadable{Err: errors.New("permission denied")}, wantErr: `cannot read the stop in the ledger: permission denied`},
 		{name: "when ParseStop with no read then returns an error", stop: nil, wantErr: `the stop in the ledger was not read: <nil>`},
@@ -48,6 +53,7 @@ func TestCauseString(t *testing.T) {
 		want  string
 	}{
 		{name: "when String with the failed runs then returns the budget of failed runs", cause: FailedRuns{}, want: "the failed runs of aoni guard task in this change ran over their budget"},
+		{name: "when String with checks over time then returns the stop of their time budget", cause: OverTime{Checks: []string{"lint", "test"}}, want: "the runs of the checks \"lint\", \"test\" in this change reached the stop of their time budget"},
 		{name: "when String with reviews diverged then returns the budget of reviews", cause: Diverged{Policies: []string{"p"}}, want: "the must findings of the reviews of this change did not converge within their budget"},
 	}
 	for _, tt := range tests {

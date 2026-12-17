@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 //sumtype:decl
@@ -18,8 +19,13 @@ type Diverged struct {
 	Policies []string
 }
 
+type OverTime struct {
+	Checks []string `json:"checks"`
+}
+
 func (FailedRuns) cause() {}
 func (Diverged) cause()   {}
+func (OverTime) cause()   {}
 
 func (FailedRuns) String() string {
 	return "the failed runs of aoni guard task in this change ran over their budget"
@@ -27,6 +33,14 @@ func (FailedRuns) String() string {
 
 func (Diverged) String() string {
 	return "the must findings of the reviews of this change did not converge within their budget"
+}
+
+func (o OverTime) String() string {
+	quoted := make([]string, 0, len(o.Checks))
+	for _, check := range o.Checks {
+		quoted = append(quoted, fmt.Sprintf("%q", check))
+	}
+	return fmt.Sprintf("the runs of the checks %s in this change reached the stop of their time budget", strings.Join(quoted, ", "))
 }
 
 func ParseStop(stop LedgerRead) (Cause, error) {
@@ -50,6 +64,31 @@ func ParseStop(stop LedgerRead) (Cause, error) {
 	}
 	if fields == nil {
 		return nil, fmt.Errorf("the ledger is broken: the stop is neither empty nor one JSON object: %s", content)
+	}
+	if _, timed := fields["checks"]; timed {
+		var over OverTime
+		if err := parseObject("the stop", "", "the stop", fields, map[string]field{
+			"checks": func(path string, value json.RawMessage) error {
+				checks, err := parseList(path, value, func(path string, input json.RawMessage) (string, error) {
+					var check string
+					if err := text(&check)(path, input); err != nil {
+						return "", err
+					}
+					return check, nil
+				})
+				if err != nil {
+					return err
+				}
+				if len(checks) == 0 {
+					return fmt.Errorf("%s holds no check", path)
+				}
+				over.Checks = checks
+				return nil
+			},
+		}); err != nil {
+			return nil, fmt.Errorf("the ledger is broken: %w", err)
+		}
+		return over, nil
 	}
 	var diverged Diverged
 	if err := parseObject("the stop", "", "the stop", fields, divergedFields(&diverged)); err != nil {

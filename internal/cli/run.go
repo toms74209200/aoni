@@ -310,7 +310,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 			case change.Stuck:
 				switch c := s.Cause.(type) {
-				case change.FailedRuns:
+				case change.FailedRuns, change.OverTime:
 					report = struct {
 						State  change.State  `json:"state"`
 						Action change.Action `json:"action"`
