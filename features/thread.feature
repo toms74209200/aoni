@@ -858,6 +858,218 @@ Feature: Discussing the change in threads in HumanReview
       | the human's answer in thread 1 but a shift right that is not true or false     |
       | the human's resolution of thread 1 but a shift right that is not true or false |
 
+  @skip
+  Scenario: Resolving a thread read as task lists it as a task to file
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    When the agent runs "aoni answer" with the human's resolution of thread 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 as a task to file
+
+  @skip
+  Scenario: An open thread read as task is no task to file yet
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that reads the thread as task
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" lists thread 1 open, read as task
+    And "aoni next" lists no task to file
+
+  @skip
+  Scenario: A thread the human resolves as nit after the agent read it as task is no task to file
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    When the agent runs "aoni answer" with the human's resolution of thread 1 that reads it as nit
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no task to file
+
+  @skip
+  Scenario: A thread the human resolves as task after the agent read it as imo is a task to file
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as imo has been recorded
+    When the agent runs "aoni answer" with the human's resolution of thread 1 that reads it as task
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 as a task to file
+
+  @skip
+  Scenario: Filing the task of a thread lists it no more
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no task to file
+
+  @skip
+  Scenario: Approving while a task to file is not filed leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni approve"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 as a task to file
+
+  @skip
+  Scenario: Approving once the task to file is filed moves the change to PR
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And the task of thread 1 has been filed
+    When the agent runs "aoni approve"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "PR"
+
+  @skip
+  Scenario: Resolving the last thread after an agreeing reply read as task keeps the change in HumanReview until it is filed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's agreeing reply to thread 1 that reads it as task has been recorded
+    When the agent runs "aoni answer" with the human's resolution of thread 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 as a task to file
+
+  @skip
+  Scenario: Filing the last task to file of a round with a thread to be fixed returns the change to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's agreeing reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: Filing a thread still open leaves the thread open
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, read as task
+    And "aoni next" lists no task to file
+
+  @skip
+  Scenario: Filing a resolved thread that is no task to file leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as imo has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no task to file
+
+  @skip
+  Scenario Outline: Filing a task to file under another thread or as declined leaves it to file
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni review --resolve <arguments>"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 as a task to file
+
+    Examples:
+      | arguments  |
+      | 2 accepted |
+      | 1 declined |
+
+  @skip
+  Scenario: Filing a task already filed leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as task has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And the task of thread 1 has been filed
+    When the agent runs "aoni review --resolve 1 accepted"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no task to file
+
   @sha:12cc83af31b6
   Scenario: Replying in a thread in Scoping leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
