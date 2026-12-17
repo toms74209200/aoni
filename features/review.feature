@@ -1423,6 +1423,58 @@ Feature: Recording the findings of AgentReview
       | findings[4].fix      | is not a field               |
     And "aoni next" still reports the state "AgentReview"
 
+  @skip
+  Scenario: A finding without a known severity is named for its severity alone among the other violations
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"fix": "", "evidence": ""}, {"severity": "should", "fix": "", "evidence": ""}, {"severity": "nit", "fix": ""}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path                 | words    |
+      | findings[0]          | severity |
+      | findings[1].severity | should   |
+      | findings[2].fix      | empty    |
+    And stderr does not contain "findings[0].fix"
+    And stderr does not contain "findings[0].evidence"
+    And stderr does not contain "findings[1].fix"
+    And stderr does not contain "findings[1].evidence"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: A finding that is not an object is named among the other violations
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "nit", "fix": ""}, "Spell greeting in the help", {"severity": "nit", "fix": ""}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path            | words               |
+      | findings[0].fix | empty               |
+      | findings[1]     | not one JSON object |
+      | findings[2].fix | empty               |
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: The places of a finding are named in the order of its places, those of the wrong shape first
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}, {"commit": "abc"}, {"file": "greeting.txt", "line": 1}, {"file": "greeting.txt", "line": 2}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path              | words                 |
+      | findings[0].at[1] | not a sha             |
+      | findings[0].at[0] | is outside the change |
+      | findings[0].at[3] | is outside the change |
+    And stderr does not contain "findings[0].at[2]"
+    And "aoni next" still reports the state "AgentReview"
+
   @sha:dc0f0654b840
   Scenario: A review with no findings is recorded whatever the limit of the texts of a finding
     Given a git repository on the branch "add-greeting"
