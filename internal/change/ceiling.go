@@ -1,7 +1,5 @@
 package change
 
-import "slices"
-
 //sumtype:decl
 type Ceiling interface {
 	ceiling()
@@ -10,7 +8,6 @@ type Ceiling interface {
 type UnderCeilings struct{}
 
 type OverCeilings struct {
-	Cause  OverBudget
 	Checks []TimeReport
 	Rules  []Reached
 }
@@ -32,14 +29,6 @@ func ParseCeiling(time TimeStop, rules RuleStop) Ceiling {
 	}
 	if len(over.Checks) == 0 && len(over.Rules) == 0 {
 		return UnderCeilings{}
-	}
-	for _, spent := range over.Checks {
-		over.Cause.Checks = append(over.Cause.Checks, spent.Check)
-	}
-	for _, reached := range over.Rules {
-		if !slices.Contains(over.Cause.Rules, reached.ruleName()) {
-			over.Cause.Rules = append(over.Cause.Rules, reached.ruleName())
-		}
 	}
 	return over
 }

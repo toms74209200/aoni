@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -740,14 +741,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						code, cause = 2, o.Err
 					case change.Passed:
 					}
+					over := change.OverBudget{}
 					for _, spent := range c.Checks {
+						over.Checks = append(over.Checks, spent.Check)
 						cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
 					}
 					for _, reached := range c.Rules {
+						if !slices.Contains(over.Rules, reached.RuleName()) {
+							over.Rules = append(over.Rules, reached.RuleName())
+						}
 						cause = errors.Join(cause, errors.New(reached.String()))
 					}
 					cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
-					recording := changeLedger.StopOverBudget(s.Direction, c.Cause)
+					recording := changeLedger.StopOverBudget(s.Direction, over)
 					switch r := recording.(type) {
 					case change.Recorded:
 						return code, cause

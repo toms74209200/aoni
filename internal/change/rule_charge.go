@@ -42,7 +42,7 @@ type RuleTally struct {
 //sumtype:decl
 type Reached interface {
 	fmt.Stringer
-	ruleName() string
+	RuleName() string
 	reached()
 }
 
@@ -70,8 +70,8 @@ func (AtStop) String() string   { return "stop" }
 func (RuleTally) reached() {}
 func (Exceeded) reached()  {}
 
-func (t RuleTally) ruleName() string { return t.Rule }
-func (e Exceeded) ruleName() string  { return e.Rule }
+func (t RuleTally) RuleName() string { return t.Rule }
+func (e Exceeded) RuleName() string  { return e.Rule }
 
 func (t RuleTally) String() string {
 	var subject, limit string
