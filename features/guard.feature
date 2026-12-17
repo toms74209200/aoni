@@ -2410,6 +2410,68 @@ Feature: Checking the work of the change
       | 0    | 1    |
       | 2    | 2    |
 
+  @skip
+  Scenario: An edit check over the time of its size twice in its latest five runs moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And the edit checks have failed on 1 edit
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A passing edit check over the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: An edit check reaching the budget of its time budget is reported and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      budget = { violations = 1, runs = 20 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And "aoni next" still reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
