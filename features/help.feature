@@ -33,7 +33,6 @@ Feature: Printing what the commands do
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
 
-  @skip
   @sha:1b1e4f3c4291
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"

@@ -32,7 +32,6 @@ Feature: Printing the version
   version too, and that scenario of help.feature changes with this
   feature.
 
-  @skip
   @sha:622612cb1708
   Scenario Outline: The version of a release build is printed for each of its spellings
     Given a git repository on the branch "add-greeting"
@@ -48,7 +47,6 @@ Feature: Printing the version
       | -v        |
       | --version |
 
-  @skip
   @sha:b887c4356dd9
   Scenario: A build that is not a release prints dev as its version
     Given a git repository on the branch "add-greeting"

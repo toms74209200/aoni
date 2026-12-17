@@ -17,16 +17,32 @@ import (
 func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	spelled := []string{}
+	for _, name := range []string{"v", "version"} {
+		flags.BoolFunc(name, "print the version", func(value string) error {
+			if value != "true" {
+				return fmt.Errorf("-%s takes no value", name)
+			}
+			spelled = append(spelled, "version")
+			return nil
+		})
+	}
 	err := flags.Parse(args)
-	if errors.Is(err, flag.ErrHelp) || err == nil && strings.Join(flags.Args(), " ") == "help" {
-		if _, err := io.WriteString(stdout, helpText); err != nil {
-			return 2, fmt.Errorf("cannot write the help: %w", err)
-		}
-		return 0, nil
+	asked := append(spelled, flags.Args()...)
+	if errors.Is(err, flag.ErrHelp) {
+		asked, err = []string{"help"}, nil
 	}
 	if err != nil {
 		return 2, err
 	}
+	printed := map[string]string{"help": helpText, "version": Version + "\n"}
+	if text, printing := printed[strings.Join(asked, " ")]; printing {
+		if _, err := io.WriteString(stdout, text); err != nil {
+			return 2, fmt.Errorf("cannot write the %s: %w", asked[0], err)
+		}
+		return 0, nil
+	}
+	first := strings.Join(asked[:min(len(asked), 1)], "")
 	hooks := map[string]struct {
 		guard  []string
 		passed hookAnswer
@@ -34,7 +50,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"hook edit": {guard: []string{"guard", "edit"}, passed: letting{}},
 		"hook task": {guard: []string{"guard", "task"}, passed: blocking{reason: "aoni guard task passed and the change is in AgentReview; run aoni next for what to do there"}},
 	}
-	if hook, hooked := hooks[strings.Join(flags.Args(), " ")]; hooked {
+	if hook, hooked := hooks[strings.Join(asked, " ")]; hooked {
 		var written strings.Builder
 		code, err := Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, treeOf, keep, drop, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, now, strings.NewReader(""), io.Discard, &written)
 		report := written.String()
@@ -68,11 +84,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return 0, nil
 	}
-	if flags.Arg(0) == "policies" {
+	if first == "policies" {
 		options := flag.NewFlagSet("aoni policies", flag.ContinueOnError)
 		options.SetOutput(io.Discard)
 		sessionStart := options.Bool("json", false, "answer the SessionStart hook of Claude Code")
-		if err := options.Parse(flags.Args()[1:]); err != nil {
+		if err := options.Parse(asked[1:]); err != nil {
 			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
 		}
 		write := map[bool]func(string) error{
@@ -1019,7 +1035,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
-			arguments, err := change.ParseReviewArguments(flags.Args()[1:])
+			arguments, err := change.ParseReviewArguments(asked[1:])
 			if err != nil {
 				return 1, err
 			}
@@ -1730,14 +1746,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	parsesItsArguments := map[string]bool{"review": true}
 	settlesItsPullRequest := map[string]bool{"next": true}
 	actsInEditingOnly := map[string]bool{"guard edit": true}
-	words := flags.Args()
-	if parsesItsArguments[flags.Arg(0)] {
+	words := asked
+	if parsesItsArguments[first] {
 		words = words[:1]
 	}
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|help")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|version|help")
 	}
 	branches, err := head()
 	if err != nil {
