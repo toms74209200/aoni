@@ -153,6 +153,47 @@ Feature: Discussing the change in threads in HumanReview
   agent adds it to the task source. aoni opens no issue, as it sends no
   review content off the machine.
 
+  A thread classified "task" when the human resolves it is a task to
+  file. What counts is its classification then: the latest "severity"
+  given in it, the one the resolution carries among them, as a resolved
+  thread takes no more entries. So the human, who alone resolves, has the
+  last word: a thread the agent read as "task" and the human resolved as
+  "nit" is no task to file, and one the agent read as "imo" and the human
+  resolved as "task" is one. An open thread is not one yet, as its
+  discussion may still change its classification. In HumanReview aoni
+  next lists under "tasks" the tasks to file of the round that are not
+  filed yet, each as an open thread is listed under "threads", with its
+  "id", its "at" and its "entries", so that the agent writes the task
+  from the discussion.
+
+  The agent files it as it settles an accepted task finding of
+  AgentReview, as shampoo next asks of a task finding (#119): it adds the
+  task to the task source first, then runs
+  aoni review --resolve <thread> accepted, which marks the thread filed.
+  aoni next then lists it no more, so the agent is told of it once. No
+  command is added: in HumanReview no finding of AgentReview is left to
+  settle, so --resolve there names a thread of the round, as --reply
+  does. It resolves no thread, as only the human resolves one: it settles
+  what the human resolved. "declined" is refused for a thread, as the
+  human gave the classification the last word; an agent that reads the
+  thread otherwise says so in the thread before the human resolves it.
+  So are a thread still open, a thread that is not a task to file, a
+  thread already filed and a thread the round does not hold: aoni review
+  exits 1 with nothing on stdout and the reason on stderr, and the ledger
+  stays as it was.
+
+  A task not filed holds the change in HumanReview, as a finding left to
+  settle holds it in AgentReview (review.feature) and as shampoo opens no
+  pull request before every task finding is settled. aoni approve is
+  refused while one is not filed: it exits 1 with nothing on stdout, and
+  the change stays in HumanReview. The round ends once every thread of it
+  is resolved and every task to file of it is filed: only then does the
+  change return to Editing, when a thread of it is to be fixed or a commit
+  changed the tree, as above. So the agent is told of a task to file in
+  HumanReview alone: the change never reaches Editing or PR with one not
+  filed, and the threads of a later round, numbered from 1 again, never
+  meet one of an earlier round.
+
   @sha:f0188577ed4c
   Scenario: A comment of the human on lines of the diff opens a thread
     Given a git repository on the branch "add-greeting"
