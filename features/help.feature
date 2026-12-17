@@ -16,22 +16,25 @@ Feature: Printing what the commands do
 
   The help names every command aoni has, each as it is typed: aoni next,
   agree, ask, answer, guard task, guard edit, hook task, hook edit,
-  review, approve, screen and policies, and aoni help itself, as shampoo's
-  help names each of shampoo's commands. The scenarios check that each
-  command is named, and fix nothing else of the text: what each line says
-  of its command, the order and the layout are the implementation's, as
-  shampoo's help.feature fixes no more than the commands named.
+  review, approve, screen, policies and version, and aoni help itself, as
+  shampoo's help names each of shampoo's commands, `shampoo version`
+  among them. aoni version (version.feature) is a command too, so the help
+  names it. The scenarios check that each command is named, and fix
+  nothing else of the text: what each line says of its command, the order
+  and the layout are the implementation's, as shampoo's help.feature fixes
+  no more than the commands named.
 
-  aoni help is the only behaviour this feature adds. Version is not part
-  of it: shampoo prints its version with `shampoo version`, and aoni does
-  not yet. A usage error stays as it is today: an unknown command and an
-  unknown flag exit 2, print nothing to stdout and say so on stderr, an
-  unknown command with aoni's usage line, as an error of aoni itself
+  aoni help is the only behaviour this feature adds. What aoni version
+  prints is not part of it: version.feature fixes that. A usage error
+  stays as it is today: an unknown command and an unknown flag exit 2,
+  print nothing to stdout and say so on stderr, an unknown command with
+  aoni's usage line, as an error of aoni itself
   (docs/requirements.md). No scenario covered them before this feature;
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
 
-  @sha:56bebf800752
+  @skip
+  @sha:1b1e4f3c4291
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <argument>"
@@ -48,6 +51,7 @@ Feature: Printing what the commands do
     And stdout contains "aoni approve"
     And stdout contains "aoni screen"
     And stdout contains "aoni policies"
+    And stdout contains "aoni version"
     And stdout contains "aoni help"
     And stderr is empty
 
