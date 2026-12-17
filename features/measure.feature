@@ -407,7 +407,7 @@ Feature: Measuring the process of merged changes against its own history
       | had a thread read as must breaking the policy "tests" that the human resolved as must | no named policy    |
 
   @skip
-  Scenario: A workflow review lists the must threads of the changes merged since the latest workflow review
+  Scenario: With no workflow review yet, a workflow review lists the must threads of every merged change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines that each had a thread read as must breaking the policy "tests"
     And the change has come to an open pull request with 100 changed lines
