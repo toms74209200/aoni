@@ -112,11 +112,11 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 			return Measures{}, nil, err
 		}
 		for _, closed := range discussions.resolved() {
-			switch severity := closed.Classification.Severity.(type) {
+			switch closed.Classification.Severity.(type) {
 			case ReadAsMust:
 				thread := threads[closed.ID-1]
 				opening := ThreadAnswer{Answer: thread.Comment.Answer, Classification: unclassified}
-				listed = append(listed, MustThread{At: thread.Comment.At, Entries: append([]Turn{opening}, thread.Turns...), Policy: severity.Policy})
+				listed = append(listed, MustThread{At: thread.Comment.At, Entries: append([]Turn{opening}, thread.Turns...)})
 			case Unread, ReadAsImo, ReadAsNit, ReadAsTask:
 			}
 			switch closed.Classification.ShiftRight.(type) {

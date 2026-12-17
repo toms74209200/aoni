@@ -200,7 +200,14 @@ func classified(target *Classification, parse func(parsers map[string]field) err
 			target.ShiftRight = mark
 			return nil
 		},
-		"policy": policyOf(&named),
+		"policy": func(path string, value json.RawMessage) error {
+			var name Word
+			if err := wordOf(&name)(path, value); err != nil {
+				return err
+			}
+			named = NamedPolicy{Name: name}
+			return nil
+		},
 	}); err != nil {
 		return err
 	}
@@ -223,15 +230,4 @@ func classified(target *Classification, parse func(parsers map[string]field) err
 	case Unread:
 	}
 	return errors.New("policy is given with no severity, but a policy is named beside the severity \"must\" only")
-}
-
-func policyOf(target *Breaking) field {
-	return func(path string, value json.RawMessage) error {
-		var name Word
-		if err := wordOf(&name)(path, value); err != nil {
-			return err
-		}
-		*target = NamedPolicy{Name: name}
-		return nil
-	}
 }

@@ -5,7 +5,6 @@ import "encoding/json"
 type MustThread struct {
 	At      Position `json:"at"`
 	Entries []Turn   `json:"entries"`
-	Policy  Breaking `json:"policy,omitzero"`
 }
 
 type ListedMustThread struct {
@@ -18,7 +17,7 @@ func (t *MustThread) UnmarshalJSON(content []byte) error {
 	if err != nil {
 		return err
 	}
-	thread := MustThread{Policy: NoPolicy{}}
+	thread := MustThread{}
 	if err := parseObject("the must thread", "", "a must thread", fields, map[string]field{
 		"at": func(path string, value json.RawMessage) error {
 			at, err := parsePosition(path, value)
@@ -32,12 +31,30 @@ func (t *MustThread) UnmarshalJSON(content []byte) error {
 			thread.Entries = entries
 			return err
 		},
-		"policy": policyOf(&thread.Policy),
-	}, "policy"); err != nil {
+	}); err != nil {
 		return err
 	}
 	*t = thread
 	return nil
+}
+
+func (l ListedMustThread) MarshalJSON() ([]byte, error) {
+	classified := unclassified
+	for _, entry := range l.Entries {
+		switch e := entry.(type) {
+		case ThreadAnswer:
+			classified.Take(e.Classification)
+		case Reply:
+			classified.Take(e.Classification)
+		case Resolve:
+			classified.Take(e.Classification)
+		}
+	}
+	return json.Marshal(struct {
+		Change string `json:"change"`
+		MustThread
+		Policy Breaking `json:"policy,omitzero"`
+	}{Change: l.Change, MustThread: l.MustThread, Policy: classified.policy()})
 }
 
 func (m Measured) MustThreads(branch string) []ListedMustThread {
