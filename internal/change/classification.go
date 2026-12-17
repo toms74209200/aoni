@@ -1,7 +1,6 @@
 package change
 
 import (
-	"encoding"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -210,13 +209,17 @@ func classified(target *Classification, parse func(parsers map[string]field) err
 		return nil
 	case NamedPolicy:
 	}
-	switch severity := target.Severity.(type) {
+	const besideAnother = "policy is given beside the severity %q, but a policy is named beside the severity \"must\" only"
+	switch target.Severity.(type) {
 	case ReadAsMust:
 		target.Severity = ReadAsMust{Policy: named}
 		return nil
-	case ReadAsImo, ReadAsNit, ReadAsTask:
-		name, err := severity.(encoding.TextMarshaler).MarshalText()
-		return errors.Join(fmt.Errorf("policy is given beside the severity %q, but a policy is named beside the severity \"must\" only", name), err)
+	case ReadAsImo:
+		return fmt.Errorf(besideAnother, "imo")
+	case ReadAsNit:
+		return fmt.Errorf(besideAnother, "nit")
+	case ReadAsTask:
+		return fmt.Errorf(besideAnother, "task")
 	case Unread:
 	}
 	return errors.New("policy is given with no severity, but a policy is named beside the severity \"must\" only")
