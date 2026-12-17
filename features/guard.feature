@@ -2504,6 +2504,55 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario: An edit check reaching the stop of its time budget does not pass
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit for paths "**.go" with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A tree unchanged since an edit check reaching the stop of its time budget gets the same report without moving the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr does not contain "Stuck"
+    And "aoni next" reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
