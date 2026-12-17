@@ -311,7 +311,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 			case change.Stuck:
 				switch c := s.Cause.(type) {
-				case change.FailedRuns, change.OverTime:
+				case change.FailedRuns, change.OverBudget:
 					report = struct {
 						State  change.State  `json:"state"`
 						Action change.Action `json:"action"`
@@ -668,7 +668,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
 						}
 						cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
-						recording := changeLedger.StopOverTime(s.Direction, change.OverTime{Checks: checks})
+						recording := changeLedger.StopOverBudget(s.Direction, change.OverBudget{Checks: checks})
 						switch r := recording.(type) {
 						case change.Recorded:
 							return code, cause

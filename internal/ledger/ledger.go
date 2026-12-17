@@ -46,7 +46,7 @@ type Ledger struct {
 	Declare        func(change.Round) change.Recording
 	Fail           func(change.Round, change.NextDirection, change.FailedRun) change.Recording
 	Stop           func(change.NextDirection) change.Recording
-	StopOverTime   func(change.NextDirection, change.OverTime) change.Recording
+	StopOverBudget func(change.NextDirection, change.OverBudget) change.Recording
 	Timings        func(change.NextDirection) change.Count
 	Timing         func(change.NextDirection, change.TimingIndex) change.LedgerRead
 	Time           func(change.NextDirection, change.TimingIndex, change.Overruns) change.Recording
@@ -248,7 +248,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Stop: func(direction change.NextDirection) change.Recording {
 			return link(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)), nil)
 		},
-		StopOverTime: func(direction change.NextDirection, over change.OverTime) change.Recording {
+		StopOverBudget: func(direction change.NextDirection, over change.OverBudget) change.Recording {
 			return write(filepath.Join(dir, "stops", fmt.Sprintf("%d", direction)), over)
 		},
 		Timings: func(direction change.NextDirection) change.Count {
