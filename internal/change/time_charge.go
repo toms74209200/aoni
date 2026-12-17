@@ -41,20 +41,20 @@ func ParseTimeCharge(earlier []Overruns, current Overruns, keeping Timekeeping) 
 			}
 		}
 		history = append(history, current[check])
-		counted := func(limit TimeCount) TimeReport {
-			report := TimeReport{Check: check, Limit: limit}
-			for _, over := range history[len(history)-min(len(history), limit.Runs):] {
+		tallies := []struct {
+			limit   TimeCount
+			reached *[]TimeReport
+		}{{limit: keeping.Stop, reached: &spent}, {limit: keeping.Budget, reached: &charge.Burnt}}
+		for _, tally := range tallies {
+			report := TimeReport{Check: check, Limit: tally.limit}
+			for _, over := range history[len(history)-min(len(history), tally.limit.Runs):] {
 				if over {
 					report.Overruns++
 				}
 			}
-			return report
-		}
-		if stop := counted(keeping.Stop); stop.Overruns >= stop.Limit.Violations {
-			spent = append(spent, stop)
-		}
-		if budget := counted(keeping.Budget); budget.Overruns >= budget.Limit.Violations {
-			charge.Burnt = append(charge.Burnt, budget)
+			if report.Overruns >= report.Limit.Violations {
+				*tally.reached = append(*tally.reached, report)
+			}
 		}
 	}
 	if len(spent) > 0 {
