@@ -55,6 +55,12 @@ def merged():
     return []
 
 
+@pytest.fixture
+def discussed():
+    """Names, for each change taken to an open pull request so far, what it went through on the way."""
+    return {}
+
+
 def run(aoni_binary, workspace, environment, arguments, given=None):
     return subprocess.run(
         [str(aoni_binary), *arguments],
@@ -210,11 +216,12 @@ def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, m
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines that each {event}"))
-def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, merged, count, most, event):
+def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, merged, discussed, count, most, event):
     """Merges count changes as for merged_changes_spread, each after it went through event."""
     assert count == most
     for lines in range(1, count + 1):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
+        discussed[merged[-1]] = event
 
 
 @given(
@@ -239,8 +246,9 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
     parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?P<event>.+)(?<!reviewed the workflow)"),
     converters={"lines": int},
 )
-def merged_change_after(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
+def merged_change_after(aoni_binary, workspace, environment, fake_gh, merged, discussed, lines, event):
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
+    discussed[merged[-1]] = event
 
 
 @given(parsers.re(r"an abandoned change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
@@ -271,11 +279,12 @@ def abandoned_change(aoni_binary, workspace, environment, lines):
         r"the change has come to an open pull request with (?P<lines>\d+) changed lines?(?: after it (?P<event>.+))?"
     )
 )
-def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh, lines, event):
+def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh, discussed, lines, event):
     branch = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, int(lines), event or "")
+    discussed[branch] = event or ""
 
 
 @given('"aoni next" has said to review the workflow')
@@ -327,32 +336,33 @@ def effect_holds(result, measure, before, after, verdict):
     assert entry["verdict"] == verdict, entry
 
 
-def must_thread_of(branch):
-    """The must thread of the change of branch, as discuss opened it."""
+def must_thread_of(branch, event):
+    """The must thread of the change of branch, with the entries discuss recorded in it for event."""
+    reply, resolution = THREADS[event]
+    replies = [] if reply is None else [{"grounds": "The decisions recorded in Scoping do not settle which name to greet with", **reply}]
     return {
         "change": branch,
         "at": {"file": f"{branch}.txt", "side": "new", "start": 1, "end": 1},
-        "entries": [{"answer": "Greet with the given name"}],
+        "entries": [{"answer": "Greet with the given name"}, *replies, {"answer": "Resolved", "choice": "resolve", **resolution}],
     }
 
 
-def lists_must_thread(listed, branch, policy):
-    """Whether listed is the must thread of the change of branch, breaking policy, or no named policy when None."""
-    expected = must_thread_of(branch)
+def lists_must_thread(listed, branch, event, policy):
+    """Whether listed is the must thread of the change of branch after event, breaking policy, or no named policy when None."""
+    expected = must_thread_of(branch, event)
     return (
-        {key: listed.get(key) for key in ("change", "at")} == {key: expected[key] for key in ("change", "at")}
-        and listed.get("entries", [])[:1] == expected["entries"]
+        {key: listed.get(key) for key in ("change", "at", "entries")} == expected
         and listed.get("policy") == policy
         and (policy is not None or "policy" not in listed)
     )
 
 
 @then(parsers.parse('the "must-threads" on stdout are a thread of the change "{branch}" breaking {breaking}'))
-def must_threads_are(result, branch, breaking):
+def must_threads_are(result, discussed, branch, breaking):
     policy = None if breaking == "no named policy" else breaking.removeprefix('the policy "').removesuffix('"')
     threads = json.loads(result.stdout)["must-threads"]
     assert len(threads) == 1, threads
-    assert lists_must_thread(threads[0], branch, policy), threads
+    assert lists_must_thread(threads[0], branch, discussed[branch], policy), threads
 
 
 @then(
@@ -360,10 +370,10 @@ def must_threads_are(result, branch, breaking):
         'the "must-threads" on stdout are one thread breaking the policy "{policy}" for each merged change, in the order they were merged'
     )
 )
-def must_threads_of_merged(result, merged, policy):
+def must_threads_of_merged(result, merged, discussed, policy):
     threads = json.loads(result.stdout)["must-threads"]
     assert len(threads) == len(merged), threads
-    assert all(lists_must_thread(listed, branch, policy) for listed, branch in zip(threads, merged)), threads
+    assert all(lists_must_thread(listed, branch, discussed[branch], policy) for listed, branch in zip(threads, merged)), threads
 
 
 @then('the "must-threads" on stdout are none')
