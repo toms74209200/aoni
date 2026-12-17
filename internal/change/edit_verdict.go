@@ -18,16 +18,19 @@ type EditVerdict struct {
 	Entry EditEntry
 }
 
-func ParseEditVerdict(tree Tree, outcome Outcome, stop RuleStop) (EditVerdict, error) {
+func ParseEditVerdict(tree Tree, outcome Outcome, ceiling Ceiling) (EditVerdict, error) {
 	over := []error{}
-	switch s := stop.(type) {
-	case OverRules:
-		for _, r := range append([]Reached{s.First}, s.Rest...) {
+	switch c := ceiling.(type) {
+	case OverCeilings:
+		for _, spent := range c.Checks {
+			over = append(over, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
+		}
+		for _, r := range c.Rules {
 			over = append(over, errors.New(r.String()))
 		}
-	case WithinRules:
+	case UnderCeilings:
 	default:
-		return EditVerdict{}, fmt.Errorf("the rules of the edit checks came to no stop: %v", stop)
+		return EditVerdict{}, fmt.Errorf("the limits of the edit checks came to no ceiling: %v", ceiling)
 	}
 	switch o := outcome.(type) {
 	case Passed:
