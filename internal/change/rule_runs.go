@@ -13,6 +13,20 @@ type RuleRun struct {
 type RuleRunIndex int
 
 //sumtype:decl
+type RuleJudging interface {
+	ruleJudging()
+}
+
+type Unruled struct{}
+
+type Ruled struct {
+	Run RuleRun
+}
+
+func (Unruled) ruleJudging() {}
+func (Ruled) ruleJudging()   {}
+
+//sumtype:decl
 type Faults interface {
 	faults()
 }
@@ -24,7 +38,7 @@ type Faulted struct{}
 func (Faultless) faults() {}
 func (Faulted) faults()   {}
 
-func ParseJudgedRules(judged []Judged) RuleRun {
+func ParseJudgedRules(judged []Judged) RuleJudging {
 	run := RuleRun{Violations: map[string]bool{}, WorkflowFailures: map[string]bool{}}
 	for _, judging := range judged {
 		var rule string
@@ -48,7 +62,10 @@ func ParseJudgedRules(judged []Judged) RuleRun {
 			run.Violations[rule], run.WorkflowFailures[rule] = false, true
 		}
 	}
-	return run
+	if len(run.Violations) == 0 {
+		return Unruled{}
+	}
+	return Ruled{Run: run}
 }
 
 func (r RuleRun) Faults() Faults {
