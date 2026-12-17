@@ -594,7 +594,7 @@ def edit_checks_ran(aoni_binary, workspace, environment, outcome):
 
 
 @given(parsers.re(r"the edit checks have (?P<outcome>failed|misbehaved) on (?P<count>\d+) edits?"))
-def edit_checks_failed_on_edits(aoni_binary, workspace, environment, outcome, count):
+def edit_checks_ran_on_edits(aoni_binary, workspace, environment, outcome, count):
     for edit in range(int(count)):
         (workspace / "main.go").write_text(f"edit {edit}\n")
         result = subprocess.run(
