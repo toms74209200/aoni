@@ -1479,6 +1479,18 @@ Feature: Checking the work of the change
       | 0     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
   @skip
+  Scenario: The empty lines of an exceptions file are not counted
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that writes 3 lines and 2 empty lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding task with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
   Scenario: An exceptions file left from before the check is not counted for it
     Given a git repository on the branch "add-greeting"
     And a check "lint" that exits 0

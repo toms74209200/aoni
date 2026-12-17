@@ -316,6 +316,21 @@ def check_that_writes_exceptions(workspace, name, lines, path, code):
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
 
+@given(
+    parsers.parse('a check "{name}" that writes {lines:d} lines and {empty:d} empty lines to "{path}" and exits {code:d}')
+)
+def check_that_writes_exceptions_and_empty_lines(workspace, name, lines, empty, path, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    writes = "".join(f"echo 'exception {line}' >> '{path}'\n" for line in range(1, lines + 1))
+    blanks = "".join(f"echo >> '{path}'\n" for _ in range(empty))
+    script.write_text(f"#!/bin/sh\nmkdir -p \"$(dirname '{path}')\"\n: > '{path}'\n{writes}{blanks}exit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
 @given(parsers.re(r'"(?P<path>[^"]+)" holds (?P<lines>\d+) lines? in the working tree'))
 def file_holding_lines(workspace, path, lines):
     target = workspace / path
