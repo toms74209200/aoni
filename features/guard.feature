@@ -2066,6 +2066,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:41c8ce7f7311
   Scenario: The direction of the human after aoni guard task reaches the stop of [workflow-failure] starts the count at edit again
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
