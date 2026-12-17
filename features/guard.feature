@@ -90,7 +90,8 @@ Feature: Checking the work of the change
   "violations" is below 1 or above its "runs", a value it keeps included,
   and a [test-sizes] or [time-budget] that is not a table are aoni's own
   failure, as shampoo refuses them, and the change stays in Editing. aoni
-  guard edit does not time its checks yet.
+  guard edit times the checks it runs as well, counted with these runs,
+  as below.
 
   aoni guard task counts the budget and the stop of each rule it judges,
   as shampoo charges a rule after every judgment (#119: what shampoo has,
@@ -277,24 +278,55 @@ Feature: Checking the work of the change
   the work, the first call that changes nothing would otherwise send the
   change back to Stuck before the agent could act on the direction.
 
-  An edit check that reaches a stop, of a rule's violations or of
-  [workflow-failure], does not pass, even when every check and judge
-  passed, as a judgment of "budget" sends nothing back: shampoo records
-  no passed tree for a run that reaches a stop, as for a run over the
-  limit of its exceptions (#119: what shampoo has, aoni does the same
-  way), so the next edit is checked against the last edit check that
-  passed. aoni records the tree as a failed edit check, or a misbehaving
-  one when a check misbehaved, with the report of the run, the stops it
-  reached included, as shampoo keeps the report of its last attempt with
-  the stops in it; the report does not name Stuck, as the change is in
-  Editing again before aoni guard edit gives it. A tree unchanged since
-  such an edit check gets the same report, with the same exit, 1, or 2
-  when a check misbehaved, without running the check and without moving
-  the change to Stuck again, as a tree unchanged since an edit check over
-  the limit of its exceptions is answered: once the human has directed
-  the work, the first tool call that changes nothing would otherwise pass
-  a tree that reached a stop, or send the change back to Stuck before the
-  agent could act on the direction.
+  aoni guard edit counts the time budget of each check it runs, as aoni
+  guard task counts it and as shampoo charges a check's time budget after
+  every run of the check, at edit as at task (#119: what shampoo has,
+  aoni does the same way). A run of aoni guard edit records, for each
+  check with a size it ran, whether the check ran over the time of its
+  size, in the same record of timed runs as aoni guard task, not in the
+  record of its rules' judgments: a check runs once in a run however many
+  rules point to it, and shampoo counts its time once in a run though it
+  writes the time beside the judgment of each rule. A check's overruns
+  are counted in one window, its latest runs of aoni guard edit and aoni
+  guard task together, as shampoo counts a check's latest runs at any
+  transition: the time of a check is the harness's, the same check
+  whichever command runs it, as a rule's workflow failures are counted in
+  one window. [test-sizes] and [time-budget] are read, counted and
+  reported as at task, and the window starts again with the direction of
+  the human recorded in Stuck, whichever of aoni guard edit and aoni
+  guard task moved the change there. A run reaching the stop moves the
+  change to Stuck, though an edit check otherwise moves nothing, naming
+  the check, its time budget and Stuck on stderr: aoni guard edit exits
+  1, or 2 when a check misbehaved, as at the stop of a rule at edit;
+  shampoo blocks the agent and sends the work to repair the harness, and
+  aoni has no state for it, as at task. A run reaching the budget names
+  the check and its time budget on stderr and moves nothing. A tree
+  unchanged since an edit check that did not pass runs no check, so it
+  records no timed run, as it counts no rule again. The time of the
+  checks enters no measure of the change, at edit as at task: the ledger
+  keeps only whether a run of a check went over the time of its size,
+  and shampoo, which adds the time of each check to the statistics of a
+  merged task, reads none of it in its workflow review, so a measure of
+  time would be one shampoo does not have.
+
+  An edit check that reaches a stop, of a rule's violations, of
+  [workflow-failure] or of a check's time budget, does not pass, even
+  when every check and judge passed, as a judgment of "budget" sends
+  nothing back: shampoo records no passed tree for a run that reaches a
+  stop, as for a run over the limit of its exceptions (#119: what shampoo
+  has, aoni does the same way), so the next edit is checked against the
+  last edit check that passed. aoni records the tree as a failed edit
+  check, or a misbehaving one when a check misbehaved, with the report of
+  the run, the stops it reached included, as shampoo keeps the report of
+  its last attempt with the stops in it; the report does not name Stuck,
+  as the change is in Editing again before aoni guard edit gives it. A
+  tree unchanged since such an edit check gets the same report, with the
+  same exit, 1, or 2 when a check misbehaved, without running the check
+  and without moving the change to Stuck again, as a tree unchanged since
+  an edit check over the limit of its exceptions is answered: once the
+  human has directed the work, the first tool call that changes nothing
+  would otherwise pass a tree that reached a stop, or send the change
+  back to Stuck before the agent could act on the direction.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -2376,6 +2408,261 @@ Feature: Checking the work of the change
       | exit | code |
       | 0    | 1    |
       | 2    | 2    |
+
+  @skip
+  @sha:27b166022019
+  Scenario: An edit check over the time of its size twice in its latest five runs moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And the edit checks have failed on 1 edit
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:f82c3357bb5e
+  Scenario: A passing edit check over the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:36bf32646a34
+  Scenario: An edit check reaching the budget of its time budget is reported and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      budget = { violations = 1, runs = 20 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:1f9ef6a26774
+  Scenario: The overruns of a check at edit are counted with those at task
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have failed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:c59436dfd829
+  Scenario: The overruns of a check at task are counted with those at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "found TODO" and exits 1 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:b04618df5528
+  Scenario: An edit check reaching the stop of its time budget does not pass
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit for paths "**.go" with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:347fa1e4179b
+  Scenario: A tree unchanged since an edit check reaching the stop of its time budget gets the same report without moving the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr does not contain "Stuck"
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:f5ff0a2644cc
+  Scenario: A misbehaving edit check reaching the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "cannot run" and exits 2 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:6c9e7a911b29
+  Scenario: The direction of the human after aoni guard task starts the count of overruns at edit again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 2 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    And the direction of the human has been recorded
+    And a check "lint" that prints "all clean" and exits 0 with size "small"
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:f66f09ca96e5
+  Scenario: An edit check without a size is not timed
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [test-sizes.medium]
+      max-seconds = 1
+
+      [test-sizes.large]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      budget = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:754a4eaf2c52
+  Scenario Outline: A time budget aoni cannot read is its own failure at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "lint" that prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "<table>"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                               | table       |
+      | test-sizes.small.max-seconds = 0                   | test-sizes  |
+      | test-sizes.small.max-seconds = 1.5                 | test-sizes  |
+      | test-sizes.tiny.max-seconds = 1                    | test-sizes  |
+      | test-sizes = 3                                     | test-sizes  |
+      | time-budget.stop = { violations = 0, runs = 5 }    | time-budget |
+      | time-budget.stop = { violations = 6, runs = 5 }    | time-budget |
+      | time-budget.budget = { violations = 1, runs = 0 }  | time-budget |
+      | time-budget = 3                                    | time-budget |
+      | time-budget.stop = 3                               | time-budget |
+      | time-budget.stop = { violations = "1", runs = 5 }  | time-budget |
+      | time-budget.stop = { runs = 1 }                    | time-budget |
 
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
