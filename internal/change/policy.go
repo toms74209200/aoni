@@ -60,14 +60,12 @@ func (p Policies) Text() string {
 	var text strings.Builder
 	if len(p) > 0 {
 		text.WriteString("# Policies of this project (.shampoo/policies/)\n")
-	}
-	for _, policy := range p {
-		fmt.Fprintf(&text, "\n## %s\n", policy.ID)
-		for _, paragraph := range policy.Paragraphs {
-			fmt.Fprintf(&text, "\n%s\n", paragraph)
+		for _, policy := range p {
+			fmt.Fprintf(&text, "\n## %s\n", policy.ID)
+			for _, paragraph := range policy.Paragraphs {
+				fmt.Fprintf(&text, "\n%s\n", paragraph)
+			}
 		}
-	}
-	if len(p) > 0 {
 		text.WriteString("\n")
 	}
 	text.WriteString(asking)
