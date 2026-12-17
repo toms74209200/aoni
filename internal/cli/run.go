@@ -852,15 +852,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					judged, _, err := ran(root, steps)
+					excepting, _, err := excepted(root, steps)
 					if err != nil {
 						return 2, err
 					}
-					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(judged))
+					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), excepting.Exceeded)
 					if err != nil {
 						return 2, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }}, s.Direction, judged, rules)
+					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
 					if err != nil {
 						return code, err
 					}
