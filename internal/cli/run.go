@@ -123,7 +123,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch r := changeLedger.RuleRuns.Record(direction, change.RuleRunIndex(len(earlier)), current).(type) {
 				case change.Recorded:
 				case change.Preempted:
-					return 1, fmt.Errorf("another aoni guard run recorded the rule run %d of this change first", len(earlier))
+					return 1, fmt.Errorf("another run of aoni guard recorded the rule run %d of this change first", len(earlier))
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the violations and the workflow failures of the rules: %w", r.Err)
 				default:
