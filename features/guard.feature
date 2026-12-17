@@ -2574,6 +2574,29 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario: The direction of the human after aoni guard task starts the count of overruns at edit again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 2 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And a rule "no-todo" guarding task and edit with check "lint"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    And the direction of the human has been recorded
+    And a check "lint" that prints "all clean" and exits 0 with size "small"
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
