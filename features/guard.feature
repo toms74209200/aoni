@@ -241,8 +241,13 @@ Feature: Checking the work of the change
   shampoo answers a tree it has judged from its last attempt whatever it
   decided: aoni guard edit runs after every tool call, and counting each
   call that changes nothing would reach the stop of [workflow-failure]
-  without any new run of the harness. aoni guard edit does not count the
-  exceptions of a rule yet.
+  without any new run of the harness. The window starts again with the
+  direction of the human recorded in Stuck, whichever of aoni guard edit
+  and aoni guard task moved the change there, as a rule's other counts at
+  task and at edit start again with it: the human has looked at the
+  harness and directed the work, so the failures before the direction
+  would send the change back to Stuck on its next workflow failure.
+  aoni guard edit does not count the exceptions of a rule yet.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
