@@ -1630,9 +1630,11 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the must finding with id 1 unsettled
 
     Examples:
-      | line                                                 |
-      | state-machine.review.findings.max-comment-length = 0 |
-      | state-machine.review.findings = 3                    |
+      | line                                                     |
+      | state-machine.review.findings.max-comment-length = 0     |
+      | state-machine.review.findings.max-comment-length = "500" |
+      | state-machine.review.findings.max-comment-length = 1.5   |
+      | state-machine.review.findings = 3                        |
 
   @sha:556530774008
   Scenario: Disputing a disputed must finding again keeps the first dispute
