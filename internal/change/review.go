@@ -181,8 +181,8 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 		if err := parseObject(path, prefix, "a commit", fields, map[string]field{
 			"commit": func(path string, value json.RawMessage) error {
 				var given string
-				if err := json.Unmarshal(value, &given); err != nil {
-					return fmt.Errorf("%s is of the wrong type: %w", path, err)
+				if err := text(&given)(path, value); err != nil {
+					return err
 				}
 				sha, err := ParseSha(given)
 				if err != nil {
