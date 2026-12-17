@@ -33,6 +33,7 @@ Feature: Printing the version
   feature.
 
   @skip
+  @sha:622612cb1708
   Scenario Outline: The version of a release build is printed for each of its spellings
     Given a git repository on the branch "add-greeting"
     And aoni built as the release "1.2.3"
@@ -48,6 +49,7 @@ Feature: Printing the version
       | --version |
 
   @skip
+  @sha:b887c4356dd9
   Scenario: A build that is not a release prints dev as its version
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni version"
