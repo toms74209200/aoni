@@ -71,7 +71,7 @@ func (r Reviewing) MarshalJSON() ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the findings of the latest review cannot be listed: %w", err)
 		}
-		fmt.Fprintf(&prompt, " It is the change since the latest review, whose findings follow: review whether its must findings are fixed, and what the change does. A must finding at a line this change does not touch was there to find in the latest review. Record a must finding of the latest review that is left unfixed again, with \"repeats\": <its id>.\n\nThe latest review's findings: %s", previous)
+		fmt.Fprintf(&prompt, " It is the change since the latest review, whose findings follow: review whether its must findings are fixed, and what the change does. A must finding at a line this change does not touch was there to find in the latest review. Record a must finding of the latest review that is left unfixed again, with \"repeats\": <its id>. A must finding with a \"dispute\" was disputed by the agent that did the work: read its reason against the policy, then keep the finding by recording it again with \"repeats\": <its id>, or withdraw it by leaving it out.\n\nThe latest review's findings: %s", previous)
 	}
 	prompt.WriteString("\n\nGive each finding one of these severities, with exactly its fields:\n")
 	for _, severity := range severities {
