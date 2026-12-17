@@ -861,6 +861,7 @@ Feature: Discussing the change in threads in HumanReview
       | the human's resolution of thread 1 but a shift right that is not true or false |
 
   @skip
+  @sha:b105112883b0
   Scenario: Resolving a thread read as task lists it as a task to file
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -876,6 +877,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 as a task to file
 
   @skip
+  @sha:93c48ceed9bd
   Scenario: An open thread read as task is no task to file yet
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -890,6 +892,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no task to file
 
   @skip
+  @sha:ef62b0d872d4
   Scenario: A thread the human resolves as nit after the agent read it as task is no task to file
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -905,6 +908,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no task to file
 
   @skip
+  @sha:0696cf705c5f
   Scenario: A thread the human resolves as task after the agent read it as imo is a task to file
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -920,6 +924,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 as a task to file
 
   @skip
+  @sha:3bc75b2df517
   Scenario: Filing the task of a thread lists it no more
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -936,6 +941,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no task to file
 
   @skip
+  @sha:7d5835aa1d5b
   Scenario: Approving while a task to file is not filed leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -953,6 +959,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 as a task to file
 
   @skip
+  @sha:b561de8119d9
   Scenario: Approving once the task to file is filed moves the change to PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -969,6 +976,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "PR"
 
   @skip
+  @sha:f45d015ff83e
   Scenario: Resolving the last thread after an agreeing reply read as task keeps the change in HumanReview until it is filed
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -984,6 +992,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 as a task to file
 
   @skip
+  @sha:c950df3ddbd0
   Scenario: Filing the last task to file of a round with a thread to be fixed returns the change to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -999,6 +1008,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:17ab1ad198fe
   Scenario: Filing a thread still open leaves the thread open
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1016,6 +1026,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no task to file
 
   @skip
+  @sha:e3ac7beeb0ea
   Scenario: Filing a resolved thread that is no task to file leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1033,6 +1044,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists no task to file
 
   @skip
+  @sha:a236bb273785
   Scenario Outline: Filing a task to file under another thread or as declined leaves it to file
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1055,6 +1067,7 @@ Feature: Discussing the change in threads in HumanReview
       | 1 declined |
 
   @skip
+  @sha:2b3f0bb3c146
   Scenario: Filing a task already filed leaves the change in HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
