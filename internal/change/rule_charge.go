@@ -92,7 +92,7 @@ func (e Exceeded) String() string {
 func (WithinRules) ruleStop() {}
 func (OverRules) ruleStop()   {}
 
-func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, at func(Checked) RuleCounting, watch FailureWatch, exceeded []Exceeded) RuleCharge {
+func ParseRuleCharge(earlier []TransitionRun, current TransitionRun, rules []Rule, at func(Checked) RuleCounting, watch FailureWatch, exceeded []Exceeded) RuleCharge {
 	countings := map[string]RuleCounting{}
 	for _, r := range rules {
 		switch rule := r.(type) {
@@ -102,7 +102,7 @@ func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, at func(C
 		}
 	}
 	watched := map[string]RuleCounting{}
-	for rule := range current {
+	for rule := range current.Rules {
 		switch w := watch.(type) {
 		case Watched:
 			watched[rule] = Budgeted(w)
@@ -114,21 +114,22 @@ func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, at func(C
 		of       Tallied
 		judgment RuleJudgment
 		limits   map[string]RuleCounting
+		window   func(TransitionRun) bool
 	}{
-		{of: OfViolations{}, judgment: RuleViolated{}, limits: countings},
-		{of: OfWorkflowFailures{}, judgment: RuleWorkflowFailed{}, limits: watched},
+		{of: OfViolations{}, judgment: RuleViolated{}, limits: countings, window: func(run TransitionRun) bool { return run.Transition == current.Transition }},
+		{of: OfWorkflowFailures{}, judgment: RuleWorkflowFailed{}, limits: watched, window: func(TransitionRun) bool { return true }},
 	}
 	charge, reached := RuleCharge{Burnt: []RuleTally{}, Stop: WithinRules{}}, []Reached{}
 	for _, kind := range kinds {
-		for _, rule := range slices.Sorted(maps.Keys(current)) {
-			if current[rule] != kind.judgment {
+		for _, rule := range slices.Sorted(maps.Keys(current.Rules)) {
+			if current.Rules[rule] != kind.judgment {
 				continue
 			}
 			switch limits := kind.limits[rule].(type) {
 			case Budgeted:
 				history := []bool{}
 				for _, run := range earlier {
-					if judgment, judged := run[rule]; judged {
+					if judgment, judged := run.Rules[rule]; judged && kind.window(run) {
 						history = append(history, judgment == kind.judgment)
 					}
 				}

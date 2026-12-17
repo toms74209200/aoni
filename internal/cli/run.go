@@ -88,25 +88,39 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return judged, elapsed, nil
 	}
-	chargedRules := func(transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
+	chargedRules := func(changeLedger ledger.Ledger, root string, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
 		case change.Unruled:
 			return change.WithinRules{}, func() (int, error) { return 0, nil }, 0, nil
 		case change.Ruled:
-			watch, err := transition.watching(j.Run)
+			watch, err := func() (change.FailureWatch, error) {
+				faults := j.Run.Faults()
+				switch faults.(type) {
+				case change.Faultless:
+					return change.Unwatched{}, nil
+				case change.Faulted:
+					content, err := readSettings(root)
+					if err != nil {
+						return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					return change.ParseFailureWatch(content)
+				}
+				return nil, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
+			}()
 			if err != nil {
 				return nil, nil, 2, err
 			}
-			earlier, err := change.ParseRuleRuns(transition.runs.Count(direction), func(index change.RuleRunIndex) change.LedgerRead {
-				return transition.runs.Read(direction, index)
+			earlier, err := change.ParseRuleRuns(changeLedger.RuleRuns.Count(direction), func(index change.RuleRunIndex) change.LedgerRead {
+				return changeLedger.RuleRuns.Read(direction, index)
 			})
 			if err != nil {
 				return nil, nil, 2, err
 			}
-			charge := change.ParseRuleCharge(earlier, j.Run, rules, transition.at, watch, transition.exceeded)
+			current := change.TransitionRun{Transition: transition.transition, Rules: j.Run}
+			charge := change.ParseRuleCharge(earlier, current, rules, transition.at, watch, transition.exceeded)
 			return charge.Stop, func() (int, error) {
-				switch r := transition.runs.Record(direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
+				switch r := changeLedger.RuleRuns.Record(direction, change.RuleRunIndex(len(earlier)), current).(type) {
 				case change.Recorded:
 				case change.Preempted:
 					return 1, fmt.Errorf("another %s recorded the rules of a run of this change first", transition.command)
@@ -692,20 +706,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return code, err
 				}
-				ruleStop, ruleRecord, code, err := chargedRules(ruleTransition{runs: changeLedger.TaskRuleRuns, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, watching: func(run change.RuleRun) (change.FailureWatch, error) {
-					faults := run.Faults()
-					switch faults.(type) {
-					case change.Faultless:
-						return change.Unwatched{}, nil
-					case change.Faulted:
-						content, err := readSettings(root)
-						if err != nil {
-							return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-						}
-						return change.ParseFailureWatch(content)
-					}
-					return nil, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
-				}, exceeded: excepting.Exceeded, command: "aoni guard task"}, s.Direction, excepting.Judged, rules)
+				ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnTask, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, exceeded: excepting.Exceeded, command: "aoni guard task"}, s.Direction, excepting.Judged, rules)
 				if err != nil {
 					return code, err
 				}
@@ -850,7 +851,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(ruleTransition{runs: changeLedger.EditRuleRuns, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, watching: func(change.RuleRun) (change.FailureWatch, error) { return change.Unwatched{}, nil }, command: "aoni guard edit"}, s.Direction, judged, rules)
+					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, command: "aoni guard edit"}, s.Direction, judged, rules)
 					if err != nil {
 						return code, err
 					}
