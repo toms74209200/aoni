@@ -2552,6 +2552,28 @@ Feature: Checking the work of the change
     And stderr does not contain "Stuck"
     And "aoni next" reports the state "Editing"
 
+  @skip
+  Scenario: A misbehaving edit check reaching the stop of its time budget moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "cannot run" and exits 2 with size "small"
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
