@@ -3,8 +3,9 @@ set -u
 
 root=$(git rev-parse --show-toplevel) || exit 2
 cd "$root" || exit 2
-cover=$root/out/acceptance-cover
-rm -rf "$cover" && mkdir -p "$cover" || exit 2
+mkdir -p "$root/out" || exit 2
+cover=$(mktemp -d) || exit 2
+trap 'rm -rf "$cover"' EXIT
 GOCOVERDIR=$cover uv run --directory "$root/tests/acceptance" pytest "$@"
 status=$?
 [ $status -eq 5 ] && { echo "test-acceptance: no scenario to run yet" >&2; exit 0; }
