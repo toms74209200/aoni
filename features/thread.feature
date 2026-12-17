@@ -155,6 +155,30 @@ Feature: Discussing the change in threads in HumanReview
   agent adds it to the task source. aoni opens no issue, as it sends no
   review content off the machine.
 
+  A thread classified "must" is a must finding that AgentReview missed and
+  only a human caught (measure.feature), a candidate for a new check or
+  policy (docs/design.md 4.5). An entry that gives the "severity" "must",
+  a reply of the agent or an answer or resolution of the human, may name
+  beside it the "policy" the thread finds broken, in the key and the shape
+  a must finding of aoni review names its policy (review.feature): the
+  same thread then reads as the same finding, and shampoo records each
+  must finding with its policy so that a policy often broken shows as a
+  candidate (#119). The human may name it, and the agent relays it in
+  the answer or the resolution, as it relays the "severity"; the human may
+  also say only "must", and no policy is asked for. aoni does not check
+  that a policy of that name exists: a thread may find broken a policy the
+  project does not have yet, which is what it is a candidate for. A
+  "policy" is a name, read as it is, and an empty one is rejected as any
+  empty string is. A "policy" on an entry that gives no "severity" or a
+  "severity" other than "must", as on a comment that opens a thread, is
+  rejected as input that is not valid, as aoni review rejects a field not
+  of its severity. The policy of a thread is the "policy" of the entry
+  that gave its latest "severity", none when that entry named none: the
+  policy goes with the classification it was given with, so a human who
+  corrects a thread to "must" without naming a policy leaves it with
+  none, whatever an earlier entry named. In HumanReview aoni next lists,
+  on each open thread, its "policy" once it has one.
+
   A thread classified "task" when the human resolves it is a task to
   file. What counts is its classification then: the latest "severity"
   given in it, the one the resolution carries among them, as a resolved
@@ -859,6 +883,78 @@ Feature: Discussing the change in threads in HumanReview
       | input                                                                          |
       | the human's answer in thread 1 but a shift right that is not true or false     |
       | the human's resolution of thread 1 but a shift right that is not true or false |
+
+  @skip
+  @sha:9024450dc6a5
+  Scenario: A reply of the agent of must that names a policy gives the thread the policy
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply of must that names the policy "tests"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, breaking the policy "tests"
+
+  @skip
+  @sha:0b4b395cf22d
+  Scenario: The human's answer of must that names a policy gives the thread the policy
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that reads it as nit has been recorded
+    When the agent runs "aoni answer" with the human's answer in thread 1 of must that names the policy "tests"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open, breaking the policy "tests"
+
+  @skip
+  @sha:2b021fbfd514
+  Scenario: The human's answer of must alone leaves the thread with no policy
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 of must that names the policy "tests" has been recorded
+    When the agent runs "aoni answer" with the human's answer in thread 1 that reads it as must
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" lists thread 1 open, read as must
+    And "aoni next" lists thread 1 open, breaking no named policy
+
+  @skip
+  @sha:fee8b068d2a7
+  Scenario Outline: A policy that is not valid leaves the thread as it was
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni <command>" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | command          | input                                                               |
+      | review --reply 1 | a reply but a policy with no severity                               |
+      | review --reply 1 | a reply but a policy beside the severity nit                        |
+      | review --reply 1 | a reply but an empty policy                                         |
+      | answer           | the human's answer in thread 1 but a policy beside the severity imo |
+      | answer           | the human's resolution of thread 1 but a policy with no severity    |
+      | answer           | the human's comment but a policy                                    |
 
   @sha:b105112883b0
   Scenario: Resolving a thread read as task lists it as a task to file
