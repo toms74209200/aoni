@@ -247,7 +247,35 @@ Feature: Checking the work of the change
   task and at edit start again with it: the human has looked at the
   harness and directed the work, so the failures before the direction
   would send the change back to Stuck on its next workflow failure.
-  aoni guard edit does not count the exceptions of a rule yet.
+
+  aoni guard edit counts the exceptions of each rule it judges at edit,
+  as aoni guard task counts them at task and as shampoo's judgment counts
+  them at every transition (#119: what shampoo has, aoni does the same
+  way). It removes the exceptions file before the check runs and counts
+  its lines that are not empty after, so a file left from before is not
+  counted. More exceptions than the limit move the change to Stuck,
+  though an edit check otherwise moves nothing, naming the rule, its
+  exceptions and Stuck on stderr: aoni guard edit exits 1, or 2 when a
+  check misbehaved, as at the stop of a rule at edit. shampoo blocks the
+  agent and sends the work to repair the harness, and aoni has no state
+  for it, as at task. A file the check did not write makes the judgment
+  of the rule a workflow failure, as at task: aoni guard edit names the
+  rule and the file on stderr and exits 2, and once
+  .shampoo/settings.toml has [workflow-failure], the failure is counted
+  in its window, as any workflow failure of a rule at edit. An edit check
+  that writes more exceptions than the limit does not pass, even when
+  every check and judge passed: shampoo records no passed tree for a run
+  over a limit, so the next edit is checked against the last edit check
+  that passed, and exceptions still over the limit are counted again
+  however little the edit touches. A tree unchanged since such an edit
+  check gets the same report, the exceptions included, with the same
+  exit, 1, or 2 when a check misbehaved, without running the check and
+  without moving the change to Stuck again, as a tree unchanged since a
+  failed or misbehaving edit check is answered and as shampoo answers a
+  tree it has judged from its last attempt whatever it decided: aoni
+  guard edit runs after every tool call, so once the human has directed
+  the work, the first call that changes nothing would otherwise send the
+  change back to Stuck before the agent could act on the direction.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
