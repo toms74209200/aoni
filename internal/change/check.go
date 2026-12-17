@@ -23,6 +23,7 @@ type Check struct {
 	Name    string
 	Command Command
 	Needs   []string
+	Size    Size
 }
 
 func ParseChecks(files []CheckFile) ([]Check, error) {
@@ -31,6 +32,7 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 		var fields struct {
 			Command string   `toml:"command"`
 			Needs   []string `toml:"needs"`
+			Size    any      `toml:"size"`
 		}
 		if _, err := toml.Decode(string(file.Content), &fields); err != nil {
 			return nil, fmt.Errorf("the configuration of the check %q is not TOML in the shape of a check: %w", file.Name, err)
@@ -38,7 +40,20 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 		if fields.Command == "" {
 			return nil, fmt.Errorf("the configuration of the check %q has no command, or an empty one", file.Name)
 		}
-		checks = append(checks, Check{Name: file.Name, Command: Command(fields.Command), Needs: fields.Needs})
+		var size Size
+		switch s := fields.Size.(type) {
+		case nil:
+			size = Unsized{}
+		case string:
+			sized, known := map[string]TestSize{"small": Small{}, "medium": Medium{}, "large": Large{}}[s]
+			if !known {
+				return nil, fmt.Errorf("the configuration of the check %q has the size %q, which is not small, medium or large", file.Name, s)
+			}
+			size = Sized{Size: sized}
+		default:
+			return nil, fmt.Errorf("the configuration of the check %q has a size that is not a string", file.Name)
+		}
+		checks = append(checks, Check{Name: file.Name, Command: Command(fields.Command), Needs: fields.Needs, Size: size})
 	}
 	return checks, nil
 }

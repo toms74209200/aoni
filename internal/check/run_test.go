@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
@@ -20,6 +21,7 @@ func TestRun(t *testing.T) {
 		wantCode int
 		want     string
 		wantErr  bool
+		wantTook time.Duration
 	}{
 		{name: "when Run with a command that succeeds then returns code zero and its output", file: "a.txt", content: "a\n", dir: "", command: "printf 'ok\\n'", wantCode: 0, want: "ok\n", wantErr: false},
 		{name: "when Run with a command that fails then returns its exit code and its output with no error", file: "a.txt", content: "a\n", dir: "", command: "printf 'partial\\n'; exit 3", wantCode: 3, want: "partial\n", wantErr: false},
@@ -27,6 +29,7 @@ func TestRun(t *testing.T) {
 		{name: "when Run with a command reading a relative path then returns the content of the file in the root", file: "a.txt", content: "content of a\n", dir: "", command: "cat a.txt", wantCode: 0, want: "content of a\n", wantErr: false},
 		{name: "when Run with a shell pipeline then returns the output of the whole pipeline", file: "a.txt", content: "b\na\n", dir: "", command: "sort a.txt | head -n 1", wantCode: 0, want: "a\n", wantErr: false},
 		{name: "when Run with a root that does not exist then returns an error", file: "a.txt", content: "a\n", dir: "missing", command: "true", wantCode: 0, want: "", wantErr: true},
+		{name: "when Run with a command that sleeps then returns at least the time it slept", file: "a.txt", content: "a\n", dir: "", command: "sleep 1", wantCode: 0, want: "", wantErr: false, wantTook: time.Second},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -42,6 +45,9 @@ func TestRun(t *testing.T) {
 			}
 			if got.Code != tt.wantCode {
 				t.Errorf("Run() code = %d, want %d", got.Code, tt.wantCode)
+			}
+			if got.Took < tt.wantTook {
+				t.Errorf("Run() took = %v, want at least %v", got.Took, tt.wantTook)
 			}
 			if string(got.Output) != tt.want {
 				t.Errorf("Run() output = %q, want %q", got.Output, tt.want)

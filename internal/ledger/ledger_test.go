@@ -105,6 +105,12 @@ func TestOpen(t *testing.T) {
 		{name: "when Open with a stop then returns an empty stop record and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.Stop(0), l.Stop(0), l.Stopped(), l.Stops(0), l.Stops(1)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with a stop over time then returns the stop with its checks and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.StopOverTime(0, change.OverTime{Checks: []string{"lint"}}), l.Stop(0), l.Stopped(), l.Stops(0)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"checks":["lint"]}` + "\n")}}},
+		{name: "when Open with timed runs then returns them counted and read back under their direction", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Time(1, 0, change.Overruns{"lint": true}), l.Time(1, 0, change.Overruns{"lint": false}), l.Time(1, 1, change.Overruns{"lint": false, "test": true}), l.Timings(1), l.Timings(0), l.Timing(1, 0), l.Timing(1, 1), l.Timing(0, 0)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 2}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"lint":true}` + "\n")}, change.Present{Content: []byte(`{"lint":false,"test":true}` + "\n")}, change.Absent{}}},
 		{name: "when Open with a screen started and an entry shown then returns the start, the mark and one screen", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{
 				l.Screen(1, 0, change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}),

@@ -27,7 +27,7 @@ func TestParseChecksProperties(t *testing.T) {
 					return false
 				}
 				files = append(files, CheckFile{Name: names[i], Content: content})
-				want = append(want, Check{Name: names[i], Command: Command(command)})
+				want = append(want, Check{Name: names[i], Command: Command(command), Size: Unsized{}})
 			}
 			got, err := ParseChecks(files)
 			return err == nil && reflect.DeepEqual(got, want)
@@ -38,7 +38,7 @@ func TestParseChecksProperties(t *testing.T) {
 				return false
 			}
 			got, err := ParseChecks([]CheckFile{{Name: name, Content: content}})
-			return err == nil && reflect.DeepEqual(got, []Check{{Name: name, Command: Command(string(first) + command)}})
+			return err == nil && reflect.DeepEqual(got, []Check{{Name: name, Command: Command(string(first) + command), Size: Unsized{}}})
 		}},
 		{name: "when ParseChecks with a configuration that has no command then returns an error naming its check", property: func(passing string, name string, first rune, command string) bool {
 			content, err := toml.Marshal(map[string]string{"command": string(first) + command})
@@ -68,8 +68,12 @@ func TestParseChecks(t *testing.T) {
 		wantErr string
 	}{
 		{name: "when ParseChecks with no configuration then returns no checks", files: nil, want: []Check{}, wantErr: `<nil>`},
-		{name: "when ParseChecks with a command and a size then returns the check", files: []CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh --all\"\nsize = \"small\"\n")}}, want: []Check{{Name: "lint", Command: "scripts/lint.sh --all"}}, wantErr: `<nil>`},
-		{name: "when ParseChecks with the checks it needs then returns the check with them", files: []CheckFile{{Name: "acceptance", Content: []byte("command = \"scripts/test-acceptance.sh\"\nneeds = [\"build\", \"lint\"]\nsize = \"medium\"\n")}}, want: []Check{{Name: "acceptance", Command: "scripts/test-acceptance.sh", Needs: []string{"build", "lint"}}}, wantErr: `<nil>`},
+		{name: "when ParseChecks with a command and a size then returns the check", files: []CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh --all\"\nsize = \"small\"\n")}}, want: []Check{{Name: "lint", Command: "scripts/lint.sh --all", Size: Sized{Size: Small{}}}}, wantErr: `<nil>`},
+		{name: "when ParseChecks with the checks it needs then returns the check with them", files: []CheckFile{{Name: "acceptance", Content: []byte("command = \"scripts/test-acceptance.sh\"\nneeds = [\"build\", \"lint\"]\nsize = \"medium\"\n")}}, want: []Check{{Name: "acceptance", Command: "scripts/test-acceptance.sh", Needs: []string{"build", "lint"}, Size: Sized{Size: Medium{}}}}, wantErr: `<nil>`},
+		{name: "when ParseChecks with no size then returns the check unsized", files: []CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, want: []Check{{Name: "lint", Command: "scripts/lint.sh", Size: Unsized{}}}, wantErr: `<nil>`},
+		{name: "when ParseChecks with the size large then returns the check large", files: []CheckFile{{Name: "e2e", Content: []byte("command = \"scripts/e2e.sh\"\nsize = \"large\"\n")}}, want: []Check{{Name: "e2e", Command: "scripts/e2e.sh", Size: Sized{Size: Large{}}}}, wantErr: `<nil>`},
+		{name: "when ParseChecks with a size other than small, medium or large then returns an error naming its check", files: []CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"huge\"\n")}}, wantErr: `the configuration of the check "lint" has the size "huge", which is not small, medium or large`},
+		{name: "when ParseChecks with a size that is not a string then returns an error naming its check", files: []CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = [1]\n")}}, wantErr: `the configuration of the check "lint" has a size that is not a string`},
 		{name: "when ParseChecks with a string for the checks it needs then returns an error naming its check", files: []CheckFile{{Name: "acceptance", Content: []byte("command = \"scripts/test-acceptance.sh\"\nneeds = \"build\"\n")}}, wantErr: `the configuration of the check "acceptance" is not TOML in the shape of a check: `},
 		{name: "when ParseChecks with an empty configuration then returns an error naming its check", files: []CheckFile{{Name: "lint", Content: []byte("")}}, wantErr: `the configuration of the check "lint" has no command, or an empty one`},
 		{name: "when ParseChecks with an empty command then returns an error naming its check", files: []CheckFile{{Name: "lint", Content: []byte("command = \"\"\n")}}, wantErr: `the configuration of the check "lint" has no command, or an empty one`},

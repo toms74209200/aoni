@@ -3,11 +3,13 @@ package change
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 type Exited struct {
 	Code   int
 	Output []byte
+	Took   time.Duration
 }
 
 //sumtype:decl
