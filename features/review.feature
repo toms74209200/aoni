@@ -938,6 +938,54 @@ Feature: Recording the findings of AgentReview
       | the commit "Initial commit"                          |
       | line 1 of "greeting.txt" and line 1 of "README.md"   |
 
+  @skip
+  Scenario Outline: A review with a must finding at a commit of the change named by a sha sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                                                                 |
+      | the first 7 characters of the commit "Change README.md"               |
+      | the commit "Change README.md" in capitals                             |
+      | the first 7 characters of the commit "Change README.md" in capitals   |
+
+  @skip
+  Scenario Outline: Reviewing with a must finding at a commit of a malformed sha leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place> caused by <cause>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<path>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | place                                                       | cause                                                       | path                  |
+      | the first 6 characters of the commit "Change greeting.txt"  | line 1 of "greeting.txt"                                    | findings[0].at        |
+      | the commit hash "g1b2c3d"                                   | line 1 of "greeting.txt"                                    | findings[0].at        |
+      | line 1 of "README.md"                                       | the first 6 characters of the commit "Change greeting.txt"  | findings[0].caused_by |
+
+  @skip
+  Scenario: A must finding at a commit named in capitals is listed in lower case
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at the first 7 characters of the commit "Change README.md" in capitals
+    Then the exit code is 0
+    And "aoni next" lists the must finding with id 1 placed at the first 7 characters of the commit "Change README.md"
+
   @sha:ddaa7fa105cd
   Scenario: Reviewing with a must finding outside the change after a must finding of the change records neither
     Given a git repository with "README.md" committed on the branch "master"
