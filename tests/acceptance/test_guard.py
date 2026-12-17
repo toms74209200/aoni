@@ -271,6 +271,18 @@ def rule_with_counts(workspace, rule, transition, check, counts):
     )
 
 
+@given(parsers.parse('a rule "{rule}" guarding task and edit with check "{check}"'))
+def rule_guarding_task_and_edit(workspace, rule, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task", "edit"]\n'
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )
+
+
 @given(
     parsers.re(
         r'a rule "(?P<rule>[^"]+)" guarding task and (?P<transition>edit|pr|milestone) with check "(?P<check>[^"]+)"'
@@ -569,7 +581,7 @@ def check_that_records_prints_and_exits(workspace, name, output, code):
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
 
-@given(parsers.re(r"the edit checks have (?P<outcome>passed|failed)"))
+@given(parsers.re(r"the edit checks have (?P<outcome>passed|failed|misbehaved)"))
 def edit_checks_ran(aoni_binary, workspace, environment, outcome):
     result = subprocess.run(
         [str(aoni_binary), "guard", "edit"],
@@ -578,11 +590,11 @@ def edit_checks_ran(aoni_binary, workspace, environment, outcome):
         capture_output=True,
         text=True,
     )
-    assert result.returncode == {"passed": 0, "failed": 1}[outcome], result.stderr
+    assert result.returncode == {"passed": 0, "failed": 1, "misbehaved": 2}[outcome], result.stderr
 
 
-@given(parsers.re(r"the edit checks have failed on (?P<count>\d+) edits?"))
-def edit_checks_failed_on_edits(aoni_binary, workspace, environment, count):
+@given(parsers.re(r"the edit checks have (?P<outcome>failed|misbehaved) on (?P<count>\d+) edits?"))
+def edit_checks_ran_on_edits(aoni_binary, workspace, environment, outcome, count):
     for edit in range(int(count)):
         (workspace / "main.go").write_text(f"edit {edit}\n")
         result = subprocess.run(
@@ -592,7 +604,7 @@ def edit_checks_failed_on_edits(aoni_binary, workspace, environment, count):
             capture_output=True,
             text=True,
         )
-        assert result.returncode == 1, result.stderr
+        assert result.returncode == {"failed": 1, "misbehaved": 2}[outcome], result.stderr
 
 
 @then("stderr is empty")

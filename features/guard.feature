@@ -219,8 +219,35 @@ Feature: Checking the work of the change
   would reach the stop without any new violation. The counts at edit
   start again with the direction of the human recorded in Stuck, and a
   run of aoni guard task moving the change to AgentReview leaves them, as
-  the counts at task. aoni guard edit does not count the workflow
-  failures and the exceptions of a rule yet.
+  the counts at task.
+
+  Once .shampoo/settings.toml has [workflow-failure], aoni guard edit
+  counts the workflow failures of each rule it judges at edit, as aoni
+  guard task counts them at task and as shampoo charges a rule's workflow
+  failures at every transition (#119: what shampoo has, aoni does the
+  same way): a misbehaving edit check is a workflow failure of its rule.
+  [workflow-failure] is read, counted and reported as at task, its stop
+  moving the change to Stuck with exit 2. A rule's workflow failures are
+  counted in one window, its latest runs of aoni guard edit and aoni
+  guard task together, as shampoo counts a rule's workflow failures at
+  any transition though it counts its violations by transition: a
+  violation is the work's, judged by what each transition asks of it,
+  while a workflow failure is the harness's, the same broken check or
+  judge whichever command runs it. Without [workflow-failure], a workflow
+  failure at edit counts nowhere, as an edit check is not counted among
+  the failed runs. A tree unchanged since a misbehaving edit check gets
+  the same report, with exit 2, without running the check and without
+  being counted again, as a tree unchanged since a failed one does and as
+  shampoo answers a tree it has judged from its last attempt whatever it
+  decided: aoni guard edit runs after every tool call, and counting each
+  call that changes nothing would reach the stop of [workflow-failure]
+  without any new run of the harness. The window starts again with the
+  direction of the human recorded in Stuck, whichever of aoni guard edit
+  and aoni guard task moved the change there, as a rule's other counts at
+  task and at edit start again with it: the human has looked at the
+  harness and directed the work, so the failures before the direction
+  would send the change back to Stuck on its next workflow failure.
+  aoni guard edit does not count the exceptions of a rule yet.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -1885,6 +1912,202 @@ Feature: Checking the work of the change
     And stderr contains "no-todo"
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:4444fc20482b
+  Scenario: An edit check's workflow failure reaching the stop of [workflow-failure] moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:49cd2d2864f2
+  Scenario: An edit check's workflow failure reaching the budget of [workflow-failure] is reported and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      budget = { violations = 1, runs = 20 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "budget"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:982c1b4e1bac
+  Scenario: A [workflow-failure] that leaves out its stop stops a rule at edit at 2 workflow failures in its latest 5 runs
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line [workflow-failure]
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And the edit checks have misbehaved on 1 edit
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:4efd5cc444ae
+  Scenario Outline: A [workflow-failure] aoni cannot read is its own failure at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "[workflow-failure]"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                    |
+      | workflow-failure = 3                                    |
+      | workflow-failure.stop = 3                               |
+      | workflow-failure.stop = { violations = 0, runs = 5 }    |
+      | workflow-failure.stop = { violations = 6, runs = 5 }    |
+      | workflow-failure.budget = { violations = 1, runs = 0 }  |
+      | workflow-failure.stop = { violations = "1", runs = 5 }  |
+      | workflow-failure.stop = { runs = 1 }                    |
+
+  @skip
+  @sha:7c8c93707102
+  Scenario: The workflow failures of a rule at edit are not counted without [workflow-failure]
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And the edit checks have misbehaved on 2 edits
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:1dcce47fdc49
+  Scenario: A rule's workflow failures at task are counted with those at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding task and edit with check "test"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:edcd362c5be2
+  Scenario: A rule's workflow failures at edit are counted with those at task
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding task and edit with check "test"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:dec9fa1aa7a0
+  Scenario: The direction of the human starts the count of a rule's workflow failures at edit again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And the edit checks have misbehaved on 2 edits
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:081e446327ef
+  Scenario: A tree unchanged since a misbehaving edit check gets the same report without running the check
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "measure" that records that it ran, prints "cannot measure" and exits 3
+    And a rule "coverage" guarding edit with check "measure"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "cannot measure"
+    And the check "measure" has run once
+
+  @skip
+  @sha:4c7958f5edbd
+  Scenario: A tree unchanged since a misbehaving edit check is not counted again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And "aoni next" still reports the state "Editing"
 
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
