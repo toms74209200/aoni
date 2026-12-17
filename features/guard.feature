@@ -2597,6 +2597,34 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
+  @skip
+  Scenario: An edit check without a size is not timed
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [test-sizes.medium]
+      max-seconds = 1
+
+      [test-sizes.large]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 1, runs = 1 }
+      budget = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And "aoni next" reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
