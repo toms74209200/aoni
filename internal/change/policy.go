@@ -1,7 +1,6 @@
 package change
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -46,7 +45,7 @@ func ParsePolicies(files []PolicyFile) (Policies, error) {
 		}
 		text := strings.TrimSpace(fields.Text)
 		if text == "" {
-			return nil, errors.New(".shampoo/policies/" + file.Name + ".toml has no text: a policy needs a text that is not empty")
+			return nil, fmt.Errorf(".shampoo/policies/%s.toml has no text: a policy needs a text that is not empty", file.Name)
 		}
 		paragraphs := []string{text}
 		if example := strings.TrimSpace(fields.Example); example != "" {
