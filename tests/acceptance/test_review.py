@@ -75,6 +75,18 @@ def review_with_must_and_nit_findings(aoni_binary, workspace, environment):
     return run_review(aoni_binary, workspace, environment, json.dumps(review))
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
+def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
 @when('the agent runs "aoni review" with findings that are not JSON', target_fixture="result")
 def review_with_non_json(aoni_binary, workspace, environment):
     review = "\n".join(f"{name}: {value}" for name, value in FINDINGS["nit"].items())
