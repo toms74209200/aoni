@@ -166,10 +166,10 @@ Feature: Checking the work of the change
   not a table of "violations" and "runs" alone, both integers, a "runs"
   below 1, a "violations" above its "runs" or below 0 for a budget and 1
   for a stop, a transition the rule does not guard, an "exceptions" that
-  is not a table, a file that is empty, absolute or outside the
-  repository, and a limit below 0 make the rule malformed, told to the
-  human with exit 2, and the change stays in Editing. aoni guard edit
-  does not count the rules' budgets yet.
+  is not a table or has no "file", a file that is empty, absolute or
+  outside the repository, and a limit below 0 make the rule malformed,
+  told to the human with exit 2, and the change stays in Editing. aoni
+  guard edit does not count the rules' budgets yet.
 
   aoni guard edit runs the checks on every edit, as shampoo guard edit
   does, for the hook that runs after every tool call. In Editing it judges
