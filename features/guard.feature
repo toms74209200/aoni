@@ -1752,6 +1752,20 @@ Feature: Checking the work of the change
       | stop = { violations = 20, runs = 20 }            |
       | stop = { edit = { violations = 20, runs = 20 } } |
 
+  @skip
+  Scenario: An edit check judged a charge to its rule's budget reaching the stop moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "coverage" guarding edit with check "test" judging exit 3 as a charge to its budget, with stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"

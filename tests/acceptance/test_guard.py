@@ -291,17 +291,17 @@ def rule_guarding_two_transitions_with_counts(workspace, rule, transition, check
 
 @given(
     parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding task with check "(?P<check>[^"]+)" judging exit (?P<code>\d+)'
-        r" as a charge to its budget, with (?P<counts>(?:budget|stop) = .+)"
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r" judging exit (?P<code>\d+) as a charge to its budget, with (?P<counts>(?:budget|stop) = .+)"
     )
 )
-def rule_charging_budget_with_counts(workspace, rule, check, code, counts):
+def rule_charging_budget_with_counts(workspace, rule, transition, check, code, counts):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
         f"check = {json.dumps(check)}\n"
-        'transitions = ["task"]\n'
+        f"transitions = [{json.dumps(transition)}]\n"
         f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
         f"{counts}\n"
     )
