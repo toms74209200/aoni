@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import parsers, scenarios, when
 
-from conftest import AGREED_DECISIONS, REPO_ROOT
+from conftest import AGREED_DECISIONS, REPO_ROOT, WHITE_SPACE
 
 scenarios(str(REPO_ROOT / "features" / "agree.feature"))
 
@@ -102,6 +102,38 @@ def run_aoni_with_decision_of_wrong_type(aoni_binary, workspace, environment, ar
 )
 def run_aoni_with_empty_item(aoni_binary, workspace, environment, arguments, key):
     decisions = {**AGREED_DECISIONS, key: [*AGREED_DECISIONS[key], ""]}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(decisions),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but {key} of only white space'),
+    target_fixture="result",
+)
+def run_aoni_with_white_space_decision(aoni_binary, workspace, environment, arguments, key):
+    decisions = {**AGREED_DECISIONS, key: WHITE_SPACE}
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(decisions),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but an item of only white space in {key}'),
+    target_fixture="result",
+)
+def run_aoni_with_white_space_item(aoni_binary, workspace, environment, arguments, key):
+    decisions = {**AGREED_DECISIONS, key: [*AGREED_DECISIONS[key], WHITE_SPACE]}
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,
