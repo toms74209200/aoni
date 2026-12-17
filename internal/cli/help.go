@@ -1,0 +1,24 @@
+package cli
+
+const helpText = `Usage: aoni <command> [args]
+
+  aoni next                   Print what to do next from state as JSON
+  aoni agree                  Record the agreed scope of the change (JSON stdin)
+  aoni ask                    Ask a human a question (JSON stdin)
+  aoni answer                 Record a human's answer (JSON stdin)
+  aoni guard task             Run the checks before the task is done
+  aoni guard edit             Run the checks after an edit
+  aoni hook task              Run guard task for agent hooks (input on stdin)
+  aoni hook edit              Run guard edit for agent hooks (input on stdin)
+  aoni review                 Record a review of the tree (JSON stdin)
+  aoni review --resolve <id> accepted|declined
+                              Resolve a finding other than must
+  aoni review --reply <thread>
+                              Reply in a thread of the review (JSON stdin)
+  aoni review --dispute <id>
+                              Dispute a must finding (reason as JSON stdin)
+  aoni approve                Record a human's approval of the tree
+  aoni screen                 Open the review screen in HumanReview
+  aoni policies               Print policies (JSON via policies --json)
+  aoni help                   Print what commands do (also -h, --help)
+`

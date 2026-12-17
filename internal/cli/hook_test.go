@@ -82,7 +82,7 @@ func TestRunHook(t *testing.T) {
 		{name: "when Run with hook task and an invalid stdout then returns 2 with the write error", args: []string{"hook", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
 		}, stdout: (*os.File)(nil), dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 2, wantErr: errors.New("cannot write the answer of the hook: invalid argument")},
-		{name: "when Run with hook followed by no transition then returns 2 with the usage", args: []string{"hook"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
+		{name: "when Run with hook followed by no transition then returns 2 with the usage", args: []string{"hook"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|help")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
