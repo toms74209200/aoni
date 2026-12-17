@@ -98,10 +98,10 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 			var must Must
 			err := parseObject(path, prefix, "a must finding", fields, map[string]field{
 				"severity":  parsed,
-				"policy":    text(&must.Policy),
+				"policy":    wordOf(&must.Policy),
 				"at":        places(&must.At),
-				"evidence":  text(&must.Evidence),
-				"fix":       text(&must.Fix),
+				"evidence":  wordOf(&must.Evidence),
+				"fix":       wordOf(&must.Fix),
 				"caused_by": places(&must.CausedBy),
 				"repeats": func(path string, value json.RawMessage) error {
 					if err := json.Unmarshal(value, &must.Repeats); err != nil {
@@ -119,16 +119,8 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 			var task Task
 			err := parseObject(path, prefix, "a task finding", fields, map[string]field{
 				"severity": parsed,
-				"title":    text(&task.Title),
-				"cases": func(path string, value json.RawMessage) error {
-					if err := json.Unmarshal(value, &task.Cases); err != nil {
-						return fmt.Errorf("%s is of the wrong type: %w", path, err)
-					}
-					if len(task.Cases) == 0 || slices.Contains(task.Cases, "") {
-						return fmt.Errorf("%s holds no case, or an empty or null one", path)
-					}
-					return nil
-				},
+				"title":    wordOf(&task.Title),
+				"cases":    wordsOf(&task.Cases),
 			})
 			return task, err
 		},
@@ -136,8 +128,8 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 			var imo Imo
 			err := parseObject(path, prefix, "an imo finding", fields, map[string]field{
 				"severity":    parsed,
-				"alternative": text(&imo.Alternative),
-				"tradeoff":    text(&imo.Tradeoff),
+				"alternative": wordOf(&imo.Alternative),
+				"tradeoff":    wordOf(&imo.Tradeoff),
 			})
 			return imo, err
 		},
@@ -145,7 +137,7 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 			var nit Nit
 			err := parseObject(path, prefix, "a nit finding", fields, map[string]field{
 				"severity": parsed,
-				"fix":      text(&nit.Fix),
+				"fix":      wordOf(&nit.Fix),
 			})
 			return nit, err
 		},

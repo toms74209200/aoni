@@ -101,11 +101,18 @@ func noteBody(heading string, fields ...noteField) string {
 }
 
 func NoteBodies(noted Noted) ([]string, error) {
+	texts := func(said []Word) []string {
+		items := []string{}
+		for _, item := range said {
+			items = append(items, string(item))
+		}
+		return items
+	}
 	scoping := []noteField{
-		{key: "scope", items: []string{noted.Decisions.Scope}},
-		{key: "done_when", items: noted.Decisions.DoneWhen},
-		{key: "approach", items: []string{noted.Decisions.Approach}},
-		{key: "commit_plan", items: noted.Decisions.CommitPlan},
+		{key: "scope", items: []string{string(noted.Decisions.Scope)}},
+		{key: "done_when", items: texts(noted.Decisions.DoneWhen)},
+		{key: "approach", items: []string{string(noted.Decisions.Approach)}},
+		{key: "commit_plan", items: texts(noted.Decisions.CommitPlan)},
 	}
 	switch noted.Decisions.Skip.(type) {
 	case Skipped:
@@ -115,10 +122,10 @@ func NoteBodies(noted Noted) ([]string, error) {
 	bodies := []string{noteBody("Scoping", scoping...)}
 	for _, asked := range noted.Answered {
 		bodies = append(bodies, noteBody("Asking",
-			noteField{key: "decision", items: []string{asked.Question.Decision}},
-			noteField{key: "alternatives", items: []string{asked.Question.Alternatives}},
-			noteField{key: "tradeoffs", items: []string{asked.Question.Tradeoffs}},
-			noteField{key: "answer", items: []string{asked.Answer.Answer}},
+			noteField{key: "decision", items: []string{string(asked.Question.Decision)}},
+			noteField{key: "alternatives", items: []string{string(asked.Question.Alternatives)}},
+			noteField{key: "tradeoffs", items: []string{string(asked.Question.Tradeoffs)}},
+			noteField{key: "answer", items: []string{string(asked.Answer.Answer)}},
 		))
 	}
 	for _, listed := range noted.Findings {
@@ -132,11 +139,11 @@ func NoteBodies(noted Noted) ([]string, error) {
 		heading := fmt.Sprintf("AgentReview %s, %s", listed.Finding.Severity(), settled)
 		switch f := listed.Finding.(type) {
 		case Task:
-			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{f.Title}}, noteField{key: "cases", items: f.Cases}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{string(f.Title)}}, noteField{key: "cases", items: texts(f.Cases)}))
 		case Imo:
-			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{f.Alternative}}, noteField{key: "tradeoff", items: []string{f.Tradeoff}}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{string(f.Alternative)}}, noteField{key: "tradeoff", items: []string{string(f.Tradeoff)}}))
 		case Nit:
-			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{f.Fix}}))
+			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{string(f.Fix)}}))
 		case Must:
 			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
 		}

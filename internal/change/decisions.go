@@ -8,11 +8,11 @@ import (
 )
 
 type Decisions struct {
-	Scope      string   `json:"scope"`
-	DoneWhen   []string `json:"done_when"`
-	Approach   string   `json:"approach"`
-	CommitPlan []string `json:"commit_plan"`
-	Skip       Skip     `json:"skip_human_review"`
+	Scope      Word   `json:"scope"`
+	DoneWhen   []Word `json:"done_when"`
+	Approach   Word   `json:"approach"`
+	CommitPlan []Word `json:"commit_plan"`
+	Skip       Skip   `json:"skip_human_review"`
 }
 
 //sumtype:decl
@@ -47,11 +47,11 @@ func ParseDecisions(input []byte) (Decisions, error) {
 		return Decisions{}, fmt.Errorf("the decisions are not one JSON object: %s", input)
 	}
 	var decisions Decisions
-	targets := map[string]any{
-		"scope":       &decisions.Scope,
-		"done_when":   &decisions.DoneWhen,
-		"approach":    &decisions.Approach,
-		"commit_plan": &decisions.CommitPlan,
+	targets := map[string]field{
+		"scope":       wordOf(&decisions.Scope),
+		"done_when":   wordsOf(&decisions.DoneWhen),
+		"approach":    wordOf(&decisions.Approach),
+		"commit_plan": wordsOf(&decisions.CommitPlan),
 	}
 	for _, key := range slices.Sorted(maps.Keys(fields)) {
 		if _, known := targets[key]; !known && key != skipKey {
@@ -63,21 +63,8 @@ func ParseDecisions(input []byte) (Decisions, error) {
 		if !given {
 			return Decisions{}, fmt.Errorf("the decisions lack %q", key)
 		}
-		if err := json.Unmarshal(value, targets[key]); err != nil {
-			return Decisions{}, fmt.Errorf("the decision %q is of the wrong type: %w", key, err)
-		}
-	}
-	for _, decision := range []struct {
-		key   string
-		items []string
-	}{
-		{key: "scope", items: []string{decisions.Scope}},
-		{key: "done_when", items: decisions.DoneWhen},
-		{key: "approach", items: []string{decisions.Approach}},
-		{key: "commit_plan", items: decisions.CommitPlan},
-	} {
-		if len(decision.items) == 0 || slices.Contains(decision.items, "") {
-			return Decisions{}, fmt.Errorf("the decision %q holds an empty or null value", decision.key)
+		if err := targets[key](fmt.Sprintf("the decision %q", key), value); err != nil {
+			return Decisions{}, err
 		}
 	}
 	skip, err := parseSkip(fields[skipKey])

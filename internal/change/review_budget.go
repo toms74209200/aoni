@@ -108,8 +108,8 @@ func Converge(earlier []Review, musts MustFindings, budget ReviewBudget) Converg
 	}
 	policies := []string{}
 	for _, must := range append([]Must{musts.First}, musts.Rest...) {
-		if !slices.Contains(policies, must.Policy) {
-			policies = append(policies, must.Policy)
+		if !slices.Contains(policies, string(must.Policy)) {
+			policies = append(policies, string(must.Policy))
 		}
 	}
 	return Diverged{Policies: policies}

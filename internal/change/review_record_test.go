@@ -27,7 +27,7 @@ func TestParseRecordProperties(t *testing.T) {
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseRecord with the record of any kept tree under any direction then returns the record", property: func(id [20]byte, fix string, first rune, direction uint16) bool {
-			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}, Direction: NextDirection(direction), Convergence: Converging{}}
+			want := ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: Word("w" + string(first) + fix)}}}, Saw: Kept{Tree: Tree(fmt.Sprintf("%x", id))}, Direction: NextDirection(direction), Convergence: Converging{}}
 			content, err := json.Marshal(want)
 			if err != nil {
 				return false

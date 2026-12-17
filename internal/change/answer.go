@@ -3,7 +3,7 @@ package change
 import "encoding/json"
 
 type Answer struct {
-	Answer string `json:"answer"`
+	Answer Word `json:"answer"`
 }
 
 func ParseAnswer(input []byte) (Answer, error) {
@@ -16,7 +16,7 @@ func ParseAnswer(input []byte) (Answer, error) {
 
 func answerOf(fields map[string]json.RawMessage) (Answer, error) {
 	var answer Answer
-	if err := stringsOf("answer", fields, map[string]*string{"answer": &answer.Answer}); err != nil {
+	if err := stringsOf("answer", fields, map[string]field{"answer": wordOf(&answer.Answer)}); err != nil {
 		return Answer{}, err
 	}
 	return answer, nil

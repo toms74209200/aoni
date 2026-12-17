@@ -7,26 +7,26 @@ type Finding interface {
 }
 
 type Must struct {
-	Policy   string    `json:"policy"`
+	Policy   Word      `json:"policy"`
 	At       []Place   `json:"at"`
-	Evidence string    `json:"evidence"`
-	Fix      string    `json:"fix"`
+	Evidence Word      `json:"evidence"`
+	Fix      Word      `json:"fix"`
 	CausedBy []Place   `json:"caused_by,omitempty"`
 	Repeats  FindingID `json:"repeats,omitempty"`
 }
 
 type Task struct {
-	Title string   `json:"title"`
-	Cases []string `json:"cases"`
+	Title Word   `json:"title"`
+	Cases []Word `json:"cases"`
 }
 
 type Imo struct {
-	Alternative string `json:"alternative"`
-	Tradeoff    string `json:"tradeoff"`
+	Alternative Word `json:"alternative"`
+	Tradeoff    Word `json:"tradeoff"`
 }
 
 type Nit struct {
-	Fix string `json:"fix"`
+	Fix Word `json:"fix"`
 }
 
 func (Must) finding() {}

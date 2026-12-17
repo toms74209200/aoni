@@ -17,8 +17,8 @@ func TestParseReviewProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when ParseReview with a nit finding of any fix then returns it", property: func(fix string, first rune) bool {
-			want := Review{Findings: []Finding{Nit{Fix: string(first) + fix}}}
-			input, err := json.Marshal(map[string][]map[string]string{"findings": {{"severity": "nit", "fix": string(first) + fix}}})
+			want := Review{Findings: []Finding{Nit{Fix: Word("w" + string(first) + fix)}}}
+			input, err := json.Marshal(map[string][]map[string]string{"findings": {{"severity": "nit", "fix": "w" + string(first) + fix}}})
 			if err != nil {
 				return false
 			}
@@ -79,7 +79,7 @@ func TestParseReview(t *testing.T) {
 			{"severity": "imo", "alternative": "a", "tradeoff": "t"},
 			{"severity": "nit", "fix": "f"}]}`, want: Review{Findings: []Finding{
 			Must{Policy: "functions", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f"},
-			Task{Title: "t", Cases: []string{"c", "d"}},
+			Task{Title: "t", Cases: []Word{"c", "d"}},
 			Imo{Alternative: "a", Tradeoff: "t"},
 			Nit{Fix: "f"},
 		}}, wantErr: `<nil>`},
@@ -112,7 +112,8 @@ func TestParseReview(t *testing.T) {
 		{name: "when ParseReview with a severity that is a number then returns an error naming it", input: `{"findings": [{"severity": 1, "fix": "f"}]}`, wantErr: `findings[0].severity is of the wrong type: `},
 		{name: "when ParseReview with an unknown severity then returns an error naming it", input: `{"findings": [{"severity": "should", "fix": "f"}]}`, wantErr: `findings[0].severity "should" is none of must, task, imo and nit`},
 		{name: "when ParseReview with a must finding without a policy then returns an error naming it", input: `{"findings": [{"severity": "must", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f"}]}`, wantErr: `findings[0] lacks "policy"`},
-		{name: "when ParseReview with a must finding with an empty evidence then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "", "fix": "f"}]}`, wantErr: `findings[0].evidence is empty or null`},
+		{name: "when ParseReview with a must finding with an empty evidence then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "", "fix": "f"}]}`, wantErr: `findings[0].evidence is empty, null or only white space`},
+		{name: "when ParseReview with a must finding with a policy of only white space then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": " \t\n  　", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f"}]}`, wantErr: `findings[0].policy is empty, null or only white space`},
 		{name: "when ParseReview with a must finding with a fix of the wrong type then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": 1}]}`, wantErr: `findings[0].fix is of the wrong type: `},
 		{name: "when ParseReview with a must finding at no place then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [], "evidence": "e", "fix": "f"}]}`, wantErr: `findings[0].at holds no place`},
 		{name: "when ParseReview with a must finding with a title then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "title": "t"}]}`, wantErr: `findings[0].title is not a field of a must finding`},
@@ -133,10 +134,11 @@ func TestParseReview(t *testing.T) {
 		{name: "when ParseReview with a must finding caused by a line on an unknown side then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "caused_by": [{"commit": "abc"}, {"file": "a.go", "line": 1, "side": "left"}]}]}`, wantErr: `findings[0].caused_by[1].side "left" is not "old", the side of a removed line`},
 		{name: "when ParseReview with a task finding caused by a line then returns an error naming it", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["c"], "caused_by": [{"file": "a.go", "line": 1}]}]}`, wantErr: `findings[0].caused_by is not a field of a task finding`},
 		{name: "when ParseReview with a task finding without cases then returns an error naming them", input: `{"findings": [{"severity": "task", "title": "t"}]}`, wantErr: `findings[0] lacks "cases"`},
-		{name: "when ParseReview with a task finding with no case then returns an error naming the cases", input: `{"findings": [{"severity": "task", "title": "t", "cases": []}]}`, wantErr: `findings[0].cases holds no case, or an empty or null one`},
-		{name: "when ParseReview with a task finding with an empty case then returns an error naming the cases", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["c", ""]}]}`, wantErr: `findings[0].cases holds no case, or an empty or null one`},
-		{name: "when ParseReview with a task finding with cases of the wrong type then returns an error naming them", input: `{"findings": [{"severity": "task", "title": "t", "cases": 1}]}`, wantErr: `findings[0].cases is of the wrong type: `},
-		{name: "when ParseReview with an imo finding with a null tradeoff then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": null}]}`, wantErr: `findings[0].tradeoff is empty or null`},
+		{name: "when ParseReview with a task finding with no case then returns an error naming the cases", input: `{"findings": [{"severity": "task", "title": "t", "cases": []}]}`, wantErr: `findings[0].cases holds no item`},
+		{name: "when ParseReview with a task finding with an empty case then returns an error naming the cases", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["c", ""]}]}`, wantErr: `findings[0].cases[1] is empty, null or only white space`},
+		{name: "when ParseReview with a task finding with a case of only white space then returns an error naming the cases", input: `{"findings": [{"severity": "task", "title": "t", "cases": [" \t\n  　"]}]}`, wantErr: `findings[0].cases[0] is empty, null or only white space`},
+		{name: "when ParseReview with a task finding with cases of the wrong type then returns an error naming them", input: `{"findings": [{"severity": "task", "title": "t", "cases": 1}]}`, wantErr: `findings[0].cases is not a JSON list: `},
+		{name: "when ParseReview with an imo finding with a null tradeoff then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": null}]}`, wantErr: `findings[0].tradeoff is empty, null or only white space`},
 		{name: "when ParseReview with an imo finding with an evidence then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": "t", "evidence": "e"}]}`, wantErr: `findings[0].evidence is not a field of an imo finding`},
 		{name: "when ParseReview with a must finding that repeats a must finding of the latest review then returns it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: Review{Findings: []Finding{
 			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 2},
@@ -171,7 +173,7 @@ func TestReviewMarshalJSON(t *testing.T) {
 		{name: "when MarshalJSON with no findings then returns an empty list of findings", review: Review{Findings: []Finding{}}, want: `{"findings":[]}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with a finding of every severity then returns each with its severity", review: Review{Findings: []Finding{
 			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f"},
-			Task{Title: "t", Cases: []string{"c"}},
+			Task{Title: "t", Cases: []Word{"c"}},
 			Imo{Alternative: "a", Tradeoff: "t"},
 			Nit{Fix: "f"},
 		}}, want: `{"findings":[{"severity":"must","policy":"p","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"},{"severity":"task","title":"t","cases":["c"]},{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`, wantErr: `<nil>`},

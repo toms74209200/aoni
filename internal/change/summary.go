@@ -59,21 +59,21 @@ func Summary(summarized Summarized) (string, error) {
 			{key: "side", items: []string{side}},
 			{key: "start", items: []string{strconv.Itoa(at.Start)}},
 			{key: "end", items: []string{strconv.Itoa(at.End)}},
-			{key: "answer", items: []string{thread.Comment.Answer}},
+			{key: "answer", items: []string{string(thread.Comment.Answer)}},
 		}
 		for _, turn := range thread.Turns {
 			var given Classification
 			switch t := turn.(type) {
 			case ThreadAnswer:
-				fields, given = append(fields, noteField{key: "answer", items: []string{t.Answer}}), t.Classification
+				fields, given = append(fields, noteField{key: "answer", items: []string{string(t.Answer)}}), t.Classification
 			case Reply:
 				stance, err := t.Stance.MarshalText()
 				if err != nil {
 					return "", err
 				}
-				fields, given = append(fields, noteField{key: "stance", items: []string{string(stance)}}, noteField{key: "grounds", items: []string{t.Grounds}}), t.Classification
+				fields, given = append(fields, noteField{key: "stance", items: []string{string(stance)}}, noteField{key: "grounds", items: []string{string(t.Grounds)}}), t.Classification
 			case Resolve:
-				fields, given = append(fields, noteField{key: "answer", items: []string{t.Answer}}, noteField{key: "choice", items: []string{resolve}}), t.Classification
+				fields, given = append(fields, noteField{key: "answer", items: []string{string(t.Answer)}}, noteField{key: "choice", items: []string{resolve}}), t.Classification
 			}
 			named := []encoding.TextMarshaler{}
 			switch severity := given.Severity.(type) {

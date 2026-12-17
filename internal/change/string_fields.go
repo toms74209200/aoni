@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-func parseStrings(what string, input []byte, targets map[string]*string) error {
+func parseStrings(what string, input []byte, targets map[string]field) error {
 	fields, err := parseFields(what, input)
 	if err != nil {
 		return err
@@ -26,7 +26,7 @@ func parseFields(what string, input []byte) (map[string]json.RawMessage, error) 
 	return fields, nil
 }
 
-func stringsOf(what string, fields map[string]json.RawMessage, targets map[string]*string) error {
+func stringsOf(what string, fields map[string]json.RawMessage, targets map[string]field) error {
 	for _, key := range slices.Sorted(maps.Keys(fields)) {
 		if _, known := targets[key]; !known {
 			return fmt.Errorf("the %s holds the unknown key %q", what, key)
@@ -37,11 +37,8 @@ func stringsOf(what string, fields map[string]json.RawMessage, targets map[strin
 		if !given {
 			return fmt.Errorf("the %s lacks %q", what, key)
 		}
-		if err := json.Unmarshal(value, targets[key]); err != nil {
-			return fmt.Errorf("the %q of the %s is of the wrong type: %w", key, what, err)
-		}
-		if *targets[key] == "" {
-			return fmt.Errorf("the %q of the %s is empty or null", key, what)
+		if err := targets[key](fmt.Sprintf("the %q of the %s", key, what), value); err != nil {
+			return err
 		}
 	}
 	return nil

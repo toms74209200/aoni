@@ -26,7 +26,7 @@ func TestOpen(t *testing.T) {
 			return l.Read()
 		}, want: change.Absent{}},
 		{name: "when Open with decisions recorded then returns recorded and reads them back as one JSON line", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{l.Record(change.Decisions{Scope: "s", DoneWhen: []string{"d"}, Approach: "a", CommitPlan: []string{"c"}, Skip: change.Unskipped{}}), l.Read()}
+			return []any{l.Record(change.Decisions{Scope: "s", DoneWhen: []change.Word{"d"}, Approach: "a", CommitPlan: []change.Word{"c"}, Skip: change.Unskipped{}}), l.Read()}
 		}, want: []any{change.Recorded{}, change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"],"skip_human_review":false}` + "\n")}}},
 		{name: "when Open with decisions recorded then returns them in decisions.json under the ledger of the branch in the common directory", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			recording := l.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}})

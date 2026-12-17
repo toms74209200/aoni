@@ -31,7 +31,7 @@ type CopiedComment struct {
 }
 
 type CopiedAnswer struct {
-	Answer string `json:"answer"`
+	Answer Word `json:"answer"`
 	Classification
 	Copied MessageCopied `json:"screen"`
 }
