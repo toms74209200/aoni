@@ -2148,6 +2148,118 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  Scenario Outline: An edit check writing more exceptions than its rule's limit moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that writes <lines> lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding edit with check "lint" and <exceptions>
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "exceptions"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | lines | exceptions                                                   |
+      | 4     | exceptions = { file = "out/exceptions/lint.txt" }            |
+      | 1     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  Scenario Outline: An edit check writing exceptions within its rule's limit passes
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that writes <lines> lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding edit with check "lint" and <exceptions>
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | lines | exceptions                                                   |
+      | 3     | exceptions = { file = "out/exceptions/lint.txt" }            |
+      | 0     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  Scenario: The empty lines of an exceptions file are not counted at edit
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that writes 3 lines and 2 empty lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding edit with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: An exceptions file left from before an edit check is not counted for it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And a rule "linter" guarding edit with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "out/exceptions/lint.txt" holds 1 line in the working tree
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "out/exceptions/lint.txt"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: An edit check that does not write the exceptions file of its rule is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And a rule "linter" guarding edit with check "lint" and exceptions = { file = "out/exceptions/lint.txt", limit = 0 }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "out/exceptions/lint.txt"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: An edit check not writing the exceptions file of its rule reaching the stop of [workflow-failure] moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And a rule "linter" guarding edit with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A misbehaving edit check writing more exceptions than its rule's limit moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that writes 4 lines to "out/exceptions/lint.txt" and exits 2
+    And a rule "linter" guarding edit with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "exceptions"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
