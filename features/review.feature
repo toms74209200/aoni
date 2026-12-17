@@ -110,6 +110,32 @@ Feature: Recording the findings of AgentReview
   where there is no latest review, is rejected with its path, such as
   findings[0].repeats, and the change stays in AgentReview.
 
+  A must finding says the change breaks a policy, so aoni review refuses
+  one placed where the change is not, as shampoo does: aoni keeps what
+  shampoo has, as next.feature states. The change is the one the prompt
+  of aoni next gives in the first round, from the tree of the commit the
+  branch was created from to the tree of the branch head. A line of a file
+  is in it when the change adds that line, and a removed line when the
+  change removes it, counted in the file as it was. A commit, with or
+  without "body-line", is in it when it is a commit on the branch since
+  its creation, as for the fixup commits below, named by its hash or the
+  start of it, as shampoo matches it. Every place of at is to be in the
+  change. A must finding with caused_by is judged by caused_by in place of
+  at, as in shampoo: caused_by names where in the change a finding outside
+  it comes from, so every place of caused_by is to be in the change, and
+  at may lie outside it. The change is the whole change in every round, not
+  the change since the latest review, and "repeats" exempts no place: a
+  must finding left unfixed is still about the change. One must finding
+  refused refuses the whole review, as a finding of the wrong shape does:
+  aoni review exits 1, as the place is the agent's error and not aoni's
+  (docs/requirements.md), where shampoo exits 2, with nothing on stdout
+  and the path of the place on stderr, such as findings[1].at or
+  findings[0].caused_by, records nothing, and the change stays in
+  AgentReview. A task, imo or nit finding has no place to refuse, as
+  caused_by is rejected on it above, so it is recorded as before, as in
+  shampoo, even for a change with no commits, where no must finding can
+  be.
+
   aoni counts the reviews of the change as shampoo counts them before it
   gives up on must findings that do not converge. A review is charged when
   it has as many must findings as the review before it among the reviews
@@ -631,6 +657,151 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr contains "findings[0].repeats"
     And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity |
+      | task     |
+      | imo      |
+      | nit      |
+
+  @skip
+  Scenario Outline: Reviewing with a must finding at a place outside the change leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | place                                                     |
+      | line 1 of "README.md"                                     |
+      | line 2 of "greeting.txt"                                  |
+      | the removed line 1 of "README.md"                         |
+      | the commit "Initial commit"                               |
+      | the line 1 of the message of the commit "Initial commit"  |
+
+  @skip
+  Scenario Outline: A review with a must finding at a place of the change sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                                                       |
+      | line 1 of "README.md"                                       |
+      | the removed line 1 of "README.md"                           |
+      | the commit "Change README.md"                               |
+      | the line 1 of the message of the commit "Change README.md"  |
+
+  @skip
+  Scenario: Reviewing with a must finding at a line of the change and a line outside it leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt" and line 1 of "README.md"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: A review with a must finding outside the change caused by a line of the change sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "README.md" caused by line 1 of "greeting.txt"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario Outline: Reviewing with a must finding caused by a place outside the change leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt" caused by <cause>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].caused_by"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | cause                                                |
+      | line 1 of "README.md"                                |
+      | the commit "Initial commit"                          |
+      | line 1 of "greeting.txt" and line 1 of "README.md"   |
+
+  @skip
+  Scenario: Reviewing with a must finding outside the change after a must finding of the change records neither
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt", then one placed at line 1 of "README.md"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[1].at"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: A must finding of a later round that repeats one at a line an earlier round added sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt" that repeats the finding 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: Reviewing a later round with a must finding outside the change that repeats one leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "README.md" that repeats the finding 1
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A review of a change with no commits with only a finding to settle keeps the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
 
     Examples:
       | severity |

@@ -1,9 +1,10 @@
 import json
+import re
 import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, WHITE_SPACE, run_review
+from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, WHITE_SPACE, commit_titled, run_review
 
 scenarios(str(REPO_ROOT / "features" / "review.feature"))
 
@@ -187,6 +188,71 @@ def review_with_finding_caused_by(aoni_binary, workspace, environment, severity,
 def review_with_finding_that_repeats(aoni_binary, workspace, environment, severity, finding_id):
     finding = {**FINDINGS[severity], "repeats": int(finding_id)}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+PLACE = (
+    r'(?:line \d+ of "[^"]+"|the removed line \d+ of "[^"]+"|the commit "[^"]+"'
+    r'|the line \d+ of the message of the commit "[^"]+")'
+)
+
+PLACED = rf"{PLACE}(?: and {PLACE})*"
+
+
+def placed(workspace, environment, places):
+    """Reads places such as 'line 1 of "README.md" and the commit "Initial commit"' as the places of a finding."""
+    shapes = (
+        (r'line (\d+) of "([^"]+)"', lambda line, file: {"file": file, "line": int(line)}),
+        (r'the removed line (\d+) of "([^"]+)"', lambda line, file: {"file": file, "line": int(line), "side": "old"}),
+        (r'the commit "([^"]+)"', lambda subject: {"commit": commit_titled(workspace, environment, subject)}),
+        (
+            r'the line (\d+) of the message of the commit "([^"]+)"',
+            lambda line, subject: {"commit": commit_titled(workspace, environment, subject), "body-line": int(line)},
+        ),
+    )
+    return [
+        next(shape(*matched.groups()) for pattern, shape in shapes if (matched := re.fullmatch(pattern, place)))
+        for place in re.findall(PLACE, places)
+    ]
+
+
+@given(parsers.re(rf"the review has found a must finding placed at (?P<places>{PLACED})"))
+def review_found_must_finding_placed(aoni_binary, workspace, environment, places):
+    finding = {**FINDINGS["must"], "at": placed(workspace, environment, places)}
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+    assert result.returncode == 0, result.stderr
+
+
+@when(
+    parsers.re(
+        rf'the agent runs "aoni review" with a must finding placed at (?P<places>{PLACED})'
+        rf"(?: caused by (?P<causes>{PLACED}))?(?: that repeats the finding (?P<finding_id>\d+))?"
+    ),
+    target_fixture="result",
+)
+def review_with_must_finding_placed(aoni_binary, workspace, environment, places, causes, finding_id):
+    finding = {**FINDINGS["must"], "at": placed(workspace, environment, places)}
+    if causes:
+        finding["caused_by"] = placed(workspace, environment, causes)
+    if finding_id:
+        finding["repeats"] = int(finding_id)
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    parsers.re(
+        rf'the agent runs "aoni review" with a must finding placed at (?P<first>{PLACED}), '
+        rf"then one placed at (?P<second>{PLACED})"
+    ),
+    target_fixture="result",
+)
+def review_with_two_must_findings_placed(aoni_binary, workspace, environment, first, second):
+    review = {
+        "findings": [
+            {**FINDINGS["must"], "at": placed(workspace, environment, first)},
+            {**FINDINGS["must"], "at": placed(workspace, environment, second)},
+        ]
+    }
+    return run_review(aoni_binary, workspace, environment, json.dumps(review))
 
 
 @when(
