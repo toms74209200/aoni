@@ -202,6 +202,16 @@ Feature: Giving the agent the policies of the project
       | with an unknown key            | policies --json |
 
   @skip
+  Scenario: A policy whose id joins words with hyphens is printed
+    Given a git repository on the branch "add-greeting"
+    And a policy "unit-tests"
+    When the agent runs "aoni policies"
+    Then the exit code is 0
+    And stdout has the line "## unit-tests"
+    And stdout has the line "The policy unit-tests."
+    And stderr is empty
+
+  @skip
   Scenario Outline: A policy whose id is not of shampoo's form is aoni's own failure
     Given a git repository on the branch "add-greeting"
     And a policy "layout"
