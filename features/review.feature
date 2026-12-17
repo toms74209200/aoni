@@ -226,6 +226,32 @@ Feature: Recording the findings of AgentReview
   shampoo, even for a change with no commits, where no must finding can
   be.
 
+  aoni review parses the sha of a commit place, in at and in caused_by,
+  before it judges where the place is (#494). A sha is the hash of a
+  commit or the start of it: hex digits, 7 or more, as shampoo refuses one
+  shorter than 7 when it parses the place, and aoni keeps what shampoo
+  has (#119). It has no greatest number of digits, as shampoo has none: a sha longer
+  than any hash git gives names no commit of the change, so it is refused
+  as outside it, as above, and a limit would be one more value to keep.
+  Its digits are hex, as git names an object by hex digits alone, so a
+  sha with any other character names no commit and says the place is
+  malformed. Its digits may be in either case, as git reads A to F as a to
+  f, and aoni review lowers them when it parses them, so a commit has one
+  spelling, the one git writes: the place is recorded, and aoni next lists
+  it, in lower case. A sha that is not this is a place of the wrong shape:
+  aoni review exits 1, as for the other malformed places above, with
+  nothing on stdout and on stderr the path of the place, such as
+  findings[0].at or findings[0].caused_by, records nothing, and the change
+  stays in AgentReview. It is refused so even at a must finding with
+  caused_by, whose at may lie outside the change, since a place that names
+  no commit is malformed wherever it lies. A commit place is then in the
+  change when its sha starts the hash of a commit of the change, as
+  above. As the parse lowers the sha and holds it to 7 digits or more, a
+  sha of 4 to 6 digits, which aoni matched before, is refused, and the
+  match itself neither counts nor lowers the digits: shampoo matches a
+  sha of 7 or more, and a shorter start of a hash names a commit less
+  surely as the commits pile up.
+
   aoni review also refuses a late must finding, as shampoo does: one
   placed only where the change since the latest review has not touched. It
   was there to find in the latest review, and finding it now costs a round,
@@ -911,6 +937,57 @@ Feature: Recording the findings of AgentReview
       | line 1 of "README.md"                                |
       | the commit "Initial commit"                          |
       | line 1 of "greeting.txt" and line 1 of "README.md"   |
+
+  @skip
+  @sha:1e3d2350f3e4
+  Scenario Outline: A review with a must finding at a commit of the change named by a sha sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                                                                 |
+      | the first 7 characters of the commit "Change README.md"               |
+      | the commit "Change README.md" in capitals                             |
+      | the first 7 characters of the commit "Change README.md" in capitals   |
+
+  @skip
+  @sha:b5d7ae6c3cb9
+  Scenario Outline: Reviewing with a must finding at a commit of a malformed sha leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place> caused by <cause>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<path>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | place                                                       | cause                                                       | path                  |
+      | the first 6 characters of the commit "Change greeting.txt"  | line 1 of "greeting.txt"                                    | findings[0].at        |
+      | the commit hash "g1b2c3d"                                   | line 1 of "greeting.txt"                                    | findings[0].at        |
+      | line 1 of "README.md"                                       | the first 6 characters of the commit "Change greeting.txt"  | findings[0].caused_by |
+
+  @skip
+  @sha:52dfde2b9db6
+  Scenario: A must finding at a commit named in capitals is listed in lower case
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at the first 7 characters of the commit "Change README.md" in capitals
+    Then the exit code is 0
+    And "aoni next" lists the must finding with id 1 placed at the first 7 characters of the commit "Change README.md"
 
   @sha:ddaa7fa105cd
   Scenario: Reviewing with a must finding outside the change after a must finding of the change records neither
