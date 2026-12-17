@@ -949,7 +949,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return code, err
 					}
-					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ruleStop)
+					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
+					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ceiling)
 					if err != nil {
 						return 2, err
 					}
@@ -970,7 +971,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return ruleRecord()
 					}
-					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
 					switch c := ceiling.(type) {
 					case change.UnderCeilings:
 						if code, err := recordRuns(); err != nil {
