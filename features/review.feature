@@ -360,6 +360,40 @@ Feature: Recording the findings of AgentReview
   tells the reviewer to fix what a refusal names and record the findings
   again (next.feature).
 
+  aoni review names every violation of a review at once, as shampoo
+  does (#518): aoni keeps what shampoo has (#119), and a refusal that
+  names only the first violation costs the reviewer a run for each one.
+  It gathers in one run every refusal above that a finding earns, from
+  every finding: a field missing, empty, of only white space, of the
+  wrong type or not of its severity, a finding that is not an object, a
+  severity missing or unknown, a place of the wrong shape, a "repeats"
+  that names no must finding of the latest review, and a text over the
+  limit. It gathers with them the refusals that need the repository, a
+  place outside the change and a late must finding, as shampoo gathers
+  them with the rest: the reviewer fixes them all alike before it records
+  the findings again, and to hold them back until the rest are fixed
+  would cost the round trip this saves. A finding whose severity is
+  missing or unknown is named for its severity alone, as in shampoo, as
+  its fields are those of its severity.
+
+  aoni review then exits 1, as for each refusal above, with nothing on
+  stdout, records nothing, and the change stays in AgentReview. On stderr
+  it gives one line for each violation, with its path, in the order of
+  the input: finding by finding, and within a finding field by field,
+  as shampoo lists its violations finding by finding. One line each, as
+  shampoo puts each violation on a line of its own, lets the reviewer
+  read each refusal apart, and the order of the input lets it find each
+  where it wrote it.
+
+  What leaves nothing past it to read is still refused alone, as in
+  shampoo, which refuses such input before it looks at any finding: no
+  input, input that is not JSON, JSON that is not one object, a review
+  without "findings", and "findings" that is not a list. So is aoni's
+  own failure, such as settings that are not valid, which exits 2: it is
+  not the reviewer's to fix. The refusal of a move to PR while a fixup
+  commit is on the branch is no violation of the review, as it judges
+  the branch and not the findings, and stays as it is.
+
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
@@ -1332,6 +1366,24 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 1
     And stdout is empty
     And stderr contains "findings[1].fix"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Every violation of a review is named at once
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And a settings file committed on the branch with the line state-machine.review.findings.max-comment-length = 10
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "farewell.txt", "line": 1}], "evidence": "aaaaaaaaaaa", "fix": "aaaaaaaaaaa"}, {"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "must", "policy": "functions", "at": [{"file": "greeting.txt", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "nit", "fix": ""}, {"severity": "imo", "alternative": "a", "tradeoff": "a", "fix": "a"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order, "findings[0].evidence", "findings[0].fix", "findings[1].at", "findings[2].at", "findings[3].fix" and "findings[4].fix"
+    And stderr contains "late"
     And "aoni next" still reports the state "AgentReview"
 
   @sha:dc0f0654b840
