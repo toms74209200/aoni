@@ -352,7 +352,11 @@ def checks_failed_beyond_budget(aoni_binary, workspace, environment):
 
 @given("the must findings of the reviews have not converged")
 def reviews_not_converged(aoni_binary, workspace, environment):
-    """Moves the change from Editing to Stuck: a budget of no charged review, and two reviews of one must finding."""
+    """Moves the change from Editing to Stuck: a budget of no charged review, and two reviews of one must finding.
+
+    Each review is followed by a fix of the line the must finding is at, so that neither it nor a must finding
+    of the next review at that line is late (#491).
+    """
     settings = workspace / ".shampoo" / "settings.toml"
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text("[state-machine.review]\nmax-failed-attempts = 0\n")
@@ -367,6 +371,7 @@ def reviews_not_converged(aoni_binary, workspace, environment):
                 text=True,
             )
             assert result.returncode == 0, result.stderr
+        fix_must_finding(workspace, environment)
 
 
 @given(parsers.parse("the human's choice to {choice} has been recorded"))
@@ -822,9 +827,50 @@ def next_lists_unsettled_finding(aoni_binary, workspace, environment, severity, 
     assert {"id": int(finding_id), **FINDINGS[severity]} in findings, findings
 
 
+def fix_must_finding(workspace, environment):
+    """Commits a new line 1 of greeting, the line FINDINGS["must"] is at, as an agent commits the fix of the finding.
+
+    A must finding at that line in the next round is then at a line the change since the review touched, so it is not late (#491).
+    """
+    greeting = workspace / "greeting"
+    greeting.write_text(f"{greeting.read_text().splitlines()[0]} fixed\n")
+    for args in (
+        ["add", "--", "greeting"],
+        ["commit", "-q", "-m", "Fix greeting"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+def must_of_the_round(aoni_binary, workspace, environment):
+    """Gives FINDINGS["must"] as the reviewer of the round aoni next gives finds it, so that it is not late (#491).
+
+    It repeats the must finding of the latest review when there is one, as the prompt asks of a must finding left
+    unfixed; otherwise it is placed at the first line the change of the round adds, which in the first round of
+    a branch of git_repository_on_branch is the line 1 of greeting.
+    """
+    result = subprocess.run([str(aoni_binary), "next"], cwd=workspace, env=environment, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    given = json.loads(result.stdout)
+    musts = [finding["id"] for finding in given.get("findings", []) if finding["severity"] == "must"]
+    if musts:
+        return {**FINDINGS["must"], "repeats": musts[0]}
+    patch = subprocess.run(
+        ["git", "diff", "--unified=0", "--no-renames", "--no-color", given["change"]["from"], given["change"]["to"], "--"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    added = re.search(r"^\+\+\+ b/(.+)\n@@ -\S+ \+(\d+)", patch, re.MULTILINE)
+    assert added, patch
+    return {**FINDINGS["must"], "at": [{"file": added[1], "line": int(added[2])}]}
+
+
 @given(parsers.re(rf"the review has found an? {SEVERITY} finding"))
 def review_found_finding(aoni_binary, workspace, environment, severity):
-    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [FINDINGS[severity]]}))
+    finding = must_of_the_round(aoni_binary, workspace, environment) if severity == "must" else FINDINGS[severity]
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
     assert result.returncode == 0, result.stderr
 
 

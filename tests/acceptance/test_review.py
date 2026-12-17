@@ -4,7 +4,17 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, WHITE_SPACE, commit_titled, run_review
+from conftest import (
+    AGREED_DECISIONS,
+    FINDINGS,
+    REPO_ROOT,
+    RULE_JUDGE,
+    SEVERITY,
+    WHITE_SPACE,
+    commit_titled,
+    fix_must_finding,
+    run_review,
+)
 
 scenarios(str(REPO_ROOT / "features" / "review.feature"))
 
@@ -330,17 +340,24 @@ def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, val
 
 @given("the review has found two must findings")
 def review_found_two_must_findings(aoni_binary, workspace, environment):
+    """Records a review of two must findings at the line 1 of greeting, then commits the fix of that line, so that a must finding of the next round there is not late (#491)."""
     review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "policy": "dead-code"}]}
     result = run_review(aoni_binary, workspace, environment, json.dumps(review))
     assert result.returncode == 0, result.stderr
+    fix_must_finding(workspace, environment)
 
 
 @given(parsers.re(r"the reviews have found a must finding in (?P<count>\d+) rounds?"))
 def reviews_found_must_finding(aoni_binary, workspace, environment, count):
-    """Records count reviews of one must finding, each followed by a declaration of done, so the change is in AgentReview."""
+    """Records count reviews of one must finding, each followed by a declaration of done, so the change is in AgentReview.
+
+    Each review is followed by a fix of the line the must finding is at, so that neither it nor a must finding of
+    the next round at that line is late (#491).
+    """
     for _ in range(int(count)):
         result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [FINDINGS["must"]]}))
         assert result.returncode == 0, result.stderr
+        fix_must_finding(workspace, environment)
         result = subprocess.run(
             [str(aoni_binary), "guard", "task"],
             cwd=workspace,
