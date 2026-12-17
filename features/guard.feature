@@ -1766,6 +1766,63 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario: A tree unchanged since a failed edit check is not counted again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and stop = { violations = 2, runs = 5 }
+    And "main.go" changed in the working tree
+    And the edit checks have failed
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: The violations of a rule at task are not counted at edit
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task and edit with check "lint" and stop = { violations = 2, runs = 5 }
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: The violations of a rule at edit are not counted at task
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task and edit with check "lint" and stop = { violations = 2, runs = 5 }
+    And "main.go" changed in the working tree
+    And the edit checks have failed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: The direction of the human starts the count of a rule's violations at edit again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and stop = { violations = 2, runs = 5 }
+    And the edit checks have failed on 2 edits
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
