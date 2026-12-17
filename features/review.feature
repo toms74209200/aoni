@@ -230,7 +230,7 @@ Feature: Recording the findings of AgentReview
   before it judges where the place is (#494). A sha is the hash of a
   commit or the start of it: hex digits, 7 or more, as shampoo refuses one
   shorter than 7 when it parses the place, and aoni keeps what shampoo
-  has (#119). It has no most digits, as shampoo has none: a sha longer
+  has (#119). It has no greatest number of digits, as shampoo has none: a sha longer
   than any hash git gives names no commit of the change, so it is refused
   as outside it, as above, and a limit would be one more value to keep.
   Its digits are hex, as git names an object by hex digits alone, so a
