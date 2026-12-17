@@ -1,11 +1,12 @@
 Feature: Discussing the change in threads in HumanReview
   In HumanReview the human and the authoring agent discuss the diff line by
-  line in threads (docs/design.md 4.5). Until a review screen exists, the
-  human comments, answers and resolves in the conversation, and the agent
-  relays what the human said to aoni, as it relays an approval with aoni
-  approve. aoni cannot tell who runs a command, so it does as aoni approve
-  does: the command says whose words it records, and the agent runs a
-  command of the human only once the human has said so in the conversation.
+  line in threads (docs/design.md 4.5). The human comments, answers and
+  resolves in the review screen when the project sets one (screen.feature),
+  and otherwise in the conversation, where the agent relays what the human
+  said to aoni, as it relays an approval with aoni approve. aoni cannot
+  tell who runs a command, so it does as aoni approve does: the command
+  says whose words it records, and the agent runs a command of the human
+  only once the human has said so in the conversation.
 
   The human's words go through aoni answer, which already records them in
   Asking, Stuck and HumanReview; no command is added for them. In
@@ -50,8 +51,9 @@ Feature: Discussing the change in threads in HumanReview
   "threads" the open threads of the round, each with its "id", its "at"
   and its "entries" in order: the human's words as {"answer"} and the
   agent's replies as {"stance", "grounds"}, as each was recorded. An open
-  thread whose last entry is the human's awaits the agent's reply. As in
-  AgentReview while findings await settlement, there is no "action".
+  thread whose last entry is the human's awaits the agent's reply. With no
+  screen set there is no "action", as in AgentReview while findings await
+  settlement; with a screen set the "action" is "screen" (screen.feature).
 
   aoni approve is refused while a thread of the round is open: it exits 1
   with nothing on stdout, and the change stays in HumanReview. A thread is
