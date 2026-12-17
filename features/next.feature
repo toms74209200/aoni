@@ -165,7 +165,9 @@ Feature: Telling the agent the state of the change
   launches under the requirements. A round starts with each declaration
   of done. Once a review of the round is recorded and its findings await
   settlement, aoni next gives the "findings" alone, with no "action" and
-  no "prompt".
+  no "prompt". In Editing, while the latest review has a must finding,
+  aoni next also gives its "findings", with no "action", so that the
+  agent knows which must findings to fix or dispute (review.feature).
 
   The change of the first round runs from the tree of the commit the
   branch was created from to the tree of the branch head, the tree an
@@ -187,16 +189,19 @@ Feature: Telling the agent the state of the change
   since the latest review, asks whether the must findings of that review
   are fixed, carries its findings as "findings" lists them, and tells the
   reviewer to record a must finding left unfixed again with
-  "repeats": <its id>.
+  "repeats": <its id>. A must finding the agent disputed with
+  aoni review --dispute (review.feature) is carried with its "dispute",
+  the reason, as "findings" lists it, and the prompt tells the reviewer,
+  as shampoo's does, to read the reason of each finding with a dispute
+  and to keep the finding by recording it again with "repeats": <its id>,
+  or to withdraw it by leaving it out.
 
-  aoni differs from shampoo where it lacks what shampoo has. A must
-  finding cannot be disputed in aoni, so the prompt carries no dispute
-  and no instruction to settle one. The prompt names the files of the
-  policies, .shampoo/policies/<id>.toml, rather than "shampoo policies",
-  as aoni runs no command of shampoo. aoni review takes the four
-  severities, so aoni next gives all four, and it ignores the
-  "severities" of [state-machine.review], as it ignores the keys of the
-  settings it does not read.
+  aoni differs from shampoo where it lacks what shampoo has. The prompt
+  names the files of the policies, .shampoo/policies/<id>.toml, rather
+  than "shampoo policies", as aoni runs no command of shampoo. aoni
+  review takes the four severities, so aoni next gives all four, and it
+  ignores the "severities" of [state-machine.review], as it ignores the
+  keys of the settings it does not read.
 
   aoni reads the policies, .shampoo/policies/*.toml, in AgentReview alone,
   from the working tree and in the order of their names, as shampoo
@@ -657,6 +662,37 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "AgentReview"
     And stdout is JSON without "action"
     And stdout is JSON without "prompt"
+
+  @skip
+  Scenario: A change sent back to Editing by a must finding is given the findings of the review
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON without "action"
+    And "aoni next" lists the must finding with id 1 unsettled
+    And "aoni next" lists the nit finding with id 2 unsettled
+
+  @skip
+  Scenario: The prompt of a later round carries the disputes of the latest review
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON whose "action" is "review"
+    And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
+    And "aoni next" lists the nit finding with id 2 unsettled
+    And the "prompt" on stdout contains "greet parses the name into a greeting"
 
   @sha:d112a18e60b0
   Scenario Outline: A change in AgentReview with a policy aoni cannot read reports its own failure
