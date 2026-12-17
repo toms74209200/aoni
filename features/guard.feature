@@ -219,8 +219,30 @@ Feature: Checking the work of the change
   would reach the stop without any new violation. The counts at edit
   start again with the direction of the human recorded in Stuck, and a
   run of aoni guard task moving the change to AgentReview leaves them, as
-  the counts at task. aoni guard edit does not count the workflow
-  failures and the exceptions of a rule yet.
+  the counts at task.
+
+  Once .shampoo/settings.toml has [workflow-failure], aoni guard edit
+  counts the workflow failures of each rule it judges at edit, as aoni
+  guard task counts them at task and as shampoo charges a rule's workflow
+  failures at every transition (#119: what shampoo has, aoni does the
+  same way): a misbehaving edit check is a workflow failure of its rule.
+  [workflow-failure] is read, counted and reported as at task, its stop
+  moving the change to Stuck with exit 2. A rule's workflow failures are
+  counted in one window, its latest runs of aoni guard edit and aoni
+  guard task together, as shampoo counts a rule's workflow failures at
+  any transition though it counts its violations by transition: a
+  violation is the work's, judged by what each transition asks of it,
+  while a workflow failure is the harness's, the same broken check or
+  judge whichever command runs it. Without [workflow-failure], a workflow
+  failure at edit counts nowhere, as an edit check is not counted among
+  the failed runs. A tree unchanged since a misbehaving edit check gets
+  the same report, with exit 2, without running the check and without
+  being counted again, as a tree unchanged since a failed one does and as
+  shampoo answers a tree it has judged from its last attempt whatever it
+  decided: aoni guard edit runs after every tool call, and counting each
+  call that changes nothing would reach the stop of [workflow-failure]
+  without any new run of the harness. aoni guard edit does not count the
+  exceptions of a rule yet.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
