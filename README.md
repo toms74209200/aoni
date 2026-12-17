@@ -53,7 +53,13 @@ stateDiagram-v2
 
 ## Installation
 
-TBD.
+```bash
+curl -fsSL https://raw.githubusercontent.com/toms74209200/aoni/master/install.sh | bash
+```
+
+This installs the binary to `~/.local/bin/aoni` (set `INSTALL_DIR` to change the directory). To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
+
+Make sure `aoni` is on your `PATH`.
 
 ## Usage
 
