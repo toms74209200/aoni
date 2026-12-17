@@ -16,9 +16,31 @@ type PolicyFile struct {
 type PolicyID string
 
 type Policy struct {
-	ID         PolicyID
-	Paragraphs []string
-	Review     bool
+	ID      PolicyID
+	Text    string
+	Example Example
+	Review  bool
+}
+
+//sumtype:decl
+type Example interface {
+	example()
+	fmt.Stringer
+}
+
+type NoExample struct{}
+
+type GivenExample string
+
+func (NoExample) example()    {}
+func (GivenExample) example() {}
+
+func (NoExample) String() string {
+	return ""
+}
+
+func (e GivenExample) String() string {
+	return "\n" + string(e) + "\n"
 }
 
 type Policies []Policy
@@ -47,11 +69,11 @@ func ParsePolicies(files []PolicyFile) (Policies, error) {
 		if text == "" {
 			return nil, fmt.Errorf(".shampoo/policies/%s.toml has no text: a policy needs a text that is not empty", file.Name)
 		}
-		paragraphs := []string{text}
-		if example := strings.TrimSpace(fields.Example); example != "" {
-			paragraphs = append(paragraphs, example)
+		var example Example = NoExample{}
+		if given := strings.TrimSpace(fields.Example); given != "" {
+			example = GivenExample(given)
 		}
-		policies = append(policies, Policy{ID: PolicyID(file.Name), Paragraphs: paragraphs, Review: fields.Review})
+		policies = append(policies, Policy{ID: PolicyID(file.Name), Text: text, Example: example, Review: fields.Review})
 	}
 	return policies, nil
 }
@@ -61,10 +83,7 @@ func (p Policies) Text() string {
 	if len(p) > 0 {
 		text.WriteString("# Policies of this project (.shampoo/policies/)\n")
 		for _, policy := range p {
-			fmt.Fprintf(&text, "\n## %s\n", policy.ID)
-			for _, paragraph := range policy.Paragraphs {
-				fmt.Fprintf(&text, "\n%s\n", paragraph)
-			}
+			fmt.Fprintf(&text, "\n## %s\n\n%s\n%s", policy.ID, policy.Text, policy.Example)
 		}
 		text.WriteString("\n")
 	}
