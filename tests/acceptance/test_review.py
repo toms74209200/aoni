@@ -267,11 +267,18 @@ def review_with_finding_that_repeats(aoni_binary, workspace, environment, severi
 
 
 PLACE = (
-    r'(?:line \d+ of "[^"]+"|the removed line \d+ of "[^"]+"|the commit "[^"]+"'
+    r'(?:line \d+ of "[^"]+"|the removed line \d+ of "[^"]+"'
+    r'|(?:the first \d+ characters of )?the commit "[^"]+"(?: in capitals)?|the commit hash "[^"]+"'
     r'|the line \d+ of the body of the commit "[^"]+")'
 )
 
 PLACED = rf"{PLACE}(?: and {PLACE})*"
+
+
+def sha_of(workspace, environment, subject, length, capitals):
+    """The hash of the commit titled subject, cut to its first length characters when given, in capitals when asked."""
+    sha = commit_titled(workspace, environment, subject)[: int(length) if length else None]
+    return sha.upper() if capitals else sha
 
 
 def placed(workspace, environment, places):
@@ -279,7 +286,11 @@ def placed(workspace, environment, places):
     shapes = (
         (r'line (\d+) of "([^"]+)"', lambda line, file: {"file": file, "line": int(line)}),
         (r'the removed line (\d+) of "([^"]+)"', lambda line, file: {"file": file, "line": int(line), "side": "old"}),
-        (r'the commit "([^"]+)"', lambda subject: {"commit": commit_titled(workspace, environment, subject)}),
+        (
+            r'(?:the first (\d+) characters of )?the commit "([^"]+)"( in capitals)?',
+            lambda length, subject, capitals: {"commit": sha_of(workspace, environment, subject, length, capitals)},
+        ),
+        (r'the commit hash "([^"]+)"', lambda sha: {"commit": sha}),
         (
             r'the line (\d+) of the body of the commit "([^"]+)"',
             lambda line, subject: {"commit": commit_titled(workspace, environment, subject), "body-line": int(line)},
@@ -312,6 +323,12 @@ def review_with_must_finding_placed(aoni_binary, workspace, environment, places,
     if finding_id:
         finding["repeats"] = int(finding_id)
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@then(parsers.re(rf'"aoni next" lists the must finding with id (?P<finding_id>\d+) placed at (?P<places>{PLACED})'))
+def next_lists_must_finding_placed(aoni_binary, workspace, environment, finding_id, places):
+    listed = {finding["id"]: finding for finding in listed_findings(aoni_binary, workspace, environment)}
+    assert listed[int(finding_id)]["at"] == placed(workspace, environment, places), listed
 
 
 @when(
