@@ -373,11 +373,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
 						return struct {
-							State    change.State        `json:"state"`
-							Action   change.Action       `json:"action"`
-							Outliers []change.Outlier    `json:"outliers"`
-							Effect   []change.Comparison `json:"effect,omitempty"`
-						}{state, change.ReviewWorkflow{}, outliers, effect}, 0, nil
+							State       change.State              `json:"state"`
+							Action      change.Action             `json:"action"`
+							Outliers    []change.Outlier          `json:"outliers"`
+							MustThreads []change.ListedMustThread `json:"must-threads,omitempty"`
+							Effect      []change.Comparison       `json:"effect,omitempty"`
+						}{state, change.ReviewWorkflow{}, outliers, measured.MustThreads(branch), effect}, 0, nil
 					})
 				}
 				switch t := telemetry.(type) {
@@ -388,14 +389,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					report = signalled
 				case change.Unmeasured:
-					measures, err := change.ParseMeasures(facts, func() (string, error) {
+					measures, listed, err := change.ParseMeasures(facts, func() (string, error) {
 						return changedLines(created)
 					}, created, now())
 					if err != nil {
 						return 2, err
 					}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures}), "the measures of the change", func() (any, int, error) {
-						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Earlier: t.Earlier})
+					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed}), "the measures of the change", func() (any, int, error) {
+						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
 					})
 					if err != nil {
 						return code, err

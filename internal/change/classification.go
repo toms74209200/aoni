@@ -2,9 +2,8 @@ package change
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"maps"
-	"slices"
 )
 
 //sumtype:decl
@@ -19,9 +18,23 @@ type ShiftRight interface {
 	shiftRight()
 }
 
+//sumtype:decl
+type Breaking interface {
+	IsZero() bool
+	breaking()
+}
+
 type Unread struct{}
 
-type ReadAsMust struct{}
+type ReadAsMust struct {
+	Policy Breaking
+}
+
+type NoPolicy struct{}
+
+type NamedPolicy struct {
+	Name Word
+}
 
 type ReadAsImo struct{}
 
@@ -48,6 +61,9 @@ func (ReadAsImo) severity()  {}
 func (ReadAsNit) severity()  {}
 func (ReadAsTask) severity() {}
 
+func (NoPolicy) breaking()    {}
+func (NamedPolicy) breaking() {}
+
 func (Unmarked) shiftRight()        {}
 func (ShiftedRight) shiftRight()    {}
 func (NotShiftedRight) shiftRight() {}
@@ -70,6 +86,18 @@ func (ReadAsNit) IsZero() bool {
 
 func (ReadAsTask) IsZero() bool {
 	return false
+}
+
+func (NoPolicy) IsZero() bool {
+	return true
+}
+
+func (NamedPolicy) IsZero() bool {
+	return false
+}
+
+func (p NamedPolicy) MarshalText() ([]byte, error) {
+	return []byte(p.Name), nil
 }
 
 func (Unmarked) IsZero() bool {
@@ -121,6 +149,15 @@ func (c *Classification) Take(given Classification) {
 	}
 }
 
+func (c Classification) policy() Breaking {
+	switch s := c.Severity.(type) {
+	case ReadAsMust:
+		return s.Policy
+	case Unread, ReadAsImo, ReadAsNit, ReadAsTask:
+	}
+	return NoPolicy{}
+}
+
 func (t Talk) Classification() Classification {
 	classified := unclassified
 	for _, entry := range t {
@@ -137,40 +174,60 @@ func (t Talk) Classification() Classification {
 
 var unclassified = Classification{Severity: Unread{}, ShiftRight: Unmarked{}}
 
-var classifications = map[string]func(*Classification) field{
-	"severity": func(target *Classification) field {
-		return func(path string, value json.RawMessage) error {
+var classificationKeys = []string{"policy", "severity", "shift-right"}
+
+func classified(target *Classification, parse func(parsers map[string]field) error) error {
+	*target = unclassified
+	named := Breaking(NoPolicy{})
+	if err := parse(map[string]field{
+		"severity": func(path string, value json.RawMessage) error {
 			var name string
 			if err := json.Unmarshal(value, &name); err != nil {
 				return fmt.Errorf("%s is of the wrong type: %w", path, err)
 			}
-			severity, known := map[string]Reading{"must": ReadAsMust{}, "imo": ReadAsImo{}, "nit": ReadAsNit{}, "task": ReadAsTask{}}[name]
+			severity, known := map[string]Reading{"must": ReadAsMust{Policy: NoPolicy{}}, "imo": ReadAsImo{}, "nit": ReadAsNit{}, "task": ReadAsTask{}}[name]
 			if !known {
 				return fmt.Errorf("%s %q is none of \"must\", \"imo\", \"nit\" and \"task\"", path, name)
 			}
 			target.Severity = severity
 			return nil
-		}
-	},
-	"shift-right": func(target *Classification) field {
-		return func(path string, value json.RawMessage) error {
+		},
+		"shift-right": func(path string, value json.RawMessage) error {
 			mark, known := map[string]ShiftRight{"true": ShiftedRight{}, "false": NotShiftedRight{}}[string(value)]
 			if !known {
 				return fmt.Errorf("%s %s is neither true nor false", path, value)
 			}
 			target.ShiftRight = mark
 			return nil
-		}
-	},
-}
-
-var classificationKeys = slices.Sorted(maps.Keys(classifications))
-
-func classifying(target *Classification) map[string]field {
-	*target = unclassified
-	parsers := make(map[string]field, len(classifications))
-	for key, parse := range classifications {
-		parsers[key] = parse(target)
+		},
+		"policy": func(path string, value json.RawMessage) error {
+			var name Word
+			if err := wordOf(&name)(path, value); err != nil {
+				return err
+			}
+			named = NamedPolicy{Name: name}
+			return nil
+		},
+	}); err != nil {
+		return err
 	}
-	return parsers
+	switch named.(type) {
+	case NoPolicy:
+		return nil
+	case NamedPolicy:
+	}
+	const besideAnother = "policy is given beside the severity %q, but a policy is named beside the severity \"must\" only"
+	switch target.Severity.(type) {
+	case ReadAsMust:
+		target.Severity = ReadAsMust{Policy: named}
+		return nil
+	case ReadAsImo:
+		return fmt.Errorf(besideAnother, "imo")
+	case ReadAsNit:
+		return fmt.Errorf(besideAnother, "nit")
+	case ReadAsTask:
+		return fmt.Errorf(besideAnother, "task")
+	case Unread:
+	}
+	return errors.New("policy is given with no severity, but a policy is named beside the severity \"must\" only")
 }

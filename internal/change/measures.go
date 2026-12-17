@@ -51,10 +51,10 @@ func (l *LeadTime) UnmarshalJSON(content []byte) error {
 	return nil
 }
 
-func ParseMeasures(facts Facts, changedLines func() (string, error), created Known, now time.Time) (Measures, error) {
+func ParseMeasures(facts Facts, changedLines func() (string, error), created Known, now time.Time) (Measures, []MustThread, error) {
 	rounds, err := entries("rounds declared done", facts.Declarations())
 	if err != nil {
-		return Measures{}, err
+		return Measures{}, nil, err
 	}
 	done := facts.LegacyDone()
 	switch r := done.(type) {
@@ -62,30 +62,31 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		rounds++
 	case Undeclared:
 	case Unknowable:
-		return Measures{}, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
+		return Measures{}, nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
 	default:
-		return Measures{}, fmt.Errorf("the done record in the ledger was not read: %v", done)
+		return Measures{}, nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
 	reviews, err := entries("reviews", facts.Reviews())
 	if err != nil {
-		return Measures{}, err
+		return Measures{}, nil, err
 	}
-	musts, diverged, latest, mustThreads, shiftedRight := 0, 0, Latest(FirstRound{}), 0, 0
+	musts, diverged, latest, shiftedRight := 0, 0, Latest(FirstRound{}), 0
+	var listed []MustThread
 	for index := range ReviewIndex(reviews) {
 		var content []byte
 		switch r := facts.Review(index).(type) {
 		case Present:
 			content = r.Content
 		case Absent:
-			return Measures{}, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", reviews, index)
+			return Measures{}, nil, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", reviews, index)
 		case Unreadable:
-			return Measures{}, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
+			return Measures{}, nil, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
 		default:
-			return Measures{}, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
+			return Measures{}, nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
 		}
 		record, err := ParseRecord(content, latest)
 		if err != nil {
-			return Measures{}, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
+			return Measures{}, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
 		latest = record
 		musts += len(record.Musts())
@@ -94,25 +95,31 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 			diverged++
 		case Converging:
 		}
-		discussions, err := discussionsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
+		threads, err := recordedThreadsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
 			return facts.Thread(index, id)
 		}, func(id ThreadID) Count {
 			return facts.Entries(index, id)
 		}, func(id ThreadID, at EntryIndex) LedgerRead {
 			return facts.Entry(index, id, at)
-		}, func(id ThreadID) LedgerRead {
+		})
+		if err != nil {
+			return Measures{}, nil, err
+		}
+		discussions, err := discussionsOf(index, threads, func(id ThreadID) LedgerRead {
 			return facts.Filed(index, id)
 		})
 		if err != nil {
-			return Measures{}, err
+			return Measures{}, nil, err
 		}
-		for _, classified := range discussions.resolved() {
-			switch classified.Severity.(type) {
+		for _, closed := range discussions.resolved() {
+			switch closed.Classification.Severity.(type) {
 			case ReadAsMust:
-				mustThreads++
+				thread := threads[closed.ID-1]
+				opening := ThreadAnswer{Answer: thread.Comment.Answer, Classification: unclassified}
+				listed = append(listed, MustThread{At: thread.Comment.At, Entries: append([]Turn{opening}, thread.Turns...)})
 			case Unread, ReadAsImo, ReadAsNit, ReadAsTask:
 			}
-			switch classified.ShiftRight.(type) {
+			switch closed.Classification.ShiftRight.(type) {
 			case ShiftedRight:
 				shiftedRight++
 			case Unmarked, NotShiftedRight:
@@ -121,33 +128,33 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 	}
 	stops, err := entries("stops", facts.Stops())
 	if err != nil {
-		return Measures{}, err
+		return Measures{}, nil, err
 	}
 	directions, err := entries("directions", facts.Directions())
 	if err != nil {
-		return Measures{}, err
+		return Measures{}, nil, err
 	}
 	failed := 0
 	for round := range Round(rounds) {
 		for direction := range NextDirection(directions + 1) {
 			runs, err := entries(fmt.Sprintf("failed runs of the round %d after the direction %d", round, direction), facts.Failures(round, direction))
 			if err != nil {
-				return Measures{}, err
+				return Measures{}, nil, err
 			}
 			failed += runs
 		}
 	}
 	questions, err := entries("questions", facts.Questions())
 	if err != nil {
-		return Measures{}, err
+		return Measures{}, nil, err
 	}
 	numstat, err := changedLines()
 	if err != nil {
-		return Measures{}, fmt.Errorf("cannot read the lines changed since the branch was created: %w", err)
+		return Measures{}, nil, fmt.Errorf("cannot read the lines changed since the branch was created: %w", err)
 	}
 	lines, err := ParseChangedLines(numstat)
 	if err != nil {
-		return Measures{}, fmt.Errorf("git gave no lines changed since the branch was created: %w", err)
+		return Measures{}, nil, fmt.Errorf("git gave no lines changed since the branch was created: %w", err)
 	}
 	return Measures{
 		Rounds:            Tally(rounds),
@@ -157,7 +164,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		Questions:         Tally(questions),
 		ChangedLines:      lines,
 		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
-		MustThreads:       Tally(mustThreads),
+		MustThreads:       Tally(len(listed)),
 		ShiftRightThreads: Tally(shiftedRight),
-	}, nil
+	}, listed, nil
 }

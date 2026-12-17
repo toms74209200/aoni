@@ -129,6 +129,11 @@ type ListedThread struct {
 	Entries Talk
 }
 
+type closedThread struct {
+	ID             ThreadID
+	Classification Classification
+}
+
 type ListedTask struct {
 	ID             ThreadID
 	At             Position
@@ -200,13 +205,39 @@ func (Resolving) MarshalText() ([]byte, error) {
 	return []byte(resolve), nil
 }
 
+func (a ThreadAnswer) MarshalJSON() ([]byte, error) {
+	type plain ThreadAnswer
+	return json.Marshal(struct {
+		plain
+		Policy Breaking `json:"policy,omitzero"`
+	}{plain: plain(a), Policy: a.policy()})
+}
+
+func (r Reply) MarshalJSON() ([]byte, error) {
+	type plain Reply
+	return json.Marshal(struct {
+		plain
+		Policy Breaking `json:"policy,omitzero"`
+	}{plain: plain(r), Policy: r.policy()})
+}
+
+func (r Resolve) MarshalJSON() ([]byte, error) {
+	type plain Resolve
+	return json.Marshal(struct {
+		plain
+		Policy Breaking `json:"policy,omitzero"`
+	}{plain: plain(r), Policy: r.policy()})
+}
+
 func (l ListedThread) MarshalJSON() ([]byte, error) {
+	classified := l.Entries.Classification()
 	listing := struct {
 		ID      ThreadID `json:"id"`
 		At      Position `json:"at"`
 		Entries Talk     `json:"entries"`
 		Classification
-	}{ID: l.ID, At: l.At, Entries: l.Entries, Classification: l.Entries.Classification()}
+		Policy Breaking `json:"policy,omitzero"`
+	}{ID: l.ID, At: l.At, Entries: l.Entries, Classification: classified, Policy: classified.policy()}
 	return json.Marshal(listing)
 }
 
@@ -271,24 +302,25 @@ func (d Discussions) File(r Resolution) (ThreadID, error) {
 	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
 }
 
-func (d Discussions) resolved() []Classification {
-	classifications := []Classification{}
-	for _, discussion := range d {
+func (d Discussions) resolved() []closedThread {
+	closed := []closedThread{}
+	for index, discussion := range d {
+		id := ThreadID(index + 1)
 		switch t := discussion.(type) {
 		case ResolvedThread:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case ThreadToFix:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case TaskToFile:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case FiledTask:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case FiledTaskToFix:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case OpenThread:
 		}
 	}
-	return classifications
+	return closed
 }
 
 func (d Discussions) NextThread() ThreadID {
@@ -313,7 +345,11 @@ const resolve = "resolve"
 const copiedFrom = "screen"
 
 func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Verdict, error) {
-	discussions, err := discussionsOf(review, opened, comment, said, recorded, filed)
+	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
+	if err != nil {
+		return nil, err
+	}
+	discussions, err := discussionsOf(review, threads, filed)
 	if err != nil {
 		return nil, err
 	}
@@ -340,11 +376,7 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 	return Clean{Review: review, Saw: saw, Threads: SettledThreads{Discussions: discussions}}, nil
 }
 
-func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Discussions, error) {
-	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
-	if err != nil {
-		return nil, err
-	}
+func discussionsOf(review ReviewIndex, threads []RecordedThread, filed func(ThreadID) LedgerRead) (Discussions, error) {
 	discussions := make(Discussions, 0, len(threads))
 threads:
 	for index, thread := range threads {
@@ -458,8 +490,7 @@ func ParseTurn(input []byte) (Turn, error) {
 	}
 	delete(fields, copiedFrom)
 	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
-		_, classifies := classifications[key]
-		return classifies
+		return slices.Contains(classificationKeys, key)
 	})
 	parse, known := map[string]func() (Turn, error){
 		"answer": func() (Turn, error) {
@@ -471,12 +502,13 @@ func ParseTurn(input []byte) (Turn, error) {
 		},
 		"answer,choice": func() (Turn, error) {
 			var resolution Resolve
-			parsers := classifying(&resolution.Classification)
-			maps.Copy(parsers, map[string]field{
-				"answer": wordOf(&resolution.Answer),
-				"choice": chosen(resolve),
-			})
-			if err := parseObject("the entry", "", "a resolution", fields, parsers, classificationKeys...); err != nil {
+			if err := classified(&resolution.Classification, func(parsers map[string]field) error {
+				maps.Copy(parsers, map[string]field{
+					"answer": wordOf(&resolution.Answer),
+					"choice": chosen(resolve),
+				})
+				return parseObject("the entry", "", "a resolution", fields, parsers, classificationKeys...)
+			}); err != nil {
 				return nil, err
 			}
 			return resolution, nil
@@ -520,9 +552,10 @@ func commentOf(fields map[string]json.RawMessage) (Comment, error) {
 
 func threadAnswerOf(fields map[string]json.RawMessage) (ThreadAnswer, error) {
 	var answer ThreadAnswer
-	parsers := classifying(&answer.Classification)
-	parsers["answer"] = wordOf(&answer.Answer)
-	if err := parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
+	if err := classified(&answer.Classification, func(parsers map[string]field) error {
+		parsers["answer"] = wordOf(&answer.Answer)
+		return parseObject("the entry", "", "an answer in a thread", fields, parsers, classificationKeys...)
+	}); err != nil {
 		return ThreadAnswer{}, err
 	}
 	return answer, nil
@@ -530,23 +563,24 @@ func threadAnswerOf(fields map[string]json.RawMessage) (ThreadAnswer, error) {
 
 func replyOf(fields map[string]json.RawMessage) (Reply, error) {
 	var reply Reply
-	parsers := classifying(&reply.Classification)
-	maps.Copy(parsers, map[string]field{
-		"stance": func(path string, value json.RawMessage) error {
-			var name string
-			if err := json.Unmarshal(value, &name); err != nil {
-				return fmt.Errorf("%s is of the wrong type: %w", path, err)
-			}
-			stance, known := map[string]Stance{"agree": Agree{}, "push-back": PushBack{}, "ask": Ask{}}[name]
-			if !known {
-				return fmt.Errorf("%s %q is none of \"agree\", \"push-back\" and \"ask\"", path, name)
-			}
-			reply.Stance = stance
-			return nil
-		},
-		"grounds": wordOf(&reply.Grounds),
-	})
-	if err := parseObject("the reply", "", "a reply", fields, parsers, classificationKeys...); err != nil {
+	if err := classified(&reply.Classification, func(parsers map[string]field) error {
+		maps.Copy(parsers, map[string]field{
+			"stance": func(path string, value json.RawMessage) error {
+				var name string
+				if err := json.Unmarshal(value, &name); err != nil {
+					return fmt.Errorf("%s is of the wrong type: %w", path, err)
+				}
+				stance, known := map[string]Stance{"agree": Agree{}, "push-back": PushBack{}, "ask": Ask{}}[name]
+				if !known {
+					return fmt.Errorf("%s %q is none of \"agree\", \"push-back\" and \"ask\"", path, name)
+				}
+				reply.Stance = stance
+				return nil
+			},
+			"grounds": wordOf(&reply.Grounds),
+		})
+		return parseObject("the reply", "", "a reply", fields, parsers, classificationKeys...)
+	}); err != nil {
 		return Reply{}, err
 	}
 	return reply, nil
