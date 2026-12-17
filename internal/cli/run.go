@@ -810,7 +810,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"guard edit": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
-			switch state.(type) {
+			switch s := state.(type) {
 			case change.Editing:
 				id, err := workingTree()
 				if err != nil {
@@ -847,21 +847,46 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, err
 					}
 					outcome := change.ParseRuns(judged)
-					switch o := outcome.(type) {
-					case change.Passed:
-						if err := changeLedger.PassEdit(change.EditPass{Tree: tree}); err != nil {
-							return 2, fmt.Errorf("cannot record the edit check that passed: %w", err)
+					ruleStop, ruleRecord, code, err := chargedRules(changeLedger.EditRuleRuns, s.Direction, judged, rules, func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, func(change.RuleRun) (change.FailureWatch, error) { return change.Unwatched{}, nil }, []change.Exceeded{}, "aoni guard edit")
+					if err != nil {
+						return code, err
+					}
+					recordRuns := func() (int, error) {
+						if code, err := ruleRecord(); err != nil {
+							return code, err
+						}
+						switch o := outcome.(type) {
+						case change.Passed:
+							if err := changeLedger.PassEdit(change.EditPass{Tree: tree}); err != nil {
+								return 2, fmt.Errorf("cannot record the edit check that passed: %w", err)
+							}
+						case change.Failed:
+							if err := changeLedger.FailEdit(change.EditFailure{Tree: tree, Report: o.Err.Error()}); err != nil {
+								return 2, fmt.Errorf("cannot record the failed edit check: %w", err)
+							}
+						case change.Misbehaved:
 						}
 						return 0, nil
-					case change.Failed:
-						if err := changeLedger.FailEdit(change.EditFailure{Tree: tree, Report: o.Err.Error()}); err != nil {
-							return 2, errors.Join(o.Err, fmt.Errorf("cannot record the failed edit check: %w", err))
-						}
-						return 1, o.Err
-					case change.Misbehaved:
-						return 2, o.Err
 					}
-					return 2, fmt.Errorf("the edit checks came to no outcome: %v", outcome)
+					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
+					switch c := ceiling.(type) {
+					case change.UnderCeilings:
+						code, cause := 0, error(nil)
+						switch o := outcome.(type) {
+						case change.Failed:
+							code, cause = 1, o.Err
+						case change.Misbehaved:
+							code, cause = 2, o.Err
+						case change.Passed:
+						}
+						if code, err := recordRuns(); err != nil {
+							return code, errors.Join(cause, err)
+						}
+						return code, cause
+					case change.OverCeilings:
+						return stopped(changeLedger, s.Direction, outcome, c, recordRuns, "aoni guard edit")
+					}
+					return 2, fmt.Errorf("the limits of the edit checks were not charged: %v", ceiling)
 				}
 				return 2, fmt.Errorf("the edit was not read: %v", edit)
 			case change.Scoping, change.Asking, change.AgentReview, change.HumanReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
