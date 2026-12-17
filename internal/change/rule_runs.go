@@ -108,14 +108,6 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]Transit
 	if err != nil {
 		return nil, err
 	}
-	judgments := map[string]RuleJudgment{}
-	for _, judgment := range []RuleJudgment{RulePassed{}, RuleViolated{}, RuleWorkflowFailed{}} {
-		word, err := judgment.MarshalText()
-		if err != nil {
-			return nil, err
-		}
-		judgments[string(word)] = judgment
-	}
 	runs := make([]TransitionRun, 0, recorded)
 	for index := range RuleRunIndex(recorded) {
 		var content []byte
@@ -137,6 +129,14 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]Transit
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&fields); err != nil || !slices.Contains([]Transition{OnTask, OnEdit}, fields.Transition) || len(fields.Rules) == 0 {
 			return nil, fmt.Errorf("the ledger is broken: the rule run %d is not one JSON object of its transition, task or edit, and the judgment of each rule judged, passed, violated or workflow-failure: %s", index, content)
+		}
+		judgments := map[string]RuleJudgment{}
+		for _, judgment := range []RuleJudgment{RulePassed{}, RuleViolated{}, RuleWorkflowFailed{}} {
+			word, err := judgment.MarshalText()
+			if err != nil {
+				return nil, err
+			}
+			judgments[string(word)] = judgment
 		}
 		run := RuleRun{}
 		for rule, word := range fields.Rules {
