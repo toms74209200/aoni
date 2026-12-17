@@ -2028,6 +2028,7 @@ Feature: Checking the work of the change
     Then the exit code is 2
     And stdout is empty
     And stderr contains "coverage"
+    And stderr contains "cannot measure"
     And the check "measure" has run once
 
   @skip
