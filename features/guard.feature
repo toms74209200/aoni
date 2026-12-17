@@ -1320,6 +1320,91 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
+  @skip
+  Scenario: A rule's workflow failure reaching the stop of [workflow-failure] moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "cannot measure"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A rule's workflow failure reaching the budget of [workflow-failure] is reported and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      budget = { violations = 1, runs = 20 }
+      """
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "budget"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario Outline: A [workflow-failure] that leaves out its stop stops a rule at 2 workflow failures in its latest 5 runs
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | line                                                    |
+      | [workflow-failure]                                      |
+      | workflow-failure.budget = { violations = 5, runs = 20 } |
+      | workflow-failure.stop = { runs = 5 }                    |
+
+  @skip
+  Scenario Outline: A [workflow-failure] aoni cannot read is its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And a check "test" that exits 0
+    And a rule "coverage" guarding task with check "test" whose judge prints "cannot measure" and exits 2
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "[workflow-failure]"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                    |
+      | workflow-failure = 3                                    |
+      | workflow-failure.stop = 3                               |
+      | workflow-failure.stop = { violations = 0, runs = 5 }    |
+      | workflow-failure.stop = { violations = 6, runs = 5 }    |
+      | workflow-failure.budget = { violations = 1, runs = 0 }  |
+      | workflow-failure.stop = { violations = "1", runs = 5 }  |
+      | workflow-failure.stop = { runs = 1 }                    |
+
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"
