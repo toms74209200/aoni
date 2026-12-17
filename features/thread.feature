@@ -885,6 +885,7 @@ Feature: Discussing the change in threads in HumanReview
       | the human's resolution of thread 1 but a shift right that is not true or false |
 
   @skip
+  @sha:9024450dc6a5
   Scenario: A reply of the agent of must that names a policy gives the thread the policy
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -899,6 +900,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open, breaking the policy "tests"
 
   @skip
+  @sha:0b4b395cf22d
   Scenario: The human's answer of must that names a policy gives the thread the policy
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -914,6 +916,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open, breaking the policy "tests"
 
   @skip
+  @sha:2b021fbfd514
   Scenario: The human's answer of must alone leaves the thread with no policy
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -929,6 +932,7 @@ Feature: Discussing the change in threads in HumanReview
     And "aoni next" lists thread 1 open, breaking no named policy
 
   @skip
+  @sha:fee8b068d2a7
   Scenario Outline: A policy that is not valid leaves the thread as it was
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

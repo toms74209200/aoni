@@ -390,6 +390,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "effect" on stdout holds "changed-lines" from 30 to 1, improved
 
   @skip
+  @sha:7a54a225025c
   Scenario Outline: A workflow review lists the must threads of the change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -407,6 +408,7 @@ Feature: Measuring the process of merged changes against its own history
       | had a thread read as must breaking the policy "tests" that the human resolved as must | no named policy    |
 
   @skip
+  @sha:789eefa7408a
   Scenario: With no workflow review yet, a workflow review lists the must threads of every merged change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines that each had a thread read as must breaking the policy "tests"
@@ -417,6 +419,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "must-threads" on stdout are one thread breaking the policy "tests" for each merged change, in the order they were merged
 
   @skip
+  @sha:bb9e1d5284d5
   Scenario: A must thread before the latest workflow review is not listed again
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -428,6 +431,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "must-threads"
 
   @skip
+  @sha:1db2320a337c
   Scenario Outline: Only the must threads of the latest 20 changes, the change of the branch among them, are listed
     Given a git repository on the branch "add-greeting"
     And a merged change of 1 changed line that had a thread read as must breaking the policy "tests"
@@ -444,6 +448,7 @@ Feature: Measuring the process of merged changes against its own history
       | 19    | none                                                          |
 
   @skip
+  @sha:39c4a6c877e7
   Scenario: A merged change with a must thread that signals nothing gives no must threads
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines that each had a thread read as must breaking the policy "tests"
@@ -454,6 +459,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "must-threads"
 
   @skip
+  @sha:1ea2cf80b0ad
   Scenario: A change recorded before must threads were listed lists none
     Given a git repository on the branch "add-greeting"
     And a merged change of 1 changed line recorded before must threads were listed, which had a thread read as must
