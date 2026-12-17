@@ -2168,6 +2168,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:b0ee520cf0dc
   Scenario Outline: An edit check reaching a stop does not pass
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2196,6 +2197,7 @@ Feature: Checking the work of the change
       | 3    | workflow-failure | 2    |
 
   @skip
+  @sha:d66e82537e36
   Scenario Outline: A tree unchanged since an edit check reaching a stop gets the same report without moving the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
