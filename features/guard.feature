@@ -867,7 +867,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" still reports the state "Stuck"
 
-  @skip
   @sha:ec9e5f580f98
   Scenario Outline: A check over the time of its size twice in its latest five runs moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -889,7 +888,6 @@ Feature: Checking the work of the change
       | medium |
       | large  |
 
-  @skip
   @sha:8d3e8f3c5468
   Scenario: A passing check over the stop of its time budget moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -911,7 +909,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:f1719223e574
   Scenario: A check reaching the budget of its time budget is reported and moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -932,7 +929,6 @@ Feature: Checking the work of the change
     And stderr contains "time budget"
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:1f5786b2e091
   Scenario: Overruns count among the latest runs of a check whatever runs come between them
     Given a git repository on the branch "add-greeting"
@@ -957,7 +953,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:7203aeb96362
   Scenario: The direction of the human starts the count of overruns again
     Given a git repository on the branch "add-greeting"
@@ -979,7 +974,6 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:726fc682e78b
   Scenario: A run moving the change to AgentReview leaves the count of overruns
     Given a git repository on the branch "add-greeting"
@@ -1003,7 +997,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:6b790592ec83
   Scenario: A check without a size is not timed
     Given a git repository on the branch "add-greeting"
@@ -1030,7 +1023,6 @@ Feature: Checking the work of the change
     And stderr is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:92d795ced7fe
   Scenario: A misbehaving check reaching the stop of its time budget moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1051,7 +1043,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:1defe036e73c
   Scenario: A misbehaving judge in a run reaching the stop of a time budget moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1075,7 +1066,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:d955505595ac
   Scenario Outline: A key a count of the time budget leaves out keeps the value it has while the count is absent
     Given a git repository on the branch "add-greeting"
@@ -1099,7 +1089,6 @@ Feature: Checking the work of the change
       | { violations = 1 } | 1    | Stuck       |
       | { runs = 5 }       | 0    | AgentReview |
 
-  @skip
   @sha:2c843da3e428
   Scenario Outline: A check of a size aoni cannot time is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1116,7 +1105,6 @@ Feature: Checking the work of the change
       | has a size other than small, medium or large |
       | has a size of the wrong type                 |
 
-  @skip
   @sha:c79322c21acc
   Scenario Outline: A time budget aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
