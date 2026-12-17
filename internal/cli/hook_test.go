@@ -198,7 +198,7 @@ func TestRunHook(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, changedSince, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)

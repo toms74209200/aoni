@@ -12,6 +12,7 @@ type Latest interface {
 	Musts() []FindingID
 	Listing() []Listed
 	Span(created Tree, head Tree) Span
+	Seen() Saw
 	latest()
 }
 
@@ -84,6 +85,14 @@ func (r ReviewRecord) Settle(resolution Resolution) (ReviewRecord, error) {
 	}
 	r.closed = append(slices.Clip(r.closed), resolution)
 	return r, nil
+}
+
+func (FirstRound) Seen() Saw {
+	return Unkept{}
+}
+
+func (r ReviewRecord) Seen() Saw {
+	return r.Saw
 }
 
 func (FirstRound) Span(created Tree, head Tree) Span {
