@@ -1405,6 +1405,58 @@ Feature: Checking the work of the change
       | workflow-failure.stop = { violations = "1", runs = 5 }  |
       | workflow-failure.stop = { runs = 1 }                    |
 
+  @skip
+  Scenario Outline: A check writing more exceptions than its rule's limit moves the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that writes <lines> lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding task with check "lint" and <exceptions>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "exceptions"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | lines | exceptions                                                   |
+      | 4     | exceptions = { file = "out/exceptions/lint.txt" }            |
+      | 1     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  Scenario Outline: A check writing exceptions within its rule's limit moves the change to AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that writes <lines> lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding task with check "lint" and <exceptions>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+
+    Examples:
+      | lines | exceptions                                                   |
+      | 3     | exceptions = { file = "out/exceptions/lint.txt" }            |
+      | 0     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+
+  @skip
+  Scenario: An exceptions file left from before the check is not counted for it
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that exits 0
+    And a rule "linter" guarding task with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "out/exceptions/lint.txt" holds 1 line in the working tree
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "out/exceptions/lint.txt"
+    And "aoni next" still reports the state "Editing"
+
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"
