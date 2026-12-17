@@ -705,6 +705,11 @@ def stderr_contains(result, text):
     assert text in result.stderr
 
 
+@then(parsers.parse('stderr does not contain "{text}"'))
+def stderr_does_not_contain(result, text):
+    assert text not in result.stderr, result.stderr
+
+
 @then(parsers.parse('"aoni next" still reports the state "{state}"'))
 def next_still_reports(aoni_binary, workspace, environment, state):
     result = subprocess.run(

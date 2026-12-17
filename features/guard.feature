@@ -2214,6 +2214,7 @@ Feature: Checking the work of the change
     And stdout is empty
     And stderr contains "coverage"
     And stderr contains "stop"
+    And stderr does not contain "Stuck"
     And the check "test" has run once
     And "aoni next" reports the state "Editing"
 
