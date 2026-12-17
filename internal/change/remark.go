@@ -49,8 +49,7 @@ func ParseRemark(input []byte) (Remark, error) {
 		}
 	}
 	keys := slices.DeleteFunc(slices.Sorted(maps.Keys(fields)), func(key string) bool {
-		_, classifies := classifications[key]
-		return classifies
+		return slices.Contains(classificationKeys, key)
 	})
 	parse, known := map[string]func() (Remark, error){
 		"answer,choice": func() (Remark, error) {
@@ -73,12 +72,13 @@ func ParseRemark(input []byte) (Remark, error) {
 		"answer,thread": func() (Remark, error) {
 			var id ThreadID
 			var answer ThreadAnswer
-			parsers := classifying(&answer.Classification)
-			maps.Copy(parsers, map[string]field{
-				"answer": wordOf(&answer.Answer),
-				"thread": thread(&id),
-			})
-			if err := parseObject("the answer", "", "an answer in a thread", fields, parsers, classificationKeys...); err != nil {
+			if err := classified(&answer.Classification, func(parsers map[string]field) error {
+				maps.Copy(parsers, map[string]field{
+					"answer": wordOf(&answer.Answer),
+					"thread": thread(&id),
+				})
+				return parseObject("the answer", "", "an answer in a thread", fields, parsers, classificationKeys...)
+			}); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: answer}, nil
@@ -86,13 +86,14 @@ func ParseRemark(input []byte) (Remark, error) {
 		"answer,choice,thread": func() (Remark, error) {
 			var id ThreadID
 			var resolution Resolve
-			parsers := classifying(&resolution.Classification)
-			maps.Copy(parsers, map[string]field{
-				"answer": wordOf(&resolution.Answer),
-				"choice": chosen(resolve),
-				"thread": thread(&id),
-			})
-			if err := parseObject("the answer", "", "a resolution of a thread", fields, parsers, classificationKeys...); err != nil {
+			if err := classified(&resolution.Classification, func(parsers map[string]field) error {
+				maps.Copy(parsers, map[string]field{
+					"answer": wordOf(&resolution.Answer),
+					"choice": chosen(resolve),
+					"thread": thread(&id),
+				})
+				return parseObject("the answer", "", "a resolution of a thread", fields, parsers, classificationKeys...)
+			}); err != nil {
 				return nil, err
 			}
 			return Following{Thread: id, Turn: resolution}, nil
