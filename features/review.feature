@@ -826,6 +826,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:f349473109ac
   Scenario: Reviewing a later round with a must finding at a line the change since the latest review has not touched leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -843,6 +844,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:363142622df8
   Scenario Outline: A must finding of a later round at a place of the change since the latest review sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -863,6 +865,7 @@ Feature: Recording the findings of AgentReview
       | line 1 of "greeting.txt" and line 1 of "farewell.txt"  |
 
   @skip
+  @sha:cf4da757164b
   Scenario: Reviewing a later round with a must finding at a line the change removed before the latest review leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -880,6 +883,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:62372b0f1a21
   Scenario: A must finding of a later round at a line the change removed since the latest review sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -895,6 +899,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:47eef8ff6692
   Scenario Outline: A must finding of a later round at a commit of an earlier round sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -915,6 +920,7 @@ Feature: Recording the findings of AgentReview
       | the line 1 of the body of the commit "Change greeting.txt"   |
 
   @skip
+  @sha:6a5a390181ec
   Scenario: Reviewing a later round with a must finding caused by a line the change since the latest review has not touched leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -932,6 +938,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:98ca8572411b
   Scenario: A must finding of a later round caused by a line of the change since the latest review sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -947,6 +954,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:54cc89bb795a
   Scenario: A must finding of a later round caused by a line the change since the latest review has not touched that repeats one sends the change back to Editing
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -962,6 +970,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:676c3d1a284c
   Scenario: Reviewing a later round with a must finding of the change since the latest review, then a late one records neither
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -979,6 +988,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:b540cd9520fd
   Scenario: Reviewing again with a must finding with no change since the latest review leaves the change in AgentReview
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -994,6 +1004,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:5cd4bae4256e
   Scenario Outline: A late must finding is recorded when the settings of shampoo turn the refusal off
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -1014,6 +1025,7 @@ Feature: Recording the findings of AgentReview
       | state-machine = { review = { findings = { no-late-must = false } } } |
 
   @skip
+  @sha:5e7ebd6f3162
   Scenario Outline: A late must finding is refused while the settings of shampoo leave the refusal on
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -1037,6 +1049,7 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.no-late-must = true |
 
   @skip
+  @sha:5b938f2eb7e5
   Scenario Outline: A refusal of late must findings that is not valid is the failure of aoni
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
