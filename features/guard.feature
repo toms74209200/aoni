@@ -1675,7 +1675,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And the check "lint" has run once
 
-  @skip
   @sha:935ec9a60845
   Scenario Outline: A rule's first violation at edit moves the change to Stuck under a budget of none or a stop of one
     Given a git repository on the branch "add-greeting"
@@ -1698,7 +1697,6 @@ Feature: Checking the work of the change
       | stop = { violations = 1, runs = 1 }              |
       | stop = { edit = { violations = 1, runs = 1 } }   |
 
-  @skip
   @sha:9da0254f1858
   Scenario: A rule's violation at edit reaching its budget is reported and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1714,7 +1712,6 @@ Feature: Checking the work of the change
     And stderr contains "budget"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:d52c8c87d258
   Scenario Outline: A rule that gives only its budget at edit stops at 8 violations in its latest 10 runs
     Given a git repository on the branch "add-greeting"
@@ -1735,7 +1732,6 @@ Feature: Checking the work of the change
       | budget = { violations = 10, runs = 20 }            |
       | budget = { edit = { violations = 10, runs = 20 } } |
 
-  @skip
   @sha:c835608a596b
   Scenario Outline: A rule that gives only its stop at edit reports its budget at 10 violations in its latest 20 runs
     Given a git repository on the branch "add-greeting"
@@ -1756,7 +1752,6 @@ Feature: Checking the work of the change
       | stop = { violations = 20, runs = 20 }            |
       | stop = { edit = { violations = 20, runs = 20 } } |
 
-  @skip
   @sha:5d424b489a10
   Scenario: An edit check judged a charge to its rule's budget reaching the stop moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1771,7 +1766,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:4afaf7476e22
   Scenario: A tree unchanged since a failed edit check is not counted again
     Given a git repository on the branch "add-greeting"
@@ -1786,7 +1780,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:1cfdfbcfb8e9
   Scenario: The violations of a rule at task are not counted at edit
     Given a git repository on the branch "add-greeting"
@@ -1801,7 +1794,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:4a2c83c3a090
   Scenario: The violations of a rule at edit are not counted at task
     Given a git repository on the branch "add-greeting"
@@ -1816,7 +1808,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:c7d5d0bcd726
   Scenario: The direction of the human starts the count of a rule's violations at edit again
     Given a git repository on the branch "add-greeting"
@@ -1832,7 +1823,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:81590f109543
   Scenario: A rule guarding task and edit whose counts give none for edit is not counted at edit
     Given a git repository on the branch "add-greeting"
@@ -1847,7 +1837,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:acfbd8850b5e
   Scenario: A rule that gives neither a budget nor a stop is not counted at edit
     Given a git repository on the branch "add-greeting"
@@ -1862,7 +1851,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:7e13d7667948
   Scenario: A run moving the change to AgentReview leaves the count of a rule's violations at edit
     Given a git repository on the branch "add-greeting"
@@ -1882,7 +1870,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:65b16e4f5e4d
   Scenario: A rule's stop reached at edit in a run where an edit check misbehaved moves the change to Stuck
     Given a git repository on the branch "add-greeting"

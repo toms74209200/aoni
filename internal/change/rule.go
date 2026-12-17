@@ -99,6 +99,7 @@ type Checked struct {
 	Judge       Judge
 	HumanReview Demand
 	AtTask      RuleCounting
+	AtEdit      RuleCounting
 	Exceptions  Exceptions
 }
 
@@ -186,7 +187,7 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 				limits[key] = value
 			}
 		}
-		rule.AtTask, err = parseCounting(file.Name, rule.Transitions, limits)
+		rule.AtTask, rule.AtEdit, err = parseCounting(file.Name, rule.Transitions, limits)
 		if err != nil {
 			return nil, err
 		}
