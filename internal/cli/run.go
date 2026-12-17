@@ -787,12 +787,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if code, err := recordRuns(); err != nil {
 						return code, errors.Join(cause, err)
 					}
-					recorded := func(recording change.Recording, cause error) (int, error) {
+					recorded := func(recording change.Recording, wrap func(...error) error, cause error) (int, error) {
 						switch r := recording.(type) {
 						case change.Recorded:
-							return code, cause
+							return code, wrap(cause)
 						case change.Preempted:
-							return 1, errors.Join(cause, errors.New("another aoni guard task recorded a failed run of this change first"))
+							return 1, wrap(cause, errors.New("another aoni guard task recorded a failed run of this change first"))
 						case change.RecordFailed:
 							return 2, errors.Join(cause, fmt.Errorf("cannot record the failed run: %w", r.Err))
 						}
@@ -800,9 +800,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch c := charge.(type) {
 					case change.Charged:
-						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), wrap(cause))
+						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), wrap, cause)
 					case change.Spent:
-						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
+						return recorded(changeLedger.Stop(s.Direction), errors.Join, errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
 					}
 					return 2, errors.Join(cause, fmt.Errorf("the failed run was not charged: %v", charge))
 				}

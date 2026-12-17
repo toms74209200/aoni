@@ -25,6 +25,7 @@ func TestRunHook(t *testing.T) {
 		editFailed     change.LedgerRead
 		editMisbehaved change.LedgerRead
 		rules          []change.RuleFile
+		recording      change.Recording
 		failures       int
 		settings       string
 		exited         change.Exited
@@ -66,6 +67,9 @@ func TestRunHook(t *testing.T) {
 		{name: "when Run with hook task in Editing with a failing check over the budget then returns 0 showing the Stuck as JSON without blocking", args: []string{"hook", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, failures: 3, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" failed:\\nfound TODO\\n\\nthe failed runs of aoni guard task ran over their budget of 3; the change is in Stuck, for a human to direct through aoni answer\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" failed:\\nfound TODO\\n\\nthe failed runs of aoni guard task ran over their budget of 3; the change is in Stuck, for a human to direct through aoni answer\\n\"}\n"},
+		{name: "when Run with hook task in Editing with a failing check whose failed run another run recorded first then returns 0 blocking with its report as JSON", args: []string{"hook", "task"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, recording: change.Preempted{}, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" failed:\\nfound TODO\\n\\nanother aoni guard task recorded a failed run of this change first\\n\",\"decision\":\"block\",\"reason\":\"Error: the check \\\"lint\\\" failed:\\nfound TODO\\n\\nanother aoni guard task recorded a failed run of this change first\\n\"}\n"},
 		{name: "when Run with hook task in Editing with a misbehaving check then returns 0 showing its report as JSON without blocking", args: []string{"hook", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, exited: change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the check \\\"lint\\\" exited 127, which is neither 0 nor 1, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" exited 127, which is neither 0 nor 1, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\"}\n"},
@@ -155,7 +159,7 @@ func TestRunHook(t *testing.T) {
 						return change.Counted{Entries: tt.failures}
 					},
 					Fail: func(change.Round, change.NextDirection, change.FailedRun) change.Recording {
-						return change.Recorded{}
+						return cmp.Or[change.Recording](tt.recording, change.Recorded{})
 					},
 					Stop: func(change.NextDirection) change.Recording {
 						return change.Recorded{}
