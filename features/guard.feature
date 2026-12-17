@@ -1127,6 +1127,9 @@ Feature: Checking the work of the change
       | time-budget.stop = { violations = 6, runs = 5 }    | time-budget |
       | time-budget.budget = { violations = 1, runs = 0 }  | time-budget |
       | time-budget = 3                                    | time-budget |
+      | time-budget.stop = 3                               | time-budget |
+      | time-budget.stop = { violations = "1", runs = 5 }  | time-budget |
+      | time-budget.stop = { runs = 1 }                    | time-budget |
 
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
