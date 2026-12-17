@@ -25,6 +25,11 @@ func TestParseShaProperties(t *testing.T) {
 			got, err := ParseSha(strings.ToUpper(want))
 			return err == nil && string(got) == want
 		}},
+		{name: "when ParseSha with the hex digits of any SHA-256 object id then returns them", property: func(id [32]byte) bool {
+			want := hex.EncodeToString(id[:])
+			got, err := ParseSha(want)
+			return err == nil && string(got) == want
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -46,7 +51,6 @@ func TestParseSha(t *testing.T) {
 	}{
 		{name: "when ParseSha with 7 hex digits then returns them", sha: "1234567", want: "1234567", wantErr: `<nil>`},
 		{name: "when ParseSha with 7 hex digits in mixed case then returns them lowered", sha: "AbCdEf0", want: "abcdef0", wantErr: `<nil>`},
-		{name: "when ParseSha with 64 hex digits then returns them", sha: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321", want: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321", wantErr: `<nil>`},
 		{name: "when ParseSha with 6 hex digits then returns an error", sha: "123456", wantErr: `"123456" is not a sha of 7 or more hex digits`},
 		{name: "when ParseSha with nothing then returns an error", sha: "", wantErr: `"" is not a sha of 7 or more hex digits`},
 		{name: "when ParseSha with 7 characters holding one past f then returns an error", sha: "g1b2c3d", wantErr: `"g1b2c3d" is not a sha of 7 or more hex digits`},
