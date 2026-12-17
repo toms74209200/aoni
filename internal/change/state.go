@@ -15,7 +15,7 @@ type State interface {
 //sumtype:decl
 type AskedFrom interface {
 	fmt.Stringer
-	Settle(NextQuestion, Halt, Sent) (State, error)
+	Settle(NextQuestion, Halt) (State, error)
 	Review(Verdict, ReviewIndex, Latest, Counting, Saw) (State, error)
 	askedFrom()
 }
@@ -103,6 +103,7 @@ type FromScoping struct {
 type FromEditing struct {
 	Round Round
 	Skip  Skip
+	Sent  Sent
 }
 
 func (Scoping) state()     {}
@@ -176,7 +177,7 @@ func (FromEditing) String() string {
 	return "Editing"
 }
 
-func (f FromScoping) Settle(next NextQuestion, halt Halt, _ Sent) (State, error) {
+func (f FromScoping) Settle(next NextQuestion, halt Halt) (State, error) {
 	switch halt.(type) {
 	case Going:
 		return Scoping{Next: next, Agreeing: f.Agreeing}, nil
@@ -188,10 +189,10 @@ func (f FromScoping) Settle(next NextQuestion, halt Halt, _ Sent) (State, error)
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
-func (f FromEditing) Settle(next NextQuestion, halt Halt, sent Sent) (State, error) {
+func (f FromEditing) Settle(next NextQuestion, halt Halt) (State, error) {
 	switch h := halt.(type) {
 	case Going:
-		return Editing{Next: next, Round: f.Round, Direction: h.Direction, Sent: sent}, nil
+		return Editing{Next: next, Round: f.Round, Direction: h.Direction, Sent: f.Sent}, nil
 	case Stuck:
 		return h, nil
 	case Abandoned:
@@ -333,7 +334,7 @@ first:
 	case RoundHeld:
 	}
 	next := ReviewIndex(len(seen))
-	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round)
+	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round, sent)
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +344,7 @@ first:
 		if err != nil {
 			return nil, err
 		}
-		return from.Settle(NextQuestion(answers), halt, sent)
+		return from.Settle(NextQuestion(answers), halt)
 	case Asked:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	case Finished:
@@ -500,7 +501,7 @@ func scopeOf(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection)
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }
 
-func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round) (AskedFrom, error) {
+func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round, sent Sent) (AskedFrom, error) {
 	scope, err := scopeOf(decisions, chosen, rescoped)
 	if err != nil {
 		return nil, err
@@ -509,7 +510,7 @@ func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) 
 	case Unscoped:
 		return FromScoping(s), nil
 	case Scoped:
-		return FromEditing{Round: round, Skip: s.Decisions.Skip}, nil
+		return FromEditing{Round: round, Skip: s.Decisions.Skip, Sent: sent}, nil
 	}
 	return nil, fmt.Errorf("the scope of the change is in no standing: %v", scope)
 }
