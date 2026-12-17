@@ -33,6 +33,12 @@ func ParseReviewing(review AgentReview, branch string, created Known, root func(
 	if err != nil {
 		return Reviewing{}, err
 	}
+	marked := []string{}
+	for _, policy := range policies {
+		if policy.Review {
+			marked = append(marked, string(policy.ID))
+		}
+	}
 	content, err := readSettings(dir)
 	if err != nil {
 		return Reviewing{}, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
@@ -45,7 +51,7 @@ func ParseReviewing(review AgentReview, branch string, created Known, root func(
 	if err != nil {
 		return Reviewing{}, err
 	}
-	return Reviewing{Review: review, Branch: branch, Policies: policies, Requirements: settings.Requirements, Change: review.Latest.Span(ends.Created, ends.Head)}, nil
+	return Reviewing{Review: review, Branch: branch, Policies: marked, Requirements: settings.Requirements, Change: review.Latest.Span(ends.Created, ends.Head)}, nil
 }
 
 func (r Reviewing) MarshalJSON() ([]byte, error) {

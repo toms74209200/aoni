@@ -79,7 +79,6 @@ Feature: Giving the agent the policies of the project
   whatever started the session. Hooks of other agents are out of this
   feature, as above.
 
-  @skip
   @sha:ab75340ea912
   Scenario: Every policy is printed with its id and its text
     Given a git repository on the branch "add-greeting"
@@ -98,7 +97,6 @@ Feature: Giving the agent the policies of the project
     And stderr is empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:30d9350ee885
   Scenario: The policies are printed in the order of their names
     Given a git repository on the branch "add-greeting"
@@ -109,7 +107,6 @@ Feature: Giving the agent the policies of the project
     Then the exit code is 0
     And stdout has the lines "## functions", "## layout" and "## tests" in this order
 
-  @skip
   @sha:0c583d2ef0ee
   Scenario: A policy is printed with its example
     Given a git repository on the branch "add-greeting"
@@ -119,7 +116,6 @@ Feature: Giving the agent the policies of the project
     And stdout has the line "The policy functions."
     And stdout has the line "fmt.Println(greeting)"
 
-  @skip
   @sha:19f111f97093
   Scenario: Asking a human with aoni ask follows the policies
     Given a git repository on the branch "add-greeting"
@@ -136,7 +132,6 @@ Feature: Giving the agent the policies of the project
     And stdout does not contain "shampoo ask"
     And stdout does not contain "without waiting"
 
-  @skip
   @sha:0729a9e3bb07
   Scenario Outline: Without a policy only asking a human is printed
     Given a git repository on the branch "add-greeting"
@@ -153,7 +148,6 @@ Feature: Giving the agent the policies of the project
       | no directory ".shampoo/policies/"         |
       | an empty directory ".shampoo/policies/"   |
 
-  @skip
   @sha:0df44aea56cd
   Scenario: The policies answer the SessionStart hook in JSON
     Given a git repository on the branch "add-greeting"
@@ -164,7 +158,6 @@ Feature: Giving the agent the policies of the project
     And stdout is JSON with "hookSpecificOutput" alone
     And stdout is JSON whose "hookSpecificOutput" is the SessionStart context of what "aoni policies" prints
 
-  @skip
   @sha:5edbd7d3bfc3
   Scenario: Without a policy the SessionStart hook is given asking a human
     Given a git repository on the branch "add-greeting"
@@ -173,7 +166,6 @@ Feature: Giving the agent the policies of the project
     Then the exit code is 0
     And stdout is JSON whose "hookSpecificOutput" is the SessionStart context of what "aoni policies" prints
 
-  @skip
   @sha:2563ccd21cbf
   Scenario Outline: The policies are printed outside a change
     Given <repository>
@@ -187,7 +179,6 @@ Feature: Giving the agent the policies of the project
       | a clone of a repository whose default branch is "trunk" |
       | a git repository on a detached HEAD                    |
 
-  @skip
   @sha:fbc4e09e9e81
   Scenario Outline: A malformed policy is aoni's own failure
     Given a git repository on the branch "add-greeting"
@@ -210,7 +201,6 @@ Feature: Giving the agent the policies of the project
       | with an unknown key            | policies        |
       | with an unknown key            | policies --json |
 
-  @skip
   @sha:00b8a3ebf4d7
   Scenario: A policy whose id joins words with hyphens is printed
     Given a git repository on the branch "add-greeting"
@@ -221,7 +211,6 @@ Feature: Giving the agent the policies of the project
     And stdout has the line "The policy unit-tests."
     And stderr is empty
 
-  @skip
   @sha:c4a382f7dbd0
   Scenario Outline: A policy whose id is not of shampoo's form is aoni's own failure
     Given a git repository on the branch "add-greeting"

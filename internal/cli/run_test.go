@@ -395,7 +395,7 @@ func TestRun(t *testing.T) {
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readPolicies: func(string) ([]change.PolicyFile, error) {
-			return []change.PolicyFile{{Name: "functions", Content: []byte("review = true")}}, nil
+			return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 't'")}}, nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review.requirements]\nmodel = \"m\""), nil
 		}, treeOf: func(change.Hash) (string, error) {
@@ -415,7 +415,7 @@ func TestRun(t *testing.T) {
 			return "/repo", nil
 		}, readPolicies: func(string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "functions", Content: []byte("review = ")}}, nil
-		}, legacyDone: change.Declared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New(`.shampoo/policies/functions.toml is not TOML in the shape of a policy, with its review a boolean: toml: line 1 (last key "review"): unexpected EOF; expected value`)},
+		}, legacyDone: change.Declared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New(`.shampoo/policies/functions.toml is not TOML in the shape of a policy, with its text and its example strings and its review a boolean: toml: line 1 (last key "review"): unexpected EOF; expected value`)},
 		{name: "when Run with next on a change branch whose review found findings to settle then returns 0 with the state AgentReview listing them with their ids and resolutions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -585,16 +585,34 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: nil, want: 2, wantErr: errors.New("the work done was not recorded: <nil>"), wantLedger: nil},
 		{name: "when Run with guard without task then returns 2 with the usage", args: []string{"guard"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with guard followed by another argument then returns 2 with the usage", args: []string{"guard", "pr"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with guard task followed by more arguments then returns 2 with the usage", args: []string{"guard", "task", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
+		{name: "when Run with policies then returns 0 with every policy and asking a human as text", args: []string{"policies"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "layout", Content: []byte("text = 'The policy layout.'")}, {Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'\nexample = 'fmt.Println(greeting)'")}}, nil
+		}, want: 0, wantStdout: "# Policies of this project (.shampoo/policies/)\n\n## layout\n\nThe policy layout.\n\n## functions\n\nThe policy functions.\n\nfmt.Println(greeting)\n\n# Asking a human (aoni)\n\nWhen the policies and the agreed scope of the change do not settle a decision,\nor a policy tells you to ask, do not decide it: ask a human with aoni ask,\ngiving the question as JSON on stdin:\n\n    echo '{\"decision\": \"...\", \"alternatives\": \"...\", \"tradeoffs\": \"...\"}' | aoni ask\n\n- decision: what is to be decided\n- alternatives: how else it could be built\n- tradeoffs: what each costs, such as ease of use\n\nThe change then waits in Asking, and the work stops until the answer comes.\n"},
+		{name: "when Run with policies --json then returns 0 with the policies as the SessionStart context in JSON", args: []string{"policies", "--json"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "layout", Content: []byte("text = 'The policy layout.'")}}, nil
+		}, want: 0, wantStdout: "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"# Policies of this project (.shampoo/policies/)\\n\\n## layout\\n\\nThe policy layout.\\n\\n# Asking a human (aoni)\\n\\nWhen the policies and the agreed scope of the change do not settle a decision,\\nor a policy tells you to ask, do not decide it: ask a human with aoni ask,\\ngiving the question as JSON on stdin:\\n\\n    echo '{\\\"decision\\\": \\\"...\\\", \\\"alternatives\\\": \\\"...\\\", \\\"tradeoffs\\\": \\\"...\\\"}' | aoni ask\\n\\n- decision: what is to be decided\\n- alternatives: how else it could be built\\n- tradeoffs: what each costs, such as ease of use\\n\\nThe change then waits in Asking, and the work stops until the answer comes.\\n\"}}\n"},
+		{name: "when Run with policies and no policies then returns 0 with asking a human alone", args: []string{"policies"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{}, nil
+		}, want: 0, wantStdout: "# Asking a human (aoni)\n\nWhen the policies and the agreed scope of the change do not settle a decision,\nor a policy tells you to ask, do not decide it: ask a human with aoni ask,\ngiving the question as JSON on stdin:\n\n    echo '{\"decision\": \"...\", \"alternatives\": \"...\", \"tradeoffs\": \"...\"}' | aoni ask\n\n- decision: what is to be decided\n- alternatives: how else it could be built\n- tradeoffs: what each costs, such as ease of use\n\nThe change then waits in Asking, and the work stops until the answer comes.\n"},
+		{name: "when Run with policies --json and a malformed policy then returns 2 naming its file with nothing on stdout", args: []string{"policies", "--json"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "layout", Content: []byte("text = 'The policy layout.'")}, {Name: "tests", Content: []byte("text = ''")}}, nil
+		}, want: 2, wantErr: errors.New(".shampoo/policies/tests.toml has no text: a policy needs a text that is not empty")},
+		{name: "when Run with policies and unreadable policies then returns 2 with the error", args: []string{"policies"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
+			return nil, errors.New("denied")
+		}, want: 2, wantErr: errors.New("cannot read the policies: denied")},
+		{name: "when Run with policies outside a repository then returns 2 with the error", args: []string{"policies"}, topLevel: func() (string, error) { return "", errors.New("not a git repository") }, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository")},
+		{name: "when Run with policies and an unknown flag then returns 2 with the usage", args: []string{"policies", "--text"}, want: 2, wantErr: errors.New("usage: aoni policies [--json]: flag provided but not defined: -text")},
+		{name: "when Run with policies followed by an argument then returns 2 with the usage", args: []string{"policies", "--json", "all"}, want: 2, wantErr: errors.New("usage: aoni policies [--json]: aoni policies takes no argument \"all\"")},
 		{name: "when Run with task alone then returns 2 with the usage", args: []string{"task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with guard task on the default branch then returns 1 naming the default branch", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
 		}, want: 1, wantErr: errors.New("the default branch \"trunk\" holds no change; switch to the branch of a change")},
@@ -2656,16 +2674,16 @@ func TestRun(t *testing.T) {
 		}, stdin: `{"answer": "drop it", "choice": "abandon"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded its answer first; that answer stays in the ledger"), wantLedger: nil},
 		{name: "when Run with approve followed by more arguments then returns 2 with the usage", args: []string{"approve", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with no command then returns 2 with the usage", args: []string{}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with an unknown command then returns 2 with the usage", args: []string{"status"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with next followed by more arguments then returns 2 with the usage", args: []string{"next", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies")},
 		{name: "when Run with an undefined flag then returns 2 with the flag's error", args: []string{"-x", "next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, want: 2, wantErr: errors.New("flag provided but not defined: -x")},
