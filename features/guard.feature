@@ -1837,6 +1837,20 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  Scenario: A rule that gives neither a budget nor a stop is not counted at edit
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint"
+    And the edit checks have failed on 7 edits
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "found TODO"
+    And "aoni next" still reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
