@@ -77,8 +77,17 @@ def aoni_binary(request, tmp_path_factory):
         assert bin_path.is_file(), f"binary not found: {bin_path}"
         return bin_path
     bin_path = tmp_path_factory.mktemp("bin") / "aoni"
-    subprocess.run(["go", "build", "-o", str(bin_path), "."], cwd=REPO_ROOT, check=True)
+    subprocess.run(["go", "build", "-cover", "-o", str(bin_path), "."], cwd=REPO_ROOT, check=True)
     return bin_path
+
+
+@pytest.fixture(scope="session", autouse=True)
+def coverage_directory(tmp_path_factory):
+    """Gives every run of the binary in the session the GOCOVERDIR the caller set, or one of the session's own."""
+    directory = os.environ.get("GOCOVERDIR") or str(tmp_path_factory.mktemp("cover"))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GOCOVERDIR", directory)
+        yield
 
 
 FAKE_GH = """#!{python}
