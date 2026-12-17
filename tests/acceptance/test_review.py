@@ -121,6 +121,17 @@ def review_with_white_space_field(aoni_binary, workspace, environment, severity,
 
 
 @when(
+    parsers.re(
+        rf'the agent runs "aoni review" with an? {SEVERITY} finding but an item of only white space in (?P<field>\w+)'
+    ),
+    target_fixture="result",
+)
+def review_with_white_space_item(aoni_binary, workspace, environment, severity, field):
+    finding = {**FINDINGS[severity], field: [*FINDINGS[severity][field], WHITE_SPACE]}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
     parsers.re(rf'the agent runs "aoni review" with an? {SEVERITY} finding but (?P<field>\w+) of the wrong type'),
     target_fixture="result",
 )

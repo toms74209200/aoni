@@ -396,6 +396,17 @@ Feature: Recording the findings of AgentReview
       | imo      | tradeoff    |
       | nit      | fix         |
 
+  @skip
+  Scenario: Reviewing with a task finding with an item of only white space in cases leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a task finding but an item of only white space in cases
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "cases"
+    And "aoni next" still reports the state "AgentReview"
+
   @sha:0a5bd08cfcc9
   Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
