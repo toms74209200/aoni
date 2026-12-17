@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT
+from conftest import REPO_ROOT, WHITE_SPACE
 
 scenarios(str(REPO_ROOT / "features" / "thread.feature"))
 
@@ -46,6 +46,7 @@ COMMENT_FLAWS = {
     "a last line before the first": {**COMMENT, "at": {**COMMENT["at"], "start": 2, "end": 1}},
     "an unknown key in its position": {**COMMENT, "at": {**COMMENT["at"], "column": 1}},
     "an empty answer": {**COMMENT, "answer": ""},
+    "an answer of only white space": {**COMMENT, "answer": WHITE_SPACE},
     "thread 1 beside its position": {**COMMENT, "thread": 1},
     "a severity": {**COMMENT, "severity": "must"},
     "a shift right": {**COMMENT, "shift-right": True},
@@ -55,6 +56,7 @@ REPLY_FLAWS = {
     "no stance": json.dumps({"grounds": REPLIES["agree"]["grounds"]}),
     "no grounds": json.dumps({"stance": "agree"}),
     "empty grounds": json.dumps({"stance": "agree", "grounds": ""}),
+    "grounds of only white space": json.dumps({"stance": "agree", "grounds": WHITE_SPACE}),
     "the stance understood": json.dumps({"stance": "understood", "grounds": REPLIES["agree"]["grounds"]}),
     "the stance resolve": json.dumps({"stance": "resolve", "grounds": REPLIES["agree"]["grounds"]}),
     "a choice to resolve": json.dumps({**REPLIES["agree"], "choice": "resolve"}),
@@ -66,10 +68,12 @@ REPLY_FLAWS = {
 ANSWER_FLAWS = {
     "the severity blocker": {**HUMAN_ANSWER, "severity": "blocker"},
     "a shift right that is not true or false": {**HUMAN_ANSWER, "shift-right": "yes"},
+    "an answer of only white space": {**HUMAN_ANSWER, "answer": WHITE_SPACE},
 }
 
 RESOLUTION_FLAWS = {
     "a shift right that is not true or false": {**RESOLUTION, "shift-right": "yes"},
+    "an answer of only white space": {**RESOLUTION, "answer": WHITE_SPACE},
 }
 
 

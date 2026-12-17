@@ -190,6 +190,20 @@ Feature: Discussing the change in threads in HumanReview
       | an unknown key in its position   |
       | an empty answer                  |
 
+  @skip
+  Scenario: A comment of the human of only white space opens no thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with the human's comment but an answer of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
+
   @sha:19e48c1acc38
   Scenario: A comment of the human with a position in an open thread is rejected
     Given a git repository on the branch "add-greeting"
@@ -249,6 +263,27 @@ Feature: Discussing the change in threads in HumanReview
       | the stance resolve        |
       | a choice to resolve       |
       | input that is not JSON    |
+
+  @skip
+  Scenario Outline: Words of only white space in a thread leave the thread as it was
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni <command>" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | command          | input                                                                |
+      | review --reply 1 | a reply but grounds of only white space                              |
+      | answer           | the human's answer in thread 1 but an answer of only white space     |
+      | answer           | the human's resolution of thread 1 but an answer of only white space |
 
   @sha:56449d3faa5f
   Scenario Outline: A thread never opened takes no entry
