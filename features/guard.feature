@@ -248,25 +248,6 @@ Feature: Checking the work of the change
   harness and directed the work, so the failures before the direction
   would send the change back to Stuck on its next workflow failure.
 
-  An edit check that reaches a stop, of a rule's violations or of
-  [workflow-failure], does not pass, even when every check and judge
-  passed, as a judgment of "budget" sends nothing back: shampoo records
-  no passed tree for a run that reaches a stop, as for a run over the
-  limit of its exceptions (#119: what shampoo has, aoni does the same
-  way), so the next edit is checked against the last edit check that
-  passed. aoni records the tree as a failed edit check, or a misbehaving
-  one when a check misbehaved, with the report of the run, the stops it
-  reached included, as shampoo keeps the report of its last attempt with
-  the stops in it; the report does not name Stuck, as the change is in
-  Editing again before aoni guard edit gives it. A tree unchanged since
-  such an edit check gets the same report, with the same exit, 1, or 2
-  when a check misbehaved, without running the check and without moving
-  the change to Stuck again, as a tree unchanged since an edit check over
-  the limit of its exceptions is answered: once the human has directed
-  the work, the first tool call that changes nothing would otherwise pass
-  a tree that reached a stop, or send the change back to Stuck before the
-  agent could act on the direction.
-
   aoni guard edit counts the exceptions of each rule it judges at edit,
   as aoni guard task counts them at task and as shampoo's judgment counts
   them at every transition (#119: what shampoo has, aoni does the same
@@ -295,6 +276,25 @@ Feature: Checking the work of the change
   guard edit runs after every tool call, so once the human has directed
   the work, the first call that changes nothing would otherwise send the
   change back to Stuck before the agent could act on the direction.
+
+  An edit check that reaches a stop, of a rule's violations or of
+  [workflow-failure], does not pass, even when every check and judge
+  passed, as a judgment of "budget" sends nothing back: shampoo records
+  no passed tree for a run that reaches a stop, as for a run over the
+  limit of its exceptions (#119: what shampoo has, aoni does the same
+  way), so the next edit is checked against the last edit check that
+  passed. aoni records the tree as a failed edit check, or a misbehaving
+  one when a check misbehaved, with the report of the run, the stops it
+  reached included, as shampoo keeps the report of its last attempt with
+  the stops in it; the report does not name Stuck, as the change is in
+  Editing again before aoni guard edit gives it. A tree unchanged since
+  such an edit check gets the same report, with the same exit, 1, or 2
+  when a check misbehaved, without running the check and without moving
+  the change to Stuck again, as a tree unchanged since an edit check over
+  the limit of its exceptions is answered: once the human has directed
+  the work, the first tool call that changes nothing would otherwise pass
+  a tree that reached a stop, or send the change back to Stuck before the
+  agent could act on the direction.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
