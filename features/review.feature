@@ -1198,6 +1198,23 @@ Feature: Recording the findings of AgentReview
     And stderr contains "late"
     And "aoni next" still reports the state "AgentReview"
 
+  @skip
+  @sha:b01dbbfd0cdc
+  Scenario: A must finding of a later round at a line a latest review recorded without its tree saw sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And the ledger holds the review without its tree
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
   @sha:5cd4bae4256e
   Scenario Outline: A late must finding is recorded when the settings of shampoo turn the refusal off
     Given a git repository with "README.md" committed on the branch "master"
