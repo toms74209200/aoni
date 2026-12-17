@@ -110,6 +110,83 @@ Feature: Recording the findings of AgentReview
   where there is no latest review, is rejected with its path, such as
   findings[0].repeats, and the change stays in AgentReview.
 
+  The agent that did the work may dispute a must finding in place of
+  fixing it, when it reads the policy of the finding otherwise, as in
+  shampoo (#489): aoni review --dispute <id> reads {"reason"} from stdin
+  and records the reason for the must finding <id> of the latest review,
+  the id aoni next lists. The command, its input and its id keep
+  shampoo's name and shape, as aoni keeps what shampoo has (#119). A
+  dispute is the push-back of docs/design.md 4.5 on a finding of
+  AgentReview, as a reply is on a thread of the human: it has grounds,
+  and the reviewer, not the agent, decides on it, as only the human
+  resolves a thread. Only a must finding is disputed: a task, imo or nit
+  finding is the agent's to decline with aoni review --resolve, while a
+  must finding is settled by the next review, never by the agent.
+
+  A dispute is recorded in Editing, where a review whose must findings
+  sent the change back left it, before the work is declared done again,
+  as shampoo takes a dispute while its next names no review. In
+  AgentReview the prompt of the next review has been given and would not
+  carry it, and in every other state there is no must finding standing
+  to dispute. A dispute changes no state. The change stays in Editing,
+  as the must finding stands until the next review settles it: a
+  dispute is the agent's word against the finding, not a settlement. The
+  agent then declares the work done, with a fix of what else it found or
+  with no commit at all, and the change goes to AgentReview as after any
+  must finding, where the next review settles the dispute. aoni needs no
+  move of its own for a dispute, as shampoo has, since declaring the work
+  done moves the change to AgentReview whether or not the tree changed.
+
+  In Editing, while the latest review has a must finding, aoni next gives
+  the "findings" of that review, listed as in AgentReview, with no
+  "action": the agent learns from them which must findings to fix or
+  dispute and their ids, as shampoo next gives the findings with its
+  "continue" there. Editing has no "action" in aoni but "continue" from
+  PR. A disputed must finding is listed with its "dispute", the reason,
+  as shampoo lists it, in Editing and in AgentReview, and so in the
+  prompt of the next review, which tells the reviewer to settle it
+  (next.feature).
+
+  The next review settles a dispute as in shampoo: it keeps the must
+  finding by recording it again with "repeats": <its id>, which sends the
+  change back to Editing as any must finding does and is not late, as
+  above, or withdraws it by leaving it out. A dispute costs a review and
+  nothing else: the review after it is counted and charged toward the
+  budget of reviews below as any review is, so disputes that keep the
+  reviews going still end in Stuck, as in shampoo.
+
+  A must finding is disputed once: a second dispute of it is refused,
+  and the first stands, as in shampoo. A new review supersedes the
+  latest one with its disputes, as with its settlements. shampoo also
+  refuses a dispute of a must finding kept after a dispute, one that
+  repeats a disputed must finding or one kept in its turn; aoni leaves
+  that refusal to a later task, and until then such a finding is a must
+  finding of the latest review like any other.
+
+  aoni refuses a dispute as aoni review --resolve refuses a settlement,
+  as the agent's error (docs/requirements.md), where shampoo exits 2: it
+  exits 1, with nothing on stdout and the reason on stderr, records
+  nothing, and the change stays as it was. So it does with an id that is
+  missing or not a whole number from 1; an id that names no must
+  finding of the latest review, as a task, imo or nit finding, no finding,
+  or no review at all; a must finding already disputed; a dispute outside
+  Editing; and input that is not one JSON object of a "reason" that is a
+  string and not empty, as no input, input that is not JSON, a "reason"
+  missing or of another type, and a key other than "reason", as
+  aoni review --reply rejects them (thread.feature). A "reason" made
+  only of white space says nothing and is rejected as an empty one is
+  (thread.feature). The reason has no limit of length, as the fields of a
+  finding have none in aoni: aoni ignores "max-comment-length" under
+  [state-machine.review.findings], as it ignores the keys of the
+  settings it does not read, where shampoo limits both by it.
+
+  Under the ledger of the change, disputes/<review>/<id>.json records the
+  dispute of the must finding <id> of the review <review>, counted from
+  0 as for the refs above, and holds {"reason"}. aoni writes it once, by
+  exclusive create, so a dispute is recorded whole or not at all and a
+  second one of the same finding is refused. A ledger aoni cannot write
+  is aoni's own failure: aoni review exits 2.
+
   A must finding says the change breaks a policy, so aoni review refuses
   one placed where the change is not, as shampoo does: aoni keeps what
   shampoo has, as next.feature states. The change is the one the prompt
@@ -1258,6 +1335,232 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "HumanReview"
+
+  @skip
+  Scenario: A dispute of a must finding is recorded and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
+    And "aoni next" lists the nit finding with id 2 unsettled
+
+  @skip
+  Scenario: A disputed must finding goes to the next review once the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
+
+  @skip
+  Scenario Outline: Disputing an id that names no must finding leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute <id>" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+    And "aoni next" lists the nit finding with id 2 unsettled
+
+    Examples:
+      | id |
+      | 2  |
+      | 3  |
+      | 0  |
+
+  @skip
+  Scenario Outline: Disputing with malformed arguments leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute <arguments>" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+    Examples:
+      | arguments |
+      | one       |
+      | -1        |
+      | 1.5       |
+      | 1 2       |
+
+  @skip
+  Scenario: Disputing without an id leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+  @skip
+  Scenario Outline: Disputing with input that is not a reason leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute 1" with the input <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+    Examples:
+      | input                                                                  |
+      | {}                                                                     |
+      | {"reason": ""}                                                         |
+      | {"reason": " 　 "}                                                      |
+      | {"reason": 1}                                                          |
+      | {"reason": "greet parses the name into a greeting", "fix": "Keep greet"} |
+      | ["greet parses the name into a greeting"]                              |
+      | reason: greet parses the name into a greeting                          |
+
+  @skip
+  Scenario: Disputing with no input leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    When the agent runs "aoni review --dispute 1" with no input
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+  @skip
+  Scenario: Disputing a disputed must finding again keeps the first dispute
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet is a deep module"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
+
+  @skip
+  Scenario: Disputing in Scoping leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+  @skip
+  Scenario: Disputing in Editing before any review leaves the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: Disputing in AgentReview leaves the must finding undisputed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And the work of the change has been declared done
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview"
+    And "aoni next" lists the must finding with id 1 unsettled
+
+  @skip
+  Scenario: Disputing in Asking leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And a question has been asked
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  Scenario: Disputing in Stuck leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the must findings of the reviews have not converged
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
+
+  @skip
+  Scenario: A must finding kept after a dispute sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding that repeats the finding 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: A dispute the next review withdraws lets the change leave AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review after a dispute counts toward the budget of reviews
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.max-failed-attempts = 0
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding that repeats the finding 1
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
 
   @sha:414a0ca483e8
   Scenario: A new review with findings supersedes the findings of the latest review and their settlements
