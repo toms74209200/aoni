@@ -319,3 +319,12 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "code" is 1
     And stdout is JSON without "decision"
     And stdout is JSON whose "systemMessage" contains "trunk"
+
+  @skip
+  Scenario: A stop on a detached HEAD lets the agent stop
+    Given a git repository on a detached HEAD
+    When the agent runs "aoni hook task"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 1
+    And stdout is JSON without "decision"
+    And stdout is JSON whose "systemMessage" contains "detached"
