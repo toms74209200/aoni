@@ -2410,6 +2410,7 @@ Feature: Checking the work of the change
       | 2    | 2    |
 
   @skip
+  @sha:27b166022019
   Scenario: An edit check over the time of its size twice in its latest five runs moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
@@ -2427,6 +2428,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:f82c3357bb5e
   Scenario: A passing edit check over the stop of its time budget moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2450,6 +2452,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:36bf32646a34
   Scenario: An edit check reaching the budget of its time budget is reported and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2472,6 +2475,7 @@ Feature: Checking the work of the change
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:1f9ef6a26774
   Scenario: The overruns of a check at edit are counted with those at task
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
@@ -2488,6 +2492,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:c59436dfd829
   Scenario: The overruns of a check at task are counted with those at edit
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line test-sizes.small.max-seconds = 1
@@ -2504,6 +2509,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:b04618df5528
   Scenario: An edit check reaching the stop of its time budget does not pass
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2529,6 +2535,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:347fa1e4179b
   Scenario: A tree unchanged since an edit check reaching the stop of its time budget gets the same report without moving the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2553,6 +2560,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:f5ff0a2644cc
   Scenario: A misbehaving edit check reaching the stop of its time budget moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2575,6 +2583,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:6c9e7a911b29
   Scenario: The direction of the human after aoni guard task starts the count of overruns at edit again
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2598,6 +2607,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:f66f09ca96e5
   Scenario: An edit check without a size is not timed
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2626,6 +2636,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:754a4eaf2c52
   Scenario Outline: A time budget aoni cannot read is its own failure at edit
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
