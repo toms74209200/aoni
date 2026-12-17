@@ -771,7 +771,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 0, nil
 				}
-				failed := func(code int, cause error, charged error) (int, error) {
+				failed := func(code int, cause error, wrap func(...error) error) (int, error) {
 					content, err := readSettings(root)
 					if err != nil {
 						return 2, errors.Join(cause, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err))
@@ -800,7 +800,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					switch c := charge.(type) {
 					case change.Charged:
-						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), charged)
+						return recorded(changeLedger.Fail(s.Round, s.Direction, c.Failure), wrap(cause))
 					case change.Spent:
 						return recorded(changeLedger.Stop(s.Direction), errors.Join(cause, fmt.Errorf("the failed runs of aoni guard task ran over their budget of %d; the change is in Stuck, for a human to direct through aoni answer", budget)))
 					}
@@ -809,9 +809,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				settled := func() (int, error) {
 					switch o := outcome.(type) {
 					case change.Failed:
-						return failed(1, o.Err, sentBack{o.Err})
+						return failed(1, o.Err, func(errs ...error) error { return sentBack{errors.Join(errs...)} })
 					case change.Misbehaved:
-						return failed(2, o.Err, o.Err)
+						return failed(2, o.Err, errors.Join)
 					case change.Passed:
 					}
 					if code, err := recordRuns(); err != nil {
