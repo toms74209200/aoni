@@ -1457,6 +1457,38 @@ Feature: Checking the work of the change
     And stderr contains "out/exceptions/lint.txt"
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  Scenario Outline: A rule's counts or exceptions aoni cannot read are told to the human and keep the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that exits 0
+    And a rule "no-todo" guarding task with check "lint" and <counts>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "no-todo"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | counts                                                        |
+      | budget = 3                                                    |
+      | budget = { violations = -1, runs = 20 }                       |
+      | budget = { violations = 21, runs = 20 }                       |
+      | budget = { violations = 1 }                                   |
+      | budget = { violations = 1, runs = 20, window = 5 }            |
+      | stop = { violations = 0, runs = 5 }                           |
+      | stop = { violations = 1, runs = 0 }                           |
+      | stop = { violations = "1", runs = 5 }                         |
+      | stop = { task = 3 }                                           |
+      | stop = { edit = { violations = 1, runs = 1 } }                |
+      | exceptions = 3                                                |
+      | exceptions = { limit = 3 }                                    |
+      | exceptions = { file = "" }                                    |
+      | exceptions = { file = "/tmp/lint.txt" }                       |
+      | exceptions = { file = "../lint.txt" }                         |
+      | exceptions = { file = "out/exceptions/lint.txt", limit = -1 } |
+
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"
