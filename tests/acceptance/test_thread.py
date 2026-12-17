@@ -113,6 +113,12 @@ def thread_of(comment, thread, *replies):
     return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *replies]}
 
 
+def tasks_to_file(aoni_binary, workspace, environment):
+    result = run_aoni(aoni_binary, workspace, environment, ["next"], None)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout).get("tasks", [])
+
+
 @given("the human's comment on a line has been recorded")
 def comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
@@ -141,6 +147,13 @@ def reply_reading_recorded(aoni_binary, workspace, environment, thread, severity
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse("the agent's agreeing reply to thread {thread:d} that reads it as {severity} has been recorded"))
+def agreeing_reply_reading_recorded(aoni_binary, workspace, environment, thread, severity):
+    reply = {**REPLIES["agree"], "severity": severity}
+    result = run_aoni(aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(reply))
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse("the agent's reply to thread {thread:d} that marks it shift right has been recorded"))
 def reply_marking_shift_right_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(
@@ -158,6 +171,12 @@ def answer_recorded(aoni_binary, workspace, environment, thread):
 @given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
 def resolution_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(in_thread(RESOLUTION, thread)))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the task of thread {thread:d} has been filed"))
+def task_filed(aoni_binary, workspace, environment, thread):
+    result = run_aoni(aoni_binary, workspace, environment, ["review", "--resolve", str(thread), "accepted"], None)
     assert result.returncode == 0, result.stderr
 
 
@@ -250,6 +269,17 @@ def run_with_answer_in_thread(aoni_binary, workspace, environment, arguments, th
 
 
 @when(
+    parsers.parse(
+        'the agent runs "aoni {arguments}" with the human\'s resolution of thread {thread:d} that reads it as {severity}'
+    ),
+    target_fixture="result",
+)
+def run_with_resolution_reading(aoni_binary, workspace, environment, arguments, thread, severity):
+    resolution = in_thread({**RESOLUTION, "severity": severity}, thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(resolution))
+
+
+@when(
     parsers.parse('the agent runs "aoni {arguments}" with the human\'s resolution of thread {thread:d} but {flaw}'),
     target_fixture="result",
 )
@@ -332,3 +362,17 @@ def next_lists_thread_marked_shift_right(aoni_binary, workspace, environment, th
 def next_lists_thread_not_marked_shift_right(aoni_binary, workspace, environment, thread):
     listed = open_thread(aoni_binary, workspace, environment, thread)
     assert listed.get("shift-right") is False, listed
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} as a task to file'))
+def next_lists_task_to_file(aoni_binary, workspace, environment, thread):
+    tasks = tasks_to_file(aoni_binary, workspace, environment)
+    assert [listed["id"] for listed in tasks] == [thread], tasks
+    assert tasks[0]["at"] == COMMENT["at"], tasks
+    assert tasks[0]["entries"][0] == {"answer": COMMENT["answer"]}, tasks
+
+
+@then('"aoni next" lists no task to file')
+def next_lists_no_task_to_file(aoni_binary, workspace, environment):
+    tasks = tasks_to_file(aoni_binary, workspace, environment)
+    assert tasks == [], tasks
