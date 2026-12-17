@@ -95,7 +95,7 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 	}
 	severities := map[string]func() (Finding, error){
 		"must": func() (Finding, error) {
-			var must Must
+			must := Must{Repeats: RepeatsNothing{}}
 			err := parseObject(path, prefix, "a must finding", fields, map[string]field{
 				"severity":  parsed,
 				"policy":    wordOf(&must.Policy),
@@ -104,13 +104,27 @@ func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, e
 				"fix":       wordOf(&must.Fix),
 				"caused_by": places(&must.CausedBy),
 				"repeats": func(path string, value json.RawMessage) error {
-					if err := json.Unmarshal(value, &must.Repeats); err != nil {
+					var id FindingID
+					if err := json.Unmarshal(value, &id); err != nil {
 						return fmt.Errorf("%s is of the wrong type: %w", path, err)
 					}
-					if !slices.Contains(latest.Musts(), must.Repeats) {
-						return fmt.Errorf("%s %d names no must finding of the latest review", path, must.Repeats)
+					for _, listed := range latest.Listing() {
+						switch f := listed.Finding.(type) {
+						case ListedMust:
+							if listed.ID != id {
+								continue
+							}
+							switch f.Dispute.(type) {
+							case Dispute, KeptAfterDispute:
+								must.Repeats = RepeatsDisputed(id)
+							case Undisputed:
+								must.Repeats = RepeatsUndisputed(id)
+							}
+							return nil
+						case Task, Imo, Nit:
+						}
 					}
-					return nil
+					return fmt.Errorf("%s %d names no must finding of the latest review", path, id)
 				},
 			}, "caused_by", "repeats")
 			return must, err

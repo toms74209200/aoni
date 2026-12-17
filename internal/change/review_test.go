@@ -26,7 +26,7 @@ func TestParseReviewProperties(t *testing.T) {
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a file then returns it", property: func(file string, first rune, line uint16) bool {
-			want := Review{Findings: []Finding{Must{Policy: "p", At: []Place{FileLine{File: string(first) + file, Line: int(line) + 1, Side: NewSide{}}}, Evidence: "e", Fix: "f"}}}
+			want := Review{Findings: []Finding{Must{Policy: "p", At: []Place{FileLine{File: string(first) + file, Line: int(line) + 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}
 			input, err := json.Marshal(map[string][]map[string]any{"findings": {{"severity": "must", "policy": "p", "at": []map[string]any{{"file": string(first) + file, "line": int(line) + 1}}, "evidence": "e", "fix": "f"}}})
 			if err != nil {
 				return false
@@ -35,7 +35,7 @@ func TestParseReviewProperties(t *testing.T) {
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a commit message then returns it", property: func(sha string, first rune, line uint16) bool {
-			want := Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: string(first) + sha, Part: BodyLine{Line: int(line) + 1}}}, Evidence: "e", Fix: "f"}}}
+			want := Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: string(first) + sha, Part: BodyLine{Line: int(line) + 1}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}
 			input, err := json.Marshal(map[string][]map[string]any{"findings": {{"severity": "must", "policy": "p", "at": []map[string]any{{"commit": string(first) + sha, "body-line": int(line) + 1}}, "evidence": "e", "fix": "f"}}})
 			if err != nil {
 				return false
@@ -78,7 +78,7 @@ func TestParseReview(t *testing.T) {
 			{"severity": "task", "title": "t", "cases": ["c", "d"]},
 			{"severity": "imo", "alternative": "a", "tradeoff": "t"},
 			{"severity": "nit", "fix": "f"}]}`, want: Review{Findings: []Finding{
-			Must{Policy: "functions", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f"},
+			Must{Policy: "functions", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}},
 			Task{Title: "t", Cases: []Word{"c", "d"}},
 			Imo{Alternative: "a", Tradeoff: "t"},
 			Nit{Fix: "f"},
@@ -93,10 +93,10 @@ func TestParseReview(t *testing.T) {
 				FileLine{File: "a.go", Line: 3, Side: OldSide{}},
 				Commit{Sha: "abc", Part: WholeCommit{}},
 				Commit{Sha: "abc", Part: BodyLine{Line: 4}},
-			}, Evidence: "e", Fix: "f"},
+			}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}},
 		}}, wantErr: `<nil>`},
 		{name: "when ParseReview with a must finding caused by places then returns them", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "caused_by": [{"file": "b.go", "line": 5, "side": "old"}]}]}`, want: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{FileLine{File: "b.go", Line: 5, Side: OldSide{}}}},
+			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{FileLine{File: "b.go", Line: 5, Side: OldSide{}}}, Repeats: RepeatsNothing{}},
 		}}, wantErr: `<nil>`},
 		{name: "when ParseReview with no input then returns an error", input: ``, wantErr: `the review is not one JSON object: `},
 		{name: "when ParseReview with input that is not JSON then returns an error", input: `findings: []`, wantErr: `the review is not one JSON object: `},
@@ -140,12 +140,12 @@ func TestParseReview(t *testing.T) {
 		{name: "when ParseReview with a task finding with cases of the wrong type then returns an error naming them", input: `{"findings": [{"severity": "task", "title": "t", "cases": 1}]}`, wantErr: `findings[0].cases is not a JSON list: `},
 		{name: "when ParseReview with an imo finding with a null tradeoff then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": null}]}`, wantErr: `findings[0].tradeoff is empty, null or only white space`},
 		{name: "when ParseReview with an imo finding with an evidence then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": "t", "evidence": "e"}]}`, wantErr: `findings[0].evidence is not a field of an imo finding`},
-		{name: "when ParseReview with a must finding that repeats a must finding of the latest review then returns it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, want: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: 2},
+		{name: "when ParseReview with a must finding that repeats a must finding of the latest review then returns it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}}, want: Review{Findings: []Finding{
+			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsUndisputed(2)},
 		}}, wantErr: `<nil>`},
 		{name: "when ParseReview with a must finding that repeats in the first round then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
-		{name: "when ParseReview with a must finding that repeats a nit finding of the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
-		{name: "when ParseReview with a must finding that repeats an id past the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 2 names no must finding of the latest review`},
+		{name: "when ParseReview with a must finding that repeats a nit finding of the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 1}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 1 names no must finding of the latest review`},
+		{name: "when ParseReview with a must finding that repeats an id past the latest review then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": 2}]}`, latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}}, wantErr: `findings[0].repeats 2 names no must finding of the latest review`},
 		{name: "when ParseReview with a must finding that repeats a string then returns an error naming it", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f", "repeats": "1"}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is of the wrong type: `},
 		{name: "when ParseReview with a task finding that repeats then returns an error naming it", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["c"], "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is not a field of a task finding`},
 		{name: "when ParseReview with an imo finding that repeats then returns an error naming it", input: `{"findings": [{"severity": "imo", "alternative": "a", "tradeoff": "t", "repeats": 1}]}`, latest: FirstRound{}, wantErr: `findings[0].repeats is not a field of an imo finding`},
@@ -172,13 +172,13 @@ func TestReviewMarshalJSON(t *testing.T) {
 	}{
 		{name: "when MarshalJSON with no findings then returns an empty list of findings", review: Review{Findings: []Finding{}}, want: `{"findings":[]}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with a finding of every severity then returns each with its severity", review: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f"},
+			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}},
 			Task{Title: "t", Cases: []Word{"c"}},
 			Imo{Alternative: "a", Tradeoff: "t"},
 			Nit{Fix: "f"},
 		}}, want: `{"findings":[{"severity":"must","policy":"p","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"},{"severity":"task","title":"t","cases":["c"]},{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with a must finding caused by places then returns them", review: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{Commit{Sha: "abc", Part: BodyLine{Line: 2}}}},
+			Must{Policy: "p", At: []Place{Commit{Sha: "abc", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{Commit{Sha: "abc", Part: BodyLine{Line: 2}}}, Repeats: RepeatsNothing{}},
 		}}, want: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abc"}],"evidence":"e","fix":"f","caused_by":[{"commit":"abc","body-line":2}]}]}`, wantErr: `<nil>`},
 		{name: "when MarshalJSON with a finding of no severity then returns an error", review: Review{Findings: []Finding{nil}}, want: ``, wantErr: `the finding <nil> has no severity`},
 	}

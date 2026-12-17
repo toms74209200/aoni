@@ -392,7 +392,7 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
-		recorded, err := parsed.Disputed(latest, func(id FindingID) LedgerRead {
+		recorded, err := parsed.Disputed(func(id FindingID) LedgerRead {
 			return disputes(index, id)
 		})
 		if err != nil {

@@ -45,7 +45,7 @@ func TestReviewWords(t *testing.T) {
 	}{
 		{name: "when Words with a review of no findings then returns that it has no words", review: Review{Findings: []Finding{}}, want: Wordless{}},
 		{name: "when Words with a review of a finding of each severity then returns their texts by path without policy and places", review: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{FileLine{File: "b.go", Line: 2, Side: NewSide{}}}},
+			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{FileLine{File: "b.go", Line: 2, Side: NewSide{}}}, Repeats: RepeatsNothing{}},
 			Task{Title: "t", Cases: []Word{"c", "d"}},
 			Imo{Alternative: "a", Tradeoff: "o"},
 			Nit{Fix: "n"},
