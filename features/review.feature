@@ -378,12 +378,42 @@ Feature: Recording the findings of AgentReview
 
   aoni review then exits 1, as for each refusal above, with nothing on
   stdout, records nothing, and the change stays in AgentReview. On stderr
-  it gives one line for each violation, with its path, in the order of
-  the input: finding by finding, and within a finding field by field,
-  as shampoo lists its violations finding by finding. One line each, as
-  shampoo puts each violation on a line of its own, lets the reviewer
-  read each refusal apart, and the order of the input lets it find each
-  where it wrote it.
+  it gives one line for each violation, with its path, finding by
+  finding in the order of the input, as shampoo walks the findings in
+  turn. One line each, as shampoo puts each violation on a line of its
+  own, lets the reviewer read each refusal apart.
+
+  Within a finding the violations come in a fixed order, not in the order
+  of its keys in the input: Go's encoding/json, which reads the input,
+  drops the order of the keys of an object, and keeping it would take a
+  parse of the tokens of the input, a parser of aoni's own for an order
+  that tells the reviewer nothing the path does not. The fixed order is
+  shampoo's (#119), which checks the fields of a severity in their order
+  before it judges where the places lie, and judges lateness last: first
+  the fields of its severity in their order, policy, at, evidence and fix
+  for a must finding, title and cases for a task finding, alternative and
+  tradeoff for an imo finding, fix for a nit finding, and within a field
+  its items in their order, such as findings[0].at[0] before
+  findings[0].at[1]; then caused_by; then each key that is no field of
+  it, in the order of their names, as shampoo walks them in the order of
+  a Go map, which is none; then each place outside the change; then a
+  "repeats" that names no must finding of the latest review; and last
+  the finding late.
+
+  A place counts as shampoo counts it. Each place outside the change is
+  a violation of its own, with the path of the place, such as
+  findings[1].at[0], in the order of the places judged, those of at or
+  of caused_by, as shampoo gives a line to each place outside the
+  change. A late finding is one violation more, with the path of the
+  places judged, such as findings[1].at, as lateness judges the finding
+  by all its places and not by one. A finding outside the change is
+  judged late as well, as shampoo judges the two apart: a must finding
+  whose only place, line 1 of README.md, is neither in the change nor
+  touched by the change since the latest review gives two lines,
+  findings[1].at[0] outside the change and then findings[1].at late. A
+  place of the wrong shape is a violation of its field, at or caused_by,
+  and the places of the right shape beside it are still judged, as
+  shampoo judges every place it could parse.
 
   What leaves nothing past it to read is still refused alone, as in
   shampoo, which refuses such input before it looks at any finding: no
