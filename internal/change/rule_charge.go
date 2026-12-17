@@ -102,7 +102,7 @@ func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, watch Fai
 		}
 	}
 	watched := map[string]RuleCounting{}
-	for rule := range current.WorkflowFailures {
+	for rule := range current {
 		switch w := watch.(type) {
 		case Watched:
 			watched[rule] = Budgeted(w)
@@ -111,26 +111,25 @@ func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, watch Fai
 		}
 	}
 	kinds := []struct {
-		of     Tallied
-		marks  func(RuleRun) map[string]bool
-		limits map[string]RuleCounting
+		of       Tallied
+		judgment RuleJudgment
+		limits   map[string]RuleCounting
 	}{
-		{of: OfViolations{}, marks: func(run RuleRun) map[string]bool { return run.Violations }, limits: countings},
-		{of: OfWorkflowFailures{}, marks: func(run RuleRun) map[string]bool { return run.WorkflowFailures }, limits: watched},
+		{of: OfViolations{}, judgment: RuleViolated{}, limits: countings},
+		{of: OfWorkflowFailures{}, judgment: RuleWorkflowFailed{}, limits: watched},
 	}
 	charge, reached := RuleCharge{Burnt: []RuleTally{}, Stop: WithinRules{}}, []Reached{}
 	for _, kind := range kinds {
-		marks := kind.marks(current)
-		for _, rule := range slices.Sorted(maps.Keys(marks)) {
-			if !marks[rule] {
+		for _, rule := range slices.Sorted(maps.Keys(current)) {
+			if current[rule] != kind.judgment {
 				continue
 			}
 			switch limits := kind.limits[rule].(type) {
 			case Budgeted:
 				history := []bool{}
 				for _, run := range earlier {
-					if hit, judged := kind.marks(run)[rule]; judged {
-						history = append(history, hit)
+					if judgment, judged := run[rule]; judged {
+						history = append(history, judgment == kind.judgment)
 					}
 				}
 				history = append(history, true)

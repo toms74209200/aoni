@@ -5,10 +5,26 @@ import (
 	"fmt"
 )
 
-type RuleRun struct {
-	Violations       map[string]bool `json:"violations"`
-	WorkflowFailures map[string]bool `json:"workflow-failures"`
+//sumtype:decl
+type RuleJudgment interface {
+	ruleJudgment()
 }
+
+type RulePassed struct{}
+
+type RuleViolated struct{}
+
+type RuleWorkflowFailed struct{}
+
+func (RulePassed) ruleJudgment()         {}
+func (RuleViolated) ruleJudgment()       {}
+func (RuleWorkflowFailed) ruleJudgment() {}
+
+func (RulePassed) MarshalText() ([]byte, error)         { return []byte("passed"), nil }
+func (RuleViolated) MarshalText() ([]byte, error)       { return []byte("violated"), nil }
+func (RuleWorkflowFailed) MarshalText() ([]byte, error) { return []byte("workflow-failure"), nil }
+
+type RuleRun map[string]RuleJudgment
 
 type RuleRunIndex int
 
@@ -39,7 +55,7 @@ func (Faultless) faults() {}
 func (Faulted) faults()   {}
 
 func ParseJudgedRules(judged []Judged) RuleJudging {
-	run := RuleRun{Violations: map[string]bool{}, WorkflowFailures: map[string]bool{}}
+	run := RuleRun{}
 	for _, judging := range judged {
 		var rule string
 		var judgment Judgment
@@ -55,23 +71,25 @@ func ParseJudgedRules(judged []Judged) RuleJudging {
 		}
 		switch judgment.(type) {
 		case Passes, Applies, NotApplies:
-			run.Violations[rule], run.WorkflowFailures[rule] = false, false
+			run[rule] = RulePassed{}
 		case TaskFailure, Charges:
-			run.Violations[rule], run.WorkflowFailures[rule] = true, false
+			run[rule] = RuleViolated{}
 		case WorkflowFailure:
-			run.Violations[rule], run.WorkflowFailures[rule] = false, true
+			run[rule] = RuleWorkflowFailed{}
 		}
 	}
-	if len(run.Violations) == 0 {
+	if len(run) == 0 {
 		return Unruled{}
 	}
 	return Ruled{Run: run}
 }
 
 func (r RuleRun) Faults() Faults {
-	for _, failed := range r.WorkflowFailures {
-		if failed {
+	for _, judgment := range r {
+		switch judgment.(type) {
+		case RuleWorkflowFailed:
 			return Faulted{}
+		case RulePassed, RuleViolated:
 		}
 	}
 	return Faultless{}
@@ -95,9 +113,18 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]RuleRun
 		default:
 			return nil, fmt.Errorf("the rule run %d in the ledger was not read: %v", index, r)
 		}
-		var run RuleRun
-		if err := json.Unmarshal(content, &run); err != nil || run.Violations == nil || run.WorkflowFailures == nil {
-			return nil, fmt.Errorf("the ledger is broken: the rule run %d is not one JSON object of the rules violated and of the rules whose workflow failed: %s", index, content)
+		var words map[string]string
+		if err := json.Unmarshal(content, &words); err != nil || len(words) == 0 {
+			return nil, fmt.Errorf("the ledger is broken: the rule run %d is not one JSON object of the judgment of each rule judged, passed, violated or workflow-failure: %s", index, content)
+		}
+		judgments := map[string]RuleJudgment{"passed": RulePassed{}, "violated": RuleViolated{}, "workflow-failure": RuleWorkflowFailed{}}
+		run := RuleRun{}
+		for rule, word := range words {
+			judgment, known := judgments[word]
+			if !known {
+				return nil, fmt.Errorf("the ledger is broken: the rule run %d judges the rule %q %q, neither passed, violated nor workflow-failure: %s", index, rule, word, content)
+			}
+			run[rule] = judgment
 		}
 		runs = append(runs, run)
 	}
