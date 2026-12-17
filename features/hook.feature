@@ -148,6 +148,19 @@ Feature: Answering the hooks of the agent
     And the check "lint" has not run
 
   @skip
+  Scenario: An edit on the default branch answers the hook as a pass
+    Given a clone of a repository whose default branch is "trunk"
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON without "decision"
+    And stdout is JSON without "systemMessage"
+    And the check "lint" has not run
+
+  @skip
   Scenario: A tree aoni guard edit has failed answers the hook with the same report without running the check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
