@@ -192,7 +192,7 @@ def review_with_finding_that_repeats(aoni_binary, workspace, environment, severi
 
 PLACE = (
     r'(?:line \d+ of "[^"]+"|the removed line \d+ of "[^"]+"|the commit "[^"]+"'
-    r'|the line \d+ of the message of the commit "[^"]+")'
+    r'|the line \d+ of the body of the commit "[^"]+")'
 )
 
 PLACED = rf"{PLACE}(?: and {PLACE})*"
@@ -205,7 +205,7 @@ def placed(workspace, environment, places):
         (r'the removed line (\d+) of "([^"]+)"', lambda line, file: {"file": file, "line": int(line), "side": "old"}),
         (r'the commit "([^"]+)"', lambda subject: {"commit": commit_titled(workspace, environment, subject)}),
         (
-            r'the line (\d+) of the message of the commit "([^"]+)"',
+            r'the line (\d+) of the body of the commit "([^"]+)"',
             lambda line, subject: {"commit": commit_titled(workspace, environment, subject), "body-line": int(line)},
         ),
     )

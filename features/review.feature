@@ -683,7 +683,7 @@ Feature: Recording the findings of AgentReview
       | line 2 of "greeting.txt"                                  |
       | the removed line 1 of "README.md"                         |
       | the commit "Initial commit"                               |
-      | the line 1 of the message of the commit "Initial commit"  |
+      | the line 1 of the body of the commit "Initial commit"  |
 
   @skip
   Scenario Outline: A review with a must finding at a place of the change sends the change back to Editing
@@ -702,7 +702,7 @@ Feature: Recording the findings of AgentReview
       | line 1 of "README.md"                                       |
       | the removed line 1 of "README.md"                           |
       | the commit "Change README.md"                               |
-      | the line 1 of the message of the commit "Change README.md"  |
+      | the line 1 of the body of the commit "Change README.md"  |
 
   @skip
   Scenario: Reviewing with a must finding at a line of the change and a line outside it leaves the change in AgentReview
