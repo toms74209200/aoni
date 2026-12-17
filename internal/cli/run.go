@@ -657,7 +657,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return nil, nil, 2, err
 						}
-						charge := change.ParseRuleCharge(earlier, j.Run, rules, watch, excepting.Exceeded)
+						charge := change.ParseRuleCharge(earlier, j.Run, rules, func(rule change.Checked) change.RuleCounting { return rule.AtTask }, watch, excepting.Exceeded)
 						return charge.Stop, func() (int, error) {
 							switch r := changeLedger.TaskRuleRuns.Record(s.Direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
 							case change.Recorded:

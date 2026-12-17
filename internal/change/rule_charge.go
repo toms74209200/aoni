@@ -92,12 +92,12 @@ func (e Exceeded) String() string {
 func (WithinRules) ruleStop() {}
 func (OverRules) ruleStop()   {}
 
-func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, watch FailureWatch, exceeded []Exceeded) RuleCharge {
+func ParseRuleCharge(earlier []RuleRun, current RuleRun, rules []Rule, at func(Checked) RuleCounting, watch FailureWatch, exceeded []Exceeded) RuleCharge {
 	countings := map[string]RuleCounting{}
 	for _, r := range rules {
 		switch rule := r.(type) {
 		case Checked:
-			countings[rule.Name] = rule.AtTask
+			countings[rule.Name] = at(rule)
 		case Unchecked:
 		}
 	}
