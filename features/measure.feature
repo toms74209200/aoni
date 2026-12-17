@@ -84,6 +84,40 @@ Feature: Measuring the process of merged changes against its own history
   only reports: whatever it says, aoni next gives the same "action", and no
   command refuses and no check fails because of it.
 
+  A must thread is counted, and it is also listed, so that what only a
+  human caught is fed back into the checks and the policies (docs/design.md
+  3.1 and 4.5). With the measures of a change aoni records its must
+  threads, each with its "at", its "entries" and its "policy" when it has
+  one (thread.feature), as they were when the thread was resolved. When
+  aoni next gives "review-workflow", it gives beside the "outliers" the
+  "must-threads": the must threads of the changes recorded after the
+  latest workflow review recorded before it runs, or of every change
+  recorded while there is none, the latest 20 of them, the change of the
+  branch among them, as shampoo's workflow review lists the tasks that
+  asked and repaired among the latest 20 merged tasks after its latest
+  review. They come in the order the changes were recorded, and within a
+  change in the order of its rounds and of the threads in each, each as
+  {"change", "at", "entries", "policy"}: the branch, the "at" and the
+  "entries" of the thread, and its "policy", which is left out when the
+  thread has none. With no such thread there are no "must-threads", and
+  aoni next gives none with "merged". So the must threads of changes that
+  signaled nothing are tallied until the next workflow review, which
+  lists each once, and the workflow review that a change with must
+  threads signals lists them. A record written before must threads were
+  listed holds none.
+
+  The agent reads them as candidates, as shampoo's agent reads the tasks
+  of its workflow review: it adds or clarifies under .shampoo/checks/ a
+  check, such as a lint or an ast-grep rule, that would have caught a
+  thread, and under .shampoo/policies/ the policy a thread names, or a new
+  one where it names none, as the policies of the project are its own. It
+  takes the fix through the loop as a change like any other: a change to
+  a file under .shampoo/ always moves to HumanReview (review.feature), so
+  a human approves every check and policy that a must thread brought.
+  aoni changes no check and no policy itself, and does not check that one
+  was changed: the "effect" of the workflow review on "must-threads" shows
+  whether the fix worked.
+
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
@@ -354,3 +388,62 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 30 to 1, improved
+
+  @skip
+  Scenario Outline: A workflow review lists the must threads of the change
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line after it <event>
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "must-threads" on stdout are a thread of the change "add-greeting" breaking <policy>
+
+    Examples:
+      | event                                                                                 | policy             |
+      | had a thread read as must                                                             | no named policy    |
+      | had a thread read as must breaking the policy "tests"                                 | the policy "tests" |
+      | had a thread read as nit that the human resolved as must breaking the policy "tests"  | the policy "tests" |
+      | had a thread read as must breaking the policy "tests" that the human resolved as must | no named policy    |
+
+  @skip
+  Scenario: A workflow review lists the must threads of the changes merged since the latest workflow review
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines that each had a thread read as must breaking the policy "tests"
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "must-threads" on stdout are one thread breaking the policy "tests" for each merged change, in the order they were merged
+
+  @skip
+  Scenario: A must thread before the latest workflow review is not listed again
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 1 changed lines that had a thread read as must breaking the policy "tests" and reviewed the workflow
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And stdout is JSON without "must-threads"
+
+  @skip
+  Scenario: Only the must threads of the latest 20 changes are listed
+    Given a git repository on the branch "add-greeting"
+    And a merged change of 1 changed line that had a thread read as must breaking the policy "tests"
+    And 20 merged changes of 1 to 20 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And stdout is JSON without "must-threads"
+
+  @skip
+  Scenario: A merged change with a must thread that signals nothing gives no must threads
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines that each had a thread read as must breaking the policy "tests"
+    And the change has come to an open pull request with 1 changed line after it had a thread read as must breaking the policy "tests"
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And stdout is JSON without "must-threads"

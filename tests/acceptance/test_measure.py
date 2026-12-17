@@ -35,6 +35,15 @@ THREADS = {
         {"shift-right": False},
     ),
     "had a thread the human resolved before any reply": (None, {}),
+    'had a thread read as must breaking the policy "tests"': ({"stance": "agree", "severity": "must", "policy": "tests"}, {}),
+    'had a thread read as nit that the human resolved as must breaking the policy "tests"': (
+        {"stance": "agree", "severity": "nit"},
+        {"severity": "must", "policy": "tests"},
+    ),
+    'had a thread read as must breaking the policy "tests" that the human resolved as must': (
+        {"stance": "agree", "severity": "must", "policy": "tests"},
+        {"severity": "must"},
+    ),
 }
 
 THREAD_MEASURES = ["must-threads", "shift-right-threads"]
@@ -190,6 +199,14 @@ def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, 
         path.write_text(json.dumps({key: value for key, value in record.items() if key not in THREAD_MEASURES}))
 
 
+@given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines that each {event}"))
+def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, merged, count, most, event):
+    """Merges count changes as for merged_changes_spread, each after it went through event."""
+    assert count == most
+    for lines in range(1, count + 1):
+        merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
+
+
 @given(
     parsers.re(r"(?P<count>\d+) merged changes of (?P<lines>\d+) changed lines? each"),
     converters={"count": int, "lines": int},
@@ -206,6 +223,14 @@ def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, c
 def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
     said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event or "")
     assert said["action"] == "review-workflow", said
+
+
+@given(
+    parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?P<event>.+)(?<!reviewed the workflow)"),
+    converters={"lines": int},
+)
+def merged_change_after(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
+    merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
 
 
 @given(parsers.re(r"an abandoned change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
@@ -290,3 +315,42 @@ def effect_holds(result, measure, before, after, verdict):
     assert math.isclose(entry["before"], float(before), abs_tol=0.005), entry
     assert math.isclose(entry["after"], float(after), abs_tol=0.005), entry
     assert entry["verdict"] == verdict, entry
+
+
+def must_thread_of(branch):
+    """The must thread of the change of branch, as discuss opened it."""
+    return {
+        "change": branch,
+        "at": {"file": f"{branch}.txt", "side": "new", "start": 1, "end": 1},
+        "entries": [{"answer": "Greet with the given name"}],
+    }
+
+
+def lists_must_thread(listed, branch, policy):
+    """Whether listed is the must thread of the change of branch, breaking policy, or no named policy when None."""
+    expected = must_thread_of(branch)
+    return (
+        {key: listed.get(key) for key in ("change", "at")} == {key: expected[key] for key in ("change", "at")}
+        and listed.get("entries", [])[:1] == expected["entries"]
+        and listed.get("policy") == policy
+        and (policy is not None or "policy" not in listed)
+    )
+
+
+@then(parsers.parse('the "must-threads" on stdout are a thread of the change "{branch}" breaking {breaking}'))
+def must_threads_are(result, branch, breaking):
+    policy = None if breaking == "no named policy" else breaking.removeprefix('the policy "').removesuffix('"')
+    threads = json.loads(result.stdout)["must-threads"]
+    assert len(threads) == 1, threads
+    assert lists_must_thread(threads[0], branch, policy), threads
+
+
+@then(
+    parsers.parse(
+        'the "must-threads" on stdout are one thread breaking the policy "{policy}" for each merged change, in the order they were merged'
+    )
+)
+def must_threads_of_merged(result, merged, policy):
+    threads = json.loads(result.stdout)["must-threads"]
+    assert len(threads) == len(merged), threads
+    assert all(lists_must_thread(listed, branch, policy) for listed, branch in zip(threads, merged)), threads
