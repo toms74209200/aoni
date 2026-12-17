@@ -8,5 +8,4 @@ type ruleTransition struct {
 	transition change.Transition
 	at         func(change.Checked) change.RuleCounting
 	exceeded   []change.Exceeded
-	command    string
 }

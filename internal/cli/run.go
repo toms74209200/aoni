@@ -123,7 +123,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch r := changeLedger.RuleRuns.Record(direction, change.RuleRunIndex(len(earlier)), current).(type) {
 				case change.Recorded:
 				case change.Preempted:
-					return 1, fmt.Errorf("another %s recorded the rules of a run of this change first", transition.command)
+					return 1, fmt.Errorf("another aoni guard run recorded the rule run %d of this change first", len(earlier))
 				case change.RecordFailed:
 					return 2, fmt.Errorf("cannot record the violations and the workflow failures of the rules: %w", r.Err)
 				default:
@@ -706,7 +706,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return code, err
 				}
-				ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnTask, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, exceeded: excepting.Exceeded, command: "aoni guard task"}, s.Direction, excepting.Judged, rules)
+				ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnTask, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
 				if err != nil {
 					return code, err
 				}
@@ -853,7 +853,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, command: "aoni guard edit"}, s.Direction, judged, rules)
+					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }}, s.Direction, judged, rules)
 					if err != nil {
 						return code, err
 					}
