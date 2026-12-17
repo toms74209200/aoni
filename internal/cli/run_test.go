@@ -5517,7 +5517,6 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		changed      func(change.Known, change.Tree) (string, error)
 		runCheck     func(string, change.Command) (change.Exited, error)
 		subjects     string
-		diff         string
 		approving    change.Recording
 		want         int
 		wantErr      error
@@ -5887,10 +5886,6 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return tt.subjects, nil
 			}
 
-			diff := func(change.Known, change.Tree) (string, error) {
-				return tt.diff, nil
-			}
-
 			runs := []string{}
 			runCheck := func(root string, command change.Command) (change.Exited, error) {
 				runs = append(runs, root, string(command))
@@ -5904,7 +5899,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, diff, runCheck, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, nil, runCheck, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -5932,7 +5927,6 @@ func TestRunReviewBudget(t *testing.T) {
 		topLevel     func() (string, error)
 		readSettings func(string) ([]byte, error)
 		reviewing    change.Recording
-		subjects     string
 		diff         string
 		stderr       io.Writer
 		want         int
@@ -6143,8 +6137,8 @@ func TestRunReviewBudget(t *testing.T) {
 				return nil
 			}
 
-			subjects := func(change.Known) (string, error) {
-				return tt.subjects, nil
+			subjects := func(change.Known) (log string, err error) {
+				return log, err
 			}
 
 			diff := func(change.Known, change.Tree) (string, error) {
