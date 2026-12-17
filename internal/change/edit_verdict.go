@@ -18,10 +18,16 @@ type EditVerdict struct {
 	Entry EditEntry
 }
 
-func ParseEditVerdict(tree Tree, outcome Outcome, exceeded []Exceeded) (EditVerdict, error) {
-	over := make([]error, 0, len(exceeded))
-	for _, e := range exceeded {
-		over = append(over, errors.New(e.String()))
+func ParseEditVerdict(tree Tree, outcome Outcome, stop RuleStop) (EditVerdict, error) {
+	over := []error{}
+	switch s := stop.(type) {
+	case OverRules:
+		for _, r := range append([]Reached{s.First}, s.Rest...) {
+			over = append(over, errors.New(r.String()))
+		}
+	case WithinRules:
+	default:
+		return EditVerdict{}, fmt.Errorf("the rules of the edit checks came to no stop: %v", stop)
 	}
 	switch o := outcome.(type) {
 	case Passed:

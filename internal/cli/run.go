@@ -856,13 +856,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), excepting.Exceeded)
-					if err != nil {
-						return 2, err
-					}
 					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
 					if err != nil {
 						return code, err
+					}
+					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ruleStop)
+					if err != nil {
+						return 2, err
 					}
 					recordRuns := func() (int, error) {
 						switch e := verdict.Entry.(type) {
@@ -889,7 +889,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return verdict.Code, verdict.Cause
 					case change.OverCeilings:
-						return stopped(changeLedger, s.Direction, max(verdict.Code, 1), verdict.Cause, c, recordRuns, "aoni guard edit")
+						return stopped(changeLedger, s.Direction, verdict.Code, verdict.Cause, c, recordRuns, "aoni guard edit")
 					}
 					return 2, fmt.Errorf("the limits of the edit checks were not charged: %v", ceiling)
 				}
