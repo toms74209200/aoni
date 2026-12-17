@@ -95,6 +95,8 @@ func (s SentBack) Dispute(id FindingID) (ReviewIndex, error) {
 			switch d := f.Dispute.(type) {
 			case Dispute:
 				return 0, fmt.Errorf("the must finding %d is disputed already, because %q; a must finding is disputed once", id, d.Reason)
+			case KeptAfterDispute:
+				return 0, fmt.Errorf("the must finding %d was kept by the review after its dispute; a must finding kept after a dispute is fixed, not disputed again", id)
 			case Undisputed:
 			}
 			return s.Review, nil

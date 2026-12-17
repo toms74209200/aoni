@@ -25,8 +25,13 @@ func ParseLateness(since string, before string) (Lateness, error) {
 func (l Lateness) Judge(review Review) error {
 	for i, finding := range review.Findings {
 		must, isMust := finding.(Must)
-		if !isMust || must.Repeats != 0 {
+		if !isMust {
 			continue
+		}
+		switch must.Repeats.(type) {
+		case RepeatsUndisputed, RepeatsDisputed:
+			continue
+		case RepeatsNothing:
 		}
 		judged, field := must.At, "at"
 		if len(must.CausedBy) > 0 {

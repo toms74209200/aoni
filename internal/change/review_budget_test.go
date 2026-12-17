@@ -48,8 +48,8 @@ func TestParseMusts(t *testing.T) {
 	}{
 		{name: "when ParseMusts with no findings then returns no must", review: Review{Findings: []Finding{}}, want: NoMust{}},
 		{name: "when ParseMusts with task, imo and nit findings then returns no must", review: Review{Findings: []Finding{Task{Title: "t", Cases: []Word{"c"}}, Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, want: NoMust{}},
-		{name: "when ParseMusts with one must finding then returns it alone", review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}}}, want: MustFindings{First: Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f"}, Rest: []Must{}}},
-		{name: "when ParseMusts with must findings then returns the first and the rest in order", review: Review{Findings: []Finding{Must{Policy: "p"}, Nit{Fix: "f"}, Must{Policy: "q"}, Must{Policy: "r"}}}, want: MustFindings{First: Must{Policy: "p"}, Rest: []Must{{Policy: "q"}, {Policy: "r"}}}},
+		{name: "when ParseMusts with one must finding then returns it alone", review: Review{Findings: []Finding{Nit{Fix: "f"}, Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, want: MustFindings{First: Must{Policy: "p", At: []Place{Commit{Sha: "c", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}, Rest: []Must{}}},
+		{name: "when ParseMusts with must findings then returns the first and the rest in order", review: Review{Findings: []Finding{Must{Policy: "p", Repeats: RepeatsNothing{}}, Nit{Fix: "f"}, Must{Policy: "q", Repeats: RepeatsNothing{}}, Must{Policy: "r", Repeats: RepeatsNothing{}}}}, want: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}, Rest: []Must{{Policy: "q", Repeats: RepeatsNothing{}}, {Policy: "r", Repeats: RepeatsNothing{}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,7 +66,7 @@ func TestConverge(t *testing.T) {
 	musts := func(policies ...string) Review {
 		findings := []Finding{}
 		for _, policy := range policies {
-			findings = append(findings, Must{Policy: Word(policy)})
+			findings = append(findings, Must{Policy: Word(policy), Repeats: RepeatsNothing{}})
 		}
 		return Review{Findings: findings}
 	}
@@ -77,18 +77,18 @@ func TestConverge(t *testing.T) {
 		budget  ReviewBudget
 		want    Convergence
 	}{
-		{name: "when Converge with the first review counted then returns Converging", earlier: []Review{}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
-		{name: "when Converge with fewer must findings than the review before then returns Converging", earlier: []Review{musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
-		{name: "when Converge with as many must findings as the review before beyond the charges then returns Diverged", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "q"}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"q"}}},
-		{name: "when Converge with more must findings than the review before beyond the charges then returns Diverged", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "p"}, Rest: []Must{{Policy: "q"}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"p", "q"}}},
-		{name: "when Converge with a charged review within the charges then returns Converging", earlier: []Review{musts("p"), musts("p")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 2}, want: Converging{}},
-		{name: "when Converge with a charged review beyond the charges then returns Diverged", earlier: []Review{musts("p"), musts("p"), musts("p")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 2}, want: Diverged{Policies: []string{"p"}}},
-		{name: "when Converge with charges beyond the budget but this review uncharged then returns Converging", earlier: []Review{musts("p"), musts("p"), musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
-		{name: "when Converge with a must finding after a review of no must finding beyond the charges then returns Diverged", earlier: []Review{musts()}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"p"}}},
-		{name: "when Converge with a review of no must finding after another counted as a charge beyond the charges then returns Diverged", earlier: []Review{musts(), musts()}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 5, Charges: 1}, want: Diverged{Policies: []string{"p"}}},
-		{name: "when Converge with the reviews beyond max-reviews then returns Diverged", earlier: []Review{musts("p", "q", "r"), musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 2, Charges: 2}, want: Diverged{Policies: []string{"p"}}},
-		{name: "when Converge with the reviews at max-reviews then returns Converging", earlier: []Review{musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p"}}, budget: ReviewBudget{Reviews: 2, Charges: 2}, want: Converging{}},
-		{name: "when Converge with policies repeated beyond the budget then returns Diverged naming each once in the order of the findings", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "q"}, Rest: []Must{{Policy: "p"}, {Policy: "q"}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"q", "p"}}},
+		{name: "when Converge with the first review counted then returns Converging", earlier: []Review{}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
+		{name: "when Converge with fewer must findings than the review before then returns Converging", earlier: []Review{musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
+		{name: "when Converge with as many must findings as the review before beyond the charges then returns Diverged", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "q", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"q"}}},
+		{name: "when Converge with more must findings than the review before beyond the charges then returns Diverged", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}, Rest: []Must{{Policy: "q", Repeats: RepeatsNothing{}}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"p", "q"}}},
+		{name: "when Converge with a charged review within the charges then returns Converging", earlier: []Review{musts("p"), musts("p")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 2}, want: Converging{}},
+		{name: "when Converge with a charged review beyond the charges then returns Diverged", earlier: []Review{musts("p"), musts("p"), musts("p")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 2}, want: Diverged{Policies: []string{"p"}}},
+		{name: "when Converge with charges beyond the budget but this review uncharged then returns Converging", earlier: []Review{musts("p"), musts("p"), musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Converging{}},
+		{name: "when Converge with a must finding after a review of no must finding beyond the charges then returns Diverged", earlier: []Review{musts()}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"p"}}},
+		{name: "when Converge with a review of no must finding after another counted as a charge beyond the charges then returns Diverged", earlier: []Review{musts(), musts()}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 5, Charges: 1}, want: Diverged{Policies: []string{"p"}}},
+		{name: "when Converge with the reviews beyond max-reviews then returns Diverged", earlier: []Review{musts("p", "q", "r"), musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 2, Charges: 2}, want: Diverged{Policies: []string{"p"}}},
+		{name: "when Converge with the reviews at max-reviews then returns Converging", earlier: []Review{musts("p", "q")}, musts: MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, budget: ReviewBudget{Reviews: 2, Charges: 2}, want: Converging{}},
+		{name: "when Converge with policies repeated beyond the budget then returns Diverged naming each once in the order of the findings", earlier: []Review{musts("p")}, musts: MustFindings{First: Must{Policy: "q", Repeats: RepeatsNothing{}}, Rest: []Must{{Policy: "p", Repeats: RepeatsNothing{}}, {Policy: "q", Repeats: RepeatsNothing{}}}}, budget: ReviewBudget{Reviews: 5, Charges: 0}, want: Diverged{Policies: []string{"q", "p"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,11 +111,11 @@ func TestConvergeProperties(t *testing.T) {
 			for i := int(reviews); i > 0; i-- {
 				findings := []Finding{}
 				for range i + 1 {
-					findings = append(findings, Must{Policy: "p"})
+					findings = append(findings, Must{Policy: "p", Repeats: RepeatsNothing{}})
 				}
 				earlier = append(earlier, Review{Findings: findings})
 			}
-			got := Converge(earlier, MustFindings{First: Must{Policy: "p"}}, ReviewBudget{Reviews: int(reviews) + 1, Charges: int(charges)})
+			got := Converge(earlier, MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, ReviewBudget{Reviews: int(reviews) + 1, Charges: int(charges)})
 			return got == Converging{}
 		}},
 		{name: "when Converge with more reviews than max-reviews then returns Diverged with the policy", property: func(reviews uint8, over uint8, charges uint8) bool {
@@ -123,15 +123,15 @@ func TestConvergeProperties(t *testing.T) {
 			for i := range earlier {
 				earlier[i] = Review{Findings: []Finding{}}
 			}
-			got := Converge(earlier, MustFindings{First: Must{Policy: "p"}}, ReviewBudget{Reviews: int(reviews) + 1, Charges: int(charges)})
+			got := Converge(earlier, MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, ReviewBudget{Reviews: int(reviews) + 1, Charges: int(charges)})
 			return reflect.DeepEqual(got, Diverged{Policies: []string{"p"}})
 		}},
 		{name: "when Converge with every review of one must finding beyond the charges then returns Diverged", property: func(charges uint8) bool {
 			earlier := make([]Review, int(charges)+1)
 			for i := range earlier {
-				earlier[i] = Review{Findings: []Finding{Must{Policy: "p"}}}
+				earlier[i] = Review{Findings: []Finding{Must{Policy: "p", Repeats: RepeatsNothing{}}}}
 			}
-			got := Converge(earlier, MustFindings{First: Must{Policy: "p"}}, ReviewBudget{Reviews: int(charges) + 2, Charges: int(charges)})
+			got := Converge(earlier, MustFindings{First: Must{Policy: "p", Repeats: RepeatsNothing{}}}, ReviewBudget{Reviews: int(charges) + 2, Charges: int(charges)})
 			return reflect.DeepEqual(got, Diverged{Policies: []string{"p"}})
 		}},
 	}

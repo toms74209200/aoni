@@ -9,7 +9,6 @@ import (
 
 //sumtype:decl
 type Latest interface {
-	Musts() []FindingID
 	Listing() []Listed
 	Span(created Tree, head Tree) Span
 	Seen() Saw
@@ -34,7 +33,7 @@ type ReviewRecord struct {
 
 type disputed struct {
 	id      FindingID
-	dispute Dispute
+	dispute Disputing
 }
 
 type Span struct {
@@ -53,10 +52,6 @@ func (ReviewRecord) latest() {}
 
 func (Kept) saw()   {}
 func (Unkept) saw() {}
-
-func (FirstRound) Musts() []FindingID {
-	return []FindingID{}
-}
 
 func (r ReviewRecord) Musts() []FindingID {
 	musts := []FindingID{}
@@ -103,7 +98,18 @@ func (r ReviewRecord) Listing() []Listed {
 }
 
 func (r ReviewRecord) Disputed(read func(FindingID) LedgerRead) (ReviewRecord, error) {
-	for _, id := range r.Musts() {
+	for i, finding := range r.Review.Findings {
+		id := FindingID(i + 1)
+		must, isMust := finding.(Must)
+		if !isMust {
+			continue
+		}
+		switch must.Repeats.(type) {
+		case RepeatsDisputed:
+			r.disputes = append(slices.Clip(r.disputes), disputed{id: id, dispute: KeptAfterDispute{}})
+			continue
+		case RepeatsUndisputed, RepeatsNothing:
+		}
 		switch d := read(id).(type) {
 		case Absent:
 		case Present:
