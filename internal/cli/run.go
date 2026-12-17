@@ -651,15 +651,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return nil, nil, 2, err
 						}
-						earlier, err := change.ParseRuleRuns(changeLedger.RuleRuns(s.Direction), func(index change.RuleRunIndex) change.LedgerRead {
-							return changeLedger.RuleRun(s.Direction, index)
+						earlier, err := change.ParseRuleRuns(changeLedger.TaskRuleRuns.Count(s.Direction), func(index change.RuleRunIndex) change.LedgerRead {
+							return changeLedger.TaskRuleRuns.Read(s.Direction, index)
 						})
 						if err != nil {
 							return nil, nil, 2, err
 						}
 						charge := change.ParseRuleCharge(earlier, j.Run, rules, watch, excepting.Exceeded)
 						return charge.Stop, func() (int, error) {
-							switch r := changeLedger.Rule(s.Direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
+							switch r := changeLedger.TaskRuleRuns.Record(s.Direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
 							case change.Recorded:
 							case change.Preempted:
 								return 1, errors.New("another aoni guard task recorded the rules of a run of this change first")

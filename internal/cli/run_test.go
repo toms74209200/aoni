@@ -4107,15 +4107,17 @@ func TestRunGuardTaskChecks(t *testing.T) {
 						timed = []any{direction, index, overruns}
 						return change.Recorded{}
 					},
-					RuleRuns: func(change.NextDirection) change.Count {
-						return change.Counted{Entries: len(tt.ruleRuns)}
-					},
-					RuleRun: func(_ change.NextDirection, index change.RuleRunIndex) change.LedgerRead {
-						return tt.ruleRuns[index]
-					},
-					Rule: func(direction change.NextDirection, index change.RuleRunIndex, run change.RuleRun) change.Recording {
-						ruled = []any{direction, index, run}
-						return tt.ruleRecording
+					TaskRuleRuns: ledger.RuleRuns{
+						Count: func(change.NextDirection) change.Count {
+							return change.Counted{Entries: len(tt.ruleRuns)}
+						},
+						Read: func(_ change.NextDirection, index change.RuleRunIndex) change.LedgerRead {
+							return tt.ruleRuns[index]
+						},
+						Record: func(direction change.NextDirection, index change.RuleRunIndex, run change.RuleRun) change.Recording {
+							ruled = []any{direction, index, run}
+							return tt.ruleRecording
+						},
 					},
 					StopOverBudget: func(direction change.NextDirection, over change.OverBudget) change.Recording {
 						stopped = []any{direction, over}
