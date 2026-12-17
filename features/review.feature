@@ -1522,6 +1522,19 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Stuck"
 
   @skip
+  Scenario: Disputing in HumanReview leaves the change in HumanReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+
+  @skip
   Scenario: A must finding kept after a dispute sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
