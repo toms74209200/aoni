@@ -8,6 +8,11 @@ type MustThread struct {
 	Policy  Breaking `json:"policy,omitzero"`
 }
 
+type ListedMustThread struct {
+	Change string `json:"change"`
+	MustThread
+}
+
 func (t *MustThread) UnmarshalJSON(content []byte) error {
 	fields, err := parseFields("must thread", content)
 	if err != nil {
@@ -33,4 +38,24 @@ func (t *MustThread) UnmarshalJSON(content []byte) error {
 	}
 	*t = thread
 	return nil
+}
+
+func (m Measured) MustThreads(branch string) []ListedMustThread {
+	changes := []MergedChange{}
+	for _, record := range m.Earlier {
+		switch r := record.(type) {
+		case MergedChange:
+			changes = append(changes, r)
+		case WorkflowReview:
+			changes = []MergedChange{}
+		}
+	}
+	changes = append(changes, MergedChange{Change: branch, Listed: m.Listed})
+	listed := []ListedMustThread{}
+	for _, merged := range changes[len(changes)-min(len(changes), controlWindow):] {
+		for _, thread := range merged.Listed {
+			listed = append(listed, ListedMustThread{Change: merged.Change, MustThread: thread})
+		}
+	}
+	return listed
 }

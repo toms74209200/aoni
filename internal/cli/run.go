@@ -373,11 +373,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
 						return struct {
-							State    change.State        `json:"state"`
-							Action   change.Action       `json:"action"`
-							Outliers []change.Outlier    `json:"outliers"`
-							Effect   []change.Comparison `json:"effect,omitempty"`
-						}{state, change.ReviewWorkflow{}, outliers, effect}, 0, nil
+							State       change.State              `json:"state"`
+							Action      change.Action             `json:"action"`
+							Outliers    []change.Outlier          `json:"outliers"`
+							MustThreads []change.ListedMustThread `json:"must-threads,omitempty"`
+							Effect      []change.Comparison       `json:"effect,omitempty"`
+						}{state, change.ReviewWorkflow{}, outliers, measured.MustThreads(branch), effect}, 0, nil
 					})
 				}
 				switch t := telemetry.(type) {
