@@ -94,22 +94,22 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.Unruled:
 			return change.WithinRules{}, func() (int, error) { return 0, nil }, 0, nil
 		case change.Ruled:
-			watch, err := func() (change.FailureWatch, error) {
-				faults := j.Run.Faults()
-				switch faults.(type) {
-				case change.Faultless:
-					return change.Unwatched{}, nil
-				case change.Faulted:
-					content, err := readSettings(root)
-					if err != nil {
-						return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-					}
-					return change.ParseFailureWatch(content)
+			var watch change.FailureWatch
+			switch faults := j.Run.Faults(); faults.(type) {
+			case change.Faultless:
+				watch = change.Unwatched{}
+			case change.Faulted:
+				content, err := readSettings(root)
+				if err != nil {
+					return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 				}
-				return nil, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
-			}()
-			if err != nil {
-				return nil, nil, 2, err
+				parsed, err := change.ParseFailureWatch(content)
+				if err != nil {
+					return nil, nil, 2, err
+				}
+				watch = parsed
+			default:
+				return nil, nil, 2, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
 			}
 			earlier, err := change.ParseRuleRuns(changeLedger.RuleRuns.Count(direction), func(index change.RuleRunIndex) change.LedgerRead {
 				return changeLedger.RuleRuns.Read(direction, index)
