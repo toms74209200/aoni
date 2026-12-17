@@ -1309,16 +1309,17 @@ Feature: Checking the work of the change
   Scenario: The direction of the human starts the count of a rule's violations again
     Given a git repository on the branch "add-greeting"
     And a check "lint" that prints "found TODO" and exits 1
-    And a rule "no-todo" guarding task with check "lint" and stop = { violations = 1, runs = 2 }
+    And a rule "no-todo" guarding task with check "lint" and stop = { violations = 2, runs = 5 }
     And "main.go" changed in the working tree
     And the scope of the change has been agreed
-    And declaring done has failed 1 time
+    And declaring done has failed 2 times
     And the direction of the human has been recorded
-    And a check "lint" that exits 0
     When the agent runs "aoni guard task"
-    Then the exit code is 0
+    Then the exit code is 1
     And stdout is empty
-    And "aoni next" reports the state "AgentReview"
+    And stderr contains "no-todo"
+    And stderr contains "found TODO"
+    And "aoni next" reports the state "Editing"
 
   @skip
   Scenario: A rule's workflow failure reaching the stop of [workflow-failure] moves the change to Stuck
