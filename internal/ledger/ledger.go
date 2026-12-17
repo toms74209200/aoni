@@ -69,8 +69,10 @@ type Ledger struct {
 	ReviewWorkflow func(change.StatisticIndex) change.Recording
 	EditPassed     func() change.LedgerRead
 	EditFailed     func() change.LedgerRead
+	EditMisbehaved func() change.LedgerRead
 	PassEdit       func(change.EditPass) error
 	FailEdit       func(change.EditFailure) error
+	MisbehaveEdit  func(change.EditMisbehavior) error
 }
 
 type RuleRuns struct {
@@ -89,6 +91,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	temporary := filepath.Join(commonDir, "aoni", "temporary")
 	editPassed := filepath.Join(dir, "edit", "passed.json")
 	editFailed := filepath.Join(dir, "edit", "failed.json")
+	editMisbehaved := filepath.Join(dir, "edit", "misbehaved.json")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(records)
@@ -352,11 +355,17 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		EditFailed: func() change.LedgerRead {
 			return read(editFailed)
 		},
+		EditMisbehaved: func() change.LedgerRead {
+			return read(editMisbehaved)
+		},
 		PassEdit: func(pass change.EditPass) error {
 			return replace(editPassed, pass)
 		},
 		FailEdit: func(failure change.EditFailure) error {
 			return replace(editFailed, failure)
+		},
+		MisbehaveEdit: func(misbehavior change.EditMisbehavior) error {
+			return replace(editMisbehaved, misbehavior)
 		},
 	}
 }

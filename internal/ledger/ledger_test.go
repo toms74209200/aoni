@@ -150,6 +150,9 @@ func TestOpen(t *testing.T) {
 		{name: "when Open with an edit failed twice then returns the last failure", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.FailEdit(change.EditFailure{Tree: "first", Report: "r1"}), l.FailEdit(change.EditFailure{Tree: "second", Report: "r2"}), l.EditFailed(), l.EditPassed()}
 		}, want: []any{nil, nil, change.Present{Content: []byte(`{"tree":"second","report":"r2"}` + "\n")}, change.Absent{}}},
+		{name: "when Open with an edit misbehaving twice then returns the last misbehavior apart from the failure", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.MisbehaveEdit(change.EditMisbehavior{Tree: "first", Report: "r1"}), l.MisbehaveEdit(change.EditMisbehavior{Tree: "second", Report: "r2"}), l.EditMisbehaved(), l.EditFailed(), l.EditPassed()}
+		}, want: []any{nil, nil, change.Present{Content: []byte(`{"tree":"second","report":"r2"}` + "\n")}, change.Absent{}, change.Absent{}}},
 		{name: "when Open with statistics recorded by the scoped change of another branch then returns them shared by every ledger", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			other := Open(commonDir, "other", change.Known{Entry: "another"})
 			return []any{other.Record(change.Decisions{Scope: "s", Skip: change.Unskipped{}}), l.Statistics(), other.ReviewWorkflow(0), other.ReviewWorkflow(0), l.Statistics(), l.Statistic(0), l.Statistic(1)}

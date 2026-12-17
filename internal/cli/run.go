@@ -821,7 +821,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no hash of the working tree: %w", err)
 				}
-				edit, err := change.ParseEdit(tree, changeLedger.EditPassed(), changeLedger.EditFailed(), headTree, changedSince)
+				edit, err := change.ParseEdit(tree, changeLedger.EditPassed(), changeLedger.EditFailed(), changeLedger.EditMisbehaved(), headTree, changedSince)
 				if err != nil {
 					return 2, err
 				}
@@ -830,6 +830,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 0, nil
 				case change.Refailed:
 					return 1, errors.New(e.Report)
+				case change.Remisbehaved:
+					return 2, errors.New(e.Report)
 				case change.Edited:
 					root, err := topLevel()
 					if err != nil {
@@ -865,7 +867,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err := changeLedger.FailEdit(e); err != nil {
 								return 2, fmt.Errorf("cannot record the failed edit check: %w", err)
 							}
-						case change.Unentered:
+						case change.EditMisbehavior:
+							if err := changeLedger.MisbehaveEdit(e); err != nil {
+								return 2, fmt.Errorf("cannot record the misbehaving edit check: %w", err)
+							}
 						}
 						return ruleRecord()
 					}

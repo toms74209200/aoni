@@ -11,6 +11,11 @@ type EditFailure struct {
 	Report string `json:"report"`
 }
 
+type EditMisbehavior struct {
+	Tree   Tree   `json:"tree"`
+	Report string `json:"report"`
+}
+
 //sumtype:decl
 type Edit interface{ edit() }
 
@@ -20,31 +25,46 @@ type Refailed struct {
 	Report string
 }
 
+type Remisbehaved struct {
+	Report string
+}
+
 type Edited struct {
 	Changed string
 }
 
-func (Unedited) edit() {}
-func (Refailed) edit() {}
-func (Edited) edit()   {}
+func (Unedited) edit()     {}
+func (Refailed) edit()     {}
+func (Remisbehaved) edit() {}
+func (Edited) edit()       {}
 
-func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, headTree func() (string, error), changedSince func(Tree, Tree) (string, error)) (Edit, error) {
-	switch f := failed.(type) {
-	case Present:
-		var id, report string
-		if err := parseStrings("failed edit check", f.Content, map[string]*string{"tree": &id, "report": &report}); err != nil {
-			return nil, err
+func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved LedgerRead, headTree func() (string, error), changedSince func(Tree, Tree) (string, error)) (Edit, error) {
+	reported := []struct {
+		what  string
+		read  LedgerRead
+		again func(string) Edit
+	}{
+		{what: "failed edit check", read: failed, again: func(report string) Edit { return Refailed{Report: report} }},
+		{what: "misbehaving edit check", read: misbehaved, again: func(report string) Edit { return Remisbehaved{Report: report} }},
+	}
+	for _, r := range reported {
+		switch f := r.read.(type) {
+		case Present:
+			var id, report string
+			if err := parseStrings(r.what, f.Content, map[string]*string{"tree": &id, "report": &report}); err != nil {
+				return nil, err
+			}
+			tree, err := ParseTree(id)
+			if err != nil {
+				return nil, fmt.Errorf("the \"tree\" of the %s: %w", r.what, err)
+			}
+			if tree == working {
+				return r.again(report), nil
+			}
+		case Unreadable:
+			return nil, fmt.Errorf("cannot read the %s from the ledger: %w", r.what, f.Err)
+		case Absent:
 		}
-		tree, err := ParseTree(id)
-		if err != nil {
-			return nil, fmt.Errorf("the \"tree\" of the failed edit check: %w", err)
-		}
-		if tree == working {
-			return Refailed{Report: report}, nil
-		}
-	case Unreadable:
-		return nil, fmt.Errorf("cannot read the failed edit check from the ledger: %w", f.Err)
-	case Absent:
 	}
 	since := func(base Tree) (Edit, error) {
 		if base == working {
