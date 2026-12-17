@@ -77,9 +77,16 @@ type CommandJudged struct {
 	Verdict Exited
 }
 
-func (DefaultJudged) judged() {}
-func (ExitJudged) judged()    {}
-func (CommandJudged) judged() {}
+type UnwrittenJudged struct {
+	Check string
+	Rule  string
+	File  string
+}
+
+func (DefaultJudged) judged()   {}
+func (ExitJudged) judged()      {}
+func (CommandJudged) judged()   {}
+func (UnwrittenJudged) judged() {}
 
 func ParseRuns(judged []Judged) Outcome {
 	outcome := Outcome(Passed{})
@@ -103,6 +110,9 @@ func ParseRuns(judged []Judged) Outcome {
 			code = j.Verdict.Code
 			failed = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to task-failure, so the check failed:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
 			misbehaved = fmt.Errorf("the judge of the rule %q exited %d after the check %q, which it maps to workflow-failure, so the judge misbehaved:\n%s", j.Judge.Rule, j.Verdict.Code, j.Check, j.Verdict.Output)
+		case UnwrittenJudged:
+			exit = Exit{Other: WorkflowFailure{}}
+			misbehaved = fmt.Errorf("the check %q did not write %q, the exceptions file of the rule %q, so the judgment of the rule is workflow-failure", j.Check, j.File, j.Rule)
 		}
 		switch exit.judgment(code).(type) {
 		case Passes, Applies, NotApplies, Charges:
