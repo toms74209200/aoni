@@ -81,11 +81,17 @@ Feature: Checking the work of the change
   size, which shampoo does not accept, is not timed. aoni reads
   [test-sizes] and [time-budget] from the working tree once a check with
   a size has run, in any shape of TOML, beside other keys it ignores. A
-  size under [test-sizes] other than the three, a "max-seconds" that is
-  not a positive integer, a count whose "runs" is below 1 or whose
-  "violations" is below 1 or above its "runs", and a [test-sizes] or
-  [time-budget] that is not a table are aoni's own failure, and the
-  change stays in Editing. aoni guard edit does not time its checks yet.
+  count is a table of "violations" and "runs", and a key it leaves out
+  keeps the value it has while the count is absent, as shampoo decodes
+  its settings over their defaults (#119): stop = { violations = 1 } is 1
+  in the latest 5, and stop = { runs = 1 } is 2 in the latest 1. A size
+  under [test-sizes] other than the three, a "max-seconds" that is not a
+  positive integer, a count that is not a table, a "violations" or "runs"
+  that is not an integer, a count whose "runs" is below 1 or whose
+  "violations" is below 1 or above its "runs", a value it keeps included,
+  and a [test-sizes] or [time-budget] that is not a table are aoni's own
+  failure, as shampoo refuses them, and the change stays in Editing. aoni
+  guard edit does not time its checks yet.
 
   aoni guard edit runs the checks on every edit, as shampoo guard edit
   does, for the hook that runs after every tool call. In Editing it judges
@@ -1059,6 +1065,29 @@ Feature: Checking the work of the change
     And stderr contains "time budget"
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario Outline: A key a count of the time budget leaves out keeps the value it has while the count is absent
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = <count>
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And stdout is empty
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | count              | code | state       |
+      | { violations = 1 } | 1    | Stuck       |
+      | { runs = 5 }       | 0    | AgentReview |
 
   @skip
   Scenario Outline: A check of a size aoni cannot time is told to the human and keeps the change in Editing
