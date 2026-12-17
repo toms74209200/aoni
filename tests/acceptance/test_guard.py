@@ -450,6 +450,11 @@ SHAMPOO_SCRIPTS = (
 )
 
 
+SHAMPOO_SCRIPT_BODIES = {
+    "lint.sh": "#!/bin/sh\nmkdir -p out/exceptions\n: > out/exceptions/lint.txt\nexit 0\n",
+}
+
+
 @given("rules and checks in the shapes of aoni's own .shampoo/ whose checks and judges pass")
 def shampoo_shapes(workspace):
     for name, text in SHAMPOO_RULES.items():
@@ -463,7 +468,7 @@ def shampoo_shapes(workspace):
     for name in SHAMPOO_SCRIPTS:
         script = workspace / "scripts" / name
         script.parent.mkdir(exist_ok=True)
-        script.write_text("#!/bin/sh\nexit 0\n")
+        script.write_text(SHAMPOO_SCRIPT_BODIES.get(name, "#!/bin/sh\nexit 0\n"))
         script.chmod(0o755)
 
 
