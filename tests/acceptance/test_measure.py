@@ -114,7 +114,7 @@ def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, line
             assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER)).returncode == 0
     assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
     if event == "had a must finding":
-        must = json.dumps({"findings": [FINDINGS["must"]]})
+        must = json.dumps({"findings": [{**FINDINGS["must"], "at": [{"file": f"{branch}.txt", "line": 1}]}]})
         assert run(aoni_binary, workspace, environment, ["review"], must).returncode == 0
         assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
     assert run(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
