@@ -969,6 +969,29 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "AgentReview"
 
   @skip
+  Scenario: A run moving the change to AgentReview leaves the count of overruns
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [test-sizes.small]
+      max-seconds = 1
+
+      [time-budget]
+      stop = { violations = 2, runs = 2 }
+      """
+    And the scope of the change has been agreed
+    And a check "lint" that sleeps 2 seconds, prints "all clean" and exits 0 with size "small"
+    And the work of the change has been declared done
+    And the review has found a must finding
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "lint"
+    And stderr contains "time budget"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
   Scenario Outline: A check of a size aoni cannot time is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
