@@ -646,7 +646,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					charge := change.ParseTimeCharge(earlier, current, keeping)
 					for _, burnt := range charge.Burnt {
-						if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size %d times in its latest %d runs, which reaches the budget of its time budget, %d in the latest %d\n", burnt.Check, burnt.Overruns, burnt.Limit.Runs, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
+						if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size in %d of its latest %d runs, which reaches the budget of its time budget, { violations = %d, runs = %d }\n", burnt.Check, burnt.Overruns, burnt.Counted, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
 							return 2, fmt.Errorf("cannot report the budget of a time budget: %w", err)
 						}
 					}
@@ -665,7 +665,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						checks := []string{}
 						for _, spent := range append([]change.TimeReport{st.First}, st.Rest...) {
 							checks = append(checks, spent.Check)
-							cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size %d times in its latest %d runs, which reaches the stop of its time budget, %d in the latest %d", spent.Check, spent.Overruns, spent.Limit.Runs, spent.Limit.Violations, spent.Limit.Runs))
+							cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
 						}
 						cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
 						recording := changeLedger.StopOverTime(s.Direction, change.OverTime{Checks: checks})

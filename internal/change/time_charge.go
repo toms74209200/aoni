@@ -13,6 +13,7 @@ type TimeCharge struct {
 type TimeReport struct {
 	Check    string
 	Overruns int
+	Counted  int
 	Limit    TimeCount
 }
 
@@ -46,8 +47,9 @@ func ParseTimeCharge(earlier []Overruns, current Overruns, keeping Timekeeping) 
 			reached *[]TimeReport
 		}{{limit: keeping.Stop, reached: &spent}, {limit: keeping.Budget, reached: &charge.Burnt}}
 		for _, tally := range tallies {
-			report := TimeReport{Check: check, Limit: tally.limit}
-			for _, over := range history[len(history)-min(len(history), tally.limit.Runs):] {
+			counted := history[len(history)-min(len(history), tally.limit.Runs):]
+			report := TimeReport{Check: check, Counted: len(counted), Limit: tally.limit}
+			for _, over := range counted {
 				if over {
 					report.Overruns++
 				}
