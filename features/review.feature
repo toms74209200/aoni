@@ -1259,6 +1259,7 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.max-comment-length = "500" |
       | state-machine.review.findings.max-comment-length = 1.5   |
       | state-machine.review.findings = 3                        |
+      | [state-machine.review.findings                           |
 
   @sha:53a79bbaebef
   Scenario Outline: A review of a change with no commits with only a finding to settle keeps the change in AgentReview
