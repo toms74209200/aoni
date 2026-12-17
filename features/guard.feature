@@ -90,7 +90,8 @@ Feature: Checking the work of the change
   "violations" is below 1 or above its "runs", a value it keeps included,
   and a [test-sizes] or [time-budget] that is not a table are aoni's own
   failure, as shampoo refuses them, and the change stays in Editing. aoni
-  guard edit does not time its checks yet.
+  guard edit times the checks it runs as well, counted with these runs,
+  as below.
 
   aoni guard task counts the budget and the stop of each rule it judges,
   as shampoo charges a rule after every judgment (#119: what shampoo has,
@@ -277,9 +278,41 @@ Feature: Checking the work of the change
   the work, the first call that changes nothing would otherwise send the
   change back to Stuck before the agent could act on the direction.
 
-  An edit check that reaches a stop, of a rule's violations or of
-  [workflow-failure], does not pass, even when every check and judge
-  passed, as a judgment of "budget" sends nothing back: shampoo records
+  aoni guard edit counts the time budget of each check it runs, as aoni
+  guard task counts it and as shampoo charges a check's time budget after
+  every run of the check, at edit as at task (#119: what shampoo has,
+  aoni does the same way). A run of aoni guard edit records, for each
+  check with a size it ran, whether the check ran over the time of its
+  size, in the same record of timed runs as aoni guard task, not in the
+  record of its rules' judgments: a check runs once in a run however many
+  rules point to it, and shampoo counts its time once in a run though it
+  writes the time beside the judgment of each rule. A check's overruns
+  are counted in one window, its latest runs of aoni guard edit and aoni
+  guard task together, as shampoo counts a check's latest runs at any
+  transition: the time of a check is the harness's, the same check
+  whichever command runs it, as a rule's workflow failures are counted in
+  one window. [test-sizes] and [time-budget] are read, counted and
+  reported as at task, and the window starts again with the direction of
+  the human recorded in Stuck, whichever of aoni guard edit and aoni
+  guard task moved the change there. A run reaching the stop moves the
+  change to Stuck, though an edit check otherwise moves nothing, naming
+  the check, its time budget and Stuck on stderr: aoni guard edit exits
+  1, or 2 when a check misbehaved, as at the stop of a rule at edit;
+  shampoo blocks the agent and sends the work to repair the harness, and
+  aoni has no state for it, as at task. A run reaching the budget names
+  the check and its time budget on stderr and moves nothing. A tree
+  unchanged since an edit check that did not pass runs no check, so it
+  records no timed run, as it counts no rule again. The time of the
+  checks enters no measure of the change, at edit as at task: the ledger
+  keeps only whether a run of a check went over the time of its size,
+  and shampoo, which adds the time of each check to the statistics of a
+  merged task, reads none of it in its workflow review, so a measure of
+  time would be one shampoo does not have.
+
+  An edit check that reaches a stop, of a rule's violations, of
+  [workflow-failure] or of a check's time budget, does not pass, even
+  when every check and judge passed, as a judgment of "budget" sends
+  nothing back: shampoo records
   no passed tree for a run that reaches a stop, as for a run over the
   limit of its exceptions (#119: what shampoo has, aoni does the same
   way), so the next edit is checked against the last edit check that
