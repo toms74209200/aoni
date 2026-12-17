@@ -105,6 +105,14 @@ func TestOpen(t *testing.T) {
 		{name: "when Open with a stop then returns an empty stop record and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.Stop(0), l.Stop(0), l.Stopped(), l.Stops(0), l.Stops(1)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte{}}, change.Absent{}}},
+		{name: "when Open with a task filed twice then returns preempted for the second and reads it filed under its review and thread only", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.File(1, 2), l.File(1, 2), l.Filed(1, 2), l.Filed(1, 1), l.Filed(0, 2)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Present{Content: []byte{}}, change.Absent{}, change.Absent{}}},
+		{name: "when Open with a task filed then returns it under filed in the ledger of the branch", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			recording := l.File(0, 1)
+			_, err := os.Stat(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "filed", "0", "1"))
+			return []any{recording, err}
+		}, want: []any{change.Recorded{}, nil}},
 		{name: "when Open with a stop over time then returns the stop with its checks and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.StopOverBudget(0, change.OverBudget{Checks: []string{"lint"}}), l.Stop(0), l.Stopped(), l.Stops(0)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"checks":["lint"]}` + "\n")}}},
