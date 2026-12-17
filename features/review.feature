@@ -226,6 +226,32 @@ Feature: Recording the findings of AgentReview
   shampoo, even for a change with no commits, where no must finding can
   be.
 
+  aoni review parses the sha of a commit place, in at and in caused_by,
+  before it judges where the place is (#494). A sha is the hash of a
+  commit or the start of it: hex digits, 7 or more, as shampoo refuses one
+  shorter than 7 when it parses the place, and aoni keeps what shampoo
+  has (#119). It has no most digits, as shampoo has none: a sha longer
+  than any hash git gives names no commit of the change, so it is refused
+  as outside it, as above, and a limit would be one more value to keep.
+  Its digits are hex, as git names an object by hex digits alone, so a
+  sha with any other character names no commit and says the place is
+  malformed. Its digits may be in either case, as git reads A to F as a to
+  f, and aoni review lowers them when it parses them, so a commit has one
+  spelling, the one git writes: the place is recorded, and aoni next lists
+  it, in lower case. A sha that is not this is a place of the wrong shape:
+  aoni review exits 1, as for the other malformed places above, with
+  nothing on stdout and on stderr the path of the place, such as
+  findings[0].at or findings[0].caused_by, records nothing, and the change
+  stays in AgentReview. It is refused so even at a must finding with
+  caused_by, whose at may lie outside the change, since a place that names
+  no commit is malformed wherever it lies. A commit place is then in the
+  change when its sha starts the hash of a commit of the change, as
+  above. As the parse lowers the sha and holds it to 7 digits or more, a
+  sha of 4 to 6 digits, which aoni matched before, is refused, and the
+  match itself neither counts nor lowers the digits: shampoo matches a
+  sha of 7 or more, and a shorter start of a hash names a commit less
+  surely as the commits pile up.
+
   aoni review also refuses a late must finding, as shampoo does: one
   placed only where the change since the latest review has not touched. It
   was there to find in the latest review, and finding it now costs a round,
