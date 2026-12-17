@@ -452,3 +452,14 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "must-threads"
+
+  @skip
+  Scenario: A change recorded before must threads were listed lists none
+    Given a git repository on the branch "add-greeting"
+    And a merged change of 1 changed line recorded before must threads were listed, which had a thread read as must
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And stdout is JSON without "must-threads"

@@ -199,6 +199,16 @@ def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, 
         path.write_text(json.dumps({key: value for key, value in record.items() if key not in THREAD_MEASURES}))
 
 
+@given(parsers.parse("a merged change of {lines:d} changed line recorded before must threads were listed, which {event}"))
+def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
+    """Merges a change of lines changed lines after it went through event, then keeps in its record only the change and its measures."""
+    merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
+    records = [path for path in statistics(workspace, environment) if json.loads(path.read_text()).get("change") == merged[-1]]
+    assert len(records) == 1, records
+    record = json.loads(records[0].read_text())
+    records[0].write_text(json.dumps({key: value for key, value in record.items() if key in ["change", "creation", *MEASURES]}))
+
+
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines that each {event}"))
 def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, merged, count, most, event):
     """Merges count changes as for merged_changes_spread, each after it went through event."""
