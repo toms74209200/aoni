@@ -862,9 +862,16 @@ def must_of_the_round(aoni_binary, workspace, environment):
         capture_output=True,
         text=True,
     ).stdout
-    added = re.search(r"^\+\+\+ b/(.+)\n@@ -\S+ \+(\d+)", patch, re.MULTILINE)
+    file, added = None, None
+    for line in patch.splitlines():
+        if line.startswith("+++ b/"):
+            file = line[len("+++ b/"):]
+        hunk = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
+        if hunk and hunk[2] != "0":
+            added = {"file": file, "line": int(hunk[1])}
+            break
     assert added, patch
-    return {**FINDINGS["must"], "at": [{"file": added[1], "line": int(added[2])}]}
+    return {**FINDINGS["must"], "at": [added]}
 
 
 @given(parsers.re(rf"the review has found an? {SEVERITY} finding"))
