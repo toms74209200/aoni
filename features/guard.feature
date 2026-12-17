@@ -25,12 +25,11 @@ Feature: Checking the work of the change
   judge whose shell is killed by a signal has no exit code and falls to
   "other". A code mapped to "workflow-failure", directly or through
   "other", means the judge misbehaved and is told to the human, with what
-  the judge printed. aoni does not count
-  a rule's budgets yet: a judgment of "budget" sends nothing back, and a
-  rule's budget, stop and exceptions are read and ignored. aoni counts the
-  time budget of a check by its size, as below.
+  the judge printed. A judgment of "budget" sends nothing back. aoni
+  counts the time budget of a check by its size, and a rule's budget,
+  stop, workflow failures and exceptions, as below.
 
-  aoni counts instead the failed runs of aoni guard task in Editing, as
+  aoni also counts the failed runs of aoni guard task in Editing, as
   shampoo counts failed attempts before it hands the task to a human. A
   run fails when a check or a judge sends the work back or misbehaves, as
   shampoo charges both violations and workflow failures. The count starts
@@ -92,6 +91,85 @@ Feature: Checking the work of the change
   and a [test-sizes] or [time-budget] that is not a table are aoni's own
   failure, as shampoo refuses them, and the change stays in Editing. aoni
   guard edit does not time its checks yet.
+
+  aoni guard task counts the budget and the stop of each rule it judges,
+  as shampoo charges a rule after every judgment (#119: what shampoo has,
+  aoni does the same way). A violation is a judgment of "task-failure" or
+  "budget". A count is "violations" violations in the latest "runs" runs
+  of aoni guard task in the change that judged the rule, the run just
+  made included, as shampoo counts a rule's latest runs at a transition.
+  A rule writes "budget" and "stop" as one count for every transition it
+  guards, or as a table from the transitions it guards to counts, as in
+  shampoo; aoni guard task counts the count of task. A violation that
+  brings the count to the stop, or any violation under a budget of 0
+  violations, moves the change to Stuck, whatever the other checks and
+  judges decided, as the time budget does: aoni guard task names the
+  rule, its budget and Stuck on stderr, and exits 1, or 2 when a check or
+  a judge misbehaved. A violation that brings the count to a budget above
+  0 names the rule and its budget on stderr and moves nothing, as shampoo
+  reports a budget burnt. A judgment of "budget" is a violation, but not a
+  failed run: it sends nothing back, as shampoo's fails no transition, so
+  the run moves the change to AgentReview when nothing else holds it.
+  aoni counts a rule at task only when its budget or its stop gives a
+  count for task, and the other then has shampoo's default at task: a
+  budget of 2 in the latest 20 and a stop of 2 in the latest 5. The
+  violations of a rule that gives neither count only among the failed
+  runs, as they did before. shampoo would count every rule at its
+  defaults, but a stop of 2 in the latest 5 would move the change to
+  Stuck at the second failed run, before the failed runs reach their own
+  limit of 3, and "A judge sending the work back or misbehaving counts as
+  a failed run" would no longer hold; the defaults stay shampoo's (#72),
+  and a rule that writes a count is counted as shampoo counts it.
+
+  A judgment of "workflow-failure" is a workflow failure of its rule.
+  Once .shampoo/settings.toml has [workflow-failure], aoni guard task
+  counts the workflow failures of each rule it judges in its latest runs,
+  apart from the rule's violations, as shampoo counts them by rule: "stop"
+  under [workflow-failure], 2 in the latest 5 while absent, moves the
+  change to Stuck once reached, naming the rule, its workflow failures
+  and Stuck on stderr, and aoni guard task exits 2; "budget", 2 in the
+  latest 20 while absent, names the rule and its workflow-failure budget
+  on stderr once reached, and moves nothing. Without [workflow-failure]
+  the workflow failures count only among the failed runs, for the same
+  reason as a rule's counts. aoni reads [workflow-failure] from the
+  working tree when a run judges a workflow failure, as it reads
+  [time-budget]: its counts in the same shapes, a key a count leaves out
+  keeping the value it has while the count is absent, and the same
+  shapes, or a [workflow-failure] that is not a table, are aoni's own
+  failure, and the change stays in Editing.
+
+  A rule that writes "exceptions" names the file its check writes its
+  exceptions to, one per line, and their "limit", 3 while absent, as in
+  shampoo. aoni guard task removes the file before the check runs and
+  counts its lines that are not empty after, so a file left from before
+  is not counted. More exceptions than the limit move the change to
+  Stuck, whatever the checks and judges decided, naming the rule, its
+  exceptions and Stuck on stderr, and aoni guard task exits 1, or 2 when
+  a check or a judge misbehaved; shampoo sends the work to repair the
+  harness, and aoni has no state for it. A file the check did not write
+  makes the judgment of the rule a workflow failure, as in shampoo: aoni
+  guard task names the rule and the file on stderr and exits 2.
+
+  Each count is its own, so a run is counted once in each that holds it,
+  as shampoo charges it: a task failure is a failed run and a violation
+  of its rule, a workflow failure a failed run and a workflow failure of
+  its rule, a judgment of "budget" a violation alone, and a run over the
+  time of its size an overrun alone. A run that reaches several limits
+  moves the change to Stuck once. A check that no rule points to runs,
+  and a failure of it counts among the failed runs, as before, though
+  shampoo does not run it: it belongs to no rule, so no rule's count
+  holds it. A rule's counts are those of the time budget in their window:
+  aoni counts them from the ledger of the change, they start again with
+  the direction of the human recorded in Stuck, and a run moving the
+  change to AgentReview leaves them, as shampoo's do. aoni reads a rule's
+  counts and exceptions with the rule, as shampoo does: a count that is
+  not a table of "violations" and "runs" alone, both integers, a "runs"
+  below 1, a "violations" above its "runs" or below 0 for a budget and 1
+  for a stop, a transition the rule does not guard, an "exceptions" that
+  is not a table, a file that is empty, absolute or outside the
+  repository, and a limit below 0 make the rule malformed, told to the
+  human with exit 2, and the change stays in Editing. aoni guard edit
+  does not count the rules' budgets yet.
 
   aoni guard edit runs the checks on every edit, as shampoo guard edit
   does, for the hook that runs after every tool call. In Editing it judges
@@ -582,8 +660,8 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @sha:cd9d85c5137e
-  Scenario Outline: A rule's budget, stop and exceptions, which aoni does not count yet, leave its check to its judge
+  @skip
+  Scenario Outline: A rule's first violation at task moves the change to Stuck under a budget of none or a stop of one
     Given a git repository on the branch "add-greeting"
     And a check "lint" that prints "found TODO" and exits 1
     And a rule "no-todo" guarding task with check "lint" and <counts>
@@ -594,15 +672,29 @@ Feature: Checking the work of the change
     And stdout is empty
     And stderr contains "no-todo"
     And stderr contains "found TODO"
-    And "aoni next" still reports the state "Editing"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
 
     Examples:
-      | counts                                                       |
-      | budget = { violations = 0, runs = 1 }                        |
-      | budget = { task = { violations = 0, runs = 1 } }             |
-      | stop = { violations = 1, runs = 1 }                          |
-      | stop = { task = { violations = 1, runs = 1 } }               |
-      | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
+      | counts                                           |
+      | budget = { violations = 0, runs = 1 }            |
+      | budget = { task = { violations = 0, runs = 1 } } |
+      | stop = { violations = 1, runs = 1 }              |
+      | stop = { task = { violations = 1, runs = 1 } }   |
+
+  @skip
+  Scenario: A check that does not write the exceptions file of its rule is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding task with check "lint" and exceptions = { file = "out/exceptions/lint.txt", limit = 0 }
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "no-todo"
+    And stderr contains "out/exceptions/lint.txt"
+    And "aoni next" still reports the state "Editing"
 
   @sha:9e08805ceedc
   Scenario: A rule without a check runs nothing when the work is declared done
