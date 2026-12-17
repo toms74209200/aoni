@@ -8,7 +8,7 @@ type Question struct {
 
 func ParseQuestion(input []byte) (Question, error) {
 	var question Question
-	if err := parseStrings("question", input, map[string]field{
+	if err := parseTargets("question", input, map[string]field{
 		"decision":     wordOf(&question.Decision),
 		"alternatives": wordOf(&question.Alternatives),
 		"tradeoffs":    wordOf(&question.Tradeoffs),
