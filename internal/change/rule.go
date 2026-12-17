@@ -98,6 +98,8 @@ type Checked struct {
 	Paths       []*regexp.Regexp
 	Judge       Judge
 	HumanReview Demand
+	AtTask      RuleCounting
+	Exceptions  Exceptions
 }
 
 type Unchecked struct {
@@ -120,6 +122,9 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 			Transitions []string `toml:"transitions"`
 			Paths       []string `toml:"paths"`
 			HumanReview string   `toml:"human_review"`
+			Budget      any      `toml:"budget"`
+			Stop        any      `toml:"stop"`
+			Exceptions  any      `toml:"exceptions"`
 			Judge       struct {
 				Command string            `toml:"command"`
 				Exit    map[string]string `toml:"exit"`
@@ -174,6 +179,20 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 				return nil, fmt.Errorf("the rule %q guards %q, which is none of edit, task, pr and milestone", file.Name, name)
 			}
 			rule.Transitions = append(rule.Transitions, Transition(name))
+		}
+		limits := map[string]any{}
+		for key, value := range map[string]any{"budget": fields.Budget, "stop": fields.Stop, "exceptions": fields.Exceptions} {
+			if meta.IsDefined(key) {
+				limits[key] = value
+			}
+		}
+		rule.AtTask, err = parseCounting(file.Name, rule.Transitions, limits)
+		if err != nil {
+			return nil, err
+		}
+		rule.Exceptions, err = parseExceptions(file.Name, limits)
+		if err != nil {
+			return nil, err
 		}
 		exit := Exit{Codes: map[int]Judgment{0: Passes{}}}
 		for _, key := range slices.Sorted(maps.Keys(fields.Judge.Exit)) {
