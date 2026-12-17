@@ -2195,6 +2195,34 @@ Feature: Checking the work of the change
       | 1    | task-failure     | 1    |
       | 3    | workflow-failure | 2    |
 
+  @skip
+  Scenario Outline: A tree unchanged since an edit check reaching a stop gets the same report without moving the change to Stuck
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 1, runs = 1 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that records that it ran, prints "lines uncovered" and exits <exit>
+    And a rule "coverage" guarding edit with check "test" judging exit <exit> as "<judgment>", with stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    And the edit checks have reached a stop
+    And the direction of the human has been recorded
+    When the agent runs "aoni guard edit"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "coverage"
+    And stderr contains "stop"
+    And the check "test" has run once
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | exit | judgment         | code |
+      | 3    | budget           | 1    |
+      | 1    | task-failure     | 1    |
+      | 3    | workflow-failure | 2    |
+
   @sha:75c144d5406b
   Scenario Outline: An edit check writing more exceptions than its rule's limit moves the change to Stuck
     Given a git repository on the branch "add-greeting"
