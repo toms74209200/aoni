@@ -15,6 +15,7 @@ type Unmeasured struct {
 type Measured struct {
 	Next     StatisticIndex
 	Measures Measures
+	Listed   []MustThread
 	Earlier  []Statistic
 }
 
@@ -51,7 +52,7 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 			switch s := parsed.(type) {
 			case MergedChange:
 				if s.Change == branch && s.Creation == created.Entry {
-					telemetry = Measured{Next: index + 1, Measures: s.Measures, Earlier: t.Earlier}
+					telemetry = Measured{Next: index + 1, Measures: s.Measures, Listed: s.Listed, Earlier: t.Earlier}
 					continue
 				}
 			case WorkflowReview:

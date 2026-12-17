@@ -129,6 +129,11 @@ type ListedThread struct {
 	Entries Talk
 }
 
+type closedThread struct {
+	ID             ThreadID
+	Classification Classification
+}
+
 type ListedTask struct {
 	ID             ThreadID
 	At             Position
@@ -297,24 +302,25 @@ func (d Discussions) File(r Resolution) (ThreadID, error) {
 	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
 }
 
-func (d Discussions) resolved() []Classification {
-	classifications := []Classification{}
-	for _, discussion := range d {
+func (d Discussions) resolved() []closedThread {
+	closed := []closedThread{}
+	for index, discussion := range d {
+		id := ThreadID(index + 1)
 		switch t := discussion.(type) {
 		case ResolvedThread:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case ThreadToFix:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case TaskToFile:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case FiledTask:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case FiledTaskToFix:
-			classifications = append(classifications, t.Classification)
+			closed = append(closed, closedThread{ID: id, Classification: t.Classification})
 		case OpenThread:
 		}
 	}
-	return classifications
+	return closed
 }
 
 func (d Discussions) NextThread() ThreadID {
@@ -339,7 +345,11 @@ const resolve = "resolve"
 const copiedFrom = "screen"
 
 func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Verdict, error) {
-	discussions, err := discussionsOf(review, opened, comment, said, recorded, filed)
+	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
+	if err != nil {
+		return nil, err
+	}
+	discussions, err := discussionsOf(review, threads, filed)
 	if err != nil {
 		return nil, err
 	}
@@ -366,11 +376,7 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 	return Clean{Review: review, Saw: saw, Threads: SettledThreads{Discussions: discussions}}, nil
 }
 
-func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Discussions, error) {
-	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
-	if err != nil {
-		return nil, err
-	}
+func discussionsOf(review ReviewIndex, threads []RecordedThread, filed func(ThreadID) LedgerRead) (Discussions, error) {
 	discussions := make(Discussions, 0, len(threads))
 threads:
 	for index, thread := range threads {
