@@ -1174,7 +1174,6 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.no-late-must = 0       |
       | state-machine.review.findings = 3                    |
 
-  @skip
   @sha:09661a416157
   Scenario Outline: A review with no text of a finding over the limit of the settings of shampoo is recorded
     Given a git repository on the branch "add-greeting"
@@ -1195,7 +1194,6 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.max-comment-length = 10                   | must     | policy   | a         | 11    | Editing     |
       | [orchestrator]                                                          | nit      | fix      | a         | 500   | AgentReview |
 
-  @skip
   @sha:d0a563fc9b06
   Scenario Outline: Reviewing with a text of a finding over the limit of the settings of shampoo leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -1219,7 +1217,6 @@ Feature: Recording the findings of AgentReview
       | state-machine = { review = { findings = { max-comment-length = 10 } } } | nit      | fix         | a         | 11    | findings[0].fix         |
       | [orchestrator]                                                          | nit      | fix         | a         | 501   | findings[0].fix         |
 
-  @skip
   @sha:ad013888037e
   Scenario: Reviewing with a text over the limit in the second finding records neither finding
     Given a git repository on the branch "add-greeting"
@@ -1232,7 +1229,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings[1].fix"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:dc0f0654b840
   Scenario: A review with no findings is recorded whatever the limit of the texts of a finding
     Given a git repository on the branch "add-greeting"
@@ -1244,7 +1240,6 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:b03e2c3167ae
   Scenario Outline: A limit of the texts of a finding that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
@@ -1581,7 +1576,6 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "Editing"
     And "aoni next" lists the must finding with id 1 unsettled
 
-  @skip
   @sha:3102cfa46fe5
   Scenario Outline: A dispute with a reason within the limit of the settings of shampoo is recorded
     Given a git repository on the branch "add-greeting"
@@ -1601,7 +1595,6 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.max-comment-length = 10 | あ        | 10    |
       | [orchestrator]                                        | a         | 500   |
 
-  @skip
   @sha:c3b485d9fd4e
   Scenario Outline: Disputing with a reason over the limit of the settings of shampoo leaves the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1622,7 +1615,6 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.findings.max-comment-length = 10 | あ        | 11    |
       | [orchestrator]                                        | a         | 501   |
 
-  @skip
   @sha:bd60bb07d1ca
   Scenario Outline: A limit of the reason of a dispute that is not valid is the failure of aoni
     Given a git repository on the branch "add-greeting"
