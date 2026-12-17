@@ -44,8 +44,8 @@ Feature: Giving the agent the policies of the project
   stops until a human answers (docs/design.md 4.3, Asking, and 4.4
   invariants 1 and 5). So the part is headed "# Asking a human (aoni)",
   names `aoni ask` and the three fields with what each holds, says that
-  work stops until the answer comes, and says nothing of shampoo ask nor
-  of going on without waiting.
+  the change waits in Asking until the answer comes, and says nothing of
+  shampoo ask nor of going on without waiting.
 
   aoni reads the policies, .shampoo/policies/*.toml, from the working
   tree, in the order of their names, as shampoo does and as aoni next does
@@ -127,6 +127,8 @@ Feature: Giving the agent the policies of the project
     And stdout contains the JSON key "decision"
     And stdout contains the JSON key "alternatives"
     And stdout contains the JSON key "tradeoffs"
+    And stdout contains "in Asking"
+    And stdout contains "until the answer comes"
     And stdout does not contain "shampoo ask"
     And stdout does not contain "without waiting"
 
