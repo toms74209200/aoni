@@ -3919,6 +3919,44 @@ func TestRunGuardTaskChecks(t *testing.T) {
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 2, Output: []byte("cannot measure\n")}, nil
 		}, want: 2, wantErr: errors.New("[workflow-failure] of .shampoo/settings.toml is 3, not a table"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, settings: "workflow-failure = 3\n"},
+		{name: "when Run with guard task in Editing with a check over the time of its size and a [workflow-failure] aoni cannot read then returns 2 recording no overrun", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return []change.RuleFile{{Name: "coverage", Content: []byte("check = \"lint\"\ntransitions = [\"task\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n\n")}}, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "main.go\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 2, Output: []byte("cannot measure\n"), Took: 2 * time.Second}, nil
+		}, want: 2, wantErr: errors.New("[workflow-failure] of .shampoo/settings.toml is 3, not a table"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, settings: "test-sizes.small.max-seconds = 1\nworkflow-failure = 3\n", wantTimed: nil},
+		{name: "when Run with guard task in Editing with a failing check over the time of its size and a budget of failed runs aoni cannot read then returns 2 recording no overrun", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, nil
+		}, readRules: func(string) ([]change.RuleFile, error) {
+			return nil, nil
+		}, workingTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, changed: func(change.Known, change.Tree) (string, error) {
+			return "main.go\x00", nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 1, Output: []byte("found TODO\n"), Took: 2 * time.Second}, nil
+		}, want: 2, wantErr: errors.Join(errors.New("the check \"lint\" failed:\nfound TODO\n"), errors.New("[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, settings: "test-sizes.small.max-seconds = 1\nstate-machine.harness-repair.max-failed-attempts = \"x\"\n", wantTimed: nil},
 		{name: "when Run with guard task in Editing with a workflow failure and settings that cannot be read then returns 2 recording nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
