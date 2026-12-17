@@ -654,7 +654,7 @@ def edit_checks_over_exceptions(aoni_binary, workspace, environment):
         capture_output=True,
         text=True,
     )
-    assert result.returncode != 0, result.stderr
+    assert result.returncode in (1, 2), result.stderr
     assert "exceptions" in result.stderr, result.stderr
     assert "Stuck" in result.stderr, result.stderr
 
