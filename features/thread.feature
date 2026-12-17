@@ -36,6 +36,32 @@ Feature: Discussing the change in threads in HumanReview
   three. Once resolved, a thread takes no more entries; the human opens a
   new one instead.
 
+  Words made only of white space say nothing, and are rejected as empty
+  words are: the "grounds" of a reply, and the "answer" of a comment, of an
+  answer in a thread and of a resolution. White space is what Unicode
+  counts as white space, the ideographic space of a Japanese keyboard
+  among it. This one rule holds wherever aoni rejects empty words of the
+  human or the agent: the "answer" of aoni answer in Asking and Stuck and
+  the parts of the question of aoni ask (ask.feature), the decisions of
+  aoni agree and the items of their lists (agree.feature), and the fields
+  of the findings of aoni review and the items of "cases"
+  (review.feature). shampoo already rejects a question and the reason of a
+  dispute made only of white space, and what shampoo has, aoni does the
+  same way (#119). Names are not words: a file, a stance, a choice or a
+  severity is read as it is.
+
+  Grounds that only acknowledge, such as "understood", "OK.", "Noted!" or
+  "will do", are taken as any other grounds: aoni keeps no list of them.
+  docs/design.md 4.5 makes a reply that only says "understood" impossible
+  by asking for a stance beside the grounds, and the stance says what the
+  reply does: it agrees, pushes back or asks, and "understood" is no
+  stance. A fixed list would be dodged by the next wording not on it, as
+  "understood, will fix"; it would hard-code values for a case, against
+  the overfitting policy; it would be a wording of aoni's own in one
+  language (summary.feature); and shampoo has none (#119). Grounds that
+  say little are left to the human, who reads them in the thread, answers
+  them, and alone resolves it.
+
   Outside HumanReview there is no thread. aoni review --reply is refused in
   every other state, as Scoping, Asking, Stuck, Editing, AgentReview and
   PR, even when the change was sent back to Editing from a thread. In Asking and Stuck aoni answer
@@ -164,6 +190,21 @@ Feature: Discussing the change in threads in HumanReview
       | an unknown key in its position   |
       | an empty answer                  |
 
+  @skip
+  @sha:5544cb8d1781
+  Scenario: A comment of the human of only white space opens no thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni answer" with the human's comment but an answer of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists no open thread
+
   @sha:19e48c1acc38
   Scenario: A comment of the human with a position in an open thread is rejected
     Given a git repository on the branch "add-greeting"
@@ -223,6 +264,51 @@ Feature: Discussing the change in threads in HumanReview
       | the stance resolve        |
       | a choice to resolve       |
       | input that is not JSON    |
+
+  @skip
+  @sha:9d414c50e33e
+  Scenario Outline: Words of only white space in a thread leave the thread as it was
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni <command>" with <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+    Examples:
+      | command          | input                                                                |
+      | review --reply 1 | a reply but grounds of only white space                              |
+      | answer           | the human's answer in thread 1 but an answer of only white space     |
+      | answer           | the human's resolution of thread 1 but an answer of only white space |
+
+  @skip
+  @sha:348dcb6e2910
+  Scenario Outline: A reply of the agent that agrees on grounds that only acknowledge is added to the thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni review --reply 1" with a reply that agrees on the grounds "<grounds>"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" still reports the state "HumanReview"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that agrees on the grounds "<grounds>"
+
+    Examples:
+      | grounds    |
+      | understood |
+      | OK.        |
+      | Noted!     |
+      | will do    |
+      | Done       |
 
   @sha:56449d3faa5f
   Scenario Outline: A thread never opened takes no entry

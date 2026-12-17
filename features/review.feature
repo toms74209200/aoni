@@ -139,6 +139,11 @@ Feature: Recording the findings of AgentReview
   nothing, and the change stays in AgentReview. A move to HumanReview is
   not refused, as fixes during review go on as such commits.
 
+  A field of a finding, or an item of "cases", made only of white space is
+  rejected as an empty one is, with the field named on stderr, as
+  thread.feature states for every word of the human or the agent, and the
+  change stays in AgentReview. A place is no word: its "file" is a name.
+
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
@@ -368,6 +373,41 @@ Feature: Recording the findings of AgentReview
       | imo      | alternative |
       | imo      | tradeoff    |
       | nit      | fix         |
+
+  @skip
+  @sha:cdee9ac4d723
+  Scenario Outline: Reviewing with a finding with a field of only white space leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a <severity> finding but <field> of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "<field>"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | severity | field       |
+      | must     | policy      |
+      | must     | evidence    |
+      | must     | fix         |
+      | task     | title       |
+      | task     | cases       |
+      | imo      | alternative |
+      | imo      | tradeoff    |
+      | nit      | fix         |
+
+  @skip
+  @sha:ff1422e71671
+  Scenario: Reviewing with a task finding with an item of only white space in cases leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a task finding but an item of only white space in cases
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "cases"
+    And "aoni next" still reports the state "AgentReview"
 
   @sha:0a5bd08cfcc9
   Scenario Outline: Reviewing with a finding with a field of the wrong type leaves the change in AgentReview

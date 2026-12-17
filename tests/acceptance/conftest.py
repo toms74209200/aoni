@@ -29,6 +29,8 @@ QUESTION = {
 
 ANSWER = {"answer": "Greet the user in English"}
 
+WHITE_SPACE = " \t\n\u00a0\u2003\u3000"
+
 DIRECTION = {"answer": "Leave the TODO to a later change and declare the work done without the check lint"}
 
 FINDINGS = {

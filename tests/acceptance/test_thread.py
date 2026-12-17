@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT
+from conftest import REPO_ROOT, WHITE_SPACE
 
 scenarios(str(REPO_ROOT / "features" / "thread.feature"))
 
@@ -46,6 +46,7 @@ COMMENT_FLAWS = {
     "a last line before the first": {**COMMENT, "at": {**COMMENT["at"], "start": 2, "end": 1}},
     "an unknown key in its position": {**COMMENT, "at": {**COMMENT["at"], "column": 1}},
     "an empty answer": {**COMMENT, "answer": ""},
+    "an answer of only white space": {**COMMENT, "answer": WHITE_SPACE},
     "thread 1 beside its position": {**COMMENT, "thread": 1},
     "a severity": {**COMMENT, "severity": "must"},
     "a shift right": {**COMMENT, "shift-right": True},
@@ -55,6 +56,7 @@ REPLY_FLAWS = {
     "no stance": json.dumps({"grounds": REPLIES["agree"]["grounds"]}),
     "no grounds": json.dumps({"stance": "agree"}),
     "empty grounds": json.dumps({"stance": "agree", "grounds": ""}),
+    "grounds of only white space": json.dumps({"stance": "agree", "grounds": WHITE_SPACE}),
     "the stance understood": json.dumps({"stance": "understood", "grounds": REPLIES["agree"]["grounds"]}),
     "the stance resolve": json.dumps({"stance": "resolve", "grounds": REPLIES["agree"]["grounds"]}),
     "a choice to resolve": json.dumps({**REPLIES["agree"], "choice": "resolve"}),
@@ -66,10 +68,12 @@ REPLY_FLAWS = {
 ANSWER_FLAWS = {
     "the severity blocker": {**HUMAN_ANSWER, "severity": "blocker"},
     "a shift right that is not true or false": {**HUMAN_ANSWER, "shift-right": "yes"},
+    "an answer of only white space": {**HUMAN_ANSWER, "answer": WHITE_SPACE},
 }
 
 RESOLUTION_FLAWS = {
     "a shift right that is not true or false": {**RESOLUTION, "shift-right": "yes"},
+    "an answer of only white space": {**RESOLUTION, "answer": WHITE_SPACE},
 }
 
 
@@ -184,6 +188,15 @@ def run_with_flawed_reply(aoni_binary, workspace, environment, arguments, flaw):
 
 
 @when(
+    parsers.parse('the agent runs "aoni {arguments}" with a reply that agrees on the grounds "{grounds}"'),
+    target_fixture="result",
+)
+def run_with_acknowledging_reply(aoni_binary, workspace, environment, arguments, grounds):
+    reply = {"stance": "agree", "grounds": grounds}
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(reply))
+
+
+@when(
     parsers.parse('the agent runs "aoni {arguments}" with a reply that reads the thread as {severity}'),
     target_fixture="result",
 )
@@ -284,6 +297,17 @@ def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, st
 def next_lists_comment_reply_and_answer(aoni_binary, workspace, environment, thread, stance):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(COMMENT, thread, REPLIES[stance], HUMAN_ANSWER)], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment '
+        'and the reply that agrees on the grounds "{grounds}"'
+    )
+)
+def next_lists_comment_and_acknowledging_reply(aoni_binary, workspace, environment, thread, grounds):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, {"stance": "agree", "grounds": grounds})], threads
 
 
 @then('"aoni next" lists no open thread')

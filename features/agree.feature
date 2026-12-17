@@ -14,6 +14,10 @@ Feature: Recording the agreed scope of the change
   and moves the change to Editing, as it does with the first scope. The
   earlier decisions stay in the ledger.
 
+  A decision, or an item of a list, made only of white space is rejected
+  as an empty one is, as thread.feature states for every word of the human
+  or the agent, and the change stays in Scoping.
+
   @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
@@ -71,6 +75,21 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
+  @skip
+  @sha:bf26827092de
+  Scenario Outline: Agreeing with a decision of only white space leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions but <key> of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key      |
+      | scope    |
+      | approach |
+
   @sha:9ef9652f5f6d
   Scenario: Agreeing with input that is not JSON leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -109,6 +128,21 @@ Feature: Recording the agreed scope of the change
   Scenario Outline: Agreeing with an empty item in a list leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but <key> holding an empty item
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key         |
+      | done_when   |
+      | commit_plan |
+
+  @skip
+  @sha:1dfaf3bd139a
+  Scenario Outline: Agreeing with an item of only white space in a list leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions but an item of only white space in <key>
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty

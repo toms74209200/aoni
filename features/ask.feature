@@ -40,6 +40,10 @@ Feature: Asking a human a question the agent cannot settle
   docs/design.md 4.3 leaves only through its threads, an approval or an
   abandon.
 
+  A part of the question, or an "answer", made only of white space is
+  rejected as an empty one is, as thread.feature states for every word of
+  the human or the agent, and the change stays where it was.
+
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"
@@ -205,6 +209,22 @@ Feature: Asking a human a question the agent cannot settle
       | alternatives |
       | tradeoffs    |
 
+  @skip
+  @sha:a8cc543484df
+  Scenario Outline: Asking with a part of the question of only white space leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni ask" with a question but <key> of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key          |
+      | decision     |
+      | alternatives |
+      | tradeoffs    |
+
   @sha:73f243e4282c
   Scenario: Answering with an empty answer leaves the change in Asking
     Given a git repository on the branch "add-greeting"
@@ -220,6 +240,17 @@ Feature: Asking a human a question the agent cannot settle
     Given a git repository on the branch "add-greeting"
     And a question has been asked
     When the agent runs "aoni answer" with an empty JSON object
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Asking"
+
+  @skip
+  @sha:1c6635fe3128
+  Scenario: Answering with an answer of only white space leaves the change in Asking
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    When the agent runs "aoni answer" with an answer of only white space
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
@@ -327,6 +358,18 @@ Feature: Asking a human a question the agent cannot settle
       | an answer that is not JSON    |
       | an answer inside a JSON array |
       | an answer of the wrong type   |
+
+  @skip
+  @sha:118b9fe4d492
+  Scenario: Answering in Stuck with an answer of only white space leaves the change in Stuck
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    When the agent runs "aoni answer" with an answer of only white space
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Stuck"
 
   @sha:b73a010293d9
   Scenario: Asking a question in Stuck leaves the change in Stuck

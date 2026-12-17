@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, run_review
+from conftest import AGREED_DECISIONS, FINDINGS, REPO_ROOT, RULE_JUDGE, SEVERITY, WHITE_SPACE, run_review
 
 scenarios(str(REPO_ROOT / "features" / "review.feature"))
 
@@ -107,6 +107,27 @@ def review_without_field(aoni_binary, workspace, environment, severity, field):
 )
 def review_with_empty_field(aoni_binary, workspace, environment, severity, field):
     finding = {**FINDINGS[severity], field: type(FINDINGS[severity][field])()}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    parsers.re(rf'the agent runs "aoni review" with an? {SEVERITY} finding but (?P<field>\w+) of only white space'),
+    target_fixture="result",
+)
+def review_with_white_space_field(aoni_binary, workspace, environment, severity, field):
+    value = FINDINGS[severity][field]
+    finding = {**FINDINGS[severity], field: [WHITE_SPACE] if isinstance(value, list) else WHITE_SPACE}
+    return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+
+
+@when(
+    parsers.re(
+        rf'the agent runs "aoni review" with an? {SEVERITY} finding but an item of only white space in (?P<field>\w+)'
+    ),
+    target_fixture="result",
+)
+def review_with_white_space_item(aoni_binary, workspace, environment, severity, field):
+    finding = {**FINDINGS[severity], field: [*FINDINGS[severity][field], WHITE_SPACE]}
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
 
 
