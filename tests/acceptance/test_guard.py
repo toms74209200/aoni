@@ -372,6 +372,25 @@ def rule_guarding_transition_for_paths_with_exceptions(workspace, rule, transiti
     )
 
 
+@given(parsers.parse('a check "{name}" that records that it ran, writes {lines:d} lines to "{path}" and exits {code:d}'))
+def check_that_records_and_writes_exceptions(workspace, name, lines, path, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    writes = "".join(f"echo 'exception {line}' >> '{path}'\n" for line in range(1, lines + 1))
+    script.write_text(
+        f"#!/bin/sh\necho {name} >> .git/checks-ran\nmkdir -p \"$(dirname '{path}')\"\n: > '{path}'\n{writes}exit {code}\n"
+    )
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('git ignores "{pattern}"'))
+def git_ignores(workspace, pattern):
+    (workspace / ".gitignore").write_text(f"{pattern}\n")
+
+
 @given(parsers.parse('a rule "{rule}" without a check'))
 def rule_without_check(workspace, rule):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
