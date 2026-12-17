@@ -125,15 +125,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return nil, nil, 2, fmt.Errorf("the rules were not judged: %v", judging)
 	}
-	stopped := func(changeLedger ledger.Ledger, direction change.NextDirection, outcome change.Outcome, c change.OverCeilings, recordRuns func() (int, error), command string) (int, error) {
-		code, cause := 1, error(nil)
-		switch o := outcome.(type) {
-		case change.Failed:
-			cause = o.Err
-		case change.Misbehaved:
-			code, cause = 2, o.Err
-		case change.Passed:
-		}
+	stopped := func(changeLedger ledger.Ledger, direction change.NextDirection, code int, cause error, c change.OverCeilings, recordRuns func() (int, error), command string) (int, error) {
 		over := change.OverBudget{}
 		for _, spent := range c.Checks {
 			over.Checks = append(over.Checks, spent.Check)
@@ -787,7 +779,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.UnderCeilings:
 					return settled()
 				case change.OverCeilings:
-					return stopped(changeLedger, s.Direction, outcome, c, recordRuns, "aoni guard task")
+					code, cause := 1, error(nil)
+					switch o := outcome.(type) {
+					case change.Failed:
+						cause = o.Err
+					case change.Misbehaved:
+						code, cause = 2, o.Err
+					case change.Passed:
+					}
+					return stopped(changeLedger, s.Direction, code, cause, c, recordRuns, "aoni guard task")
 				}
 				return 2, fmt.Errorf("the limits of the run were not charged: %v", ceiling)
 			case change.Scoping:
@@ -846,7 +846,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					outcome := change.ParseRuns(judged)
+					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(judged))
+					if err != nil {
+						return 2, err
+					}
 					ruleStop, ruleRecord, code, err := chargedRules(changeLedger.EditRuleRuns, s.Direction, judged, rules, func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, func(change.RuleRun) (change.FailureWatch, error) { return change.Unwatched{}, nil }, []change.Exceeded{}, "aoni guard edit")
 					if err != nil {
 						return code, err
@@ -855,36 +858,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if code, err := ruleRecord(); err != nil {
 							return code, err
 						}
-						switch o := outcome.(type) {
-						case change.Passed:
-							if err := changeLedger.PassEdit(change.EditPass{Tree: tree}); err != nil {
+						switch e := verdict.Entry.(type) {
+						case change.EditPass:
+							if err := changeLedger.PassEdit(e); err != nil {
 								return 2, fmt.Errorf("cannot record the edit check that passed: %w", err)
 							}
-						case change.Failed:
-							if err := changeLedger.FailEdit(change.EditFailure{Tree: tree, Report: o.Err.Error()}); err != nil {
+						case change.EditFailure:
+							if err := changeLedger.FailEdit(e); err != nil {
 								return 2, fmt.Errorf("cannot record the failed edit check: %w", err)
 							}
-						case change.Misbehaved:
+						case change.Unentered:
 						}
 						return 0, nil
 					}
 					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
 					switch c := ceiling.(type) {
 					case change.UnderCeilings:
-						code, cause := 0, error(nil)
-						switch o := outcome.(type) {
-						case change.Failed:
-							code, cause = 1, o.Err
-						case change.Misbehaved:
-							code, cause = 2, o.Err
-						case change.Passed:
-						}
 						if code, err := recordRuns(); err != nil {
-							return code, errors.Join(cause, err)
+							return code, errors.Join(verdict.Cause, err)
 						}
-						return code, cause
+						return verdict.Code, verdict.Cause
 					case change.OverCeilings:
-						return stopped(changeLedger, s.Direction, outcome, c, recordRuns, "aoni guard edit")
+						return stopped(changeLedger, s.Direction, max(verdict.Code, 1), verdict.Cause, c, recordRuns, "aoni guard edit")
 					}
 					return 2, fmt.Errorf("the limits of the edit checks were not charged: %v", ceiling)
 				}
