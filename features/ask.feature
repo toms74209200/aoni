@@ -40,6 +40,10 @@ Feature: Asking a human a question the agent cannot settle
   docs/design.md 4.3 leaves only through its threads, an approval or an
   abandon.
 
+  A part of the question, or an "answer", made only of white space is
+  rejected as an empty one is, as thread.feature states for every word of
+  the human or the agent, and the change stays where it was.
+
   @sha:bfab28d10b33
   Scenario: On the default branch there is no change to ask about
     Given a clone of a repository whose default branch is "trunk"

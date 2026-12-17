@@ -139,6 +139,11 @@ Feature: Recording the findings of AgentReview
   nothing, and the change stays in AgentReview. A move to HumanReview is
   not refused, as fixes during review go on as such commits.
 
+  A field of a finding, or an item of "cases", made only of white space is
+  rejected as an empty one is, with the field named on stderr, as
+  thread.feature states for every word of the human or the agent, and the
+  change stays in AgentReview. A place is no word: its "file" is a name.
+
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"

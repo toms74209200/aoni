@@ -36,6 +36,32 @@ Feature: Discussing the change in threads in HumanReview
   three. Once resolved, a thread takes no more entries; the human opens a
   new one instead.
 
+  Words made only of white space say nothing, and are rejected as empty
+  words are: the "grounds" of a reply, and the "answer" of a comment, of an
+  answer in a thread and of a resolution. White space is what Unicode
+  counts as white space, the ideographic space of a Japanese keyboard
+  among it. This one rule holds wherever aoni rejects empty words of the
+  human or the agent: the "answer" of aoni answer in Asking and Stuck and
+  the parts of the question of aoni ask (ask.feature), the decisions of
+  aoni agree and the items of their lists (agree.feature), and the fields
+  of the findings of aoni review and the items of "cases"
+  (review.feature). shampoo already rejects a question and the reason of a
+  dispute made only of white space, and what shampoo has, aoni does the
+  same way (#119). Names are not words: a file, a stance, a choice or a
+  severity is read as it is.
+
+  Grounds that only acknowledge, such as "understood", "OK.", "Noted!" or
+  "will do", are taken as any other grounds: aoni keeps no list of them.
+  docs/design.md 4.5 makes a reply that only says "understood" impossible
+  by asking for a stance beside the grounds, and the stance says what the
+  reply does: it agrees, pushes back or asks, and "understood" is no
+  stance. A fixed list would be dodged by the next wording not on it, as
+  "understood, will fix"; it would hard-code values for a case, against
+  the overfitting policy; it would be a wording of aoni's own in one
+  language (summary.feature); and shampoo has none (#119). Grounds that
+  say little are left to the human, who reads them in the thread, answers
+  them, and alone resolves it.
+
   Outside HumanReview there is no thread. aoni review --reply is refused in
   every other state, as Scoping, Asking, Stuck, Editing, AgentReview and
   PR, even when the change was sent back to Editing from a thread. In Asking and Stuck aoni answer

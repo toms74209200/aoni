@@ -14,6 +14,10 @@ Feature: Recording the agreed scope of the change
   and moves the change to Editing, as it does with the first scope. The
   earlier decisions stay in the ledger.
 
+  A decision, or an item of a list, made only of white space is rejected
+  as an empty one is, as thread.feature states for every word of the human
+  or the agent, and the change stays in Scoping.
+
   @sha:a4453324fdca
   Scenario: On the default branch there is no change whose scope to agree
     Given a clone of a repository whose default branch is "trunk"
