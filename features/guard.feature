@@ -1913,7 +1913,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:4444fc20482b
   Scenario: An edit check's workflow failure reaching the stop of [workflow-failure] moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1933,7 +1932,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:49cd2d2864f2
   Scenario: An edit check's workflow failure reaching the budget of [workflow-failure] is reported and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1953,7 +1951,6 @@ Feature: Checking the work of the change
     And stderr contains "budget"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:982c1b4e1bac
   Scenario: A [workflow-failure] that leaves out its stop stops a rule at edit at 2 workflow failures in its latest 5 runs
     Given a git repository on the branch "add-greeting"
@@ -1970,7 +1967,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:4efd5cc444ae
   Scenario Outline: A [workflow-failure] aoni cannot read is its own failure at edit
     Given a git repository on the branch "add-greeting"
@@ -1995,7 +1991,6 @@ Feature: Checking the work of the change
       | workflow-failure.stop = { violations = "1", runs = 5 }  |
       | workflow-failure.stop = { runs = 1 }                    |
 
-  @skip
   @sha:7c8c93707102
   Scenario: The workflow failures of a rule at edit are not counted without [workflow-failure]
     Given a git repository on the branch "add-greeting"
@@ -2010,7 +2005,6 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:1dcce47fdc49
   Scenario: A rule's workflow failures at task are counted with those at edit
     Given a git repository on the branch "add-greeting"
@@ -2031,7 +2025,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:edcd362c5be2
   Scenario: A rule's workflow failures at edit are counted with those at task
     Given a git repository on the branch "add-greeting"
@@ -2052,7 +2045,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:dec9fa1aa7a0
   Scenario: The direction of the human starts the count of a rule's workflow failures at edit again
     Given a git repository on the branch "add-greeting"
@@ -2073,7 +2065,6 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:081e446327ef
   Scenario: A tree unchanged since a misbehaving edit check gets the same report without running the check
     Given a git repository on the branch "add-greeting"
@@ -2089,7 +2080,6 @@ Feature: Checking the work of the change
     And stderr contains "cannot measure"
     And the check "measure" has run once
 
-  @skip
   @sha:4c7958f5edbd
   Scenario: A tree unchanged since a misbehaving edit check is not counted again
     Given a git repository on the branch "add-greeting"
