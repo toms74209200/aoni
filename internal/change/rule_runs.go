@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 )
 
@@ -127,7 +128,7 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]Transit
 		}
 		decoder := json.NewDecoder(bytes.NewReader(content))
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&fields); err != nil || !slices.Contains([]Transition{OnTask, OnEdit}, fields.Transition) || len(fields.Rules) == 0 {
+		if err := decoder.Decode(&fields); err != nil || decoder.Decode(&json.RawMessage{}) != io.EOF || !slices.Contains([]Transition{OnTask, OnEdit}, fields.Transition) || len(fields.Rules) == 0 {
 			return nil, fmt.Errorf("the ledger is broken: the rule run %d is not one JSON object of its transition, task or edit, and the judgment of each rule judged, passed, violated or workflow-failure: %s", index, content)
 		}
 		judgments := map[string]RuleJudgment{}
