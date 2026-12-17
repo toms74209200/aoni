@@ -101,18 +101,19 @@ func noteBody(heading string, fields ...noteField) string {
 }
 
 func NoteBodies(noted Noted) ([]string, error) {
-	texts := func(said []Word) []string {
-		items := []string{}
-		for _, item := range said {
-			items = append(items, string(item))
-		}
-		return items
+	doneWhen := []string{}
+	for _, item := range noted.Decisions.DoneWhen {
+		doneWhen = append(doneWhen, string(item))
+	}
+	commitPlan := []string{}
+	for _, item := range noted.Decisions.CommitPlan {
+		commitPlan = append(commitPlan, string(item))
 	}
 	scoping := []noteField{
 		{key: "scope", items: []string{string(noted.Decisions.Scope)}},
-		{key: "done_when", items: texts(noted.Decisions.DoneWhen)},
+		{key: "done_when", items: doneWhen},
 		{key: "approach", items: []string{string(noted.Decisions.Approach)}},
-		{key: "commit_plan", items: texts(noted.Decisions.CommitPlan)},
+		{key: "commit_plan", items: commitPlan},
 	}
 	switch noted.Decisions.Skip.(type) {
 	case Skipped:
@@ -139,7 +140,11 @@ func NoteBodies(noted Noted) ([]string, error) {
 		heading := fmt.Sprintf("AgentReview %s, %s", listed.Finding.Severity(), settled)
 		switch f := listed.Finding.(type) {
 		case Task:
-			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{string(f.Title)}}, noteField{key: "cases", items: texts(f.Cases)}))
+			cases := []string{}
+			for _, item := range f.Cases {
+				cases = append(cases, string(item))
+			}
+			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{string(f.Title)}}, noteField{key: "cases", items: cases}))
 		case Imo:
 			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{string(f.Alternative)}}, noteField{key: "tradeoff", items: []string{string(f.Tradeoff)}}))
 		case Nit:
