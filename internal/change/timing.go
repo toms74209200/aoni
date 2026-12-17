@@ -53,16 +53,7 @@ func ParseTiming(elapsed []Elapsed) Timing {
 func (t Timed) Overruns(sizes TestSizes) Overruns {
 	overruns := Overruns{}
 	for _, run := range t.Runs {
-		var limit time.Duration
-		switch run.Size.(type) {
-		case Small:
-			limit = sizes.Small
-		case Medium:
-			limit = sizes.Medium
-		case Large:
-			limit = sizes.Large
-		}
-		overruns[run.Check] = run.Took > limit
+		overruns[run.Check] = run.Took > run.Size.Limit(sizes)
 	}
 	return overruns
 }
