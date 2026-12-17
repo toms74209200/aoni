@@ -913,6 +913,27 @@ def finding_disputed(aoni_binary, workspace, environment, finding_id, reason):
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.re(r"the finding (?P<finding_id>\d+) has been kept by (?P<reviews>\d+) reviews? after its dispute"))
+def finding_kept(aoni_binary, workspace, environment, finding_id, reviews):
+    """Declares the work done and records a review whose one must finding repeats the finding, as many times as given.
+
+    The first of these reviews keeps the disputed finding, and each later one keeps the finding kept before it.
+    """
+    for _ in range(int(reviews)):
+        work_declared_done(aoni_binary, workspace, environment)
+        review = {"findings": [{**FINDINGS["must"], "repeats": int(finding_id)}]}
+        result = run_review(aoni_binary, workspace, environment, json.dumps(review))
+        assert result.returncode == 0, result.stderr
+
+
+@then(parsers.re(rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) kept'))
+def next_lists_kept_finding(aoni_binary, workspace, environment, severity, finding_id):
+    """The finding repeats one of the review before, so it is listed with its "repeats", whichever finding that is."""
+    listed = {finding["id"]: finding for finding in listed_findings(aoni_binary, workspace, environment)}
+    finding = listed.get(int(finding_id), {})
+    assert {"id": int(finding_id), **FINDINGS[severity], "kept": True} | {"repeats": finding.get("repeats")} == finding, listed
+
+
 @then(parsers.re(rf'"aoni next" lists the {SEVERITY} finding with id (?P<finding_id>\d+) disputed because "(?P<reason>[^"]+)"'))
 def next_lists_disputed_finding(aoni_binary, workspace, environment, severity, finding_id, reason):
     findings = listed_findings(aoni_binary, workspace, environment)

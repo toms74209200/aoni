@@ -194,7 +194,10 @@ Feature: Telling the agent the state of the change
   the reason, as "findings" lists it, and the prompt tells the reviewer,
   as shampoo's does, to read the reason of each finding with a dispute
   and to keep the finding by recording it again with "repeats": <its id>,
-  or to withdraw it by leaving it out.
+  or to withdraw it by leaving it out. A must finding kept after a
+  dispute (review.feature) is carried with "kept": true, as "findings"
+  lists it and as shampoo's prompt carries it, so the reviewer knows its
+  dispute was settled already.
 
   aoni differs from shampoo where it lacks what shampoo has. The prompt
   names the files of the policies, .shampoo/policies/<id>.toml, rather
@@ -693,6 +696,25 @@ Feature: Telling the agent the state of the change
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
     And "aoni next" lists the nit finding with id 2 unsettled
     And the "prompt" on stdout contains "greet parses the name into a greeting"
+
+  @skip
+  @sha:e541678b9cf0
+  Scenario: The prompt of a later round carries the must findings kept after a dispute
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the finding 1 has been kept by 1 review after its dispute
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON whose "action" is "review"
+    And "aoni next" lists the must finding with id 1 kept
+    And the "prompt" on stdout contains "kept"
 
   @sha:d112a18e60b0
   Scenario Outline: A change in AgentReview with a policy aoni cannot read reports its own failure
