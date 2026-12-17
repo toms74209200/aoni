@@ -27,6 +27,7 @@ type Entry interface {
 type Stance interface {
 	encoding.TextMarshaler
 	Closing(Classification) Discussion
+	Filed(Classification) Discussion
 	stance()
 }
 
@@ -88,6 +89,14 @@ type ThreadToFix struct {
 	Classification Classification
 }
 
+type FiledTask struct {
+	Classification Classification
+}
+
+type FiledTaskToFix struct {
+	Classification Classification
+}
+
 type TaskToFile struct {
 	Comment        Comment
 	Entries        Talk
@@ -144,6 +153,8 @@ func (OpenThread) discussion()     {}
 func (ResolvedThread) discussion() {}
 func (ThreadToFix) discussion()    {}
 func (TaskToFile) discussion()     {}
+func (FiledTask) discussion()      {}
+func (FiledTaskToFix) discussion() {}
 
 func (OpenThreads) threads()    {}
 func (UnfiledThreads) threads() {}
@@ -171,6 +182,18 @@ func (PushBack) Closing(classified Classification) Discussion {
 
 func (Ask) Closing(classified Classification) Discussion {
 	return ResolvedThread{Classification: classified}
+}
+
+func (Agree) Filed(classified Classification) Discussion {
+	return FiledTaskToFix{Classification: classified}
+}
+
+func (PushBack) Filed(classified Classification) Discussion {
+	return FiledTask{Classification: classified}
+}
+
+func (Ask) Filed(classified Classification) Discussion {
+	return FiledTask{Classification: classified}
 }
 
 func (Resolving) MarshalText() ([]byte, error) {
@@ -207,7 +230,7 @@ func (d Discussions) Listing() []ListedThread {
 		switch t := discussion.(type) {
 		case OpenThread:
 			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
-		case ResolvedThread, ThreadToFix, TaskToFile:
+		case ResolvedThread, ThreadToFix, TaskToFile, FiledTask, FiledTaskToFix:
 		}
 	}
 	return listed
@@ -219,7 +242,7 @@ func (d Discussions) Tasks() []ListedTask {
 		switch t := discussion.(type) {
 		case TaskToFile:
 			listed = append(listed, ListedTask{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...), Resolution: t.Resolution, Classification: t.Classification})
-		case OpenThread, ResolvedThread, ThreadToFix:
+		case OpenThread, ResolvedThread, ThreadToFix, FiledTask, FiledTaskToFix:
 		}
 	}
 	return listed
@@ -235,23 +258,17 @@ func (d Discussions) File(r Resolution) (ThreadID, error) {
 	if int(id) > len(d) {
 		return 0, fmt.Errorf("the thread %d was never opened: this round of HumanReview holds %d threads", id, len(d))
 	}
-	classified := unclassified
-	switch t := d[id-1].(type) {
+	switch d[id-1].(type) {
 	case TaskToFile:
 		return id, nil
 	case OpenThread:
 		return 0, fmt.Errorf("the thread %d is open: it is no task to file until the human resolves it as task", id)
-	case ResolvedThread:
-		classified = t.Classification
-	case ThreadToFix:
-		classified = t.Classification
-	}
-	switch classified.Severity.(type) {
-	case ReadAsTask:
+	case FiledTask, FiledTaskToFix:
 		return 0, fmt.Errorf("the task of the thread %d is already filed", id)
-	case Unread, ReadAsMust, ReadAsImo, ReadAsNit:
+	case ResolvedThread, ThreadToFix:
+		return 0, fmt.Errorf("the thread %d is no task to file: the human resolved it as no task", id)
 	}
-	return 0, fmt.Errorf("the thread %d is no task to file: the human resolved it as no task", id)
+	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
 }
 
 func (d Discussions) resolved() []Classification {
@@ -263,6 +280,10 @@ func (d Discussions) resolved() []Classification {
 		case ThreadToFix:
 			classifications = append(classifications, t.Classification)
 		case TaskToFile:
+			classifications = append(classifications, t.Classification)
+		case FiledTask:
+			classifications = append(classifications, t.Classification)
+		case FiledTaskToFix:
 			classifications = append(classifications, t.Classification)
 		case OpenThread:
 		}
@@ -281,7 +302,7 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 	switch t := d[id-1].(type) {
 	case OpenThread:
 		return EntryIndex(len(t.Entries)), nil
-	case ResolvedThread, ThreadToFix, TaskToFile:
+	case ResolvedThread, ThreadToFix, TaskToFile, FiledTask, FiledTaskToFix:
 		return 0, fmt.Errorf("the thread %d is resolved and takes no more entries; open a new thread instead", id)
 	}
 	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
@@ -303,9 +324,9 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 			open++
 		case TaskToFile:
 			unfiled++
-		case ThreadToFix:
+		case ThreadToFix, FiledTaskToFix:
 			fix++
-		case ResolvedThread:
+		case ResolvedThread, FiledTask:
 		}
 	}
 	switch {
@@ -327,15 +348,17 @@ func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) Ledg
 	discussions := make(Discussions, 0, len(threads))
 threads:
 	for index, thread := range threads {
-		talk, closing := make(Talk, 0, len(thread.Turns)), func(classified Classification) Discussion {
+		talk, closing, filing := make(Talk, 0, len(thread.Turns)), func(classified Classification) Discussion {
 			return ResolvedThread{Classification: classified}
+		}, func(classified Classification) Discussion {
+			return FiledTask{Classification: classified}
 		}
 		for at, turn := range thread.Turns {
 			switch t := turn.(type) {
 			case ThreadAnswer:
 				talk = append(talk, t)
 			case Reply:
-				talk, closing = append(talk, t), t.Stance.Closing
+				talk, closing, filing = append(talk, t), t.Stance.Closing, t.Stance.Filed
 			case Resolve:
 				if at+1 < len(thread.Turns) {
 					return nil, fmt.Errorf("the ledger is broken: it records %d entries of the thread %d of the review %d after its resolution", len(thread.Turns)-at-1, index+1, review)
@@ -350,6 +373,8 @@ threads:
 						discussions = append(discussions, TaskToFile{Comment: thread.Comment, Entries: talk, Resolution: t, Classification: classified})
 						continue threads
 					case Present:
+						discussions = append(discussions, filing(classified))
+						continue threads
 					case Unreadable:
 						return nil, fmt.Errorf("cannot read whether the task of the thread %d of the review %d is filed in the ledger: %w", id, review, r.Err)
 					default:
