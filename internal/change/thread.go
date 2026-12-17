@@ -38,6 +38,8 @@ type Discussion interface {
 //sumtype:decl
 type Threads interface {
 	Listing() []ListedThread
+	Tasks() []ListedTask
+	File(Resolution) (ThreadID, error)
 	NextThread() ThreadID
 	NextEntry(ThreadID) (EntryIndex, error)
 	threads()
@@ -86,9 +88,20 @@ type ThreadToFix struct {
 	Classification Classification
 }
 
+type TaskToFile struct {
+	Comment        Comment
+	Entries        Talk
+	Resolution     Resolve
+	Classification Classification
+}
+
 type Discussions []Discussion
 
 type OpenThreads struct {
+	Discussions
+}
+
+type UnfiledThreads struct {
 	Discussions
 }
 
@@ -107,6 +120,14 @@ type ListedThread struct {
 	Entries Talk
 }
 
+type ListedTask struct {
+	ID             ThreadID
+	At             Position
+	Entries        Talk
+	Resolution     Resolve
+	Classification Classification
+}
+
 func (ThreadAnswer) turn() {}
 func (Reply) turn()        {}
 func (Resolve) turn()      {}
@@ -122,8 +143,10 @@ func (Ask) stance()      {}
 func (OpenThread) discussion()     {}
 func (ResolvedThread) discussion() {}
 func (ThreadToFix) discussion()    {}
+func (TaskToFile) discussion()     {}
 
 func (OpenThreads) threads()    {}
+func (UnfiledThreads) threads() {}
 func (SettledThreads) threads() {}
 
 func (Agree) MarshalText() ([]byte, error) {
@@ -164,16 +187,71 @@ func (l ListedThread) MarshalJSON() ([]byte, error) {
 	return json.Marshal(listing)
 }
 
+func (l ListedTask) MarshalJSON() ([]byte, error) {
+	entries := make([]any, 0, len(l.Entries)+1)
+	for _, entry := range l.Entries {
+		entries = append(entries, entry)
+	}
+	listing := struct {
+		ID      ThreadID `json:"id"`
+		At      Position `json:"at"`
+		Entries []any    `json:"entries"`
+		Classification
+	}{ID: l.ID, At: l.At, Entries: append(entries, l.Resolution), Classification: l.Classification}
+	return json.Marshal(listing)
+}
+
 func (d Discussions) Listing() []ListedThread {
 	listed := []ListedThread{}
 	for index, discussion := range d {
 		switch t := discussion.(type) {
 		case OpenThread:
 			listed = append(listed, ListedThread{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...)})
-		case ResolvedThread, ThreadToFix:
+		case ResolvedThread, ThreadToFix, TaskToFile:
 		}
 	}
 	return listed
+}
+
+func (d Discussions) Tasks() []ListedTask {
+	listed := []ListedTask{}
+	for index, discussion := range d {
+		switch t := discussion.(type) {
+		case TaskToFile:
+			listed = append(listed, ListedTask{ID: ThreadID(index + 1), At: t.Comment.At, Entries: append(Talk{Answer{Answer: t.Comment.Answer}}, t.Entries...), Resolution: t.Resolution, Classification: t.Classification})
+		case OpenThread, ResolvedThread, ThreadToFix:
+		}
+	}
+	return listed
+}
+
+func (d Discussions) File(r Resolution) (ThreadID, error) {
+	id := ThreadID(r.ID)
+	switch r.Settlement.(type) {
+	case Declined:
+		return 0, fmt.Errorf("the task of the thread %d is filed as accepted only: the human resolved the thread, and the classification it gave has the last word", id)
+	case Accepted:
+	}
+	if int(id) > len(d) {
+		return 0, fmt.Errorf("the thread %d was never opened: this round of HumanReview holds %d threads", id, len(d))
+	}
+	classified := unclassified
+	switch t := d[id-1].(type) {
+	case TaskToFile:
+		return id, nil
+	case OpenThread:
+		return 0, fmt.Errorf("the thread %d is open: it is no task to file until the human resolves it as task", id)
+	case ResolvedThread:
+		classified = t.Classification
+	case ThreadToFix:
+		classified = t.Classification
+	}
+	switch classified.Severity.(type) {
+	case ReadAsTask:
+		return 0, fmt.Errorf("the task of the thread %d is already filed", id)
+	case Unread, ReadAsMust, ReadAsImo, ReadAsNit:
+	}
+	return 0, fmt.Errorf("the thread %d is no task to file: the human resolved it as no task", id)
 }
 
 func (d Discussions) resolved() []Classification {
@@ -183,6 +261,8 @@ func (d Discussions) resolved() []Classification {
 		case ResolvedThread:
 			classifications = append(classifications, t.Classification)
 		case ThreadToFix:
+			classifications = append(classifications, t.Classification)
+		case TaskToFile:
 			classifications = append(classifications, t.Classification)
 		case OpenThread:
 		}
@@ -201,7 +281,7 @@ func (d Discussions) NextEntry(id ThreadID) (EntryIndex, error) {
 	switch t := d[id-1].(type) {
 	case OpenThread:
 		return EntryIndex(len(t.Entries)), nil
-	case ResolvedThread, ThreadToFix:
+	case ResolvedThread, ThreadToFix, TaskToFile:
 		return 0, fmt.Errorf("the thread %d is resolved and takes no more entries; open a new thread instead", id)
 	}
 	return 0, fmt.Errorf("the thread %d is in no standing: %v", id, d[id-1])
@@ -211,16 +291,18 @@ const resolve = "resolve"
 
 const copiedFrom = "screen"
 
-func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Verdict, error) {
-	discussions, err := discussionsOf(review, opened, comment, said, recorded)
+func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Verdict, error) {
+	discussions, err := discussionsOf(review, opened, comment, said, recorded, filed)
 	if err != nil {
 		return nil, err
 	}
-	open, fix := 0, 0
+	open, unfiled, fix := 0, 0, 0
 	for _, discussion := range discussions {
 		switch discussion.(type) {
 		case OpenThread:
 			open++
+		case TaskToFile:
+			unfiled++
 		case ThreadToFix:
 			fix++
 		case ResolvedThread:
@@ -229,13 +311,15 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 	switch {
 	case open > 0:
 		return Clean{Review: review, Saw: saw, Threads: OpenThreads{Discussions: discussions}}, nil
+	case unfiled > 0:
+		return Clean{Review: review, Saw: saw, Threads: UnfiledThreads{Discussions: discussions}}, nil
 	case fix > 0:
 		return Fixing{Saw: saw}, nil
 	}
 	return Clean{Review: review, Saw: saw, Threads: SettledThreads{Discussions: discussions}}, nil
 }
 
-func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead) (Discussions, error) {
+func discussionsOf(review ReviewIndex, opened Count, comment func(ThreadID) LedgerRead, said func(ThreadID) Count, recorded func(ThreadID, EntryIndex) LedgerRead, filed func(ThreadID) LedgerRead) (Discussions, error) {
 	threads, err := recordedThreadsOf(review, opened, comment, said, recorded)
 	if err != nil {
 		return nil, err
@@ -258,6 +342,21 @@ threads:
 				}
 				classified := talk.Classification()
 				classified.Take(t.Classification)
+				switch classified.Severity.(type) {
+				case ReadAsTask:
+					id := ThreadID(index + 1)
+					switch r := filed(id).(type) {
+					case Absent:
+						discussions = append(discussions, TaskToFile{Comment: thread.Comment, Entries: talk, Resolution: t, Classification: classified})
+						continue threads
+					case Present:
+					case Unreadable:
+						return nil, fmt.Errorf("cannot read whether the task of the thread %d of the review %d is filed in the ledger: %w", id, review, r.Err)
+					default:
+						return nil, fmt.Errorf("whether the task of the thread %d of the review %d is filed was not read in the ledger: %v", id, review, r)
+					}
+				case Unread, ReadAsMust, ReadAsImo, ReadAsNit:
+				}
 				discussions = append(discussions, closing(classified))
 				continue threads
 			}

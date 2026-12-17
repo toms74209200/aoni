@@ -255,6 +255,8 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 			return facts.Entries(review, id)
 		}, func(id ThreadID, at EntryIndex) LedgerRead {
 			return facts.Entry(review, id, at)
+		}, func(id ThreadID) LedgerRead {
+			return facts.Filed(review, id)
 		})
 	})
 	if err != nil {
@@ -314,7 +316,7 @@ first:
 				switch v.Threads.(type) {
 				case SettledThreads:
 					reviewed = v.Saw
-				case OpenThreads:
+				case OpenThreads, UnfiledThreads:
 				}
 			}
 		case Unreviewed, Unsettled, Approved:

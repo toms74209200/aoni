@@ -93,6 +93,8 @@ func TestParseMeasures(t *testing.T) {
 				return Counted{Entries: len(tt.said[[2]int{int(index), int(id)}])}
 			}, Entry: func(index ReviewIndex, id ThreadID, at EntryIndex) LedgerRead {
 				return tt.said[[2]int{int(index), int(id)}][at]
+			}, Filed: func(ReviewIndex, ThreadID) LedgerRead {
+				return Present{Content: []byte{}}
 			}}, func() (string, error) {
 				return tt.numstat, tt.numstatErr
 			}, tt.created, tt.now)

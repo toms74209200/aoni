@@ -21,6 +21,7 @@ func TestParseThreads(t *testing.T) {
 		comments map[ThreadID]LedgerRead
 		said     map[ThreadID][]LedgerRead
 		counted  map[ThreadID]Count
+		filed    map[ThreadID]LedgerRead
 		want     Verdict
 		wantErr  error
 	}{
@@ -47,6 +48,12 @@ func TestParseThreads(t *testing.T) {
 		{name: "when ParseThreads with an entry not read then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {nil}}, wantErr: errors.New("the entry 0 of the thread 1 of the review 1 in the ledger was not read: <nil>")},
 		{name: "when ParseThreads with an entry that does not parse then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"understood","grounds":"g"}`)}}}, wantErr: errors.New(`the ledger is broken: the entry 0 of the thread 1 of the review 1: stance "understood" is none of "agree", "push-back" and "ask"`)},
 		{name: "when ParseThreads with an entry after the resolution then returns an error", review: 1, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}, Present{Content: []byte(`{"answer":"b"}`)}}}, wantErr: errors.New("the ledger is broken: it records 1 entries of the thread 1 of the review 1 after its resolution")},
+		{name: "when ParseThreads with a thread resolved after a reply read as task and not filed then returns Clean with the task to file", review: 0, saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"push-back","grounds":"g","severity":"task"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, filed: map[ThreadID]LedgerRead{1: Absent{}}, want: Clean{Review: 0, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Threads: UnfiledThreads{Discussions: Discussions{TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: PushBack{}, Grounds: "g", Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, Resolution: Resolve{Answer: "r", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}}}},
+		{name: "when ParseThreads with a thread to fix read as task and not filed then returns Clean with the task to file in place of Fixing", review: 0, saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"agree","grounds":"g"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve","severity":"task"}`)}}}, filed: map[ThreadID]LedgerRead{1: Absent{}}, want: Clean{Review: 0, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Threads: UnfiledThreads{Discussions: Discussions{TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: Agree{}, Grounds: "g", Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}, Resolution: Resolve{Answer: "r", Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}}}},
+		{name: "when ParseThreads with a thread to fix read as task and filed then returns Fixing", review: 0, saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"agree","grounds":"g","severity":"task"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve"}`)}}}, filed: map[ThreadID]LedgerRead{1: Present{Content: []byte{}}}, want: Fixing{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}},
+		{name: "when ParseThreads with a thread read as task that the human resolves as nit then returns it resolved as nit", review: 0, saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"stance":"push-back","grounds":"g","severity":"task"}`)}, Present{Content: []byte(`{"answer":"r","choice":"resolve","severity":"nit"}`)}}}, want: Clean{Review: 0, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Threads: SettledThreads{Discussions: Discussions{ResolvedThread{Classification: Classification{Severity: ReadAsNit{}, ShiftRight: Unmarked{}}}}}}},
+		{name: "when ParseThreads with a thread resolved as task whose filing cannot be read then returns the error", review: 2, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve","severity":"task"}`)}}}, filed: map[ThreadID]LedgerRead{1: Unreadable{Err: errors.New("permission denied")}}, wantErr: errors.New("cannot read whether the task of the thread 1 of the review 2 is filed in the ledger: permission denied")},
+		{name: "when ParseThreads with a thread resolved as task whose filing was not read then returns an error", review: 2, opened: Counted{Entries: 1}, comments: map[ThreadID]LedgerRead{1: Present{Content: []byte(`{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`)}}, said: map[ThreadID][]LedgerRead{1: {Present{Content: []byte(`{"answer":"r","choice":"resolve","severity":"task"}`)}}}, filed: map[ThreadID]LedgerRead{}, wantErr: errors.New("whether the task of the thread 1 of the review 2 is filed was not read in the ledger: <nil>")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -56,6 +63,8 @@ func TestParseThreads(t *testing.T) {
 				return cmp.Or(tt.counted[id], Count(Counted{Entries: len(tt.said[id])}))
 			}, func(id ThreadID, at EntryIndex) LedgerRead {
 				return tt.said[id][at]
+			}, func(id ThreadID) LedgerRead {
+				return tt.filed[id]
 			})
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
@@ -72,7 +81,7 @@ func TestDiscussionsListing(t *testing.T) {
 		want        []ListedThread
 	}{
 		{name: "when Listing with no thread then returns an empty list", discussions: Discussions{}, want: []ListedThread{}},
-		{name: "when Listing with threads resolved then returns an empty list", discussions: Discussions{ResolvedThread{}, ThreadToFix{}}, want: []ListedThread{}},
+		{name: "when Listing with threads resolved then returns an empty list", discussions: Discussions{ResolvedThread{}, ThreadToFix{}, TaskToFile{}}, want: []ListedThread{}},
 		{name: "when Listing with an open thread after resolved ones then returns it numbered by its place with the comment first", discussions: Discussions{ResolvedThread{}, ThreadToFix{}, OpenThread{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}}, Entries: []Entry{Reply{Stance: Ask{}, Grounds: "g"}}}}, want: []ListedThread{{ID: 3, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 2}, Entries: []Entry{Answer{Answer: "a"}, Reply{Stance: Ask{}, Grounds: "g"}}}}},
 	}
 	for _, tt := range tests {
@@ -109,6 +118,74 @@ func TestListedThreadMarshalJSON(t *testing.T) {
 
 			if string(got) != tt.want || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDiscussionsTasks(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		want        []ListedTask
+	}{
+		{name: "when Tasks with no task to file then returns an empty list", discussions: Discussions{OpenThread{}, ResolvedThread{}, ThreadToFix{}}, want: []ListedTask{}},
+		{name: "when Tasks with a task to file after other threads then returns it numbered by its place with the comment first and its resolution", discussions: Discussions{OpenThread{}, ResolvedThread{}, TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: PushBack{}, Grounds: "g"}}, Resolution: Resolve{Answer: "r"}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, want: []ListedTask{{ID: 3, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: PushBack{}, Grounds: "g"}}, Resolution: Resolve{Answer: "r"}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.discussions.Tasks()
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestListedTaskMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name    string
+		listed  ListedTask
+		want    string
+		wantErr string
+	}{
+		{name: "when MarshalJSON with a task to file then returns its id, position, entries with the resolution last and its classification", listed: ListedTask{ID: 2, At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}, Entries: Talk{Answer{Answer: "a"}, Reply{Stance: PushBack{}, Grounds: "g", Classification: Classification{Severity: ReadAsImo{}, ShiftRight: Unmarked{}}}}, Resolution: Resolve{Answer: "r", Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}, want: `{"id":2,"at":{"file":"f","side":"new","start":1,"end":1},"entries":[{"answer":"a"},{"stance":"push-back","grounds":"g","severity":"imo"},{"answer":"r","choice":"resolve","severity":"task"}],"severity":"task"}`, wantErr: `<nil>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(tt.listed)
+
+			if string(got) != tt.want || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDiscussionsFile(t *testing.T) {
+	tests := []struct {
+		name        string
+		discussions Discussions
+		settling    Resolution
+		want        ThreadID
+		wantErr     error
+	}{
+		{name: "when File accepted with a task to file then returns its thread", discussions: Discussions{OpenThread{}, TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: PushBack{}, Grounds: "g"}}, Resolution: Resolve{Answer: "r"}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 2, Settlement: Accepted{}}, want: 2, wantErr: nil},
+		{name: "when File declined with a task to file then returns an error", discussions: Discussions{TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: PushBack{}, Grounds: "g"}}, Resolution: Resolve{Answer: "r"}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 1, Settlement: Declined{}}, wantErr: errors.New("the task of the thread 1 is filed as accepted only: the human resolved the thread, and the classification it gave has the last word")},
+		{name: "when File with a thread after the last then returns an error", discussions: Discussions{TaskToFile{Comment: Comment{Answer: "a", At: Position{File: "f", Side: NewSide{}, Start: 1, End: 1}}, Entries: Talk{Reply{Stance: PushBack{}, Grounds: "g"}}, Resolution: Resolve{Answer: "r"}, Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 2, Settlement: Accepted{}}, wantErr: errors.New("the thread 2 was never opened: this round of HumanReview holds 1 threads")},
+		{name: "when File with an open thread then returns an error", discussions: Discussions{OpenThread{}}, settling: Resolution{ID: 1, Settlement: Accepted{}}, wantErr: errors.New("the thread 1 is open: it is no task to file until the human resolves it as task")},
+		{name: "when File with a thread resolved as task then returns an error as already filed", discussions: Discussions{ResolvedThread{Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 1, Settlement: Accepted{}}, wantErr: errors.New("the task of the thread 1 is already filed")},
+		{name: "when File with a thread to fix read as task then returns an error as already filed", discussions: Discussions{ThreadToFix{Classification: Classification{Severity: ReadAsTask{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 1, Settlement: Accepted{}}, wantErr: errors.New("the task of the thread 1 is already filed")},
+		{name: "when File with a thread resolved as imo then returns an error as no task", discussions: Discussions{ResolvedThread{Classification: Classification{Severity: ReadAsImo{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 1, Settlement: Accepted{}}, wantErr: errors.New("the thread 1 is no task to file: the human resolved it as no task")},
+		{name: "when File with a thread to fix read as nothing then returns an error as no task", discussions: Discussions{ThreadToFix{Classification: Classification{Severity: Unread{}, ShiftRight: Unmarked{}}}}, settling: Resolution{ID: 1, Settlement: Accepted{}}, wantErr: errors.New("the thread 1 is no task to file: the human resolved it as no task")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.discussions.File(tt.settling)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
@@ -250,6 +327,7 @@ func TestDiscussionsNextEntry(t *testing.T) {
 		{name: "when NextEntry with an open thread of no entry then returns entry 0", discussions: Discussions{ResolvedThread{}, OpenThread{Entries: []Entry{}}}, thread: 2, want: 0, wantErr: nil},
 		{name: "when NextEntry with an open thread of entries then returns the entry after them", discussions: Discussions{OpenThread{Entries: []Entry{Reply{Stance: Ask{}, Grounds: "g"}, Answer{Answer: "a"}}}}, thread: 1, want: 2, wantErr: nil},
 		{name: "when NextEntry with a resolved thread then returns an error", discussions: Discussions{ResolvedThread{}}, thread: 1, wantErr: errors.New("the thread 1 is resolved and takes no more entries; open a new thread instead")},
+		{name: "when NextEntry with a task to file then returns an error", discussions: Discussions{TaskToFile{}}, thread: 1, wantErr: errors.New("the thread 1 is resolved and takes no more entries; open a new thread instead")},
 		{name: "when NextEntry with a thread to fix then returns an error", discussions: Discussions{OpenThread{}, ThreadToFix{}}, thread: 2, wantErr: errors.New("the thread 2 is resolved and takes no more entries; open a new thread instead")},
 		{name: "when NextEntry with a thread after the last then returns an error", discussions: Discussions{OpenThread{}}, thread: 2, wantErr: errors.New("the thread 2 was never opened: this round of HumanReview holds 1 threads")},
 		{name: "when NextEntry with thread 0 then returns an error", discussions: Discussions{OpenThread{}}, thread: 0, wantErr: errors.New("the thread 0 was never opened: this round of HumanReview holds 1 threads")},
