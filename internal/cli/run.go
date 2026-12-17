@@ -278,16 +278,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				report = struct {
 					State   change.State          `json:"state"`
 					Threads []change.ListedThread `json:"threads"`
+					Tasks   []change.ListedTask   `json:"tasks"`
 					Change  change.Span           `json:"change"`
-				}{state, s.Threads.Listing(), s.Change.Span(ends)}
+				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends)}
 				switch change.ParseScreening(settings).(type) {
 				case change.ScreenSet, change.ScreenMisset:
 					report = struct {
 						State   change.State          `json:"state"`
 						Action  change.Action         `json:"action"`
 						Threads []change.ListedThread `json:"threads"`
+						Tasks   []change.ListedTask   `json:"tasks"`
 						Change  change.Span           `json:"change"`
-					}{state, change.ToScreen{}, s.Threads.Listing(), s.Change.Span(ends)}
+					}{state, change.ToScreen{}, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends)}
 				case change.NoScreen:
 				}
 			case change.PR:
@@ -593,6 +595,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch s.Threads.(type) {
 				case change.OpenThreads:
 					return 1, errors.New("a thread of this round of HumanReview is open; aoni approve waits until aoni answer resolves every thread")
+				case change.UnfiledThreads:
+					return 1, errors.New("a task to file of this round of HumanReview is not filed; aoni approve waits until aoni review --resolve <thread> accepted files every task that aoni next lists")
 				case change.SettledThreads:
 				}
 				id, err := headTree()
@@ -1040,7 +1044,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Asking:
 					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
 				case change.HumanReview:
-					return 1, errors.New("the change is in HumanReview, as no finding of its latest review is left to settle; aoni review --resolve settles findings in AgentReview only")
+					thread, err := s.Threads.File(a.Resolution)
+					if err != nil {
+						return 1, err
+					}
+					recording := changeLedger.File(s.Review, thread)
+					switch r := recording.(type) {
+					case change.Recorded:
+						return 0, nil
+					case change.Preempted:
+						return 1, fmt.Errorf("another aoni review --resolve filed the task of the thread %d first", thread)
+					case change.RecordFailed:
+						return 2, fmt.Errorf("cannot record the task of the thread %d filed: %w", thread, r.Err)
+					}
+					return 2, fmt.Errorf("the task of the thread %d was not recorded filed: %v", thread, recording)
 				case change.PR, change.Failing, change.Overtaken:
 					return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
 				case change.Merged:
@@ -1509,7 +1526,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := changeLedger.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
 				state, err := change.ParseState(facts, headTree)
 				switch s := state.(type) {
 				case change.PR:

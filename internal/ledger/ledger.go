@@ -37,6 +37,7 @@ type Ledger struct {
 	Thread         func(change.ReviewIndex, change.ThreadID) change.LedgerRead
 	Entries        func(change.ReviewIndex, change.ThreadID) change.Count
 	Entry          func(change.ReviewIndex, change.ThreadID, change.EntryIndex) change.LedgerRead
+	Filed          func(change.ReviewIndex, change.ThreadID) change.LedgerRead
 	Approval       func(change.ReviewIndex) change.LedgerRead
 	LegacyApproval func() change.LedgerRead
 	Record         func(change.Decisions) change.Recording
@@ -58,6 +59,7 @@ type Ledger struct {
 	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
 	CopyComment    func(change.ReviewIndex, change.ThreadID, change.CopiedComment) change.Recording
 	CopyAnswer     func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.CopiedAnswer) change.Recording
+	File           func(change.ReviewIndex, change.ThreadID) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 	Screens        func(change.ReviewIndex) change.Count
 	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
@@ -231,6 +233,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Entry: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)))
 		},
+		Filed: func(review change.ReviewIndex, id change.ThreadID) change.LedgerRead {
+			return read(filepath.Join(dir, "filed", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id)))
+		},
 		Approval: func(review change.ReviewIndex) change.LedgerRead {
 			return read(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)))
 		},
@@ -301,6 +306,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		CopyAnswer: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, answer change.CopiedAnswer) change.Recording {
 			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), answer)
+		},
+		File: func(review change.ReviewIndex, id change.ThreadID) change.Recording {
+			return link(filepath.Join(dir, "filed", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id)), nil)
 		},
 		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)

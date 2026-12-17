@@ -100,6 +100,8 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 			return facts.Entries(index, id)
 		}, func(id ThreadID, at EntryIndex) LedgerRead {
 			return facts.Entry(index, id, at)
+		}, func(id ThreadID) LedgerRead {
+			return facts.Filed(index, id)
 		})
 		if err != nil {
 			return Measures{}, err
