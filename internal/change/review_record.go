@@ -9,7 +9,6 @@ import (
 
 //sumtype:decl
 type Latest interface {
-	Musts() []FindingID
 	Listing() []Listed
 	Span(created Tree, head Tree) Span
 	Seen() Saw
@@ -53,10 +52,6 @@ func (ReviewRecord) latest() {}
 
 func (Kept) saw()   {}
 func (Unkept) saw() {}
-
-func (FirstRound) Musts() []FindingID {
-	return []FindingID{}
-}
 
 func (r ReviewRecord) Musts() []FindingID {
 	musts := []FindingID{}
