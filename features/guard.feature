@@ -2016,6 +2016,39 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario: A tree unchanged since a misbehaving edit check gets the same report without running the check
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "measure" that records that it ran, prints "cannot measure" and exits 3
+    And a rule "coverage" guarding edit with check "measure"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "coverage"
+    And the check "measure" has run once
+
+  @skip
+  Scenario: A tree unchanged since a misbehaving edit check is not counted again
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding edit with check "test"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And "aoni next" still reports the state "Editing"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"
