@@ -59,11 +59,17 @@ curl -fsSL https://raw.githubusercontent.com/toms74209200/aoni/master/install.sh
 
 This installs the binary to `~/.local/bin/aoni` (set `INSTALL_DIR` to change the directory). To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
 
-Make sure `aoni` is on your `PATH`.
+Make sure `aoni` is on your `PATH`, then download the skill into your agent's skills directory (for example, `~/.claude/skills/`):
+
+```bash
+curl -fsSL --create-dirs -o ~/.claude/skills/aoni-start/SKILL.md https://raw.githubusercontent.com/toms74209200/aoni/master/skills/aoni-start/SKILL.md
+```
 
 ## Usage
 
-TBD.
+Run `/aoni-start` in a repository with `.shampoo/`.
+
+The agent follows the skill and drives the change through `aoni next`: it agrees the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
 
 ## Documentation
 
