@@ -947,6 +947,22 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario Outline: A check of a size aoni cannot time is told to the human and keeps the change in Editing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" whose configuration <malformation>
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "lint"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | malformation                                 |
+      | has a size other than small, medium or large |
+      | has a size of the wrong type                 |
+
   @sha:0761fb29150d
   Scenario: Only the checks of rules guarding edit run on an edit
     Given a git repository on the branch "add-greeting"

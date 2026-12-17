@@ -13,6 +13,8 @@ MALFORMED_CONFIGURATIONS = {
     "has no command": 'size = "small"\n',
     "has an empty command": 'command = ""\n',
     "has a command of the wrong type": 'command = ["{command}"]\n',
+    "has a size other than small, medium or large": 'command = "{command}"\nsize = "huge"\n',
+    "has a size of the wrong type": 'command = "{command}"\nsize = 1\n',
 }
 
 
