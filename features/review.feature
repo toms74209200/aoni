@@ -136,6 +136,39 @@ Feature: Recording the findings of AgentReview
   shampoo, even for a change with no commits, where no must finding can
   be.
 
+  aoni review also refuses a late must finding, as shampoo does: one
+  placed only where the change since the latest review has not touched. It
+  was there to find in the latest review, and finding it now costs a round,
+  so the findings of a change come all at once. The change since the
+  latest review is the one the prompt of a later round gives (next.feature):
+  from the tree the latest review recorded to the tree of the branch head,
+  trees and not commits, as agents remake commits, so the reviewer is held
+  to the change it is shown. A must finding is not late when one of its
+  places is a line that change adds, a removed line, counted in the file
+  as it was when the branch was created, that the change had not yet
+  removed at the tree of the latest review, or a commit, with or without
+  "body-line": commits are not compared, as their hashes change when
+  agents remake them. A must finding with caused_by is judged by caused_by
+  in place of at, as for its place above, since the cause is where the
+  change is. A must finding with "repeats" is not judged: a must finding
+  left unfixed was found in time. No finding of the first round is late,
+  as there is no latest review to compare with; nor is one whose latest
+  review was recorded before aoni kept its tree, as its change runs from
+  the commit the branch was created from, as next.feature states. A review
+  that supersedes the latest one with no change since finds every must
+  finding at a line late. aoni refuses a late must finding as one placed
+  outside the change: aoni review exits 1, with nothing on stdout, and on
+  stderr the path of the places judged, such as findings[0].at or
+  findings[0].caused_by, and that the finding is late; it records nothing,
+  one late finding refusing the whole review, and the change stays in
+  AgentReview. "no-late-must" under [state-machine.review.findings] of
+  .shampoo/settings.toml, true while the file or the key is absent, as in
+  shampoo, turns the refusal off when false; the budget of reviews below
+  still bounds the rounds. aoni reads it with the budget of reviews, in
+  any shape of TOML: a "no-late-must" that is not a boolean, or a
+  [state-machine.review.findings] that is not a table, is aoni's own
+  failure, and the change stays in AgentReview.
+
   aoni counts the reviews of the change as shampoo counts them before it
   gives up on must findings that do not converge. A review is charged when
   it has as many must findings as the review before it among the reviews
@@ -791,6 +824,239 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr contains "findings[0].at"
     And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing a later round with a must finding at a line the change since the latest review has not touched leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A must finding of a later round at a place of the change since the latest review sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                                                  |
+      | line 1 of "farewell.txt"                               |
+      | line 1 of "greeting.txt" and line 1 of "farewell.txt"  |
+
+  @skip
+  Scenario: Reviewing a later round with a must finding at a line the change removed before the latest review leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "README.md"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at the removed line 1 of "README.md"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: A must finding of a later round at a line the change removed since the latest review sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "README.md" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at the removed line 1 of "README.md"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario Outline: A must finding of a later round at a commit of an earlier round sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at <place>
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | place                                                        |
+      | the commit "Change greeting.txt"                             |
+      | the line 1 of the body of the commit "Change greeting.txt"   |
+
+  @skip
+  Scenario: Reviewing a later round with a must finding caused by a line the change since the latest review has not touched leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "farewell.txt" caused by line 1 of "greeting.txt"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].caused_by"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: A must finding of a later round caused by a line of the change since the latest review sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt" caused by line 1 of "farewell.txt"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: A must finding of a later round caused by a line the change since the latest review has not touched that repeats one sends the change back to Editing
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "README.md" caused by line 1 of "greeting.txt" that repeats the finding 1
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: Reviewing a later round with a must finding of the change since the latest review, then a late one records neither
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "farewell.txt", then one placed at line 1 of "greeting.txt"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[1].at"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario: Reviewing again with a must finding with no change since the latest review leaves the change in AgentReview
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  Scenario Outline: A late must finding is recorded when the settings of shampoo turn the refusal off
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And a settings file committed on the branch with the line <line>
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+    Examples:
+      | line                                                                 |
+      | state-machine.review.findings.no-late-must = false                   |
+      | state-machine = { review = { findings = { no-late-must = false } } } |
+
+  @skip
+  Scenario Outline: A late must finding is refused while the settings of shampoo leave the refusal on
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And a settings file committed on the branch with the line <line>
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of "greeting.txt"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[0].at"
+    And stderr contains "late"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | line                                              |
+      | [orchestrator]                                    |
+      | [state-machine.review.findings]                   |
+      | state-machine.review.findings.no-late-must = true |
+
+  @skip
+  Scenario Outline: A refusal of late must findings that is not valid is the failure of aoni
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And a settings file committed on the branch with the line <line>
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding placed at line 1 of ".shampoo/settings.toml"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
+
+    Examples:
+      | line                                                 |
+      | state-machine.review.findings.no-late-must = "false" |
+      | state-machine.review.findings.no-late-must = 0       |
+      | state-machine.review.findings = 3                    |
 
   @sha:53a79bbaebef
   Scenario Outline: A review of a change with no commits with only a finding to settle keeps the change in AgentReview
