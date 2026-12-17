@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
@@ -62,7 +63,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return checks, rules, nil
 	}
-	ran := func(root string, steps []change.Step) (change.Outcome, []change.Elapsed, error) {
+	ran := func(root string, steps []change.Step) ([]change.Judged, []change.Elapsed, error) {
 		judged, elapsed := []change.Judged{}, []change.Elapsed{}
 		for _, step := range steps {
 			exited, err := runCheck(root, step.Check.Command)
@@ -85,7 +86,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 			}
 		}
-		return change.ParseRuns(judged), elapsed, nil
+		return judged, elapsed, nil
 	}
 	remarked := func(changeLedger ledger.Ledger, s change.HumanReview, remark change.Remark) (change.Recording, error) {
 		switch r := remark.(type) {
@@ -311,7 +312,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 			case change.Stuck:
 				switch c := s.Cause.(type) {
-				case change.FailedRuns, change.OverTime:
+				case change.FailedRuns, change.OverBudget:
 					report = struct {
 						State  change.State  `json:"state"`
 						Action change.Action `json:"action"`
@@ -560,9 +561,133 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				outcome, elapsed, err := ran(root, steps)
+				for _, step := range steps {
+					for _, excepted := range step.Exceptions {
+						if err := clearExceptions(root, excepted.Exceptions); err != nil {
+							return 2, fmt.Errorf("cannot remove %q, the exceptions file of the rule %q, before its check runs: %w", excepted.Exceptions.File, excepted.Rule, err)
+						}
+					}
+				}
+				judged, elapsed, err := ran(root, steps)
 				if err != nil {
 					return 2, err
+				}
+				written := []change.Written{}
+				for _, step := range steps {
+					for _, excepted := range step.Exceptions {
+						written = append(written, change.Written{Check: step.Check.Name, Exceptions: excepted, Read: readExceptions(root, excepted.Exceptions)})
+					}
+				}
+				excepting, err := change.ParseExceptions(written, judged)
+				if err != nil {
+					return 2, err
+				}
+				outcome := change.ParseRuns(excepting.Judged)
+				timeStop, timeRecord, code, err := func() (change.TimeStop, func() (int, error), int, error) {
+					timing := change.ParseTiming(elapsed)
+					switch t := timing.(type) {
+					case change.Untimed:
+						return change.InTime{}, func() (int, error) { return 0, nil }, 0, nil
+					case change.Timed:
+						content, err := readSettings(root)
+						if err != nil {
+							return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						keeping, err := change.ParseTimekeeping(content)
+						if err != nil {
+							return nil, nil, 2, err
+						}
+						earlier, err := change.ParseOverruns(changeLedger.Timings(s.Direction), func(index change.TimingIndex) change.LedgerRead {
+							return changeLedger.Timing(s.Direction, index)
+						})
+						if err != nil {
+							return nil, nil, 2, err
+						}
+						current := t.Overruns(keeping.Sizes)
+						charge := change.ParseTimeCharge(earlier, current, keeping)
+						return charge.Stop, func() (int, error) {
+							switch r := changeLedger.Time(s.Direction, change.TimingIndex(len(earlier)), current).(type) {
+							case change.Recorded:
+							case change.Preempted:
+								return 1, errors.New("another aoni guard task recorded a timed run of this change first")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record whether the checks ran over the time of their size: %w", r.Err)
+							default:
+								return 2, fmt.Errorf("the timed run was not recorded: %v", r)
+							}
+							for _, burnt := range charge.Burnt {
+								if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size in %d of its latest %d runs, which reaches the budget of its time budget, { violations = %d, runs = %d }\n", burnt.Check, burnt.Overruns, burnt.Counted, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
+									return 2, fmt.Errorf("cannot report the budget of a time budget: %w", err)
+								}
+							}
+							return 0, nil
+						}, 0, nil
+					}
+					return nil, nil, 2, fmt.Errorf("the checks were not timed: %v", timing)
+				}()
+				if err != nil {
+					return code, err
+				}
+				ruleStop, ruleRecord, code, err := func() (change.RuleStop, func() (int, error), int, error) {
+					judging := change.ParseJudgedRules(excepting.Judged)
+					switch j := judging.(type) {
+					case change.Unruled:
+						return change.WithinRules{}, func() (int, error) { return 0, nil }, 0, nil
+					case change.Ruled:
+						watch, err := func() (change.FailureWatch, error) {
+							faults := j.Run.Faults()
+							switch faults.(type) {
+							case change.Faultless:
+								return change.Unwatched{}, nil
+							case change.Faulted:
+								content, err := readSettings(root)
+								if err != nil {
+									return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+								}
+								return change.ParseFailureWatch(content)
+							}
+							return nil, fmt.Errorf("the workflow failures of the rules were not told: %v", faults)
+						}()
+						if err != nil {
+							return nil, nil, 2, err
+						}
+						earlier, err := change.ParseRuleRuns(changeLedger.RuleRuns(s.Direction), func(index change.RuleRunIndex) change.LedgerRead {
+							return changeLedger.RuleRun(s.Direction, index)
+						})
+						if err != nil {
+							return nil, nil, 2, err
+						}
+						charge := change.ParseRuleCharge(earlier, j.Run, rules, watch, excepting.Exceeded)
+						return charge.Stop, func() (int, error) {
+							switch r := changeLedger.Rule(s.Direction, change.RuleRunIndex(len(earlier)), j.Run).(type) {
+							case change.Recorded:
+							case change.Preempted:
+								return 1, errors.New("another aoni guard task recorded the rules of a run of this change first")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record the violations and the workflow failures of the rules: %w", r.Err)
+							default:
+								return 2, fmt.Errorf("the rules of the run were not recorded: %v", r)
+							}
+							for _, burnt := range charge.Burnt {
+								if _, err := fmt.Fprintln(stderr, burnt); err != nil {
+									return 2, fmt.Errorf("cannot report the budget of a rule: %w", err)
+								}
+							}
+							return 0, nil
+						}, 0, nil
+					}
+					return nil, nil, 2, fmt.Errorf("the rules were not judged: %v", judging)
+				}()
+				if err != nil {
+					return code, err
+				}
+				recordRuns := func() (int, error) {
+					for _, record := range []func() (int, error){timeRecord, ruleRecord} {
+						if code, err := record(); err != nil {
+							return code, err
+						}
+					}
+					return 0, nil
 				}
 				failed := func(code int, cause error) (int, error) {
 					content, err := readSettings(root)
@@ -576,6 +701,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					charge, err := change.ParseCharge(changeLedger.Failures(s.Round, s.Direction), budget)
 					if err != nil {
 						return 2, errors.Join(cause, err)
+					}
+					if code, err := recordRuns(); err != nil {
+						return code, errors.Join(cause, err)
 					}
 					recorded := func(recording change.Recording, cause error) (int, error) {
 						switch r := recording.(type) {
@@ -604,6 +732,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return failed(2, o.Err)
 					case change.Passed:
 					}
+					if code, err := recordRuns(); err != nil {
+						return code, err
+					}
 					recording := changeLedger.Declare(s.Round)
 					switch r := recording.(type) {
 					case change.Recorded:
@@ -615,73 +746,46 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, fmt.Errorf("the work done was not recorded: %v", recording)
 				}
-				timing := change.ParseTiming(elapsed)
-				switch t := timing.(type) {
-				case change.Untimed:
+				ceiling := change.ParseCeiling(timeStop, ruleStop)
+				switch c := ceiling.(type) {
+				case change.UnderCeilings:
 					return settled()
-				case change.Timed:
-					content, err := readSettings(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+				case change.OverCeilings:
+					code, cause := 1, error(nil)
+					switch o := outcome.(type) {
+					case change.Failed:
+						cause = o.Err
+					case change.Misbehaved:
+						code, cause = 2, o.Err
+					case change.Passed:
 					}
-					keeping, err := change.ParseTimekeeping(content)
-					if err != nil {
-						return 2, err
+					over := change.OverBudget{}
+					for _, spent := range c.Checks {
+						over.Checks = append(over.Checks, spent.Check)
+						cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
 					}
-					earlier, err := change.ParseOverruns(changeLedger.Timings(s.Direction), func(index change.TimingIndex) change.LedgerRead {
-						return changeLedger.Timing(s.Direction, index)
-					})
-					if err != nil {
-						return 2, err
+					for _, reached := range c.Rules {
+						if !slices.Contains(over.Rules, reached.RuleName()) {
+							over.Rules = append(over.Rules, reached.RuleName())
+						}
+						cause = errors.Join(cause, errors.New(reached.String()))
 					}
-					current := t.Overruns(keeping.Sizes)
-					switch r := changeLedger.Time(s.Direction, change.TimingIndex(len(earlier)), current).(type) {
+					cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
+					if code, err := recordRuns(); err != nil {
+						return code, errors.Join(cause, err)
+					}
+					recording := changeLedger.StopOverBudget(s.Direction, over)
+					switch r := recording.(type) {
 					case change.Recorded:
+						return code, cause
 					case change.Preempted:
-						return 1, errors.New("another aoni guard task recorded a timed run of this change first")
+						return 1, errors.Join(cause, errors.New("another aoni guard task stopped this change first"))
 					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record whether the checks ran over the time of their size: %w", r.Err)
-					default:
-						return 2, fmt.Errorf("the timed run was not recorded: %v", r)
+						return 2, errors.Join(cause, fmt.Errorf("cannot record the stop: %w", r.Err))
 					}
-					charge := change.ParseTimeCharge(earlier, current, keeping)
-					for _, burnt := range charge.Burnt {
-						if _, err := fmt.Fprintf(stderr, "the check %q ran over the time of its size in %d of its latest %d runs, which reaches the budget of its time budget, { violations = %d, runs = %d }\n", burnt.Check, burnt.Overruns, burnt.Counted, burnt.Limit.Violations, burnt.Limit.Runs); err != nil {
-							return 2, fmt.Errorf("cannot report the budget of a time budget: %w", err)
-						}
-					}
-					switch st := charge.Stop.(type) {
-					case change.InTime:
-						return settled()
-					case change.OutOfTime:
-						code, cause := 1, error(nil)
-						switch o := outcome.(type) {
-						case change.Failed:
-							cause = o.Err
-						case change.Misbehaved:
-							code, cause = 2, o.Err
-						case change.Passed:
-						}
-						checks := []string{}
-						for _, spent := range append([]change.TimeReport{st.First}, st.Rest...) {
-							checks = append(checks, spent.Check)
-							cause = errors.Join(cause, fmt.Errorf("the check %q ran over the time of its size in %d of its latest %d runs, which reaches the stop of its time budget, { violations = %d, runs = %d }", spent.Check, spent.Overruns, spent.Counted, spent.Limit.Violations, spent.Limit.Runs))
-						}
-						cause = errors.Join(cause, errors.New("the change is in Stuck, for a human to direct through aoni answer"))
-						recording := changeLedger.StopOverTime(s.Direction, change.OverTime{Checks: checks})
-						switch r := recording.(type) {
-						case change.Recorded:
-							return code, cause
-						case change.Preempted:
-							return 1, errors.Join(cause, errors.New("another aoni guard task stopped this change first"))
-						case change.RecordFailed:
-							return 2, errors.Join(cause, fmt.Errorf("cannot record the stop: %w", r.Err))
-						}
-						return 2, errors.Join(cause, fmt.Errorf("the stop was not recorded: %v", recording))
-					}
-					return 2, fmt.Errorf("the time budget was not charged: %v", charge.Stop)
+					return 2, errors.Join(cause, fmt.Errorf("the stop was not recorded: %v", recording))
 				}
-				return 2, fmt.Errorf("the checks were not timed: %v", timing)
+				return 2, fmt.Errorf("the limits of the run were not charged: %v", ceiling)
 			case change.Scoping:
 				return 1, errors.New("the scope of this change is not agreed; aoni guard task leaves Editing only")
 			case change.Asking:
@@ -734,10 +838,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					outcome, _, err := ran(root, steps)
+					judged, _, err := ran(root, steps)
 					if err != nil {
 						return 2, err
 					}
+					outcome := change.ParseRuns(judged)
 					switch o := outcome.(type) {
 					case change.Passed:
 						if err := changeLedger.PassEdit(change.EditPass{Tree: tree}); err != nil {

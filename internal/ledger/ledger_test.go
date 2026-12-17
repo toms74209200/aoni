@@ -106,8 +106,14 @@ func TestOpen(t *testing.T) {
 			return []any{l.Stop(0), l.Stop(0), l.Stopped(), l.Stops(0), l.Stops(1)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte{}}, change.Absent{}}},
 		{name: "when Open with a stop over time then returns the stop with its checks and one stop", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{l.StopOverTime(0, change.OverTime{Checks: []string{"lint"}}), l.Stop(0), l.Stopped(), l.Stops(0)}
+			return []any{l.StopOverBudget(0, change.OverBudget{Checks: []string{"lint"}}), l.Stop(0), l.Stopped(), l.Stops(0)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"checks":["lint"]}` + "\n")}}},
+		{name: "when Open with a stop over the budget of a rule then returns the stop with its rules", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.StopOverBudget(0, change.OverBudget{Checks: []string{"lint"}, Rules: []string{"no-todo"}}), l.Stopped(), l.Stops(0)}
+		}, want: []any{change.Recorded{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"checks":["lint"],"rules":["no-todo"]}` + "\n")}}},
+		{name: "when Open with rule runs then returns them counted and read back under their direction", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			return []any{l.Rule(1, 0, change.RuleRun{"no-todo": change.RuleViolated{}}), l.Rule(1, 0, change.RuleRun{}), l.Rule(1, 1, change.RuleRun{"no-todo": change.RuleWorkflowFailed{}}), l.RuleRuns(1), l.RuleRuns(0), l.RuleRun(1, 0), l.RuleRun(1, 1), l.RuleRun(0, 0)}
+		}, want: []any{change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 2}, change.Counted{}, change.Present{Content: []byte(`{"no-todo":"violated"}` + "\n")}, change.Present{Content: []byte(`{"no-todo":"workflow-failure"}` + "\n")}, change.Absent{}}},
 		{name: "when Open with timed runs then returns them counted and read back under their direction", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.Time(1, 0, change.Overruns{"lint": true}), l.Time(1, 0, change.Overruns{"lint": false}), l.Time(1, 1, change.Overruns{"lint": false, "test": true}), l.Timings(1), l.Timings(0), l.Timing(1, 0), l.Timing(1, 1), l.Timing(0, 0)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 2}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"lint":true}` + "\n")}, change.Present{Content: []byte(`{"lint":false,"test":true}` + "\n")}, change.Absent{}}},

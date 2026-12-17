@@ -660,7 +660,6 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:02a69cf4d847
   Scenario Outline: A rule's first violation at task moves the change to Stuck under a budget of none or a stop of one
     Given a git repository on the branch "add-greeting"
@@ -683,7 +682,6 @@ Feature: Checking the work of the change
       | stop = { violations = 1, runs = 1 }              |
       | stop = { task = { violations = 1, runs = 1 } }   |
 
-  @skip
   @sha:e8be4c564640
   Scenario: A check that does not write the exceptions file of its rule is told to the human and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1225,7 +1223,6 @@ Feature: Checking the work of the change
       | time-budget.stop = { violations = "1", runs = 5 }  | time-budget |
       | time-budget.stop = { runs = 1 }                    | time-budget |
 
-  @skip
   @sha:f359c6952e18
   Scenario: A rule that gives neither budget nor stop leaves its violations to the budget of failed runs
     Given a git repository on the branch "add-greeting"
@@ -1241,7 +1238,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:ef5b09f2fe7d
   Scenario Outline: A rule that gives only its budget at task stops at 2 violations in its latest 5 runs
     Given a git repository on the branch "add-greeting"
@@ -1262,7 +1258,6 @@ Feature: Checking the work of the change
       | budget = { violations = 5, runs = 20 }            |
       | budget = { task = { violations = 5, runs = 20 } } |
 
-  @skip
   @sha:dcc2505f8675
   Scenario Outline: A rule that gives only its stop at task reports its budget at 2 violations in its latest 20 runs
     Given a git repository on the branch "add-greeting"
@@ -1283,7 +1278,6 @@ Feature: Checking the work of the change
       | stop = { violations = 5, runs = 20 }            |
       | stop = { task = { violations = 5, runs = 20 } } |
 
-  @skip
   @sha:10c04fd59992
   Scenario: A rule whose counts are a table without task leaves its violations to the budget of failed runs
     Given a git repository on the branch "add-greeting"
@@ -1299,7 +1293,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:c6ba1e405989
   Scenario: A check judged a charge to its rule's budget reaching the budget is reported and moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -1314,7 +1307,6 @@ Feature: Checking the work of the change
     And stderr contains "budget"
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:17b7724c16a9
   Scenario: A check judged a charge to its rule's budget reaching the stop moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1329,7 +1321,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:d7db1440c522
   Scenario: A run moving the change to AgentReview leaves the count of a rule's violations
     Given a git repository on the branch "add-greeting"
@@ -1349,7 +1340,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:95a28e7e432c
   Scenario: The direction of the human starts the count of a rule's violations again
     Given a git repository on the branch "add-greeting"
@@ -1366,7 +1356,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And "aoni next" reports the state "Editing"
 
-  @skip
   @sha:ce1d9bfe4d14
   Scenario: A rule's workflow failure reaching the stop of [workflow-failure] moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1387,7 +1376,6 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:5a62c842e643
   Scenario: A rule's workflow failure reaching the budget of [workflow-failure] is reported and keeps the change in Editing
     Given a git repository on the branch "add-greeting"
@@ -1407,7 +1395,6 @@ Feature: Checking the work of the change
     And stderr contains "budget"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:60e6992ec0d8
   Scenario Outline: A [workflow-failure] that leaves out its stop stops a rule at 2 workflow failures in its latest 5 runs
     Given a git repository on the branch "add-greeting"
@@ -1430,7 +1417,6 @@ Feature: Checking the work of the change
       | workflow-failure.budget = { violations = 5, runs = 20 } |
       | workflow-failure.stop = { runs = 5 }                    |
 
-  @skip
   @sha:2abc42df7999
   Scenario Outline: A [workflow-failure] aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
@@ -1455,7 +1441,6 @@ Feature: Checking the work of the change
       | workflow-failure.stop = { violations = "1", runs = 5 }  |
       | workflow-failure.stop = { runs = 1 }                    |
 
-  @skip
   @sha:63d6f6c9695a
   Scenario Outline: A check writing more exceptions than its rule's limit moves the change to Stuck
     Given a git repository on the branch "add-greeting"
@@ -1476,7 +1461,6 @@ Feature: Checking the work of the change
       | 4     | exceptions = { file = "out/exceptions/lint.txt" }            |
       | 1     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
-  @skip
   @sha:7ae4b4389269
   Scenario Outline: A check writing exceptions within its rule's limit moves the change to AgentReview
     Given a git repository on the branch "add-greeting"
@@ -1494,7 +1478,6 @@ Feature: Checking the work of the change
       | 3     | exceptions = { file = "out/exceptions/lint.txt" }            |
       | 0     | exceptions = { file = "out/exceptions/lint.txt", limit = 0 } |
 
-  @skip
   @sha:0f21fae628cc
   Scenario: The empty lines of an exceptions file are not counted
     Given a git repository on the branch "add-greeting"
@@ -1507,7 +1490,6 @@ Feature: Checking the work of the change
     And stdout is empty
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:26b8c22fcbaa
   Scenario: An exceptions file left from before the check is not counted for it
     Given a git repository on the branch "add-greeting"
@@ -1523,7 +1505,6 @@ Feature: Checking the work of the change
     And stderr contains "out/exceptions/lint.txt"
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:92dabf2b94a7
   Scenario Outline: A rule's counts or exceptions aoni cannot read are told to the human and keep the change in Editing
     Given a git repository on the branch "add-greeting"

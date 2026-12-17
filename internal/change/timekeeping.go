@@ -39,8 +39,8 @@ func ParseTimekeeping(settings []byte) (Timekeeping, error) {
 	}
 	keeping := Timekeeping{
 		Sizes:  TestSizes{Small: 60 * time.Second, Medium: 300 * time.Second, Large: 900 * time.Second},
-		Budget: TimeCount{Violations: 2, Runs: 20},
-		Stop:   TimeCount{Violations: 2, Runs: 5},
+		Budget: TimeCount(defaultCounts.Budget),
+		Stop:   TimeCount(defaultCounts.Stop),
 	}
 	sizes, table := fields.TestSizes.(map[string]any)
 	if !table {
