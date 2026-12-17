@@ -50,6 +50,7 @@ COMMENT_FLAWS = {
     "thread 1 beside its position": {**COMMENT, "thread": 1},
     "a severity": {**COMMENT, "severity": "must"},
     "a shift right": {**COMMENT, "shift-right": True},
+    "a policy": {**COMMENT, "policy": "tests"},
 }
 
 REPLY_FLAWS = {
@@ -63,17 +64,22 @@ REPLY_FLAWS = {
     "input that is not JSON": "\n".join(f"{key}: {value}" for key, value in REPLIES["agree"].items()),
     "the severity blocker": json.dumps({**REPLIES["push-back"], "severity": "blocker"}),
     "a shift right that is not true or false": json.dumps({**REPLIES["push-back"], "shift-right": "yes"}),
+    "a policy with no severity": json.dumps({**REPLIES["agree"], "policy": "tests"}),
+    "a policy beside the severity nit": json.dumps({**REPLIES["agree"], "severity": "nit", "policy": "tests"}),
+    "an empty policy": json.dumps({**REPLIES["agree"], "severity": "must", "policy": ""}),
 }
 
 ANSWER_FLAWS = {
     "the severity blocker": {**HUMAN_ANSWER, "severity": "blocker"},
     "a shift right that is not true or false": {**HUMAN_ANSWER, "shift-right": "yes"},
     "an answer of only white space": {**HUMAN_ANSWER, "answer": WHITE_SPACE},
+    "a policy beside the severity imo": {**HUMAN_ANSWER, "severity": "imo", "policy": "tests"},
 }
 
 RESOLUTION_FLAWS = {
     "a shift right that is not true or false": {**RESOLUTION, "shift-right": "yes"},
     "an answer of only white space": {**RESOLUTION, "answer": WHITE_SPACE},
+    "a policy with no severity": {**RESOLUTION, "policy": "tests"},
 }
 
 
@@ -154,6 +160,13 @@ def agreeing_reply_reading_recorded(aoni_binary, workspace, environment, thread,
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse('the agent\'s reply to thread {thread:d} of must that names the policy "{policy}" has been recorded'))
+def reply_naming_policy_recorded(aoni_binary, workspace, environment, thread, policy):
+    reply = {**reply_reading("must"), "policy": policy}
+    result = run_aoni(aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(reply))
+    assert result.returncode == 0, result.stderr
+
+
 @given(parsers.parse("the agent's reply to thread {thread:d} that marks it shift right has been recorded"))
 def reply_marking_shift_right_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(
@@ -221,6 +234,26 @@ def run_with_acknowledging_reply(aoni_binary, workspace, environment, arguments,
 )
 def run_with_reply_reading(aoni_binary, workspace, environment, arguments, severity):
     return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(reply_reading(severity)))
+
+
+@when(
+    parsers.parse('the agent runs "aoni {arguments}" with a reply of must that names the policy "{policy}"'),
+    target_fixture="result",
+)
+def run_with_reply_naming_policy(aoni_binary, workspace, environment, arguments, policy):
+    reply = {**reply_reading("must"), "policy": policy}
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(reply))
+
+
+@when(
+    parsers.parse(
+        'the agent runs "aoni {arguments}" with the human\'s answer in thread {thread:d} of must that names the policy "{policy}"'
+    ),
+    target_fixture="result",
+)
+def run_with_answer_naming_policy(aoni_binary, workspace, environment, arguments, thread, policy):
+    answer = in_thread({**HUMAN_ANSWER, "severity": "must", "policy": policy}, thread)
+    return run_aoni(aoni_binary, workspace, environment, arguments.split(), json.dumps(answer))
 
 
 @when(
@@ -350,6 +383,19 @@ def next_lists_no_open_thread(aoni_binary, workspace, environment):
 def next_lists_thread_read_as(aoni_binary, workspace, environment, thread, severity):
     listed = open_thread(aoni_binary, workspace, environment, thread)
     assert listed.get("severity") == severity, listed
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, breaking the policy "{policy}"'))
+def next_lists_thread_breaking(aoni_binary, workspace, environment, thread, policy):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert listed.get("severity") == "must", listed
+    assert listed.get("policy") == policy, listed
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, breaking no named policy'))
+def next_lists_thread_breaking_no_policy(aoni_binary, workspace, environment, thread):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert "policy" not in listed, listed
 
 
 @then(parsers.parse('"aoni next" lists thread {thread:d} open, marked shift right'))
