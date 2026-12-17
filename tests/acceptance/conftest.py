@@ -430,6 +430,23 @@ def approval_without_by(workspace, environment):
     approval.write_text(json.dumps(record) + "\n")
 
 
+@given("the ledger holds the review without its tree")
+def review_without_tree(workspace, environment):
+    """Rewrites the one review of the ledger as aoni recorded it before it kept the tree of each review (#491)."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (review,) = (Path(common) / "aoni" / "changes").rglob("reviews/*.json")
+    record = json.loads(review.read_text())
+    del record["tree"]
+    review.write_text(json.dumps(record) + "\n")
+
+
 def creation(workspace, environment, branch):
     """Gives the date in the reflog and the commit of the creation of branch."""
     reflog = subprocess.run(
