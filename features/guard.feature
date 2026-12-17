@@ -1976,6 +1976,46 @@ Feature: Checking the work of the change
     And stderr contains "tests"
     And "aoni next" still reports the state "Editing"
 
+  @skip
+  Scenario: A rule's workflow failures at task are counted with those at edit
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding task and edit with check "test"
+    And "main.go" changed in the working tree
+    And declaring done has failed 1 time
+    When the agent runs "aoni guard edit"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  Scenario: A rule's workflow failures at edit are counted with those at task
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [workflow-failure]
+      stop = { violations = 2, runs = 5 }
+      """
+    And the scope of the change has been agreed
+    And a check "test" that exits 3
+    And a rule "tests" guarding task and edit with check "test"
+    And "main.go" changed in the working tree
+    And the edit checks have misbehaved
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "tests"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"

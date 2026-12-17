@@ -271,6 +271,18 @@ def rule_with_counts(workspace, rule, transition, check, counts):
     )
 
 
+@given(parsers.parse('a rule "{rule}" guarding task and edit with check "{check}"'))
+def rule_guarding_task_and_edit(workspace, rule, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["task", "edit"]\n'
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )
+
+
 @given(
     parsers.re(
         r'a rule "(?P<rule>[^"]+)" guarding task and (?P<transition>edit|pr|milestone) with check "(?P<check>[^"]+)"'
