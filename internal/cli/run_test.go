@@ -5835,7 +5835,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00greeting.go\x00", nil
 		}, approving: change.Recorded{}, want: 0, wantErr: nil, wantApproval: nil, wantKept: []any{"update-dependencies", "0000 aoni <aoni@example.com> refs/heads/update-dependencies@{1700000000 +0000} branch: Created from master", change.KeepingReview{Review: 0}}},
-		{name: "when Run with review with a finding to settle then returns 0 reading no configuration", args: []string{"review"}, head: func() (change.Branches, error) {
+		{name: "when Run with review with a finding to settle then returns 0 reading no rules", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
