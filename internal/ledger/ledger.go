@@ -50,6 +50,9 @@ type Ledger struct {
 	Timings        func(change.NextDirection) change.Count
 	Timing         func(change.NextDirection, change.TimingIndex) change.LedgerRead
 	Time           func(change.NextDirection, change.TimingIndex, change.Overruns) change.Recording
+	RuleRuns       func(change.NextDirection) change.Count
+	RuleRun        func(change.NextDirection, change.RuleRunIndex) change.LedgerRead
+	Rule           func(change.NextDirection, change.RuleRunIndex, change.RuleRun) change.Recording
 	Direct         func(change.NextDirection, change.Direction) change.Recording
 	Review         func(change.ReviewIndex, change.ReviewRecord) change.Recording
 	Resolve        func(change.ReviewIndex, change.ResolutionIndex, change.Resolution) change.Recording
@@ -259,6 +262,15 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		Time: func(direction change.NextDirection, index change.TimingIndex, overruns change.Overruns) change.Recording {
 			return write(filepath.Join(dir, "timings", fmt.Sprintf("%d", direction), fmt.Sprintf("%d.json", index)), overruns)
+		},
+		RuleRuns: func(direction change.NextDirection) change.Count {
+			return count(filepath.Join(dir, "rule-runs", fmt.Sprintf("%d", direction)))()
+		},
+		RuleRun: func(direction change.NextDirection, index change.RuleRunIndex) change.LedgerRead {
+			return read(filepath.Join(dir, "rule-runs", fmt.Sprintf("%d", direction), fmt.Sprintf("%d.json", index)))
+		},
+		Rule: func(direction change.NextDirection, index change.RuleRunIndex, run change.RuleRun) change.Recording {
+			return write(filepath.Join(dir, "rule-runs", fmt.Sprintf("%d", direction), fmt.Sprintf("%d.json", index)), run)
 		},
 		Direct: func(next change.NextDirection, direction change.Direction) change.Recording {
 			return write(filepath.Join(dir, "directions", fmt.Sprintf("%d.json", next)), direction)
