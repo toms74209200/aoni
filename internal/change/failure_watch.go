@@ -36,7 +36,7 @@ func ParseFailureWatch(settings []byte) (FailureWatch, error) {
 	if !isTable {
 		return nil, fmt.Errorf("[workflow-failure] of .shampoo/settings.toml is %#v, not a table", fields.WorkflowFailure)
 	}
-	watched := Watched{Budget: RuleCount{Violations: 2, Runs: 20}, Stop: RuleCount{Violations: 2, Runs: 5}}
+	watched := Watched(defaultCounts)
 	counts := []struct {
 		name  string
 		count *RuleCount

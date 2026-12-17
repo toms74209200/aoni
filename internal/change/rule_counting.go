@@ -23,12 +23,14 @@ type RuleCount struct {
 	Runs       int
 }
 
+var defaultCounts = Budgeted{Budget: RuleCount{Violations: 2, Runs: 20}, Stop: RuleCount{Violations: 2, Runs: 5}}
+
 func (Unbudgeted) ruleCounting() {}
 func (Budgeted) ruleCounting()   {}
 
 func parseCounting(rule string, guarded []Transition, fields map[string]any) (RuleCounting, error) {
 	known := []Transition{OnEdit, OnTask, OnPR, OnMilestone}
-	budgeted := Budgeted{Budget: RuleCount{Violations: 2, Runs: 20}, Stop: RuleCount{Violations: 2, Runs: 5}}
+	budgeted := defaultCounts
 	counted := false
 	limits := []struct {
 		key   string
