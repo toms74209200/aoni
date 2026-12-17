@@ -2260,6 +2260,24 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario: An edit check writing more exceptions than its rule's limit does not pass
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that writes 4 lines to "out/exceptions/lint.txt" and exits 0
+    And a rule "linter" guarding edit for paths "**.go" with check "lint" and exceptions = { file = "out/exceptions/lint.txt" }
+    And "main.go" changed in the working tree
+    And the edit checks have written more exceptions than the limit
+    And the direction of the human has been recorded
+    And "README.md" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "linter"
+    And stderr contains "exceptions"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
   @sha:ef36bd402511
   Scenario: An edit in Scoping runs no check
     Given a git repository on the branch "add-greeting"

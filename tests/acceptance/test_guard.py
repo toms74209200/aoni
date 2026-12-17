@@ -353,6 +353,25 @@ def file_holding_lines(workspace, path, lines):
     target.write_text("".join(f"exception {line}\n" for line in range(1, int(lines) + 1)))
 
 
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) for paths "(?P<paths>[^"]+)"'
+        r' with check "(?P<check>[^"]+)" and (?P<exceptions>exceptions = .+)'
+    )
+)
+def rule_guarding_transition_for_paths_with_exceptions(workspace, rule, transition, paths, check, exceptions):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"paths = [{json.dumps(paths)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+        f"{exceptions}\n"
+    )
+
+
 @given(parsers.parse('a rule "{rule}" without a check'))
 def rule_without_check(workspace, rule):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
@@ -605,6 +624,20 @@ def edit_checks_ran_on_edits(aoni_binary, workspace, environment, outcome, count
             text=True,
         )
         assert result.returncode == {"failed": 1, "misbehaved": 2}[outcome], result.stderr
+
+
+@given("the edit checks have written more exceptions than the limit")
+def edit_checks_over_exceptions(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "edit"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, result.stderr
+    assert "exceptions" in result.stderr, result.stderr
+    assert "Stuck" in result.stderr, result.stderr
 
 
 @then("stderr is empty")
