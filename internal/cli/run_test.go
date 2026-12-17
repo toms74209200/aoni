@@ -5279,6 +5279,174 @@ func TestRunGuardEditChecks(t *testing.T) {
 	}
 }
 
+func TestRunGuardEditTimes(t *testing.T) {
+	tests := []struct {
+		name          string
+		branches      change.Branches
+		gitDir        string
+		creation      change.Known
+		read          change.LedgerRead
+		root          string
+		tree          string
+		checks        []change.CheckFile
+		rules         []change.RuleFile
+		changed       string
+		passed        change.LedgerRead
+		exited        change.Exited
+		settings      string
+		timings       []change.LedgerRead
+		timeRecording change.Recording
+		stopRecording change.Recording
+		want          int
+		wantErr       error
+		wantStderr    string
+		wantRecorded  any
+		wantTimed     []any
+		wantStopped   []any
+	}{
+		{name: "when Run with guard edit in Editing with a passing check over the stop of its time budget then returns 1 recording the tree as failed with the stop and the change stopped", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 0, Output: []byte("all clean\n"), Took: 2 * time.Second}, settings: "test-sizes.small.max-seconds = 1\ntime-budget.stop = { violations = 1, runs = 1 }\n", timeRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" ran over the time of its size in 1 of its latest 1 runs, which reaches the stop of its time budget, { violations = 1, runs = 1 }"), errors.New("the change is in Stuck, for a human to direct through aoni answer")), wantStderr: "", wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" ran over the time of its size in 1 of its latest 1 runs, which reaches the stop of its time budget, { violations = 1, runs = 1 }"}, wantTimed: []any{change.NextDirection(0), change.TimingIndex(0), change.Overruns{"lint": true}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Checks: []string{"lint"}}}},
+		{name: "when Run with guard edit in Editing with a misbehaving check over the stop of its time budget then returns 2 recording the tree as misbehaving with the stop and the change stopped", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 2, Output: []byte("cannot run\n"), Took: 2 * time.Second}, settings: "test-sizes.small.max-seconds = 1\ntime-budget.stop = { violations = 1, runs = 1 }\n", timeRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 2, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\ncannot run\n"), errors.New("the check \"lint\" ran over the time of its size in 1 of its latest 1 runs, which reaches the stop of its time budget, { violations = 1, runs = 1 }"), errors.New("the change is in Stuck, for a human to direct through aoni answer")), wantStderr: "", wantRecorded: change.EditMisbehavior{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" exited 2, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\ncannot run\n\nthe check \"lint\" ran over the time of its size in 1 of its latest 1 runs, which reaches the stop of its time budget, { violations = 1, runs = 1 }"}, wantTimed: []any{change.NextDirection(0), change.TimingIndex(0), change.Overruns{"lint": true}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Checks: []string{"lint"}}}},
+		{name: "when Run with guard edit in Editing with a passing check reaching the budget of its time budget then returns 0 reporting the budget recording the passed tree", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 0, Output: []byte("all clean\n"), Took: 2 * time.Second}, settings: "test-sizes.small.max-seconds = 1\ntime-budget.budget = { violations = 1, runs = 20 }\n", timeRecording: change.Recorded{}, want: 0, wantErr: nil, wantStderr: "the check \"lint\" ran over the time of its size in 1 of its latest 1 runs, which reaches the budget of its time budget, { violations = 1, runs = 20 }\n", wantRecorded: change.EditPass{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, wantTimed: []any{change.NextDirection(0), change.TimingIndex(0), change.Overruns{"lint": true}}},
+		{name: "when Run with guard edit in Editing with a check over the time of its size after an earlier overrun then returns 1 counting both in the default stop", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 0, Output: []byte("all clean\n"), Took: 2 * time.Second}, settings: "test-sizes.small.max-seconds = 1\n", timings: []change.LedgerRead{change.Present{Content: []byte(`{"lint":true}`)}}, timeRecording: change.Recorded{}, stopRecording: change.Recorded{}, want: 1, wantErr: errors.Join(errors.New("the check \"lint\" ran over the time of its size in 2 of its latest 2 runs, which reaches the stop of its time budget, { violations = 2, runs = 5 }"), errors.New("the change is in Stuck, for a human to direct through aoni answer")), wantStderr: "the check \"lint\" ran over the time of its size in 2 of its latest 2 runs, which reaches the budget of its time budget, { violations = 2, runs = 20 }\n", wantRecorded: change.EditFailure{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Report: "the check \"lint\" ran over the time of its size in 2 of its latest 2 runs, which reaches the stop of its time budget, { violations = 2, runs = 5 }"}, wantTimed: []any{change.NextDirection(0), change.TimingIndex(1), change.Overruns{"lint": true}}, wantStopped: []any{change.NextDirection(0), change.OverBudget{Checks: []string{"lint"}}}},
+		{name: "when Run with guard edit in Editing with a time budget that is not a table then returns 2 recording nothing", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 0, Output: []byte("all clean\n")}, settings: "time-budget = 3\n", want: 2, wantErr: errors.New("[time-budget] of .shampoo/settings.toml is not a table"), wantStderr: "", wantRecorded: nil},
+		{name: "when Run with guard edit in Editing with a timed run another run recorded first then returns 1 naming aoni guard edit", branches: change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, gitDir: "/repo/.git", creation: change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\nsize = \"small\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, changed: "main.go\x00", passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, exited: change.Exited{Code: 0, Output: []byte("all clean\n")}, timeRecording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni guard edit recorded a timed run of this change first"), wantStderr: "", wantRecorded: change.EditPass{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, wantTimed: []any{change.NextDirection(0), change.TimingIndex(0), change.Overruns{"lint": false}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var recorded any
+			var timed, stopped []any
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
+					Hold: func() change.Holding {
+						return change.Held{Release: func() error {
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return tt.read
+					},
+					LegacyDone: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked: func() change.Count {
+						return change.Counted{}
+					},
+					Answered: func() change.Count {
+						return change.Counted{}
+					},
+					Stopped: func() change.Count {
+						return change.Counted{}
+					},
+					Directed: func() change.Count {
+						return change.Counted{}
+					},
+					Rounds: func() change.Count {
+						return change.Counted{}
+					},
+					Reviewed: func() change.Count {
+						return change.Counted{}
+					},
+					Screens: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					Approval: func(change.ReviewIndex) change.LedgerRead {
+						return change.Absent{}
+					},
+					EditPassed: func() change.LedgerRead {
+						return tt.passed
+					},
+					EditFailed: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					EditMisbehaved: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					PassEdit: func(pass change.EditPass) error {
+						recorded = pass
+						return nil
+					},
+					FailEdit: func(failure change.EditFailure) error {
+						recorded = failure
+						return nil
+					},
+					MisbehaveEdit: func(misbehavior change.EditMisbehavior) error {
+						recorded = misbehavior
+						return nil
+					},
+					RuleRuns: ledger.RuleRuns{
+						Count: func(change.NextDirection) change.Count {
+							return change.Counted{}
+						},
+						Read: func(change.NextDirection, change.RuleRunIndex) change.LedgerRead {
+							return change.Absent{}
+						},
+						Record: func(change.NextDirection, change.RuleRunIndex, change.TransitionRun) change.Recording {
+							return change.Recorded{}
+						},
+					},
+					Timings: func(change.NextDirection) change.Count {
+						return change.Counted{Entries: len(tt.timings)}
+					},
+					Timing: func(_ change.NextDirection, index change.TimingIndex) change.LedgerRead {
+						return tt.timings[index]
+					},
+					Time: func(direction change.NextDirection, index change.TimingIndex, overruns change.Overruns) change.Recording {
+						timed = []any{direction, index, overruns}
+						return tt.timeRecording
+					},
+					StopOverBudget: func(direction change.NextDirection, over change.OverBudget) change.Recording {
+						stopped = []any{direction, over}
+						return tt.stopRecording
+					},
+				}
+			}
+			head := func() (change.Branches, error) {
+				return tt.branches, nil
+			}
+			commonDir := func() (string, error) {
+				return tt.gitDir, nil
+			}
+			creation := func(string) (change.Creation, error) {
+				return tt.creation, nil
+			}
+			topLevel := func() (string, error) {
+				return tt.root, nil
+			}
+			workingTree := func() (string, error) {
+				return tt.tree, nil
+			}
+			readChecks := func(string) ([]change.CheckFile, error) {
+				return tt.checks, nil
+			}
+			readRules := func(string) ([]change.RuleFile, error) {
+				return tt.rules, nil
+			}
+			changedSince := func(change.Tree, change.Tree) (string, error) {
+				return tt.changed, nil
+			}
+			readSettings := func(string) ([]byte, error) {
+				return []byte(tt.settings), nil
+			}
+			runCheck := func(string, change.Command) (change.Exited, error) {
+				return tt.exited, nil
+			}
+			var stderr bytes.Buffer
+
+			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, changedSince, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+
+			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(timed, tt.wantTimed) || !reflect.DeepEqual(stopped, tt.wantStopped) {
+				t.Errorf("got %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v, want %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v", got, err, stderr.String(), recorded, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantRecorded, tt.wantTimed, tt.wantStopped)
+			}
+		})
+	}
+}
+
 func TestRunReviewDecidingHumanReview(t *testing.T) {
 	tests := []struct {
 		wantKept     []any

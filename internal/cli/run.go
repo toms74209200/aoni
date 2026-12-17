@@ -941,15 +941,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					excepting, _, err := excepted(root, steps)
+					excepting, elapsed, err := excepted(root, steps)
 					if err != nil {
 						return 2, err
+					}
+					timeStop, timeRecord, code, err := timed(changeLedger, root, s.Direction, elapsed, "aoni guard edit")
+					if err != nil {
+						return code, err
 					}
 					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
 					if err != nil {
 						return code, err
 					}
-					ceiling := change.ParseCeiling(change.InTime{}, ruleStop)
+					ceiling := change.ParseCeiling(timeStop, ruleStop)
 					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ceiling)
 					if err != nil {
 						return 2, err
@@ -969,7 +973,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								return 2, fmt.Errorf("cannot record the misbehaving edit check: %w", err)
 							}
 						}
-						return ruleRecord()
+						for _, record := range []func() (int, error){timeRecord, ruleRecord} {
+							if code, err := record(); err != nil {
+								return code, err
+							}
+						}
+						return 0, nil
 					}
 					switch c := ceiling.(type) {
 					case change.UnderCeilings:
