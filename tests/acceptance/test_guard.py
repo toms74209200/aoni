@@ -319,6 +319,25 @@ def rule_charging_budget_with_counts(workspace, rule, transition, check, code, c
     )
 
 
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding edit(?: for paths "(?P<paths>[^"]+)")? with check "(?P<check>[^"]+)"'
+        r' judging exit (?P<code>\d+) as "(?P<judgment>[^"]+)", with (?P<counts>(?:budget|stop) = .+)'
+    )
+)
+def rule_judging_exit_with_counts(workspace, rule, paths, check, code, judgment, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        'transitions = ["edit"]\n'
+        + (f"paths = [{json.dumps(paths)}]\n" if paths else "")
+        + f"judge = {{ exit = {{ {code} = {json.dumps(judgment)}, other = \"workflow-failure\" }} }}\n"
+        f"{counts}\n"
+    )
+
+
 @given(parsers.parse('a check "{name}" that writes {lines:d} lines to "{path}" and exits {code:d}'))
 def check_that_writes_exceptions(workspace, name, lines, path, code):
     script = workspace / "scripts" / f"{name}.sh"
@@ -656,6 +675,20 @@ def edit_checks_over_exceptions(aoni_binary, workspace, environment):
     )
     assert result.returncode in (1, 2), result.stderr
     assert "exceptions" in result.stderr, result.stderr
+    assert "Stuck" in result.stderr, result.stderr
+
+
+@given("the edit checks have reached a stop")
+def edit_checks_reached_stop(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "guard", "edit"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode in (1, 2), result.stderr
+    assert "stop" in result.stderr, result.stderr
     assert "Stuck" in result.stderr, result.stderr
 
 
