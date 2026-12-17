@@ -37,7 +37,7 @@ FINDINGS = {
     "must": {
         "severity": "must",
         "policy": "functions",
-        "at": [{"file": "greeting.go", "line": 1}],
+        "at": [{"file": "greeting", "line": 1}],
         "evidence": "greet wraps fmt.Println and is called once",
         "fix": "Call fmt.Println where greet is called",
     },
@@ -203,6 +203,11 @@ def workspace(tmp_path):
 
 @given(parsers.parse('a git repository on the branch "{branch}"'), target_fixture="environment")
 def git_repository_on_branch(workspace, branch):
+    """Gives a branch whose change holds the places of FINDINGS["must"], so that aoni review takes it.
+
+    The branch is created from "Initial commit", and its one commit, "Change greeting", replaces the line 1
+    of the file greeting, which no rule of the scenarios concerns.
+    """
     environment = {
         **os.environ,
         "GIT_AUTHOR_NAME": "aoni",
@@ -210,10 +215,18 @@ def git_repository_on_branch(workspace, branch):
         "GIT_COMMITTER_NAME": "aoni",
         "GIT_COMMITTER_EMAIL": "aoni@example.com",
     }
+    (workspace / "greeting").write_text("first\n")
     for args in (
         ["init", "-q", "-b", "master"],
-        ["commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        ["add", "--", "greeting"],
+        ["commit", "-q", "-m", "Initial commit"],
         ["switch", "-q", "-c", branch],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / "greeting").write_text("second\n")
+    for args in (
+        ["add", "--", "greeting"],
+        ["commit", "-q", "-m", "Change greeting"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
     return environment
@@ -412,11 +425,26 @@ def approval_without_by(workspace, environment):
     approval.write_text(json.dumps(record) + "\n")
 
 
+def creation(workspace, environment, branch):
+    """Gives the date in the reflog and the commit of the creation of branch."""
+    reflog = subprocess.run(
+        ["git", "log", "--walk-reflogs", "--date=raw", "--format=%gd %H", f"refs/heads/{branch}", "--"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    entry, commit = reflog.splitlines()[-1].rsplit(" ", 1)
+    return entry.removeprefix(f"{branch}@{{").removesuffix("}"), commit
+
+
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit a day later'))
 def branch_recreated(workspace, environment, branch):
     later = {**environment, "GIT_COMMITTER_DATE": f"{int(time.time()) + 24 * 60 * 60} +0000"}
+    _, commit = creation(workspace, environment, branch)
     for args, env in (
-        (["switch", "-q", "--detach", branch], environment),
+        (["switch", "-q", "--detach", commit], environment),
         (["branch", "-q", "-D", branch], environment),
         (["switch", "-q", "-c", branch], later),
     ):
@@ -425,18 +453,10 @@ def branch_recreated(workspace, environment, branch):
 
 @given(parsers.parse('the branch "{branch}" has been deleted and created again from the same commit in the same second'))
 def branch_recreated_in_same_second(workspace, environment, branch):
-    reflog = subprocess.run(
-        ["git", "log", "--walk-reflogs", "--date=raw", "--format=%gd", f"refs/heads/{branch}", "--"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    created = reflog.splitlines()[-1].removeprefix(f"{branch}@{{").removesuffix("}")
+    created, commit = creation(workspace, environment, branch)
     same_second = {**environment, "GIT_COMMITTER_DATE": created}
     for args, env in (
-        (["switch", "-q", "--detach", branch], environment),
+        (["switch", "-q", "--detach", commit], environment),
         (["branch", "-q", "-D", branch], environment),
         (["switch", "-q", "-c", branch], same_second),
     ):

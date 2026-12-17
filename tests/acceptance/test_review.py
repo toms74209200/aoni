@@ -15,8 +15,8 @@ FIELDS_OF_OTHER_SEVERITIES = {
 
 
 PLACES = {
-    "a line": lambda commit: {"file": "greeting.go", "line": 1},
-    "a removed line": lambda commit: {"file": "greeting.go", "line": 1, "side": "old"},
+    "a line": lambda commit: {"file": "greeting", "line": 1},
+    "a removed line": lambda commit: {"file": "greeting", "line": 1, "side": "old"},
     "a commit": lambda commit: {"commit": commit},
     "a line of a commit message": lambda commit: {"commit": commit, "body-line": 1},
     "an empty object": lambda commit: {},
