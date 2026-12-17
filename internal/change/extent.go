@@ -101,8 +101,9 @@ func (e Extent) Judge(review Review) error {
 			case FileLine:
 				_, inside = e.lines[p]
 			case Commit:
-				inside = slices.ContainsFunc(e.commits, func(commit CommitID) bool {
-					return strings.HasPrefix(string(commit), p.Sha)
+				abbreviation := strings.ToLower(p.Sha)
+				inside = len(abbreviation) >= 4 && slices.ContainsFunc(e.commits, func(commit CommitID) bool {
+					return strings.HasPrefix(string(commit), abbreviation)
 				})
 			}
 			if inside {
