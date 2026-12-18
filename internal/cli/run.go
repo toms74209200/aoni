@@ -655,12 +655,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					report = signalled
 				case change.Unmeasured:
-					measures, listed, err := change.ParseMeasures(facts, func() (string, error) {
-						return changedLines(created)
-					}, created, now())
-					if err != nil {
-						return 2, err
-					}
 					spent, err := changeLedger.Spent()
 					if err != nil {
 						return 2, fmt.Errorf("cannot read the tokens in the ledger: %w", err)
@@ -669,7 +663,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					measures.Tokens = tokens
+					measures, listed, err := change.ParseMeasures(facts, func() (string, error) {
+						return changedLines(created)
+					}, tokens, created, now())
+					if err != nil {
+						return 2, err
+					}
 					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed}), "the measures of the change", func() (any, int, error) {
 						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
 					})
