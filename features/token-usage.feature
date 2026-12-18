@@ -61,7 +61,6 @@ Feature: Tokens a change used
   once, the transcripts of subagents, and the cost of a change measured
   over its tokens are for later features.
 
-  @skip
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind
     Given a git repository on the branch "add-greeting"
@@ -74,7 +73,6 @@ Feature: Tokens a change used
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
-  @skip
   @sha:71f1ec92ada4
   Scenario: A stop counts only what the transcript added since the previous stop
     Given a git repository on the branch "add-greeting"
@@ -88,7 +86,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
-  @skip
   @sha:dc81c8173660
   Scenario: A message still being written at a stop counts at the next stop
     Given a git repository on the branch "add-greeting"
@@ -103,7 +100,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
-  @skip
   @sha:5776e2e95981
   Scenario: Tokens used on the default branch count for no change
     Given a git repository on the branch "add-greeting"
@@ -117,7 +113,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 10 input, 20 cache creation, 30 cache read and 40 output tokens
 
-  @skip
   @sha:0e31b96d60a6
   Scenario: A stop with no input records no tokens
     Given a git repository on the branch "add-greeting"
@@ -128,7 +123,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold no tokens
 
-  @skip
   @sha:e50ca2ec775c
   Scenario: A stop whose input is not JSON runs the guard and records no tokens
     Given a git repository on the branch "add-greeting"
@@ -139,7 +133,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold no tokens
 
-  @skip
   @sha:5c6b08d80779
   Scenario: A transcript that cannot be read shows the human the failure of aoni
     Given a git repository on the branch "add-greeting"
@@ -151,7 +144,6 @@ Feature: Tokens a change used
     And stdout is JSON whose "systemMessage" names the transcript
     And "aoni next" still reports the state "Editing"
 
-  @skip
   @sha:eee7b1c2c890
   Scenario: A stop run by hand from a terminal does not wait for its input
     Given a git repository on the branch "add-greeting"
@@ -161,7 +153,6 @@ Feature: Tokens a change used
     And the exit code is 0
     And stdout is JSON whose "code" is 0
 
-  @skip
   @sha:761f62e145f9
   Scenario: A guard run by hand does not wait for its input
     Given a git repository on the branch "add-greeting"
