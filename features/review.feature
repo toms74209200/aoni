@@ -180,18 +180,32 @@ Feature: Recording the findings of AgentReview
   aoni refuses a dispute as aoni review --resolve refuses a settlement,
   as the agent's error (docs/requirements.md), where shampoo exits 2: it
   exits 1, with nothing on stdout and the reason on stderr, records
-  nothing, and the change stays as it was. So it does with an id that is
-  missing or not a whole number from 1; an id that names no must
-  finding of the latest review, as a task, imo or nit finding, no finding,
-  or no review at all; a must finding already disputed; a must finding
-  kept after a dispute, which stays kept and undisputed; a dispute outside
-  Editing; and input that is not one JSON object of a "reason" that is a
+  nothing, and the change stays as it was. So it does with an id that
+  names no must finding of the latest review, as 0, a task, imo or nit
+  finding, no finding, or no review at all; a must finding already
+  disputed; a must finding kept after a dispute, which stays kept and
+  undisputed; a dispute outside Editing; and input that is not one JSON
+  object of a "reason" that is a
   string and not empty, as no input, input that is not JSON, a "reason"
   missing or of another type, and a key other than "reason", as
   aoni review --reply rejects them (thread.feature). A "reason" made
   only of white space says nothing and is rejected as an empty one is
   (thread.feature). A reason longer than the limit of the texts of a
   finding below is refused as well.
+
+  Arguments aoni review cannot parse are not the agent's work but aoni's
+  usage: an id that is missing or not a whole number, such as one, 1.5 or
+  -1, a resolution other than accepted or declined, and an argument too
+  few or too many, for --resolve as for --dispute. shampoo 0.0.9 refuses
+  every argument it cannot parse with exit 2, before it reads any state,
+  and aoni keeps what shampoo has (#119); help.feature says the same: a
+  flag aoni does not take is aoni's usage, exit 2. So aoni review exits
+  2 for them, not 1, with nothing on stdout and the reason on stderr,
+  records nothing, and the change stays as it was. shampoo reads -1 as a
+  number and refuses it only once it reads the review, with exit 2 as
+  well; aoni's id is a whole number, so -1 fails its parse. 0 is a whole
+  number that names no finding, as ids count from 1, so it is refused as
+  an id that names no finding is, with exit 1.
 
   Under the ledger of the change, disputes/<review>/<id>.json records the
   dispute of the must finding <id> of the review <review>, counted from
@@ -1619,14 +1633,14 @@ Feature: Recording the findings of AgentReview
       | 3  | accepted   |
       | 0  | accepted   |
 
-  @sha:bb764b5cab59
+  @skip
   Scenario Outline: Settling with malformed arguments leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
     And the review has found an imo finding and a nit finding
     When the agent runs "aoni review --resolve <arguments>"
-    Then the exit code is 1
+    Then the exit code is 2
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "AgentReview"
@@ -1753,14 +1767,14 @@ Feature: Recording the findings of AgentReview
       | 3  |
       | 0  |
 
-  @sha:1036ac0a8370
+  @skip
   Scenario Outline: Disputing with malformed arguments leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
     And the review has found a must finding and a nit finding
     When the agent runs "aoni review --dispute <arguments>" with the input {"reason": "greet parses the name into a greeting"}
-    Then the exit code is 1
+    Then the exit code is 2
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
@@ -1773,14 +1787,14 @@ Feature: Recording the findings of AgentReview
       | 1.5       |
       | 1 2       |
 
-  @sha:7a6ff7ec55bc
+  @skip
   Scenario: Disputing without an id leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the work of the change has been declared done
     And the review has found a must finding and a nit finding
     When the agent runs "aoni review --dispute" with the input {"reason": "greet parses the name into a greeting"}
-    Then the exit code is 1
+    Then the exit code is 2
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Editing"
