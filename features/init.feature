@@ -355,6 +355,8 @@ Feature: Writing the recommended settings of a project with no choices
       | {"checks": {"lint": {"command": "make lint", "size": "huge"}}}                    |
       | {"checks": {"lint": {"command": "make lint", "timeout": 60}}}                     |
       | {"checks": {"lint": {"command": 3}}}                                              |
+      | {"checks": {"lint": {"command": "make lint", "size": 1}}}                         |
+      | {"checks": {"small-tests": {"command": "go test ./...", "paths": "**/*.go"}}}     |
       | {"tasks": "todo.md", "checks": {"lint": {"command": "make lint"}}}                |
       | {"checks": ["lint"]}                                                              |
       | not JSON                                                                          |
