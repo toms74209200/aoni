@@ -47,6 +47,7 @@ type Gathering struct {
 	texts      []said
 	judged     []spots
 	fresh      []spots
+	Musts      Musts
 }
 
 //sumtype:decl

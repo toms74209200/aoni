@@ -921,6 +921,21 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("findings[0].at[0] {\"file\":\"b.go\",\"line\":1} is outside the change, which is the lines the diff from the commit the branch was created from to its head adds or removes, and the commits the branch stacked since; a must finding is placed in the change, or names in caused_by the places of the change that cause it"), wantLedger: nil},
+		{name: "when Run with review in AgentReview with a must finding outside the change and a budget of reviews under one then returns 2 with the budget alone recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("state-machine.review.max-reviews = 0\n"), nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("[state-machine.review] max-reviews 0 of .shampoo/settings.toml is less than one"), wantLedger: nil},
 		{name: "when Run with review in AgentReview with the second finding's text over the limit then returns 1 naming it recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

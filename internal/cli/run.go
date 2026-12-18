@@ -1374,11 +1374,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.AllowLate:
 					}
 				}
-				review, err := gathering.Judged(violations)
-				if err != nil {
-					return 1, err
-				}
-				recordReview := func(convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
+				recordReview := func(review change.Review, convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
 					record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
 					content, err := json.Marshal(record)
 					if err != nil {
@@ -1416,10 +1412,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return decide(recorded, record)
 				}
-				musts := change.ParseMusts(review)
+				musts := gathering.Musts
 				switch m := musts.(type) {
 				case change.NoMust:
-					return recordReview(change.Converging{}, reviewed)
+					review, err := gathering.Judged(violations)
+					if err != nil {
+						return 1, err
+					}
+					return recordReview(review, change.Converging{}, reviewed)
 				case change.MustFindings:
 					root, err := topLevel()
 					if err != nil {
@@ -1433,12 +1433,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
+					review, err := gathering.Judged(violations)
+					if err != nil {
+						return 1, err
+					}
 					convergence := change.Converge(s.Counting.Reviews, m, budget)
 					switch c := convergence.(type) {
 					case change.Converging:
-						return recordReview(c, reviewed)
+						return recordReview(review, c, reviewed)
 					case change.Diverged:
-						return recordReview(c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
+						return recordReview(review, c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
 							return record(func() (int, error) {
 								if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
 									return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)

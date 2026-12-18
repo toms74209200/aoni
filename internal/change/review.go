@@ -58,6 +58,7 @@ func ParseReview(input []byte, latest Latest) (Gathering, error) {
 	if err := parseObject("the review", "", "the review", fields, reviewFields(&gathering, latest)); err != nil {
 		return Gathering{}, err
 	}
+	gathering.Musts = ParseMusts(Review{Findings: gathering.findings})
 	return gathering, nil
 }
 
