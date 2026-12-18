@@ -695,7 +695,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
-  Scenario: A review with no findings is recorded whatever the severities in use
+  Scenario: A review with no findings is recorded even under severities that are not valid
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.severities = ["task", "nit"]
     And the scope of the change has been agreed
