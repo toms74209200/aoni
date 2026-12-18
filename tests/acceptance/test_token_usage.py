@@ -104,6 +104,15 @@ def subagent_transcript_with_message_twice(workspace, input, creation, read, out
     subagent_transcript_path(workspace).write_text(json.dumps(first) + "\n" + json.dumps(second) + "\n")
 
 
+@given("a subagent transcript with the last message of the transcript")
+def subagent_transcript_with_message_of_transcript(workspace):
+    """Writes the last line of the transcript, its id and its usage, as the line of a message of the subagent with its own uuid."""
+    entry = json.loads(transcript_path(workspace).read_text().splitlines()[-1])
+    entry["uuid"] = secrets.token_hex(16)
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(json.dumps(entry) + "\n")
+
+
 @given(parsers.re("the subagent transcript adds a message using " + USAGE))
 def subagent_transcript_adds_message(workspace, input, creation, read, output):
     with subagent_transcript_path(workspace).open("a") as transcript:
