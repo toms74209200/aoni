@@ -513,6 +513,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
 
   @skip
+  @sha:2470ba77e51d
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -532,6 +533,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:e443ff5c0f2d
   Scenario: A change in Editing is given the skip of human review agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with skip_human_review true
@@ -551,6 +553,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:17d711c2b732
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -581,6 +584,7 @@ Feature: Telling the agent the state of the change
   # The scenario below passes before aoni gives any "decisions": it guards
   # that they are given in Editing alone.
   @skip
+  @sha:8a12705adeca
   Scenario: A change in AgentReview is given no decisions
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
