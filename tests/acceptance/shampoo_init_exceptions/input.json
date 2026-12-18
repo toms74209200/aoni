@@ -1,0 +1,5 @@
+{
+  "checks": {
+    "lint": {"command": "make lint", "paths": ["**/*.go"], "exceptions": "out/exceptions/lint.txt"}
+  }
+}
