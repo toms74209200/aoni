@@ -139,6 +139,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, err
 		}
+		read, err := readPolicies(root)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the policies: %w", err)
+		}
+		if _, err := change.ParsePolicies(read); err != nil {
+			return 2, err
+		}
 		files := setup.Settings()
 		report := struct {
 			Written []string `json:"written"`

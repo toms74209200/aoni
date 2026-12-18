@@ -446,7 +446,6 @@ Feature: Writing the recommended settings of a project with no choices
       | functions |
       | naming    |
 
-  @skip
   @sha:dada69e54773
   Scenario Outline: A policy aoni does not take is its own failure and nothing is written
     Given a git repository on the branch "add-greeting"
