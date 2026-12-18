@@ -494,7 +494,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And stdout is JSON without "must-threads"
 
-  @skip
   @sha:cb736a4936ce
   Scenario: A change beyond the limit of tokens per changed line reviews the workflow
     Given a git repository on the branch "add-greeting"
@@ -506,7 +505,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 20000 beyond 19902.61
 
-  @skip
   @sha:e51d1e0f5737
   Scenario Outline: A merged change with no tokens or no changed lines counts for no limit of tokens per changed line
     Given a git repository on the branch "add-greeting"
@@ -524,7 +522,6 @@ Feature: Measuring the process of merged changes against its own history
       | a merged change of 10 changed lines that used 0 tokens    |
       | a merged change of 0 changed lines that used 10000 tokens |
 
-  @skip
   @sha:1e1b190336bf
   Scenario: Only the changes with tokens among the latest 20 draw the limit of tokens per changed line
     Given a git repository on the branch "add-greeting"
@@ -537,7 +534,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 100000 beyond 19902.61
 
-  @skip
   @sha:11b1e5a830a2
   Scenario Outline: A merged change gives the effect on tokens per changed line of the changes with tokens
     Given a git repository on the branch "add-greeting"
