@@ -1,0 +1,5 @@
+rule = "scripts/test-small.sh shows a reader only a whole profile, leaves no out/small.cover when a run leaves no profile, replaces an old out/traces directory with the link, points out/traces at the traces of the run that finished last, removes run directories older than 60 minutes while keeping the current one, and exits with go test's code (scripts/test-test-small.sh)."
+check = "test-small-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/test-small.sh", "scripts/test-test-small.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
