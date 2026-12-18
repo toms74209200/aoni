@@ -84,6 +84,71 @@ Feature: Writing the recommended settings of a project with no choices
   exit 2 there the same way. It is not a usage error: aoni init is a
   command, so stderr does not give aoni's usage line.
 
+  The check commands are given as shampoo's init takes them (#540): stdin
+  holds one JSON object {"checks": {"<rule>": {"command", "size",
+  "paths"}}}, keyed by the id of a recommended rule, one of lint,
+  small-tests, coverage and commit-message. For each rule given, aoni init
+  writes .shampoo/rules/<rule>.toml and .shampoo/checks/<rule>.toml, byte
+  for byte as shampoo's init writes them for the same input, so aoni and
+  shampoo can replace each other (#72; tests/acceptance/shampoo_init and
+  tests/acceptance/shampoo_init_empty_paths each hold an input, in
+  input.json, and the rules and checks shampoo 0.0.9's init wrote for it):
+  - the rule holds shampoo's statement of the rule as "rule", the id as
+    "check", shampoo's transitions of the rule (edit, task and pr for lint
+    and small-tests; task and pr for coverage; pr for commit-message), the
+    "paths" given, written only when they are not empty, as shampoo
+    writes them, and the judge shampoo gives every recommended rule: exit
+    1 is a task failure, any other exit a workflow failure. It carries no
+    human_review, as decided above
+  - the check holds the "command" given and its "size": the size given,
+    one of small, medium and large, or small when none is given, as
+    shampoo writes it, though a check without a size is one aoni reads
+    as well (guard.feature)
+  A recommended rule whose check is not given is not written, nor its
+  check. Input with no "checks", or with no rule in them, gives no check,
+  so init writes only the policies, as with no input. The "exceptions" of
+  a check, the file the lint rule's exceptions are written to, is the
+  feature of the lint exceptions above (#542): no scenario here gives it,
+  and this feature decides nothing about it. What init writes is what
+  aoni guard reads: a project set up by init is guarded by the check it
+  was given (guard.feature).
+
+  aoni init parses the whole input before it writes anything, so input it
+  refuses writes nothing, as shampoo's init does. It refuses, as shampoo's
+  init does:
+  - input that is not JSON, a key the input does not have, and a value of
+    the wrong type
+  - a rule that is not recommended, alone or among recommended ones
+  - a check with no command, or an empty one, which aoni reads as a
+    malformed check (guard.feature)
+  - a size other than small, medium and large, which aoni reads as a
+    malformed check as well (guard.feature)
+  A refusal exits 2, prints nothing to stdout and says why on stderr,
+  without aoni's usage line, as aoni init is a command. Exit 2 is what
+  #540 decides, and the decisions policy puts the task issue first; it is
+  also shampoo's exit for every refusal of its init (#119, #72: a skill
+  that reads shampoo's init reads aoni's). It differs from aoni agree, ask
+  and review, which exit 1 for input they refuse (docs/requirements.md:
+  1 sends the work back to the agent): there the change keeps its state
+  and the agent sends its step again, while aoni init is no step of a
+  change.
+
+  "tasks" is refused as any key the input does not have. shampoo's init
+  takes it, but aoni has no task source and reads no "tasks" (above), so
+  the input aoni init parses has no place for it (the parse-dont-validate
+  policy: the input is parsed where it enters into a value of its own
+  type, and a key with no place in that type is not such a value).
+  Ignoring it would drop a setting the agent gave without a word, so the
+  agent would believe its task source written; refusing it says so, as
+  aoni refuses a key it does not know in every input it reads
+  (thread.feature, review.feature, policies.feature).
+
+  A rule or a check that exists is kept, whoever wrote it, as a policy is
+  and as shampoo's init does, and the other file of the rule is still
+  written. The report lists the rules and checks with the policies, each
+  in "written" or "kept" by its path from the root of the repository, in
+  no order this feature decides.
+
   @sha:f60e407c9864
   Scenario Outline: With no choices only the recommended policies are written, whatever the repository holds
     Given <repository>
@@ -165,3 +230,142 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr is not empty
     And stderr does not contain "usage: aoni"
     And nothing is written in the directory
+
+  @skip
+  @sha:f4063c5d249b
+  Scenario: Each recommended rule given is written with its check as shampoo writes them
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init"
+    And stderr is empty
+
+  @skip
+  @sha:036df562483a
+  Scenario: Paths given empty are not written, as shampoo writes them
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_paths"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_paths"
+    And stderr is empty
+
+  @skip
+  @sha:84acb74bdc0c
+  Scenario: A recommended rule whose check is not given is not written
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input {"checks": {"lint": {"command": "make lint"}}}
+    Then the exit code is 0
+    And the files under ".shampoo/" are
+      """
+      .shampoo/checks/lint.toml
+      .shampoo/rules/lint.toml
+      .shampoo/policies/assertions.toml
+      .shampoo/policies/comments.toml
+      .shampoo/policies/dead-code.toml
+      .shampoo/policies/errors.toml
+      .shampoo/policies/functions.toml
+      .shampoo/policies/overfitting.toml
+      .shampoo/policies/pull-requests.toml
+      .shampoo/policies/reuse.toml
+      .shampoo/policies/scope.toml
+      .shampoo/policies/tests.toml
+      """
+
+  @skip
+  @sha:ba2a38762127
+  Scenario Outline: Input that gives no check writes only the policies
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input <input>
+    Then the exit code is 0
+    And the files under ".shampoo/" are
+      """
+      .shampoo/policies/assertions.toml
+      .shampoo/policies/comments.toml
+      .shampoo/policies/dead-code.toml
+      .shampoo/policies/errors.toml
+      .shampoo/policies/functions.toml
+      .shampoo/policies/overfitting.toml
+      .shampoo/policies/pull-requests.toml
+      .shampoo/policies/reuse.toml
+      .shampoo/policies/scope.toml
+      .shampoo/policies/tests.toml
+      """
+
+    Examples:
+      | input          |
+      | {}             |
+      | {"checks": {}} |
+
+  @skip
+  @sha:06547a7c7022
+  Scenario: init reports the rule and the check it wrote
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input {"checks": {"lint": {"command": "make lint"}}}
+    Then the exit code is 0
+    And stdout is JSON whose "written" lists the files under ".shampoo/"
+    And stdout is JSON whose "written" has ".shampoo/rules/lint.toml"
+    And stdout is JSON whose "written" has ".shampoo/checks/lint.toml"
+    And stdout is JSON whose "kept" is empty
+
+  @skip
+  @sha:59c78ff9fab6
+  Scenario: A rule that exists is kept and its check is written
+    Given a git repository on the branch "add-greeting"
+    And a rule "lint" written by hand
+    When the agent runs "aoni init" with the input {"checks": {"lint": {"command": "make lint"}}}
+    Then the exit code is 0
+    And the rule "lint" is the one written by hand
+    And stdout is JSON whose "kept" is ".shampoo/rules/lint.toml" alone
+    And stdout is JSON whose "written" has ".shampoo/checks/lint.toml"
+
+  @skip
+  @sha:b6f7cbfc2123
+  Scenario: A check that exists is kept and its rule is written
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" written by hand
+    When the agent runs "aoni init" with the input {"checks": {"lint": {"command": "make lint"}}}
+    Then the exit code is 0
+    And the check "lint" is the one written by hand
+    And stdout is JSON whose "kept" is ".shampoo/checks/lint.toml" alone
+    And stdout is JSON whose "written" has ".shampoo/rules/lint.toml"
+
+  @skip
+  @sha:69c2604ce1a8
+  Scenario Outline: A project set up by init is guarded by the check it was given
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "aoni init" has been run with the input {"checks": {"lint": {"command": "<command>"}}}
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | command | code | state       |
+      | true    | 0    | AgentReview |
+      | false   | 1    | Editing     |
+
+  @skip
+  @sha:60adb49327df
+  Scenario Outline: Input that is refused writes nothing
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input <input>
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And stderr does not contain "usage: aoni"
+    And nothing is written in the repository
+
+    Examples:
+      | input                                                                             |
+      | {"checks": {"style": {"command": "make style"}}}                                  |
+      | {"checks": {"lint": {"command": "make lint"}, "style": {"command": "make style"}}} |
+      | {"checks": {"lint": {"command": ""}}}                                             |
+      | {"checks": {"lint": {}}}                                                          |
+      | {"checks": {"lint": {"command": "make lint", "size": "huge"}}}                    |
+      | {"checks": {"lint": {"command": "make lint", "timeout": 60}}}                     |
+      | {"checks": {"lint": {"command": 3}}}                                              |
+      | {"checks": {"lint": {"command": "make lint", "size": 1}}}                         |
+      | {"checks": {"small-tests": {"command": "go test ./...", "paths": "**/*.go"}}}     |
+      | {"tasks": "todo.md", "checks": {"lint": {"command": "make lint"}}}                |
+      | {"checks": ["lint"]}                                                              |
+      | not JSON                                                                          |

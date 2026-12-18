@@ -1,0 +1,8 @@
+rule = "Every commit message follows the project's format."
+check = "commit-message"
+transitions = ["pr"]
+
+[judge]
+  [judge.exit]
+    1 = "task-failure"
+    other = "workflow-failure"
