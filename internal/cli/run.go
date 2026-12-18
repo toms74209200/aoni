@@ -551,15 +551,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				State change.State `json:"state"`
 			}{state})
 			decided := func() (change.Decided, error) {
-				noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
-				if err != nil {
-					return change.Decided{}, err
-				}
-				answers := []change.DecidedAnswer{}
-				for _, asked := range noted.Answered {
-					answers = append(answers, change.DecidedAnswer{Question: asked.Question, Answer: asked.Answer.Answer})
-				}
-				return change.Decided{Decisions: noted.Decisions, Answers: answers}, nil
+				return change.ParseDecided(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
 			}
 			switch s := state.(type) {
 			case change.AgentReview:
