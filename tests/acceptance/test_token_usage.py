@@ -85,6 +85,22 @@ def transcript_adds_message(workspace, input, creation, read, output):
         transcript.write(message(input, creation, read, output))
 
 
+@given("the transcript adds a line that is not JSON")
+def transcript_adds_line_not_json(workspace):
+    """Adds a message using tokens without its closing brace, so that only a reader of JSON leaves its usage out."""
+    line = message(10, 20, 30, 40)
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(line.rstrip("\n")[:-1] + "\n")
+
+
+@given("the transcript adds a message with no usage")
+def transcript_adds_message_without_usage(workspace):
+    entry = json.loads(message(10, 20, 30, 40))
+    del entry["message"]["usage"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
 @given(parsers.re("the transcript has been started again with a message using " + USAGE))
 def transcript_started_again(workspace, input, creation, read, output):
     """Writes the transcript again with only the message, so that it is shorter than what the stop before read."""
