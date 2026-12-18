@@ -118,6 +118,14 @@ def transcript_adds_message_without_usage(workspace):
         transcript.write(json.dumps(entry) + "\n")
 
 
+@given(parsers.re("the transcript adds a message with no id using " + USAGE))
+def transcript_adds_message_without_id(workspace, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    del entry["message"]["id"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
 @given(parsers.re("the transcript has been started again with a message using " + USAGE))
 def transcript_started_again(workspace, input, creation, read, output):
     """Writes the transcript again with only the message, so that it is shorter than what the stop before read."""
