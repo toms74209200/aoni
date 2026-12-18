@@ -188,8 +188,8 @@ Feature: Writing the recommended settings of a project with no choices
   - a rule that is not recommended, alone or among recommended ones
   - a check with no command, or an empty one, which aoni reads as a
     malformed check (guard.feature)
-  - a size other than small, medium and large, unless it is empty or
-    null, which aoni reads as a malformed check as well (guard.feature)
+  - a size other than small, medium and large, which aoni reads as a
+    malformed check as well (guard.feature), unless it is empty or null
   - "exceptions" on a rule other than lint, unless it is empty or null, and
     "exceptions" that is not a string, as above
   and, where shampoo's init writes it, an exceptions file outside the
