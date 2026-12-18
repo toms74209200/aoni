@@ -56,6 +56,8 @@ FINDINGS = {
 
 SEVERITY = r"(?P<severity>must|task|imo|nit)"
 
+REVIEW_POLICIES = (FINDINGS["must"]["policy"],)
+
 RULE_CHECK_EXITS = {"applies": 0, "does not apply": 1}
 
 UPSTREAM = "owner/aoni"
@@ -131,6 +133,20 @@ if not set(fields) <= known:
     sys.exit(f"Unknown JSON field: {{sorted(set(fields) - known)}}")
 print(json.dumps([{{field: item[field] for field in fields}} for item in found]))
 """
+
+
+def mark_for_review(workspace, policies=REVIEW_POLICIES):
+    """Writes .shampoo/policies/<policy>.toml marked for review in the working tree for each policy that has no file.
+
+    aoni review refuses a must finding on a policy not marked for review, as shampoo does (#519), so the
+    working tree a review is recorded in holds the policies its findings name. A policy a scenario wrote is
+    left as it is.
+    """
+    for policy in policies:
+        path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"review = true\ntext = 'The policy {policy}.'\n")
 
 
 def write_fake_gh(directory, pull_requests=(), failure=""):
@@ -317,6 +333,7 @@ def question_asked(aoni_binary, workspace, environment):
 
 @given("the work of the change has been declared done")
 def work_declared_done(aoni_binary, workspace, environment):
+    mark_for_review(workspace)
     result = subprocess.run(
         [str(aoni_binary), "guard", "task"],
         cwd=workspace,
@@ -360,6 +377,7 @@ def reviews_not_converged(aoni_binary, workspace, environment):
     settings = workspace / ".shampoo" / "settings.toml"
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text("[state-machine.review]\nmax-failed-attempts = 0\n")
+    mark_for_review(workspace)
     for _ in range(2):
         for arguments, given in ((["guard", "task"], None), (["review"], json.dumps({"findings": [FINDINGS["must"]]}))):
             result = subprocess.run(

@@ -14,6 +14,7 @@ from conftest import (
     commit_titled,
     fix_must_finding,
     listed_findings,
+    mark_for_review,
     run_review,
 )
 
@@ -86,6 +87,23 @@ def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
         capture_output=True,
         text=True,
     )
+
+
+POLICY_SHAPES = {
+    "": "",
+    " for review": "review = true\n",
+    " not for review": "review = false\n",
+    " that is not TOML": "review = true\ntext = 'unclosed\n",
+    " whose review is a string": 'review = "true"\n',
+}
+
+
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)"(?P<shape>| for review| not for review| that is not TOML| whose review is a string)$'))
+def policy(workspace, policy, shape):
+    """Writes .shampoo/policies/<policy>.toml in the working tree with a text and the shape named."""
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
 
 
 @then("stderr names, one line each and in this order:")
@@ -205,6 +223,8 @@ def review_with_field_of_length(aoni_binary, workspace, environment, severity, f
     texts = {name: ["a"] if name == "cases" else "a" for name in TEXTS[severity]}
     text = character * int(count)
     finding = {**FINDINGS[severity], **texts, field: [text] if field == "cases" else text}
+    if field == "policy":
+        mark_for_review(workspace, [text])
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
 
 
@@ -434,7 +454,7 @@ def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, val
 @given("the review has found two must findings")
 def review_found_two_must_findings(aoni_binary, workspace, environment):
     """Records a review of two must findings at the line 1 of greeting, then commits the fix of that line, so that a must finding of the next round there is not late (#491)."""
-    review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "policy": "dead-code"}]}
+    review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "evidence": "greet is named after what it wraps"}]}
     result = run_review(aoni_binary, workspace, environment, json.dumps(review))
     assert result.returncode == 0, result.stderr
     fix_must_finding(workspace, environment)

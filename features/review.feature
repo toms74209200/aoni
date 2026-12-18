@@ -214,6 +214,29 @@ Feature: Recording the findings of AgentReview
   second one of the same finding is refused. A ledger aoni cannot write
   is aoni's own failure: aoni review exits 2.
 
+  A must finding says the change breaks a policy, and the reviewer
+  reviews the change against the policies marked for review alone, the
+  "policies" aoni next gives in AgentReview (next.feature). So aoni review
+  refuses a finding whose policy is not a policy marked for review, as
+  shampoo does (#519): aoni keeps what shampoo has (#119). aoni reads the
+  policies as aoni next reads them in AgentReview: from
+  .shampoo/policies/<id>.toml in the working tree, a policy marked for
+  review when its "review" is true, and a policy file aoni cannot take
+  is aoni's own failure, exit 2. A policy whose file has "review" false
+  or no "review" is not marked for review, and a policy with no file does
+  not exist; both are refused. The refusal is the agent's error and not
+  aoni's (docs/requirements.md), where shampoo exits 2: aoni review exits
+  1, as for a finding of the wrong shape, with nothing on stdout and on
+  stderr the path of the policy, such as findings[0].policy, saying that
+  it is not marked for review or that it does not exist, and naming the
+  policies marked for review, as shampoo names them, so that the reviewer
+  sees which policy to name. It records nothing, one such finding
+  refusing the whole review, and the change stays in AgentReview. Only a
+  must finding has a policy. A policy on a task, imo or nit finding is a
+  key that is no field of its severity and is refused as such; shampoo
+  judges that policy as well, and so does aoni: a policy there that is
+  not marked for review is one violation more, with the same path.
+
   A must finding says the change breaks a policy, so aoni review refuses
   one placed where the change is not, as shampoo does: aoni keeps what
   shampoo has, as next.feature states. The change is the one the prompt
@@ -380,15 +403,15 @@ Feature: Recording the findings of AgentReview
   It gathers in one run every refusal above that a finding earns, from
   every finding: a field missing, empty, of only white space, of the
   wrong type or not of its severity, a finding that is not an object, a
-  severity missing or unknown, a place of the wrong shape, a "repeats"
-  that names no must finding of the latest review, and a text over the
-  limit. It gathers with them the refusals that need the repository, a
-  place outside the change and a late must finding, as shampoo gathers
-  them with the rest: the reviewer fixes them all alike before it records
-  the findings again, and to hold them back until the rest are fixed
-  would cost the round trip this saves. A finding whose severity is
-  missing or unknown is named for its severity alone, as in shampoo, as
-  its fields are those of its severity.
+  severity missing or unknown, a policy not marked for review, a place of
+  the wrong shape, a "repeats" that names no must finding of the latest
+  review, and a text over the limit. It gathers with them the refusals
+  that need the repository, a place outside the change and a late must
+  finding, as shampoo gathers them with the rest: the reviewer fixes
+  them all alike before it records the findings again, and to hold them
+  back until the rest are fixed would cost the round trip this saves. A
+  finding whose severity is missing or unknown is named for its severity
+  alone, as in shampoo, as its fields are those of its severity.
 
   aoni review then exits 1, as for each refusal above, with nothing on
   stdout, records nothing, and the change stays in AgentReview. On stderr
@@ -408,11 +431,13 @@ Feature: Recording the findings of AgentReview
   for a must finding, title and cases for a task finding, alternative and
   tradeoff for an imo finding, fix for a nit finding, and within a field
   its items in their order, such as findings[0].at[0] before
-  findings[0].at[1]; then caused_by; then each key that is no field of
-  it, in the order of their names, as shampoo walks them in the order of
-  a Go map, which is none; then each place outside the change; then a
-  "repeats" that names no must finding of the latest review; and last
-  the finding late.
+  findings[0].at[1], a policy not marked for review being a violation of
+  the field policy, as its path says; then caused_by; then each key that
+  is no field of it, in the order of their names, as shampoo walks them
+  in the order of a Go map, which is none, a policy among them followed
+  by its line when it is not marked for review; then each place outside
+  the change; then a "repeats" that names no must finding of the latest
+  review; and last the finding late.
 
   A place counts as shampoo counts it. Each place outside the change is
   a violation of its own, with the path of the place, such as
@@ -741,6 +766,59 @@ Feature: Recording the findings of AgentReview
       | task     | fix      |
       | imo      | evidence |
       | nit      | title    |
+
+  @skip
+  @sha:abb561f0a342
+  Scenario Outline: Reviewing with a must finding on a policy not marked for review leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a policy "layout" not for review
+    And a policy "tests"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "<policy>", "at": [{"file": "greeting", "line": 1}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path               | words   |
+      | findings[0].policy | <words> |
+    And stderr contains "functions"
+    And "aoni next" still reports the state "AgentReview"
+
+    Examples:
+      | policy | words                    |
+      | layout | is not marked for review |
+      | tests  | is not marked for review |
+      | naming | does not exist           |
+
+  @skip
+  @sha:ed8e16c7d52f
+  Scenario: Reviewing with a must finding on a policy marked for review in the working tree sends the change back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a policy "layout" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "layout", "at": [{"file": "greeting", "line": 1}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:a227d503c65f
+  Scenario Outline: Reviewing with a policy aoni cannot read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" <shape>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "greeting", "line": 1}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | shape                    |
+      | that is not TOML         |
+      | whose review is a string |
 
   @sha:cb4ddc098cc5
   Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
@@ -1469,6 +1547,24 @@ Feature: Recording the findings of AgentReview
       | findings[0].fix | empty               |
       | findings[1]     | not one JSON object |
       | findings[2].fix | empty               |
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:d620c7711980
+  Scenario: A policy not marked for review is named among the other violations
+    Given a git repository on the branch "add-greeting"
+    And a policy "layout" not for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "layout", "at": [{"file": "greeting", "line": 1}], "evidence": "", "fix": "a"}, {"severity": "nit", "fix": "a", "policy": "naming"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path                 | words                    |
+      | findings[0].policy   | is not marked for review |
+      | findings[0].evidence | empty                    |
+      | findings[1].policy   | is not a field           |
+      | findings[1].policy   | does not exist           |
     And "aoni next" still reports the state "AgentReview"
 
   @sha:4e18df621108
