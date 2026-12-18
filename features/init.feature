@@ -395,6 +395,7 @@ Feature: Writing the recommended settings of a project with no choices
       | not JSON                                                                          |
 
   @skip
+  @sha:0413c99d9f23
   Scenario Outline: With no policy marked for review init says so on stderr
     Given a git repository on the branch "add-greeting"
     And every recommended policy written by hand with <review>
@@ -411,6 +412,7 @@ Feature: Writing the recommended settings of a project with no choices
       | "review" false   |
 
   @skip
+  @sha:0a54faace6be
   Scenario: With no policy marked for review the report is unchanged
     Given a git repository on the branch "add-greeting"
     And every recommended policy written by hand with no "review"
@@ -420,6 +422,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "written" is empty
 
   @skip
+  @sha:e2d176a29eb8
   Scenario: A recommended policy init writes is marked for review
     Given a git repository on the branch "add-greeting"
     And every recommended policy but "tests" written by hand with no "review"
@@ -429,6 +432,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr is empty
 
   @skip
+  @sha:d22f69d04314
   Scenario Outline: A policy kept from before init that is marked for review counts
     Given a git repository on the branch "add-greeting"
     And every recommended policy written by hand with no "review"
@@ -443,6 +447,7 @@ Feature: Writing the recommended settings of a project with no choices
       | naming    |
 
   @skip
+  @sha:dada69e54773
   Scenario Outline: A policy aoni does not take is its own failure and nothing is written
     Given a git repository on the branch "add-greeting"
     And a policy "naming" <shape>
