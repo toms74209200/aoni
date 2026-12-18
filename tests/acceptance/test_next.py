@@ -176,6 +176,19 @@ def question_answered(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse('the direction "{answer}" of the human has been recorded'))
+def direction_with_answer_recorded(aoni_binary, workspace, environment, answer):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({"answer": answer}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def ledger(workspace, environment):
     common = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],

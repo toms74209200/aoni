@@ -621,6 +621,78 @@ Feature: Telling the agent the state of the change
       }
       """
 
+  @skip
+  Scenario: A change sent back from Stuck to Editing is given the direction of the human
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the direction "Leave the TODO to a later change" of the human has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [{"answer": "Leave the TODO to a later change"}]
+      }
+      """
+
+  @skip
+  Scenario: A change sent back from Stuck to Editing twice is given both directions of the human in order
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the direction "Leave the TODO to a later change" of the human has been recorded
+    And the checks of the change have failed beyond the budget
+    And the direction "Remove the TODO from the greeting" of the human has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [
+          {"answer": "Leave the TODO to a later change"},
+          {"answer": "Remove the TODO from the greeting"}
+        ]
+      }
+      """
+
+  @skip
+  Scenario: A change rescoped in Stuck is given the direction to rescope beside the decisions agreed again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to rescope has been recorded
+    And the scope of the change has been agreed
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [{"answer": "Greet the user in English", "choice": "rescope"}]
+      }
+      """
+
   # The scenario below passes before aoni gives any "decisions": it guards
   # that they are given in Editing and HumanReview alone.
   @sha:8a12705adeca
