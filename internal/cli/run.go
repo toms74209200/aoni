@@ -401,6 +401,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 	}
+	arguments, parsing := change.ParseReviewArguments(asked[min(len(asked), 1):])
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			last, err := change.ParseLeftScreen(state, facts.Reviews(), changeLedger.Screens, changeLedger.ScreenOpened)
@@ -1083,14 +1084,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
-			arguments, err := change.ParseReviewArguments(asked[1:])
-			switch err.(type) {
-			case nil:
-			case change.HelpAsked:
-				return 2, err
-			default:
-				return 1, err
-			}
 			decide := func(facts change.Facts, record func(func() (int, error)) (int, error)) (int, error) {
 				done := func() (int, error) {
 					return 0, nil
@@ -1810,12 +1803,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
-	parsesItsArguments := map[string]bool{"review": true}
+	parsesItsArguments := map[string]error{"review": parsing}
 	settlesItsPullRequest := map[string]bool{"next": true}
 	actsInEditingOnly := map[string]bool{"guard edit": true}
 	words := asked
-	if parsesItsArguments[first] {
+	if err, parses := parsesItsArguments[first]; parses {
 		words = words[:1]
+		switch err.(type) {
+		case nil:
+		case change.HelpAsked:
+			return 2, err
+		default:
+			return 1, err
+		}
 	}
 	name := strings.Join(words, " ")
 	command, known := commands[name]
