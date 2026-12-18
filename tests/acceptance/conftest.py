@@ -102,6 +102,8 @@ from pathlib import Path
 GITHUB = json.loads((Path(__file__).parent / "github.json").read_text())
 
 arguments = sys.argv[1:]
+with (Path(__file__).parent / "gh-calls").open("a") as calls:
+    calls.write(json.dumps(arguments) + "\\n")
 if GITHUB["failure"]:
     sys.exit(GITHUB["failure"])
 if arguments[:2] == ["pr", "merge"] and len(arguments) == 4 and arguments[3] in ("--merge", "--squash", "--rebase"):
@@ -157,8 +159,10 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
     add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase` of an open pull
     request by marking it merged and recording the call, which fake_merges gives, and refuses it as GitHub
     does while the pull request is "mergeable": "CONFLICTING". It fails with failure on stderr when failure
-    is given, and on any other call.
+    is given, and on any other call. It records the arguments of every call, which fake_calls gives, from
+    the latest write_fake_gh on.
     """
+    (directory / "gh-calls").unlink(missing_ok=True)
     gh = directory / "gh"
     gh.write_text(FAKE_GH.format(python=sys.executable))
     gh.chmod(0o755)
@@ -198,6 +202,12 @@ def fail_fake_pr_merge(directory, failure):
 def fake_merges(directory):
     """Gives the arguments of each `gh pr merge` the fake gh has answered, oldest first."""
     return json.loads((directory / "github.json").read_text())["merges"]
+
+
+def fake_calls(directory):
+    """Gives the arguments of each call of the fake gh since the latest write_fake_gh, oldest first."""
+    calls = directory / "gh-calls"
+    return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
 
 
 @pytest.fixture(autouse=True)
@@ -750,6 +760,11 @@ def check_ran_once(workspace, name):
 @then(parsers.parse("the exit code is {code:d}"))
 def exit_code_is(result, code):
     assert result.returncode == code, result.stderr
+
+
+@then('aoni has run no "gh"')
+def gh_not_run(fake_gh):
+    assert fake_calls(fake_gh) == []
 
 
 @then("stdout is empty")

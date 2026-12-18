@@ -84,6 +84,10 @@ Feature: Answering the hooks of the agent
   human. The policies that shampoo gives at the start of a session are
   for a later feature.
 
+  aoni hook edit reaches no network, as docs/requirements.md asks of the
+  edit hook: it runs no gh, whatever the state of the change, even on a
+  branch with an open pull request, whose state aoni next reads with gh.
+
   @sha:c3554bec5d1c
   Scenario: A passing edit answers the hook in JSON that lets the agent go on
     Given a git repository on the branch "add-greeting"
@@ -168,6 +172,48 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "decision"
     And stdout is JSON without "systemMessage"
     And the check "lint" has not run
+
+  @skip
+  @sha:6371b934a324
+  Scenario: An edit in PR answers the hook as a pass without running gh
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON without "decision"
+    And stdout is JSON without "systemMessage"
+    And the check "lint" has not run
+    And aoni has run no "gh"
+
+  @skip
+  @sha:2c982b146f20
+  Scenario: An edit in Editing with an open pull request answers the hook without running gh
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "farewell.txt" changed and committed on the branch
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON without "decision"
+    And the check "lint" has run once
+    And aoni has run no "gh"
 
   @sha:99421d2dee8d
   Scenario: A tree aoni guard edit has failed answers the hook with the same report without running the check
