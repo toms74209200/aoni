@@ -4,9 +4,12 @@ package settings
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"syscall"
 	"testing"
 	"testing/quick"
 
@@ -57,6 +60,25 @@ func TestWritePolicyProperties(t *testing.T) {
 
 			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			return err == nil && reflect.DeepEqual(got, change.PolicyKept{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(kept, existing)
+		}},
+		{name: "when WritePolicy with a policy beyond the file size limit then returns it unwritten with no file left", property: func(first byte, rest []byte) bool {
+			root := t.TempDir()
+			var limit syscall.Rlimit
+			if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+				return false
+			}
+			if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 1 << 20, Max: limit.Max}); err != nil {
+				return false
+			}
+
+			got := WritePolicy(root, change.PolicyFile{Name: "tests", Content: append(bytes.Repeat([]byte{first}, 1<<20+1), rest...)})
+
+			if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+				return false
+			}
+			unwritten, isUnwritten := got.(change.PolicyUnwritten)
+			_, err := os.Stat(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
+			return isUnwritten && unwritten.Path == ".shampoo/policies/tests.toml" && errors.Is(unwritten.Err, syscall.EFBIG) && errors.Is(err, fs.ErrNotExist)
 		}},
 	}
 	for _, tt := range tests {

@@ -25,7 +25,7 @@ func WritePolicy(root string, policy change.PolicyFile) change.PolicyWriting {
 	}
 	_, err = created.Write(policy.Content)
 	if err := errors.Join(err, created.Close()); err != nil {
-		return change.PolicyUnwritten{Path: written, Err: err}
+		return change.PolicyUnwritten{Path: written, Err: errors.Join(err, os.Remove(file))}
 	}
 	return change.PolicyWritten{Path: written}
 }
