@@ -5,6 +5,8 @@ package change
 import (
 	"reflect"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestRecommendedPolicies(t *testing.T) {
@@ -13,7 +15,7 @@ func TestRecommendedPolicies(t *testing.T) {
 		wantNames []string
 		want      map[string]string
 	}{
-		{name: "when RecommendedPolicies with no choices then returns shampoo's recommended policies in name order, as shampoo init writes them", wantNames: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, want: map[string]string{
+		{name: "when RecommendedPolicies with no choices then returns shampoo's recommended policies in name order, as shampoo init writes them, each with the policy its file holds", wantNames: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, want: map[string]string{
 			"assertions":    "review = true\ntext = \"Every test asserts what the code must do: none asserts nothing or restates the implementation.\"\n",
 			"comments":      "review = true\ntext = \"A comment says what the code cannot: no comment that restates the code.\"\n",
 			"dead-code":     "review = true\ntext = \"No code, argument or setting is left unused.\"\n",
@@ -32,12 +34,23 @@ func TestRecommendedPolicies(t *testing.T) {
 
 			names := []string{}
 			contents := map[string]string{}
-			for _, file := range got {
-				names = append(names, file.Name)
-				contents[file.Name] = string(file.Content)
+			policies := Policies{}
+			held := Policies{}
+			for _, recommended := range got {
+				names = append(names, recommended.File.Name)
+				contents[recommended.File.Name] = string(recommended.File.Content)
+				var fields struct {
+					Text   string
+					Review bool
+				}
+				if _, err := toml.Decode(string(recommended.File.Content), &fields); err != nil {
+					t.Fatalf("the file of %s is not TOML: %v", recommended.File.Name, err)
+				}
+				policies = append(policies, recommended.Policy)
+				held = append(held, Policy{ID: PolicyID(recommended.File.Name), Text: fields.Text, Example: NoExample{}, Review: fields.Review})
 			}
-			if !reflect.DeepEqual(names, tt.wantNames) || !reflect.DeepEqual(contents, tt.want) {
-				t.Errorf("RecommendedPolicies() = %q, %q, want %q, %q", names, contents, tt.wantNames, tt.want)
+			if !reflect.DeepEqual(names, tt.wantNames) || !reflect.DeepEqual(contents, tt.want) || !reflect.DeepEqual(policies, held) {
+				t.Errorf("RecommendedPolicies() = %q, %q, policies %#v, want %q, %q, policies %#v", names, contents, policies, tt.wantNames, tt.want, held)
 			}
 		})
 	}

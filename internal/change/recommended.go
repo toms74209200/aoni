@@ -1,41 +1,33 @@
 package change
 
-import _ "embed"
+import "fmt"
 
-var (
-	//go:embed recommended/assertions.toml
-	recommendedAssertions []byte
-	//go:embed recommended/comments.toml
-	recommendedComments []byte
-	//go:embed recommended/dead-code.toml
-	recommendedDeadCode []byte
-	//go:embed recommended/errors.toml
-	recommendedErrors []byte
-	//go:embed recommended/functions.toml
-	recommendedFunctions []byte
-	//go:embed recommended/overfitting.toml
-	recommendedOverfitting []byte
-	//go:embed recommended/pull-requests.toml
-	recommendedPullRequests []byte
-	//go:embed recommended/reuse.toml
-	recommendedReuse []byte
-	//go:embed recommended/scope.toml
-	recommendedScope []byte
-	//go:embed recommended/tests.toml
-	recommendedTests []byte
-)
+type RecommendedPolicy struct {
+	File   PolicyFile
+	Policy Policy
+}
 
-func RecommendedPolicies() []PolicyFile {
-	return []PolicyFile{
-		{Name: "assertions", Content: recommendedAssertions},
-		{Name: "comments", Content: recommendedComments},
-		{Name: "dead-code", Content: recommendedDeadCode},
-		{Name: "errors", Content: recommendedErrors},
-		{Name: "functions", Content: recommendedFunctions},
-		{Name: "overfitting", Content: recommendedOverfitting},
-		{Name: "pull-requests", Content: recommendedPullRequests},
-		{Name: "reuse", Content: recommendedReuse},
-		{Name: "scope", Content: recommendedScope},
-		{Name: "tests", Content: recommendedTests},
+func RecommendedPolicies() []RecommendedPolicy {
+	policies := []RecommendedPolicy{}
+	for _, recommended := range []struct {
+		id   PolicyID
+		text string
+	}{
+		{id: "assertions", text: "Every test asserts what the code must do: none asserts nothing or restates the implementation."},
+		{id: "comments", text: "A comment says what the code cannot: no comment that restates the code."},
+		{id: "dead-code", text: "No code, argument or setting is left unused."},
+		{id: "errors", text: "Every error is handled or returned: none is ignored or only logged."},
+		{id: "functions", text: "A function adds something its callers would otherwise write: no wrapper used in one place, and no function that only calls one level down."},
+		{id: "overfitting", text: "Code solves the problem, not the test: no hard-coded value or branch for a test's case."},
+		{id: "pull-requests", text: "A pull request is one task, kept small: what can merge on its own is a pull request of its own."},
+		{id: "reuse", text: "What the project or its dependencies already do is used, not written again."},
+		{id: "scope", text: "A change does the task and nothing else: no refactoring or reformatting on the way."},
+		{id: "tests", text: "Code and tests are two sides of one thing. Tests are as many small tests\nas possible.\n- Code with side effects is tested by medium or larger tests, written knowing their cost\n- DAMP over DRY\n- Arrange-Act-Assert"},
+	} {
+		policies = append(policies, RecommendedPolicy{
+			File:   PolicyFile{Name: string(recommended.id), Content: []byte(fmt.Sprintf("review = true\ntext = \"%s\"\n", tomlBasicString.Replace(recommended.text)))},
+			Policy: Policy{ID: recommended.id, Text: recommended.text, Example: NoExample{}, Review: true},
+		})
 	}
+	return policies
 }

@@ -24,7 +24,7 @@ func TestWriteSettingProperties(t *testing.T) {
 		{name: "when WriteSetting with no .shampoo then returns it written with the policy in its file", property: func(content []byte) bool {
 			root := t.TempDir()
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, change.RecommendedPolicy{File: change.PolicyFile{Name: "tests", Content: content}})
 
 			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, content)
@@ -38,7 +38,7 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, change.RecommendedPolicy{File: change.PolicyFile{Name: "tests", Content: content}})
 
 			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			if err != nil {
@@ -56,7 +56,7 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, change.RecommendedPolicy{File: change.PolicyFile{Name: "tests", Content: content}})
 
 			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			return err == nil && reflect.DeepEqual(got, change.SettingKept{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(kept, existing)
@@ -115,7 +115,7 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: append(bytes.Repeat([]byte{first}, 1<<20+1), rest...)})
+			got := WriteSetting(root, change.RecommendedPolicy{File: change.PolicyFile{Name: "tests", Content: append(bytes.Repeat([]byte{first}, 1<<20+1), rest...)}})
 
 			if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
 				return false

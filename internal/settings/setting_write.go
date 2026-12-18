@@ -14,8 +14,8 @@ func WriteSetting(root string, setting change.Setting) change.SettingWriting {
 	var directory, name string
 	var content []byte
 	switch s := setting.(type) {
-	case change.PolicyFile:
-		directory, name, content = "policies", s.Name, s.Content
+	case change.RecommendedPolicy:
+		directory, name, content = "policies", s.File.Name, s.File.Content
 	case change.RuleFile:
 		directory, name, content = "rules", s.Name, s.Content
 	case change.CheckFile:

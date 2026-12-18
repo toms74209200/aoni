@@ -152,13 +152,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			Written []string `json:"written"`
 			Kept    []string `json:"kept"`
 		}{Written: []string{}, Kept: []string{}}
-		written := []change.PolicyFile{}
+		written := change.Policies{}
 		for _, file := range files {
 			switch w := writeSetting(root, file).(type) {
 			case change.SettingWritten:
 				report.Written = append(report.Written, w.Path)
-				if policy, isPolicy := file.(change.PolicyFile); isPolicy {
-					written = append(written, policy)
+				if recommended, isPolicy := file.(change.RecommendedPolicy); isPolicy {
+					written = append(written, recommended.Policy)
 				}
 			case change.SettingKept:
 				report.Kept = append(report.Kept, w.Path)
@@ -169,11 +169,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err := json.NewEncoder(stdout).Encode(report); err != nil {
 			return 2, fmt.Errorf("cannot write the report of init: %w", err)
 		}
-		added, err := change.ParsePolicies(written)
-		if err != nil {
-			return 2, err
-		}
-		if _, err := fmt.Fprint(stderr, append(found, added...).ReviewNotice()); err != nil {
+		if _, err := fmt.Fprint(stderr, append(found, written...).ReviewNotice()); err != nil {
 			return 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
 		}
 		return 0, nil

@@ -128,8 +128,8 @@ func TestSetupSettings(t *testing.T) {
 			checks := map[string]string{}
 			for _, setting := range got {
 				switch s := setting.(type) {
-				case PolicyFile:
-					policies = append(policies, s.Name)
+				case RecommendedPolicy:
+					policies = append(policies, s.File.Name)
 				case RuleFile:
 					rules[s.Name] = string(s.Content)
 				case CheckFile:
@@ -164,7 +164,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 			for _, setting := range got {
 				var err error
 				switch s := setting.(type) {
-				case PolicyFile:
+				case RecommendedPolicy:
 				case RuleFile:
 					_, err = toml.Decode(string(s.Content), &rule)
 				case CheckFile:
