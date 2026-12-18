@@ -968,6 +968,27 @@ Feature: Checking the work of the change
       | its time budget    | task       | 1    | time budget |
       | its time budget    | edit       | 1    | time budget |
 
+  @skip
+  Scenario Outline: A violation reaching only a budget above 0 does not stop the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 1, runs = 20 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "budget"
+    And the check "acceptance" has run once
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
