@@ -146,7 +146,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 			return violations
 		}
 	}
-	places := func(target *[]Place, judged *[]spot) func(string, order, json.RawMessage) Violations {
+	places := func(target *[]Place, judged *spots) func(string, order, json.RawMessage) Violations {
 		return func(path string, where order, value json.RawMessage) Violations {
 			var items []json.RawMessage
 			if err := json.Unmarshal(value, &items); err != nil {
@@ -166,7 +166,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 					continue
 				}
 				*target = append(*target, place)
-				*judged = append(*judged, spot{index: i, place: place})
+				judged.places = append(judged.places, spot{index: i, place: place})
 			}
 			return violations
 		}
@@ -186,17 +186,24 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 	severities := map[string]func() form{
 		"must": func() form {
 			must := Must{Repeats: RepeatsNothing{}}
-			var placed, causes []spot
+			judged := spots{finding: at, field: "at"}
+			late := func(fresh spots) {
+				gathering.fresh = append(gathering.fresh, fresh)
+			}
 			return form{
 				what: "a must finding",
 				parts: []part{
 					{key: "severity", parse: parsed},
 					{key: "policy", parse: named(&must.Policy)},
-					{key: "at", parse: places(&must.At, &placed)},
+					{key: "at", parse: places(&must.At, &judged)},
 					{key: "evidence", parse: word(&must.Evidence)},
 					{key: "fix", parse: word(&must.Fix)},
-					{key: "caused_by", parse: places(&must.CausedBy, &causes)},
+					{key: "caused_by", parse: func(path string, where order, value json.RawMessage) Violations {
+						judged = spots{finding: at, field: "caused_by"}
+						return places(&must.CausedBy, &judged)(path, where, value)
+					}},
 					{key: "repeats", stage: stageRepeats, parse: func(path string, where order, value json.RawMessage) Violations {
+						late = func(spots) {}
 						var id FindingID
 						if err := json.Unmarshal(value, &id); err != nil {
 							return Violations{{order: where, err: fmt.Errorf("%s is of the wrong type: %w", path, err)}}
@@ -225,17 +232,11 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 					return must
 				},
 				judge: func() {
-					judged := spots{finding: at, field: "at", places: placed}
-					if _, caused := fields["caused_by"]; caused {
-						judged = spots{finding: at, field: "caused_by", places: causes}
-					}
 					if len(judged.places) == 0 {
 						return
 					}
 					gathering.judged = append(gathering.judged, judged)
-					if _, repeating := fields["repeats"]; !repeating {
-						gathering.fresh = append(gathering.fresh, judged)
-					}
+					late(judged)
 				},
 			}
 		},
