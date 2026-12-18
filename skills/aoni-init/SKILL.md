@@ -20,7 +20,7 @@ Configure aoni in the target repository: infer what the repository (and any refe
 
 aoni reads the same `.shampoo/` as shampoo, in shampoo's layout and shapes, so the two can replace each other.
 
-If the repository already has `.shampoo/` from shampoo (or from a reference repository), keep it: `aoni init` writes no file over one that exists and reports it as `kept`. Then wire the hooks of Step 5 by replacing each shampoo command with its aoni command:
+If the repository already has `.shampoo/` from shampoo (or from a reference repository), keep it: `aoni init` writes no file over one that exists and reports it as `kept`. Then wire the hooks of Step 6 by replacing each shampoo command with its aoni command:
 
 | shampoo | aoni |
 |---|---|
