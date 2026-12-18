@@ -533,3 +533,22 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 100000 beyond 19902.61
+
+  @skip
+  Scenario Outline: A merged change gives the effect on tokens per changed line of the changes with tokens
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
+    And a merged change of 1 changed line that used 100000 tokens and reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines that each used 1000 tokens
+    And <change>
+    And the change has come to an open pull request with 10 changed lines after it used 1000 tokens
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "tokens-per-changed-line" from 3123.53 to 221.03, improved
+
+    Examples:
+      | change                                                    |
+      | a merged change of 10 changed lines                       |
+      | a merged change of 10 changed lines that used 0 tokens    |
+      | a merged change of 0 changed lines that used 10000 tokens |
