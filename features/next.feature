@@ -532,6 +532,25 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  Scenario: A change in Editing is given the skip of human review agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with skip_human_review true
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": true,
+        "answers": []
+      }
+      """
+
+  @skip
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
