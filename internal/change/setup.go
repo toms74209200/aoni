@@ -24,15 +24,51 @@ type RecommendedCheck struct {
 	Paths   []string
 }
 
+type LintExceptingCheck struct {
+	Check      RecommendedCheck
+	Exceptions LocalFile
+}
+
+//sumtype:decl
+type SetupCheck interface {
+	files() (RuleFile, CheckFile)
+}
+
+func (c LintExceptingCheck) files() (RuleFile, CheckFile) {
+	rule, check := c.Check.files()
+	rule.Content = append(rule.Content, "\n[exceptions]\n  file = \""+tomlBasicString.Replace(string(c.Exceptions))+"\"\n"...)
+	return rule, check
+}
+
+func (c RecommendedCheck) files() (RuleFile, CheckFile) {
+	transitions := []string{}
+	for _, transition := range c.Rule.transitions {
+		transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
+	}
+	paths := ""
+	if len(c.Paths) > 0 {
+		quoted := []string{}
+		for _, path := range c.Paths {
+			quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
+		}
+		paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
+	}
+	rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+		tomlBasicString.Replace(c.Rule.statement), tomlBasicString.Replace(c.Rule.ID), strings.Join(transitions, ", "), paths)
+	command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(c.Command)), c.Size.word())
+	return RuleFile{Name: c.Rule.ID, Content: []byte(rule)}, CheckFile{Name: c.Rule.ID, Content: []byte(command)}
+}
+
 type Setup struct {
-	Checks []RecommendedCheck
+	Checks []SetupCheck
 }
 
 var recommendedRules = map[string]struct {
 	statement   string
 	transitions []string
+	excepting   bool
 }{
-	"lint":           {statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}},
+	"lint":           {statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}, excepting: true},
 	"small-tests":    {statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}},
 	"coverage":       {statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}},
 	"commit-message": {statement: "Every commit message follows the project's format.", transitions: []string{"pr"}},
@@ -54,9 +90,10 @@ var tomlBasicString = strings.NewReplacer(
 func ParseSetup(input []byte) (Setup, error) {
 	var fields struct {
 		Checks map[string]struct {
-			Command string   `json:"command"`
-			Size    *string  `json:"size"`
-			Paths   []string `json:"paths"`
+			Command    string   `json:"command"`
+			Size       *string  `json:"size"`
+			Paths      []string `json:"paths"`
+			Exceptions any      `json:"exceptions"`
 		} `json:"checks"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(input))
@@ -89,7 +126,19 @@ func ParseSetup(input []byte) (Setup, error) {
 			}
 			size = sized
 		}
-		setup.Checks = append(setup.Checks, RecommendedCheck{Rule: RecommendedRule{ID: id, statement: rule.statement, transitions: rule.transitions}, Command: Command(given.Command), Size: size, Paths: given.Paths})
+		check := RecommendedCheck{Rule: RecommendedRule{ID: id, statement: rule.statement, transitions: rule.transitions}, Command: Command(given.Command), Size: size, Paths: given.Paths}
+		if given.Exceptions == nil || given.Exceptions == "" {
+			setup.Checks = append(setup.Checks, check)
+			continue
+		}
+		if !rule.excepting {
+			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, but the rule has no exceptions file", id, given.Exceptions)
+		}
+		file, local := parseLocalFile(given.Exceptions)
+		if !local {
+			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, not the path of a file inside the repository", id, given.Exceptions)
+		}
+		setup.Checks = append(setup.Checks, LintExceptingCheck{Check: check, Exceptions: file})
 	}
 	return setup, nil
 }
@@ -99,23 +148,9 @@ func (s Setup) Settings() []Setting {
 	for _, policy := range RecommendedPolicies() {
 		settings = append(settings, policy)
 	}
-	for _, check := range s.Checks {
-		transitions := []string{}
-		for _, transition := range check.Rule.transitions {
-			transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
-		}
-		paths := ""
-		if len(check.Paths) > 0 {
-			quoted := []string{}
-			for _, path := range check.Paths {
-				quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
-			}
-			paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
-		}
-		rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
-			tomlBasicString.Replace(check.Rule.statement), tomlBasicString.Replace(check.Rule.ID), strings.Join(transitions, ", "), paths)
-		command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(check.Command)), check.Size.word())
-		settings = append(settings, RuleFile{Name: check.Rule.ID, Content: []byte(rule)}, CheckFile{Name: check.Rule.ID, Content: []byte(command)})
+	for _, given := range s.Checks {
+		rule, check := given.files()
+		settings = append(settings, rule, check)
 	}
 	return settings
 }

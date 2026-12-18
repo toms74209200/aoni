@@ -21,6 +21,13 @@ type ExceptionsFile struct {
 func (Unexcepted) exceptions()     {}
 func (ExceptionsFile) exceptions() {}
 
+type LocalFile string
+
+func parseLocalFile(value any) (LocalFile, bool) {
+	file, isText := value.(string)
+	return LocalFile(file), isText && filepath.IsLocal(file)
+}
+
 func parseExceptions(rule string, fields map[string]any) (Exceptions, error) {
 	value, given := fields["exceptions"]
 	if !given {
@@ -30,19 +37,19 @@ func parseExceptions(rule string, fields map[string]any) (Exceptions, error) {
 	if !isTable {
 		return nil, fmt.Errorf("the exceptions of the rule %q are %#v, not a table of a file and its limit", rule, value)
 	}
-	file, isText := table["file"].(string)
-	if !isText || !filepath.IsLocal(file) {
+	file, local := parseLocalFile(table["file"])
+	if !local {
 		return nil, fmt.Errorf("the exceptions of the rule %q have the file %#v, not a path inside the repository", rule, table["file"])
 	}
 	limit, given := table["limit"]
 	if !given {
-		return ExceptionsFile{File: file, Limit: 3}, nil
+		return ExceptionsFile{File: string(file), Limit: 3}, nil
 	}
 	whole, integer := limit.(int64)
 	if !integer || whole < 0 {
 		return nil, fmt.Errorf("the exceptions of the rule %q have the limit %#v, not an integer of 0 or more", rule, limit)
 	}
-	return ExceptionsFile{File: file, Limit: int(whole)}, nil
+	return ExceptionsFile{File: string(file), Limit: int(whole)}, nil
 }
 
 type Written struct {

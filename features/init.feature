@@ -494,7 +494,6 @@ Feature: Writing the recommended settings of a project with no choices
       | that is not TOML          |
       | whose review is a string  |
 
-  @skip
   @sha:eaf952ae7f97
   Scenario: The exceptions of lint are written on its rule as shampoo writes them
     Given a git repository on the branch "add-greeting"
@@ -503,7 +502,6 @@ Feature: Writing the recommended settings of a project with no choices
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_exceptions"
     And stderr is empty
 
-  @skip
   @sha:38e7af155098
   Scenario Outline: Exceptions given empty are not written, as shampoo writes them
     Given a git repository on the branch "add-greeting"
@@ -517,7 +515,6 @@ Feature: Writing the recommended settings of a project with no choices
       | input.json      |
       | null-input.json |
 
-  @skip
   @sha:e02ce45401c1
   Scenario Outline: A project set up by init counts the exceptions of lint
     Given a git repository on the branch "add-greeting"
@@ -533,7 +530,6 @@ Feature: Writing the recommended settings of a project with no choices
       | 3     | 0    | AgentReview |
       | 4     | 1    | Stuck       |
 
-  @skip
   @sha:54946e3c8493
   Scenario Outline: Exceptions that are refused write nothing
     Given a git repository on the branch "add-greeting"
