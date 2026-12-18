@@ -229,3 +229,15 @@ Feature: Tokens a change used
     When the agent runs "aoni next"
     Then the exit code is 0
     And the measures recorded for the change "add-farewell" hold 10 input, 20 cache creation, 30 cache read and 40 output tokens
+
+  @skip
+  Scenario: aoni hook edit records no tokens
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has edited with the transcript
+    And the agent has stopped with no input
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold no tokens

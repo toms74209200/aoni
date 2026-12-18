@@ -148,6 +148,23 @@ def stopped_on_default_branch(aoni_binary, workspace, environment):
     subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the agent has edited with the transcript")
+def edited_with_transcript(aoni_binary, workspace, environment):
+    """Runs aoni hook edit with the input of Claude Code's PostToolUse hook, which names the transcript as the Stop hook does."""
+    given = json.dumps(
+        {
+            "session_id": secrets.token_hex(16),
+            "transcript_path": str(transcript_path(workspace)),
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Edit",
+            "tool_input": {"file_path": str(workspace / "greeting")},
+        }
+    )
+    result = run(aoni_binary, workspace, environment, ["hook", "edit"], given)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] != 2, result.stdout
+
+
 @given("the agent has stopped on a detached HEAD with the transcript")
 def stopped_on_detached_head(aoni_binary, workspace, environment):
     branch = subprocess.run(
