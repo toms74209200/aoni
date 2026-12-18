@@ -185,10 +185,10 @@ Feature: Recording the findings of AgentReview
   finding, no finding, or no review at all; a must finding already
   disputed; a must finding kept after a dispute, which stays kept and
   undisputed; a dispute outside Editing; and input that is not one JSON
-  object of a "reason" that is a
-  string and not empty, as no input, input that is not JSON, a "reason"
-  missing or of another type, and a key other than "reason", as
-  aoni review --reply rejects them (thread.feature). A "reason" made
+  object of a "reason" that is a string and not empty, as no input,
+  input that is not JSON, a "reason" missing or of another type, and a
+  key other than "reason", as aoni review --reply rejects them
+  (thread.feature). A "reason" made
   only of white space says nothing and is rejected as an empty one is
   (thread.feature). A reason longer than the limit of the texts of a
   finding below is refused as well.
@@ -1648,12 +1648,14 @@ Feature: Recording the findings of AgentReview
     And "aoni next" lists the nit finding with id 2 unsettled
 
     Examples:
-      | arguments    |
-      | one accepted |
-      | -1 accepted  |
-      | 1 rejected   |
-      | 1            |
-      | accepted     |
+      | arguments         |
+      | one accepted      |
+      | -1 accepted       |
+      | 1 rejected        |
+      | 1                 |
+      | accepted          |
+      | 1 accepted extra  |
+      |                   |
 
   @sha:b0f23f0dd7fe
   Scenario: Settling a must finding leaves the change in Editing
