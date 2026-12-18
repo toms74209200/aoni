@@ -1941,7 +1941,6 @@ Feature: Checking the work of the change
     And stderr contains "found TODO"
     And the check "lint" has run once
 
-  @skip
   @sha:1ab052c002d7
   Scenario: An edit in PR runs no check without running gh
     Given a git repository on the branch "add-greeting"
@@ -1961,7 +1960,6 @@ Feature: Checking the work of the change
     And the check "lint" has not run
     And aoni has run no "gh"
 
-  @skip
   @sha:2605717b4367
   Scenario: An edit in Editing with an open pull request is checked without running gh
     Given a git repository on the branch "add-greeting"
