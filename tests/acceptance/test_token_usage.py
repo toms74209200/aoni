@@ -113,6 +113,15 @@ def stopped_with_transcript(aoni_binary, workspace, environment):
     stopped(run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
 
 
+@given("the agent has stopped with a transcript that does not exist")
+def stopped_with_missing_transcript(aoni_binary, workspace, environment):
+    """Names the transcript before Claude Code has written it, and asserts that the guard ran as it would without it."""
+    assert not transcript_path(workspace).exists()
+    result = run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace)))
+    stopped(result)
+    assert json.loads(result.stdout)["code"] == 0, result.stdout
+
+
 @given("the agent has stopped on the default branch with the transcript")
 def stopped_on_default_branch(aoni_binary, workspace, environment):
     branch = subprocess.run(
