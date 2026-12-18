@@ -1255,7 +1255,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					if err := limit.Judge(dispute.Words()); err != nil {
+					if err := limit.Judge(dispute.Words()).Err(); err != nil {
 						return 1, err
 					}
 					recording := changeLedger.Dispute(review, a.ID, dispute)
@@ -1294,11 +1294,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the review: %w", err)
 				}
-				review, err := change.ParseReview(input, s.Latest)
+				gathering, err := change.ParseReview(input, s.Latest)
 				if err != nil {
 					return 1, err
 				}
-				switch w := review.Words().(type) {
+				violations := change.Violations{}
+				switch w := gathering.Words().(type) {
 				case change.Wordless:
 				case change.Worded:
 					root, err := topLevel()
@@ -1313,9 +1314,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					if err := limit.Judge(w); err != nil {
-						return 1, err
-					}
+					violations = append(violations, limit.Judge(w)...)
 				}
 				id, err := headTree()
 				if err != nil {
@@ -1325,7 +1324,57 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
 				}
-				recordReview := func(convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
+				switch p := gathering.Places().(type) {
+				case change.Unplaced:
+				case change.Placed:
+					patch, err := diff(created.Start, tree)
+					if err != nil {
+						return 2, fmt.Errorf("cannot diff the change: %w", err)
+					}
+					log, err := subjects(created)
+					if err != nil {
+						return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
+					}
+					extent, err := change.ParseExtent(patch, log)
+					if err != nil {
+						return 2, err
+					}
+					violations = append(violations, extent.Judge(p)...)
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					settings, err := readSettings(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					late, err := change.ParseLateMusts(settings)
+					if err != nil {
+						return 2, err
+					}
+					switch late.(type) {
+					case change.RefuseLate:
+						switch seen := s.Latest.Seen().(type) {
+						case change.Kept:
+							since, err := interdiff(seen.Tree, tree)
+							if err != nil {
+								return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
+							}
+							before, err := diff(created.Start, seen.Tree)
+							if err != nil {
+								return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
+							}
+							lateness, err := change.ParseLateness(since, before)
+							if err != nil {
+								return 2, err
+							}
+							violations = append(violations, lateness.Judge(p)...)
+						case change.Unkept:
+						}
+					case change.AllowLate:
+					}
+				}
+				recordReview := func(review change.Review, convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
 					record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
 					content, err := json.Marshal(record)
 					if err != nil {
@@ -1363,26 +1412,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return decide(recorded, record)
 				}
-				musts := change.ParseMusts(review)
+				musts := gathering.Musts
 				switch m := musts.(type) {
 				case change.NoMust:
-					return recordReview(change.Converging{}, reviewed)
-				case change.MustFindings:
-					patch, err := diff(created.Start, tree)
+					review, err := gathering.Judged(violations)
 					if err != nil {
-						return 2, fmt.Errorf("cannot diff the change: %w", err)
-					}
-					log, err := subjects(created)
-					if err != nil {
-						return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
-					}
-					extent, err := change.ParseExtent(patch, log)
-					if err != nil {
-						return 2, err
-					}
-					if err := extent.Judge(review); err != nil {
 						return 1, err
 					}
+					return recordReview(review, change.Converging{}, reviewed)
+				case change.MustFindings:
 					root, err := topLevel()
 					if err != nil {
 						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
@@ -1395,39 +1433,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					late, err := change.ParseLateMusts(settings)
+					review, err := gathering.Judged(violations)
 					if err != nil {
-						return 2, err
-					}
-					switch late.(type) {
-					case change.RefuseLate:
-						switch seen := s.Latest.Seen().(type) {
-						case change.Kept:
-							since, err := interdiff(seen.Tree, tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
-							}
-							before, err := diff(created.Start, seen.Tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
-							}
-							lateness, err := change.ParseLateness(since, before)
-							if err != nil {
-								return 2, err
-							}
-							if err := lateness.Judge(review); err != nil {
-								return 1, err
-							}
-						case change.Unkept:
-						}
-					case change.AllowLate:
+						return 1, err
 					}
 					convergence := change.Converge(s.Counting.Reviews, m, budget)
 					switch c := convergence.(type) {
 					case change.Converging:
-						return recordReview(c, reviewed)
+						return recordReview(review, c, reviewed)
 					case change.Diverged:
-						return recordReview(c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
+						return recordReview(review, c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
 							return record(func() (int, error) {
 								if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
 									return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)

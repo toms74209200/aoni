@@ -9,8 +9,9 @@ import (
 type CommentLimit int
 
 type said struct {
-	path string
-	word Word
+	order order
+	path  string
+	word  Word
 }
 
 //sumtype:decl
@@ -42,39 +43,16 @@ func ParseCommentLimit(settings []byte) (CommentLimit, error) {
 	return CommentLimit(limit), nil
 }
 
-func (r Review) Words() Wording {
-	texts := []said{}
-	for i, finding := range r.Findings {
-		path := fmt.Sprintf("findings[%d].", i)
-		switch f := finding.(type) {
-		case Must:
-			texts = append(texts, said{path: path + "evidence", word: f.Evidence}, said{path: path + "fix", word: f.Fix})
-		case Task:
-			texts = append(texts, said{path: path + "title", word: f.Title})
-			for j, c := range f.Cases {
-				texts = append(texts, said{path: fmt.Sprintf("%scases[%d]", path, j), word: c})
-			}
-		case Imo:
-			texts = append(texts, said{path: path + "alternative", word: f.Alternative}, said{path: path + "tradeoff", word: f.Tradeoff})
-		case Nit:
-			texts = append(texts, said{path: path + "fix", word: f.Fix})
-		}
-	}
-	if len(texts) == 0 {
-		return Wordless{}
-	}
-	return Worded{texts: texts}
-}
-
 func (d Dispute) Words() Worded {
 	return Worded{texts: []said{{path: "reason", word: d.Reason}}}
 }
 
-func (l CommentLimit) Judge(worded Worded) error {
+func (l CommentLimit) Judge(worded Worded) Violations {
+	var violations Violations
 	for _, text := range worded.texts {
 		if length := utf8.RuneCountInString(string(text.word)); length > int(l) {
-			return fmt.Errorf("%s has %d characters, more than max-comment-length %d of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again", text.path, length, l)
+			violations = append(violations, violation{order: text.order, err: fmt.Errorf("%s has %d characters, more than max-comment-length %d of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again", text.path, length, l)})
 		}
 	}
-	return nil
+	return violations
 }

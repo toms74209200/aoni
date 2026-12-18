@@ -44,26 +44,24 @@ func TestLatenessJudge(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		review  Review
+		placed  Placed
 		wantErr string
 	}{
-		{name: "when Judge with no finding then returns nil", review: Review{Findings: []Finding{}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a line added since the latest review then returns nil", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "b.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a line added before the latest review then returns an error naming its at", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `findings[0].at is late`},
-		{name: "when Judge with a must finding at a line removed before the latest review then returns an error naming its at", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "c.go", Line: 1, Side: OldSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `findings[0].at is late`},
-		{name: "when Judge with a must finding at a line removed since the latest review then returns nil", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "d.go", Line: 1, Side: OldSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a commit then returns nil", review: Review{Findings: []Finding{Must{At: []Place{Commit{Sha: "1234567", Part: WholeCommit{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a line of the body of a commit then returns nil", review: Review{Findings: []Finding{Must{At: []Place{Commit{Sha: "1234567", Part: BodyLine{Line: 1}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a late line and a line added since then returns nil", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}, FileLine{File: "b.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a line added since caused by a late line then returns an error naming its caused_by", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "b.go", Line: 1, Side: NewSide{}}}, CausedBy: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `findings[0].caused_by is late`},
-		{name: "when Judge with a must finding at a late line caused by a line added since then returns nil", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, CausedBy: []Place{FileLine{File: "b.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding at a late line that repeats one then returns nil", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsUndisputed(1)}}}, wantErr: `<nil>`},
-		{name: "when Judge with a must finding added since then a late one then returns an error naming the second", review: Review{Findings: []Finding{Must{At: []Place{FileLine{File: "b.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}, Must{At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Repeats: RepeatsNothing{}}}}, wantErr: `findings[1].at is late`},
-		{name: "when Judge with findings other than must then returns nil", review: Review{Findings: []Finding{Task{Title: "t"}, Imo{Alternative: "a"}, Nit{Fix: "f"}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding at a line added since the latest review then returns nil", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "b.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding at a line added before the latest review then returns an error naming its at", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `findings[0].at is late`},
+		{name: "when Judge with a must finding at a line removed before the latest review then returns an error naming its at", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "c.go", Line: 1, Side: OldSide{}}}}}}}, wantErr: `findings[0].at is late`},
+		{name: "when Judge with a must finding at a line removed since the latest review then returns nil", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "d.go", Line: 1, Side: OldSide{}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding at a commit then returns nil", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: Commit{Sha: "1234567", Part: WholeCommit{}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding at a line of the body of a commit then returns nil", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: Commit{Sha: "1234567", Part: BodyLine{Line: 1}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding at a late line and a line added since then returns nil", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, {index: 1, place: FileLine{File: "b.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding caused by a late line then returns an error naming its caused_by", placed: Placed{fresh: []spots{{finding: 0, field: "caused_by", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `findings[0].caused_by is late`},
+		{name: "when Judge with a late must finding judged only for its place then returns nil", placed: Placed{judged: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `<nil>`},
+		{name: "when Judge with a must finding added since then a late one then returns an error naming the second", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "b.go", Line: 1, Side: NewSide{}}}}}, {finding: 1, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}}}, wantErr: `findings[1].at is late`},
+		{name: "when Judge with two late must findings then returns an error naming each on a line of its own", placed: Placed{fresh: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}, {finding: 1, field: "caused_by", places: []spot{{index: 0, place: FileLine{File: "c.go", Line: 1, Side: OldSide{}}}}}}}, wantErr: "findings[0].at is late: none of its places is touched by the change since the latest review, which is the lines the diff from the tree the latest review recorded to the tree of the branch head adds, the lines it removes that were in the file when the branch was created, and the commits of the change; a must finding is found in the round its place is shown, or names in repeats the must finding of the latest review it finds left unfixed\nfindings[1].caused_by is late"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := lateness.Judge(tt.review)
+			err := lateness.Judge(tt.placed).Err()
 
 			if !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %v, want %v", err, tt.wantErr)

@@ -5,6 +5,7 @@ package change
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -23,8 +24,9 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input, FirstRound{})
-			return err == nil && reflect.DeepEqual(got, want)
+			gathering, err := ParseReview(input, FirstRound{})
+			got, judged := gathering.Judged(Violations{})
+			return err == nil && judged == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a file then returns it", property: func(file string, first rune, line uint16) bool {
 			want := Review{Findings: []Finding{Must{Policy: "p", At: []Place{FileLine{File: string(first) + file, Line: int(line) + 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}
@@ -32,8 +34,9 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input, FirstRound{})
-			return err == nil && reflect.DeepEqual(got, want)
+			gathering, err := ParseReview(input, FirstRound{})
+			got, judged := gathering.Judged(Violations{})
+			return err == nil && judged == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a must finding at any line of a commit message then returns it", property: func(id [20]byte, line uint16) bool {
 			sha := hex.EncodeToString(id[:])
@@ -42,8 +45,9 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got, err := ParseReview(input, FirstRound{})
-			return err == nil && reflect.DeepEqual(got, want)
+			gathering, err := ParseReview(input, FirstRound{})
+			got, judged := gathering.Judged(Violations{})
+			return err == nil && judged == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParseReview with a nit finding holding a key of no severity then returns an error naming its path", property: func(first rune, rest string) bool {
 			key := "x" + string(first) + rest
@@ -51,8 +55,9 @@ func TestParseReviewProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			_, err = ParseReview(input, FirstRound{})
-			return fmt.Sprint(err) == fmt.Sprintf("findings[0].%s is not a field of a nit finding", key)
+			gathering, err := ParseReview(input, FirstRound{})
+			_, judged := gathering.Judged(Violations{})
+			return err == nil && fmt.Sprint(judged) == fmt.Sprintf("findings[0].%s is not a field of a nit finding", key)
 		}},
 	}
 	for _, tt := range tests {
@@ -160,9 +165,10 @@ func TestParseReview(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseReview([]byte(tt.input), tt.latest)
+			gathering, err := ParseReview([]byte(tt.input), tt.latest)
+			got, judged := gathering.Judged(Violations{})
 
-			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(errors.Join(err, judged)), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
@@ -194,6 +200,172 @@ func TestReviewMarshalJSON(t *testing.T) {
 
 			if string(got) != tt.want || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseReviewWords(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  []said
+	}{
+		{name: "when ParseReview with no findings then returns no text", input: `{"findings": []}`, want: []said{}},
+		{name: "when ParseReview with a finding of each severity then returns their texts by path without policy and places", input: `{"findings": [
+			{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [{"file": "b.go", "line": 2}]},
+			{"severity": "task", "title": "t", "cases": ["c", "d"]},
+			{"severity": "imo", "alternative": "a", "tradeoff": "o"},
+			{"severity": "nit", "fix": "n"}]}`, want: []said{
+			{path: "findings[0].evidence", word: "e"},
+			{path: "findings[0].fix", word: "f"},
+			{path: "findings[1].title", word: "t"},
+			{path: "findings[1].cases[0]", word: "c"},
+			{path: "findings[1].cases[1]", word: "d"},
+			{path: "findings[2].alternative", word: "a"},
+			{path: "findings[2].tradeoff", word: "o"},
+			{path: "findings[3].fix", word: "n"},
+		}},
+		{name: "when ParseReview with findings of other violations then returns the texts that were read", input: `{"findings": [
+			{"severity": "must", "at": [], "evidence": "e", "fix": ""},
+			"n",
+			{"severity": "task", "title": "t", "cases": ["", "d"], "x": 1}]}`, want: []said{
+			{path: "findings[0].evidence", word: "e"},
+			{path: "findings[2].title", word: "t"},
+			{path: "findings[2].cases[1]", word: "d"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gathering, err := ParseReview([]byte(tt.input), FirstRound{})
+
+			got := []said{}
+			switch w := gathering.Words().(type) {
+			case Worded:
+				for _, s := range w.texts {
+					got = append(got, said{path: s.path, word: s.word})
+				}
+			case Wordless:
+			}
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %v, %v, want %v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseReviewPlaces(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  Placement
+	}{
+		{name: "when ParseReview with no must finding then returns that nothing is placed", input: `{"findings": [{"severity": "nit", "fix": "f"}]}`, want: Unplaced{}},
+		{name: "when ParseReview with a must finding at no place of the right shape then returns that nothing is placed", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}], "evidence": "e", "fix": "f"}]}`, want: Unplaced{}},
+		{name: "when ParseReview with a must finding then returns its places judged for extent and lateness", input: `{"findings": [{"severity": "nit", "fix": "f"}, {"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, want: Placed{
+			judged: []spots{{finding: 1, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}},
+			fresh:  []spots{{finding: 1, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}},
+		}},
+		{name: "when ParseReview with places of the wrong shape beside others then returns the others by their index", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"commit": "abc"}, {"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, want: Placed{
+			judged: []spots{{finding: 0, field: "at", places: []spot{{index: 1, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}},
+			fresh:  []spots{{finding: 0, field: "at", places: []spot{{index: 1, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}},
+		}},
+		{name: "when ParseReview with a must finding caused by places then returns the causes in place of at", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [{"file": "b.go", "line": 2}]}]}`, want: Placed{
+			judged: []spots{{finding: 0, field: "caused_by", places: []spot{{index: 0, place: FileLine{File: "b.go", Line: 2, Side: NewSide{}}}}}},
+			fresh:  []spots{{finding: 0, field: "caused_by", places: []spot{{index: 0, place: FileLine{File: "b.go", Line: 2, Side: NewSide{}}}}}},
+		}},
+		{name: "when ParseReview with a must finding caused by no place of the right shape then returns that nothing is placed", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [{"commit": "abc"}]}]}`, want: Unplaced{}},
+		{name: "when ParseReview with a must finding that repeats then returns its places judged for extent alone", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "repeats": 1}]}`, want: Placed{
+			judged: []spots{{finding: 0, field: "at", places: []spot{{index: 0, place: FileLine{File: "a.go", Line: 1, Side: NewSide{}}}}}},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gathering, err := ParseReview([]byte(tt.input), FirstRound{})
+
+			got := gathering.Places()
+
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, %v, want %#v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseReviewViolations(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		limit    CommentLimit
+		extent   Extent
+		lateness Lateness
+		want     []string
+	}{
+		{name: "when ParseReview with a finding of several violations of its fields then returns each on a line of its own in the order of its fields", input: `{"findings": [{"x": 1, "fix": "", "evidence": "", "at": [{"commit": "abc"}, {"file": "a.go", "line": 0}], "severity": "must", "a": 2}]}`, limit: 10, want: []string{
+			`findings[0] lacks "policy"`,
+			`findings[0].at[0].commit: "abc" is not a sha of 7 or more hex digits`,
+			`findings[0].at[1].line is 0, not a line number from 1`,
+			`findings[0].evidence is empty, null or only white space`,
+			`findings[0].fix is empty, null or only white space`,
+			`findings[0].a is not a field of a must finding`,
+			`findings[0].x is not a field of a must finding`,
+		}},
+		{name: "when ParseReview with a caused_by of no place and a repeats of no must finding then returns them after the fields", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [], "repeats": 1, "title": "t"}]}`, limit: 10, extent: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, want: []string{
+			`findings[0].caused_by holds no place`,
+			`findings[0].title is not a field of a must finding`,
+			`findings[0].repeats 1 names no must finding of the latest review`,
+		}},
+		{name: "when ParseReview with violations of several findings then returns them finding by finding in the order of the input", input: `{"findings": [{"severity": "nit", "fix": ""}, "f", {"severity": "should", "fix": ""}, {"fix": ""}, {"severity": "task", "title": "t", "cases": ["", "c", " "]}]}`, limit: 10, want: []string{
+			`findings[0].fix is empty, null or only white space`,
+			`findings[1] is not one JSON object`,
+			`findings[2].severity "should" is none of must, task, imo and nit`,
+			`findings[3] lacks "severity"`,
+			`findings[4].cases[0] is empty, null or only white space`,
+			`findings[4].cases[2] is empty, null or only white space`,
+		}},
+		{name: "when ParseReview with violations judged apart then returns them among those of their finding", input: `{"findings": [{"x": 1, "fix": "f", "evidence": "eeee", "at": [{"file": "README.md", "line": 1}], "policy": "p", "severity": "must"}, {"severity": "nit", "fix": ""}, {"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "ffff"}]}`, limit: 3, extent: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, lateness: Lateness{since: Extent{lines: map[FileLine]struct{}{}}, before: Extent{lines: map[FileLine]struct{}{}}}, want: []string{
+			`findings[0].evidence has 4 characters, more than max-comment-length 3`,
+			`findings[0].x is not a field of a must finding`,
+			`findings[0].at[0] {"file":"README.md","line":1} is outside the change`,
+			`findings[0].at is late`,
+			`findings[1].fix is empty, null or only white space`,
+			`findings[2].fix has 4 characters, more than max-comment-length 3`,
+			`findings[2].at is late`,
+		}},
+		{name: "when ParseReview with items of cases over the limit and empty then returns them in the order of the items", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["aaaaaaaaaaa", ""]}]}`, limit: 10, want: []string{
+			`findings[0].cases[0] has 11 characters, more than max-comment-length 10`,
+			`findings[0].cases[1] is empty, null or only white space`,
+		}},
+		{name: "when ParseReview with no violation then returns no error", input: `{"findings": [{"severity": "nit", "fix": "f"}]}`, limit: 10, want: []string{`<nil>`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gathering, err := ParseReview([]byte(tt.input), FirstRound{})
+			judged := Violations{}
+			switch w := gathering.Words().(type) {
+			case Worded:
+				judged = append(judged, tt.limit.Judge(w)...)
+			case Wordless:
+			}
+			switch p := gathering.Places().(type) {
+			case Placed:
+				judged = append(judged, tt.extent.Judge(p)...)
+				judged = append(judged, tt.lateness.Judge(p)...)
+			case Unplaced:
+			}
+
+			_, violated := gathering.Judged(judged)
+
+			got := []string{}
+			for line := range strings.Lines(fmt.Sprint(violated)) {
+				got = append(got, line)
+			}
+			matched := err == nil && len(got) == len(tt.want)
+			for i := range min(len(got), len(tt.want)) {
+				matched = matched && strings.HasPrefix(got[i], tt.want[i])
+			}
+			if !matched {
+				t.Errorf("got %v, %v, want %v", violated, err, tt.want)
 			}
 		})
 	}

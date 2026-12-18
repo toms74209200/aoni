@@ -1398,7 +1398,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "findings[1].fix"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:a7c912372db6
   Scenario: Every violation of a review is named at once
     Given a git repository with "README.md" committed on the branch "master"
@@ -1424,7 +1423,6 @@ Feature: Recording the findings of AgentReview
       | findings[4].fix      | is not a field               |
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:88ba89df8f34
   Scenario: A finding without a known severity is named for its severity alone among the other violations
     Given a git repository on the branch "add-greeting"
@@ -1444,7 +1442,6 @@ Feature: Recording the findings of AgentReview
     And stderr does not contain "findings[1].evidence"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:5751c1e44a58
   Scenario: A finding that is not an object is named among the other violations
     Given a git repository on the branch "add-greeting"
@@ -1460,7 +1457,6 @@ Feature: Recording the findings of AgentReview
       | findings[2].fix | empty               |
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:4e18df621108
   Scenario: The places of a finding are named in the order of its places, those of the wrong shape first
     Given a git repository with "README.md" committed on the branch "master"
