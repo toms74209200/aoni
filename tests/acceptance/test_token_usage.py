@@ -85,6 +85,30 @@ def transcript_adds_message(workspace, input, creation, read, output):
         transcript.write(message(input, creation, read, output))
 
 
+@given("the transcript adds a line that is not JSON")
+def transcript_adds_line_not_json(workspace):
+    """Adds a message using tokens without its closing brace, so that only a reader of JSON leaves its usage out."""
+    line = message(10, 20, 30, 40)
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(line.rstrip("\n")[:-1] + "\n")
+
+
+@given("the transcript adds a message with no usage")
+def transcript_adds_message_without_usage(workspace):
+    entry = json.loads(message(10, 20, 30, 40))
+    del entry["message"]["usage"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
+@given(parsers.re("the transcript has been started again with a message using " + USAGE))
+def transcript_started_again(workspace, input, creation, read, output):
+    """Writes the transcript again with only the message, so that it is shorter than what the stop before read."""
+    before = transcript_path(workspace).stat().st_size
+    transcript_path(workspace).write_text(message(input, creation, read, output))
+    assert transcript_path(workspace).stat().st_size < before
+
+
 @given(parsers.re("the transcript has written half of a message using " + USAGE), target_fixture="rest")
 def transcript_writes_half(workspace, input, creation, read, output):
     line = message(input, creation, read, output)
@@ -105,12 +129,48 @@ def stopped_with_transcript(aoni_binary, workspace, environment):
     stopped(run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
 
 
+@given("the agent has stopped with a transcript that does not exist")
+def stopped_with_missing_transcript(aoni_binary, workspace, environment):
+    """Names the transcript before Claude Code has written it, and asserts that the guard ran as it would without it."""
+    assert not transcript_path(workspace).exists()
+    result = run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace)))
+    stopped(result)
+    assert json.loads(result.stdout)["code"] == 0, result.stdout
+
+
 @given("the agent has stopped on the default branch with the transcript")
 def stopped_on_default_branch(aoni_binary, workspace, environment):
     branch = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     subprocess.run(["git", "switch", "-q", "master"], cwd=workspace, env=environment, check=True, capture_output=True)
+    stopped(run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
+    subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given("the agent has edited with the transcript")
+def edited_with_transcript(aoni_binary, workspace, environment):
+    """Runs aoni hook edit with the input of Claude Code's PostToolUse hook, which names the transcript as the Stop hook does."""
+    given = json.dumps(
+        {
+            "session_id": secrets.token_hex(16),
+            "transcript_path": str(transcript_path(workspace)),
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Edit",
+            "tool_input": {"file_path": str(workspace / "greeting")},
+        }
+    )
+    result = run(aoni_binary, workspace, environment, ["hook", "edit"], given)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] != 2, result.stdout
+
+
+@given("the agent has stopped on a detached HEAD with the transcript")
+def stopped_on_detached_head(aoni_binary, workspace, environment):
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(["git", "switch", "-q", "--detach"], cwd=workspace, env=environment, check=True, capture_output=True)
     stopped(run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
     subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
 
@@ -138,6 +198,22 @@ def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh):
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment)], files=changed_files(workspace, environment))])
+
+
+@given('"aoni next" has merged the change')
+def next_merged_change(aoni_binary, workspace, environment):
+    result = run(aoni_binary, workspace, environment, ["next"], None)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == "Merged", result.stdout
+
+
+@given(parsers.parse('the agent has started a change on the branch "{branch}"'))
+def change_started(workspace, environment, branch):
+    """Creates branch from the default branch with one commit, in the working tree of the session."""
+    subprocess.run(["git", "switch", "-q", "-c", branch, "master"], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / "farewell").write_text("goodbye\n")
+    for args in (["add", "--", "farewell"], ["commit", "-q", "-m", "Add farewell"]):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
 @when(parsers.parse('the agent runs "aoni {arguments}" with a transcript that cannot be read'), target_fixture="result")
