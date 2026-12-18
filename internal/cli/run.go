@@ -131,15 +131,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
 		}
-		files, err := change.RecommendedPolicies()
-		if err != nil {
-			return 2, fmt.Errorf("cannot write the recommended policies as TOML: %w", err)
-		}
 		report := struct {
 			Written []string `json:"written"`
 			Kept    []string `json:"kept"`
 		}{Written: []string{}, Kept: []string{}}
-		for _, file := range files {
+		for _, file := range change.RecommendedPolicies() {
 			switch w := writePolicy(root, file).(type) {
 			case change.PolicyWritten:
 				report.Written = append(report.Written, w.Path)
