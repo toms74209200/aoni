@@ -85,6 +85,14 @@ def transcript_adds_message(workspace, input, creation, read, output):
         transcript.write(message(input, creation, read, output))
 
 
+@given(parsers.re("the transcript has been started again with a message using " + USAGE))
+def transcript_started_again(workspace, input, creation, read, output):
+    """Writes the transcript again with only the message, so that it is shorter than what the stop before read."""
+    before = transcript_path(workspace).stat().st_size
+    transcript_path(workspace).write_text(message(input, creation, read, output))
+    assert transcript_path(workspace).stat().st_size < before
+
+
 @given(parsers.re("the transcript has written half of a message using " + USAGE), target_fixture="rest")
 def transcript_writes_half(workspace, input, creation, read, output):
     line = message(input, creation, read, output)
