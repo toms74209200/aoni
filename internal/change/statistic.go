@@ -17,6 +17,7 @@ type MergedChange struct {
 	Creation string `json:"creation"`
 	Measures
 	Listed []MustThread `json:"listed-must-threads,omitempty"`
+	Tokens *Tokens      `json:"tokens,omitempty"`
 }
 
 type WorkflowReview struct{}
@@ -82,6 +83,7 @@ func ParseStatistic(content []byte) (Statistic, error) {
 		{key: "must-threads", target: &merged.MustThreads, absent: measuredLater},
 		{key: "shift-right-threads", target: &merged.ShiftRightThreads, absent: measuredLater},
 		{key: "listed-must-threads", target: &merged.Listed, absent: measuredLater},
+		{key: "tokens", target: &merged.Tokens, absent: measuredLater},
 	} {
 		value, given := fields[field.key]
 		if !given {
