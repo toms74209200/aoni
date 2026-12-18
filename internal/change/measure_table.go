@@ -17,4 +17,14 @@ var measureTable = [...]measure{
 	{name: "lead-time", of: func(m Measures) Gauge { return Value(m.LeadTime / LeadTime(time.Minute)) }},
 	{name: "must-threads", of: func(m Measures) Gauge { return Value(m.MustThreads) }},
 	{name: "shift-right-threads", of: func(m Measures) Gauge { return Value(m.ShiftRightThreads) }},
+	{name: "tokens-per-changed-line", of: func(m Measures) Gauge {
+		if m.Tokens == nil {
+			return NoValue{}
+		}
+		spent := m.Tokens.Input + m.Tokens.CacheCreation + m.Tokens.CacheRead + m.Tokens.Output
+		if spent == 0 || m.ChangedLines == 0 {
+			return NoValue{}
+		}
+		return Value(float64(spent) / float64(m.ChangedLines))
+	}},
 }
