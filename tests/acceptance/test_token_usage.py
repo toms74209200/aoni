@@ -148,6 +148,16 @@ def stopped_on_default_branch(aoni_binary, workspace, environment):
     subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the agent has stopped on a detached HEAD with the transcript")
+def stopped_on_detached_head(aoni_binary, workspace, environment):
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(["git", "switch", "-q", "--detach"], cwd=workspace, env=environment, check=True, capture_output=True)
+    stopped(run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
+    subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given("the agent has stopped with no input")
 def stopped_with_no_input(aoni_binary, workspace, environment):
     result = run(aoni_binary, workspace, environment, ["hook", "task"], "")
