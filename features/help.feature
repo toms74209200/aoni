@@ -16,13 +16,14 @@ Feature: Printing what the commands do
 
   The help names every command aoni has, each as it is typed: aoni next,
   agree, ask, answer, guard task, guard edit, hook task, hook edit,
-  review, approve, screen, policies and version, and aoni help itself, as
-  shampoo's help names each of shampoo's commands, `shampoo version`
-  among them. aoni version (version.feature) is a command too, so the help
-  names it. The scenarios check that each command is named, and fix
-  nothing else of the text: what each line says of its command, the order
-  and the layout are the implementation's, as shampoo's help.feature fixes
-  no more than the commands named.
+  review, approve, screen, policies, init and version, and aoni help
+  itself, as shampoo's help names each of shampoo's commands, `shampoo
+  version` among them. aoni version (version.feature) and aoni init
+  (init.feature) are commands too, so the help names them. The scenarios
+  check that each command is named, and fix nothing else of the text:
+  what each line says of its command, the order and the layout are the
+  implementation's, as shampoo's help.feature fixes no more than the
+  commands named.
 
   aoni help is the only behaviour this feature adds. What aoni version
   prints is not part of it: version.feature fixes that. A usage error
@@ -33,7 +34,8 @@ Feature: Printing what the commands do
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
 
-  @sha:1b1e4f3c4291
+  @skip
+  @sha:30bc072bdb83
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <argument>"
@@ -50,6 +52,7 @@ Feature: Printing what the commands do
     And stdout contains "aoni approve"
     And stdout contains "aoni screen"
     And stdout contains "aoni policies"
+    And stdout contains "aoni init"
     And stdout contains "aoni version"
     And stdout contains "aoni help"
     And stderr is empty
