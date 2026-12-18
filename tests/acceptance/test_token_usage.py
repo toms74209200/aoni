@@ -94,6 +94,16 @@ def subagent_transcript_with_message(workspace, input, creation, read, output):
     subagent_transcript_path(workspace).write_text(message(input, creation, read, output))
 
 
+@given(parsers.re("a subagent transcript with a message written twice using " + USAGE))
+def subagent_transcript_with_message_twice(workspace, input, creation, read, output):
+    """Writes the message on two lines of the same id, each with its own uuid, as Claude Code writes a message of two parts."""
+    first = json.loads(message(input, creation, read, output))
+    second = json.loads(message(input, creation, read, output))
+    second["message"]["id"] = first["message"]["id"]
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(json.dumps(first) + "\n" + json.dumps(second) + "\n")
+
+
 @given(parsers.re("the subagent transcript adds a message using " + USAGE))
 def subagent_transcript_adds_message(workspace, input, creation, read, output):
     with subagent_transcript_path(workspace).open("a") as transcript:

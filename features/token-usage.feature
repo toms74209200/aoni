@@ -339,3 +339,15 @@ Feature: Tokens a change used
     When the agent runs "aoni next"
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
+
+  @skip
+  Scenario: A message written more than once in a subagent transcript counts once
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message written twice using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
