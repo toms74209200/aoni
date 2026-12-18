@@ -315,6 +315,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
   @skip
+  @sha:a9458cdac5b7
   Scenario: The tokens of a subagent count for the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -327,6 +328,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
   @skip
+  @sha:2c65e3e73c27
   Scenario: A subagent transcript counts only what it added since the previous stop
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -341,6 +343,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
 
   @skip
+  @sha:6e3f00768a77
   Scenario: A message written more than once in a subagent transcript counts once
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -353,6 +356,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
   @skip
+  @sha:616b4ced2722
   Scenario: A message in the transcript and in a subagent transcript counts in each
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -365,6 +369,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 2 input, 4 cache creation, 6 cache read and 8 output tokens
 
   @skip
+  @sha:710c427b7a64
   Scenario: A file in the subagents directory not named as JSON Lines adds nothing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -377,6 +382,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
   @skip
+  @sha:774ab3e9b049
   Scenario: A subagent transcript in a directory under the subagents directory adds nothing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -389,6 +395,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
   @skip
+  @sha:7dd5496d4755
   Scenario: A subagent transcript that cannot be read shows the human the failure of aoni
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -401,6 +408,7 @@ Feature: Tokens a change used
     And "aoni next" still reports the state "Editing"
 
   @skip
+  @sha:e8e655620ee4
   Scenario: A stop that fails on a subagent transcript counts the transcript at the next stop
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
