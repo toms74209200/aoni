@@ -332,6 +332,10 @@ func TestParseReviewViolations(t *testing.T) {
 			`findings[2].fix has 4 characters, more than max-comment-length 3`,
 			`findings[2].at is late`,
 		}},
+		{name: "when ParseReview with items of cases over the limit and empty then returns them in the order of the items", input: `{"findings": [{"severity": "task", "title": "t", "cases": ["aaaaaaaaaaa", ""]}]}`, limit: 10, want: []string{
+			`findings[0].cases[0] has 11 characters, more than max-comment-length 10`,
+			`findings[0].cases[1] is empty, null or only white space`,
+		}},
 		{name: "when ParseReview with no violation then returns no error", input: `{"findings": [{"severity": "nit", "fix": "f"}]}`, limit: 10, want: []string{`<nil>`}},
 	}
 	for _, tt := range tests {

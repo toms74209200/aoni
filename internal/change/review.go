@@ -137,7 +137,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 			var violations Violations
 			for i, item := range items {
 				var said Word
-				if refused := word(&said)(fmt.Sprintf("%s[%d]", path, i), where, item); len(refused) > 0 {
+				if refused := word(&said)(fmt.Sprintf("%s[%d]", path, i), order{finding: where.finding, stage: where.stage, rank: where.rank, item: i}, item); len(refused) > 0 {
 					violations = append(violations, refused...)
 					continue
 				}
