@@ -17,6 +17,7 @@ type Sized struct {
 type TestSize interface {
 	testSize()
 	Limit(sizes TestSizes) time.Duration
+	word() string
 }
 
 type Small struct{}
@@ -24,6 +25,8 @@ type Small struct{}
 type Medium struct{}
 
 type Large struct{}
+
+var testSizeWords = map[string]TestSize{"small": Small{}, "medium": Medium{}, "large": Large{}}
 
 func (Unsized) size() {}
 func (Sized) size()   {}
@@ -35,3 +38,7 @@ func (Large) testSize()  {}
 func (Small) Limit(sizes TestSizes) time.Duration  { return sizes.Small }
 func (Medium) Limit(sizes TestSizes) time.Duration { return sizes.Medium }
 func (Large) Limit(sizes TestSizes) time.Duration  { return sizes.Large }
+
+func (Small) word() string  { return "small" }
+func (Medium) word() string { return "medium" }
+func (Large) word() string  { return "large" }

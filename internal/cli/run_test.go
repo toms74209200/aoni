@@ -3380,45 +3380,142 @@ func TestRunVersion(t *testing.T) {
 
 func TestRunInit(t *testing.T) {
 	tests := []struct {
-		name        string
-		args        []string
-		topLevel    func() (string, error)
-		writePolicy func(string, change.PolicyFile) change.PolicyWriting
-		want        int
-		wantStdout  string
-		wantErr     string
-		wantRoots   []string
-		wantStderr  string
+		name         string
+		args         []string
+		stdin        string
+		topLevel     func() (string, error)
+		writeSetting func(string, change.Setting) change.SettingWriting
+		want         int
+		wantStdout   string
+		wantErr      string
+		wantRoots    []string
+		wantStderr   string
 	}{
-		{name: "when Run with init and no file then returns 0 reporting every recommended policy written at the root", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
-		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init and a policy that exists then returns 0 reporting it kept and the others written", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			if file.Name == "functions" {
-				return change.PolicyKept{Path: "p/" + file.Name}
+		{name: "when Run with init and no input then returns 0 reporting every recommended policy written at the root", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
 			}
-			return change.PolicyWritten{Path: "p/" + file.Name}
+			return change.SettingWritten{Path: path}
+		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
+		{name: "when Run with init and a policy that exists then returns 0 reporting it kept and the others written", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			if path == "p/functions" {
+				return change.SettingKept{Path: path}
+			}
+			return change.SettingWritten{Path: path}
 		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":["p/functions"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init outside a git repository then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "", errors.New("not a git repository") }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
+		{name: "when Run with init and the check of a recommended rule then returns 0 reporting the policies, the rule and its check written", args: []string{"init"}, stdin: `{"checks": {"lint": {"command": "make lint"}}}`, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingWritten{Path: path}
+		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests","r/lint","c/lint"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
+		{name: "when Run with init and the check of a rule that exists then returns 0 reporting the rule kept and its check written", args: []string{"init"}, stdin: `{"checks": {"lint": {"command": "make lint"}}}`, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			if path == "r/lint" {
+				return change.SettingKept{Path: path}
+			}
+			return change.SettingWritten{Path: path}
+		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests","c/lint"],"kept":["r/lint"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
+		{name: "when Run with init and a rule that is not recommended then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, stdin: `{"checks": {"style": {"command": "make style"}}}`, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingWritten{Path: path}
+		}, want: 2, wantStdout: "", wantErr: `the input of init gives a check to "style", which is not a recommended rule: ["commit-message" "coverage" "lint" "small-tests"]`, wantRoots: []string{}, wantStderr: ""},
+		{name: "when Run with init and input that is not JSON then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, stdin: `not JSON`, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingWritten{Path: path}
+		}, want: 2, wantStdout: "", wantErr: `the input of init is not one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}}: invalid character 'o' in literal null (expecting 'u')`, wantRoots: []string{}, wantStderr: ""},
+		{name: "when Run with init outside a git repository then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "", errors.New("not a git repository") }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `cannot find the root of the repository to write .shampoo/ at: not a git repository`, wantRoots: []string{}, wantStderr: ""},
-		{name: "when Run with init and a policy it cannot write then returns 2 naming its file with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyUnwritten{Path: "p/" + file.Name, Err: errors.New("permission denied")}
+		{name: "when Run with init and a policy it cannot write then returns 2 naming its file with nothing on stdout", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingUnwritten{Path: path, Err: errors.New("permission denied")}
 		}, want: 2, wantStdout: "", wantErr: `cannot write p/assertions: permission denied`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init followed by an argument then returns 2 with the usage writing nothing", args: []string{"init", "now"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
+		{name: "when Run with init followed by an argument then returns 2 with the usage writing nothing", args: []string{"init", "now"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			roots := []string{}
-			writePolicy := func(root string, file change.PolicyFile) change.PolicyWriting {
+			writeSetting := func(root string, setting change.Setting) change.SettingWriting {
 				roots = append(roots, root)
-				return tt.writePolicy(root, file)
+				return tt.writeSetting(root, setting)
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, writePolicy, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(slices.Compact(roots), tt.wantRoots) {
 				t.Errorf("got %d, %q, %v, roots %q, stderr %q, want %d, %q, %s, roots %q", got, stdout.String(), err, roots, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantRoots)

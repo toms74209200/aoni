@@ -1,0 +1,189 @@
+//go:build small
+
+package change
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+	"testing/quick"
+
+	"github.com/BurntSushi/toml"
+)
+
+func TestParseSetup(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Setup
+		wantErr bool
+	}{
+		{name: "when ParseSetup with an empty input then returns no check", input: "", want: Setup{}},
+		{name: "when ParseSetup with no checks then returns no check", input: `{}`, want: Setup{}},
+		{name: "when ParseSetup with checks holding no rule then returns no check", input: `{"checks": {}}`, want: Setup{}},
+		{name: "when ParseSetup with a check with no size then returns it small", input: `{"checks": {"lint": {"command": "make lint"}}}`, want: Setup{Checks: []RecommendedCheck{
+			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+		}}},
+		{name: "when ParseSetup with every recommended rule then returns their checks in the order of their ids", input: `{"checks": {"lint": {"command": "make lint", "size": "small"}, "small-tests": {"command": "go test ./...", "paths": ["**/*.go", "go.mod"]}, "coverage": {"command": "scripts/coverage.sh", "size": "medium"}, "commit-message": {"command": "scripts/commit-message.sh", "size": "large"}}}`, want: Setup{Checks: []RecommendedCheck{
+			{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
+			{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
+			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
+		}}},
+		{name: "when ParseSetup with a rule that is not recommended then returns an error", input: `{"checks": {"style": {"command": "make style"}}}`, wantErr: true},
+		{name: "when ParseSetup with a rule that is not recommended among recommended ones then returns an error", input: `{"checks": {"lint": {"command": "make lint"}, "style": {"command": "make style"}}}`, wantErr: true},
+		{name: "when ParseSetup with an empty command then returns an error", input: `{"checks": {"lint": {"command": ""}}}`, wantErr: true},
+		{name: "when ParseSetup with no command then returns an error", input: `{"checks": {"lint": {}}}`, wantErr: true},
+		{name: "when ParseSetup with a null check then returns an error", input: `{"checks": {"lint": null}}`, wantErr: true},
+		{name: "when ParseSetup with a size other than small, medium and large then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": "huge"}}}`, wantErr: true},
+		{name: "when ParseSetup with an empty size then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": ""}}}`, wantErr: true},
+		{name: "when ParseSetup with a key a check does not have then returns an error", input: `{"checks": {"lint": {"command": "make lint", "timeout": 60}}}`, wantErr: true},
+		{name: "when ParseSetup with a command that is not a string then returns an error", input: `{"checks": {"lint": {"command": 3}}}`, wantErr: true},
+		{name: "when ParseSetup with a size that is not a string then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": 1}}}`, wantErr: true},
+		{name: "when ParseSetup with paths that are not a list then returns an error", input: `{"checks": {"small-tests": {"command": "go test ./...", "paths": "**/*.go"}}}`, wantErr: true},
+		{name: "when ParseSetup with tasks then returns an error", input: `{"tasks": "todo.md", "checks": {"lint": {"command": "make lint"}}}`, wantErr: true},
+		{name: "when ParseSetup with checks that are not an object then returns an error", input: `{"checks": ["lint"]}`, wantErr: true},
+		{name: "when ParseSetup with input that is not JSON then returns an error", input: `not JSON`, wantErr: true},
+		{name: "when ParseSetup with a JSON object cut short then returns an error", input: `{"checks": {`, wantErr: true},
+		{name: "when ParseSetup with two JSON objects then returns an error", input: `{} {}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseSetup([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || (err != nil) != tt.wantErr {
+				t.Errorf("ParseSetup(%q) = %v, %v, want %v, error %v", tt.input, got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseSetupProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when ParseSetup with a check of any command and paths then returns them", property: func(first rune, rest string, paths []string) bool {
+			command := "c" + string(first) + rest
+			input, err := json.Marshal(map[string]any{"checks": map[string]any{"coverage": map[string]any{"command": command, "paths": paths}}})
+			if err != nil {
+				return false
+			}
+
+			got, err := ParseSetup(input)
+
+			return err == nil && len(got.Checks) == 1 && got.Checks[0].Command == Command(command) && reflect.DeepEqual(got.Checks[0].Paths, paths)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestSetupSettings(t *testing.T) {
+	tests := []struct {
+		name         string
+		setup        Setup
+		wantPolicies []string
+		wantRules    map[string]string
+		wantChecks   map[string]string
+	}{
+		{name: "when Settings with no check then returns the recommended policies alone", setup: Setup{}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{}, wantChecks: map[string]string{}},
+		{name: "when Settings with every recommended rule then returns each rule and its check as shampoo init writes them", setup: Setup{Checks: []RecommendedCheck{
+			{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
+			{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
+			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
+		}}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{
+			"lint":           "rule = \"The code passes the project's linter.\"\ncheck = \"lint\"\ntransitions = [\"edit\", \"task\", \"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+			"small-tests":    "rule = \"Every small test passes.\"\ncheck = \"small-tests\"\ntransitions = [\"edit\", \"task\", \"pr\"]\npaths = [\"**/*.go\", \"go.mod\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+			"coverage":       "rule = \"Small-test coverage is at least the project's threshold.\"\ncheck = \"coverage\"\ntransitions = [\"task\", \"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+			"commit-message": "rule = \"Every commit message follows the project's format.\"\ncheck = \"commit-message\"\ntransitions = [\"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+		}, wantChecks: map[string]string{
+			"lint":           "command = \"make lint\"\nsize = \"small\"\n",
+			"small-tests":    "command = \"go test ./...\"\nsize = \"small\"\n",
+			"coverage":       "command = \"scripts/coverage.sh\"\nsize = \"medium\"\n",
+			"commit-message": "command = \"scripts/commit-message.sh\"\nsize = \"large\"\n",
+		}},
+		{name: "when Settings with paths given empty then returns the rule without paths", setup: Setup{Checks: []RecommendedCheck{
+			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{}},
+		}}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{
+			"small-tests": "rule = \"Every small test passes.\"\ncheck = \"small-tests\"\ntransitions = [\"edit\", \"task\", \"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+		}, wantChecks: map[string]string{
+			"small-tests": "command = \"go test ./...\"\nsize = \"small\"\n",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.setup.Settings()
+
+			policies := []string{}
+			rules := map[string]string{}
+			checks := map[string]string{}
+			for _, setting := range got {
+				switch s := setting.(type) {
+				case PolicyFile:
+					policies = append(policies, s.Name)
+				case RuleFile:
+					rules[s.Name] = string(s.Content)
+				case CheckFile:
+					checks[s.Name] = string(s.Content)
+				}
+			}
+			if !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) {
+				t.Errorf("Settings() = %q, %q, %q, want %q, %q, %q", policies, rules, checks, tt.wantPolicies, tt.wantRules, tt.wantChecks)
+			}
+		})
+	}
+}
+
+func TestSetupSettingsProperties(t *testing.T) {
+	tests := []struct {
+		name     string
+		property any
+	}{
+		{name: "when Settings with a check of any command and paths then returns the check and the rule holding them as TOML", property: func(id, command string, paths []string) bool {
+			setup := Setup{Checks: []RecommendedCheck{{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Large{}, Paths: paths}}}
+
+			got := setup.Settings()
+
+			var check struct {
+				Command string `toml:"command"`
+				Size    string `toml:"size"`
+			}
+			var rule struct {
+				Check string   `toml:"check"`
+				Paths []string `toml:"paths"`
+			}
+			for _, setting := range got {
+				var err error
+				switch s := setting.(type) {
+				case PolicyFile:
+				case RuleFile:
+					_, err = toml.Decode(string(s.Content), &rule)
+				case CheckFile:
+					_, err = toml.Decode(string(s.Content), &check)
+				}
+				if err != nil {
+					return false
+				}
+			}
+			return check.Command == command && check.Size == "large" && rule.Check == id && len(rule.Paths) == len(paths) && (len(paths) == 0 || reflect.DeepEqual(rule.Paths, paths))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quick.Check(tt.property, nil)
+
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
