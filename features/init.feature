@@ -90,9 +90,9 @@ Feature: Writing the recommended settings of a project with no choices
   small-tests, coverage and commit-message. For each rule given, aoni init
   writes .shampoo/rules/<rule>.toml and .shampoo/checks/<rule>.toml, byte
   for byte as shampoo's init writes them for the same input, so aoni and
-  shampoo can replace each other (#72; tests/acceptance/shampoo_init holds
-  an input, in input.json, and the rules and checks shampoo 0.0.9's init
-  wrote for it):
+  shampoo can replace each other (#72; tests/acceptance/shampoo_init and
+  tests/acceptance/shampoo_init_empty_paths each hold an input, in
+  input.json, and the rules and checks shampoo 0.0.9's init wrote for it):
   - the rule holds shampoo's statement of the rule as "rule", the id as
     "check", shampoo's transitions of the rule (edit, task and pr for lint
     and small-tests; task and pr for coverage; pr for commit-message), the
@@ -234,9 +234,17 @@ Feature: Writing the recommended settings of a project with no choices
   @skip
   Scenario: Each recommended rule given is written with its check as shampoo writes them
     Given a git repository on the branch "add-greeting"
-    When the agent runs "aoni init" with the checks shampoo's init was given
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init"
     Then the exit code is 0
-    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init"
+    And stderr is empty
+
+  @skip
+  Scenario: Paths given empty are not written, as shampoo writes them
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_paths"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_paths"
     And stderr is empty
 
   @skip

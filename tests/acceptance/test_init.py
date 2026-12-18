@@ -10,7 +10,7 @@ from conftest import REPO_ROOT
 scenarios(str(REPO_ROOT / "features" / "init.feature"))
 
 HAND_WRITTEN = "text = 'Written by hand.'\n"
-SHAMPOO_INIT = REPO_ROOT / "tests" / "acceptance" / "shampoo_init"
+ACCEPTANCE = REPO_ROOT / "tests" / "acceptance"
 
 
 def files_under(workspace, directory):
@@ -74,13 +74,13 @@ def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
     )
 
 
-@when(parsers.parse('the agent runs "aoni {arguments}" with the checks shampoo\'s init was given'), target_fixture="result")
-def run_aoni_with_shampoo_input(aoni_binary, workspace, environment, arguments):
+@when(parsers.parse('the agent runs "aoni {arguments}" with the checks shampoo\'s init was given in "{fixture}"'), target_fixture="result")
+def run_aoni_with_shampoo_input(aoni_binary, workspace, environment, arguments, fixture):
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,
         env=environment,
-        input=(SHAMPOO_INIT / "input.json").read_text(),
+        input=(ACCEPTANCE / fixture / "input.json").read_text(),
         capture_output=True,
         text=True,
     )
@@ -147,10 +147,10 @@ def policy_is_hand_written(workspace, policy):
     assert (workspace / ".shampoo" / "policies" / f"{policy}.toml").read_text() == HAND_WRITTEN
 
 
-@then(parsers.parse('the rules and checks under "{directory}" are byte for byte the ones shampoo\'s init wrote'))
-def rules_and_checks_are_shampoos(workspace, directory):
+@then(parsers.parse('the rules and checks under "{directory}" are byte for byte the ones shampoo\'s init wrote in "{fixture}"'))
+def rules_and_checks_are_shampoos(workspace, directory, fixture):
     for kind in ("rules", "checks"):
-        expected = {path.name: path.read_bytes() for path in (SHAMPOO_INIT / kind).glob("*.toml")}
+        expected = {path.name: path.read_bytes() for path in (ACCEPTANCE / fixture / kind).glob("*.toml")}
         written = {path.name: path.read_bytes() for path in (workspace / directory / kind).glob("*.toml")}
         assert sorted(written) == sorted(expected), f"{kind}: {sorted(written)}"
         for name, data in expected.items():
