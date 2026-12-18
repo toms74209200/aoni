@@ -251,7 +251,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold no tokens
 
-  @skip
   @sha:40958f123350
   Scenario: A message written more than once counts once
     Given a git repository on the branch "add-greeting"
@@ -263,7 +262,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
-  @skip
   @sha:52f66a35a88a
   Scenario: A message written more than once counts with its last usage
     Given a git repository on the branch "add-greeting"
@@ -276,7 +274,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
-  @skip
   @sha:f5daee855962
   Scenario: A message written again after a stop counts again at the next stop
     Given a git repository on the branch "add-greeting"
@@ -290,7 +287,6 @@ Feature: Tokens a change used
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
-  @skip
   @sha:bb6b30ff0cb7
   Scenario: A message with no id adds nothing
     Given a git repository on the branch "add-greeting"
