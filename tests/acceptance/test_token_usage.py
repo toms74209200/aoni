@@ -120,6 +120,13 @@ def subagents_file_not_jsonl(workspace, input, creation, read, output):
     (subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.json").write_text(message(input, creation, read, output))
 
 
+@given(parsers.re("a subagent transcript in a directory under the subagents directory with a message using " + USAGE))
+def subagent_transcript_in_subdirectory(workspace, input, creation, read, output):
+    nested = subagents_path(workspace) / "nested"
+    nested.mkdir(parents=True, exist_ok=True)
+    (nested / "agent-a1b2c3d4e5f6a7b8c.jsonl").write_text(message(input, creation, read, output))
+
+
 @given(parsers.re("the subagent transcript adds a message using " + USAGE))
 def subagent_transcript_adds_message(workspace, input, creation, read, output):
     with subagent_transcript_path(workspace).open("a") as transcript:
