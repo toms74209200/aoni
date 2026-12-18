@@ -1,0 +1,37 @@
+# shampoo's recommended policies, as shampoo's init writes them: the text of
+# each, from the policies of shampoo's internal/setup/setup.go.
+
+[assertions]
+text = 'Every test asserts what the code must do: none asserts nothing or restates the implementation.'
+
+[comments]
+text = 'A comment says what the code cannot: no comment that restates the code.'
+
+[dead-code]
+text = 'No code, argument or setting is left unused.'
+
+[errors]
+text = 'Every error is handled or returned: none is ignored or only logged.'
+
+[functions]
+text = 'A function adds something its callers would otherwise write: no wrapper used in one place, and no function that only calls one level down.'
+
+[overfitting]
+text = "Code solves the problem, not the test: no hard-coded value or branch for a test's case."
+
+[pull-requests]
+text = 'A pull request is one task, kept small: what can merge on its own is a pull request of its own.'
+
+[reuse]
+text = 'What the project or its dependencies already do is used, not written again.'
+
+[scope]
+text = 'A change does the task and nothing else: no refactoring or reformatting on the way.'
+
+[tests]
+text = '''
+Code and tests are two sides of one thing. Tests are as many small tests
+as possible.
+- Code with side effects is tested by medium or larger tests, written knowing their cost
+- DAMP over DRY
+- Arrange-Act-Assert'''

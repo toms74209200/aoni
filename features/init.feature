@@ -33,10 +33,11 @@ Feature: Writing the recommended settings of a project with no choices
   policies, shampoo's recommended set, one file each:
   .shampoo/policies/<id>.toml for assertions, comments, dead-code,
   errors, functions, overfitting, pull-requests, reuse, scope and tests.
-  Each holds "text", shampoo's recommended text of the policy, and
-  "review" true, as shampoo writes them, so each is a policy aoni policies
-  prints and aoni next gives the reviewer in AgentReview (policies.feature,
-  next.feature). It writes nothing else:
+  Each holds "text", shampoo's recommended text of the policy, word for
+  word as shampoo writes it (tests/acceptance/recommended_policies.toml
+  holds shampoo's texts), and "review" true, as shampoo writes them, so
+  each is a policy aoni policies prints and aoni next gives the reviewer
+  in AgentReview (policies.feature, next.feature). It writes nothing else:
   - no rule and no check: a recommended rule is written only with the
     check command it is given, as in shampoo, and no choice gives one
   - no .shampoo/settings.toml: shampoo writes it for "tasks" alone, which
@@ -109,11 +110,11 @@ Feature: Writing the recommended settings of a project with no choices
       | a git repository with "go.mod" and ".golangci.yml" and "Makefile" committed on the branch "master" |
 
   @skip
-  Scenario: The recommended policies are marked for review
+  Scenario: The recommended policies hold shampoo's texts and are marked for review
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with no input
     Then the exit code is 0
-    And every policy under ".shampoo/policies/" has a text and is marked for review
+    And every policy under ".shampoo/policies/" holds shampoo's recommended text and is marked for review
 
   @skip
   Scenario: The recommended policies are the ones aoni policies prints

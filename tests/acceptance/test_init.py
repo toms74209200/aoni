@@ -51,15 +51,13 @@ def stderr_is_empty(result):
     assert result.stderr == "", result.stderr
 
 
-@then(parsers.parse('every policy under "{directory}" has a text and is marked for review'))
-def every_policy_for_review(workspace, directory):
-    paths = sorted((workspace / directory).glob("*.toml"))
-    assert paths, f"no policy under {directory}"
-    for path in paths:
-        policy = tomllib.loads(path.read_text())
-        assert set(policy) == {"text", "review"}, f"{path.name}: {policy!r}"
-        assert isinstance(policy["text"], str) and policy["text"].strip(), f"{path.name}: {policy!r}"
-        assert policy["review"] is True, f"{path.name}: {policy!r}"
+@then(parsers.parse('every policy under "{directory}" holds shampoo\'s recommended text and is marked for review'))
+def every_policy_is_recommended(workspace, directory):
+    recommended = tomllib.loads((REPO_ROOT / "tests" / "acceptance" / "recommended_policies.toml").read_text())
+    written = {path.stem: tomllib.loads(path.read_text()) for path in (workspace / directory).glob("*.toml")}
+    assert sorted(written) == sorted(recommended), sorted(written)
+    for policy, expected in recommended.items():
+        assert written[policy] == {"text": expected["text"], "review": True}, f"{policy}: {written[policy]!r}"
 
 
 @then(parsers.parse('"aoni policies" prints every policy under "{directory}"'))
