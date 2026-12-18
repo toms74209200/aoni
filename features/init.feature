@@ -133,12 +133,14 @@ Feature: Writing the recommended settings of a project with no choices
   "exceptions" on another recommended rule is refused, as shampoo's init
   refuses it, since the input aoni init parses has a place for the
   exceptions file of lint alone (the parse-dont-validate policy). A file
-  that is not inside the repository, absolute or leading out of it, is
-  refused as well, where shampoo's init writes it: aoni guard reads such a
-  rule as malformed (guard.feature), as shampoo's guard does, so writing
-  it would set up a project its guard refuses; parsing the input into what
-  the rule holds refuses it where it enters, before anything is written
-  (the parse-dont-validate policy).
+  that is not inside the repository is refused as well, where shampoo's
+  init writes it: an absolute path, or any path that leads out of the
+  repository once cleaned, not only one that starts with "..", such as
+  "out/../../lint.txt", which descends before it leads out. aoni guard
+  reads such a rule as malformed (guard.feature), as shampoo's guard does,
+  so writing it would set up a project its guard refuses; parsing the
+  input into what the rule holds refuses it where it enters, before
+  anything is written (the parse-dont-validate policy).
 
   When no policy under .shampoo/policies/ is marked for review once init
   has run, aoni init says so on stderr, as shampoo's init does (#541): no
@@ -546,3 +548,4 @@ Feature: Writing the recommended settings of a project with no choices
       | {"checks": {"lint": {"command": "make lint", "exceptions": {"file": "out/exceptions/lint.txt"}}}}  |
       | {"checks": {"lint": {"command": "make lint", "exceptions": "/tmp/lint.txt"}}}                      |
       | {"checks": {"lint": {"command": "make lint", "exceptions": "../lint.txt"}}}                        |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": "out/../../lint.txt"}}}                 |
