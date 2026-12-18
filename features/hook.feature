@@ -173,7 +173,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "systemMessage"
     And the check "lint" has not run
 
-  @skip
   @sha:6371b934a324
   Scenario: An edit in PR answers the hook as a pass without running gh
     Given a git repository on the branch "add-greeting"
@@ -194,7 +193,6 @@ Feature: Answering the hooks of the agent
     And the check "lint" has not run
     And aoni has run no "gh"
 
-  @skip
   @sha:2c982b146f20
   Scenario: An edit in Editing with an open pull request answers the hook without running gh
     Given a git repository on the branch "add-greeting"
