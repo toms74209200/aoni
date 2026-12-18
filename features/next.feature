@@ -287,17 +287,40 @@ Feature: Telling the agent the state of the change
   field "answers" of its own beside "decisions" would split what the
   agent works from in two.
 
-  aoni gives the "decisions" in Editing alone, where the agent works on
-  the change. In Scoping none are recorded yet, and in Asking the agent
-  waits for the human. In AgentReview the reviewer judges the change
-  against the policies with the prompt aoni next gives; in PR the agent
-  opens the pull request with the "summary", which holds the decisions
-  already, or waits; in Stuck it hands the change to a human; and Merged
-  and Abandoned have ended. HumanReview, where the agent answers the
-  threads grounded in the decisions (docs/design.md 4.5, thread.feature),
-  is left to its own task (#625): it specifies there what the screen
-  would have shown, the findings and the decisions, in the shape given
-  here, so that what aoni next gives in HumanReview is specified at once.
+  aoni gives the "decisions" in Editing, where the agent works on the
+  change, and in HumanReview, where it answers the threads grounded in
+  them (below), and nowhere else. In Scoping none are recorded yet, and in
+  Asking the agent waits for the human. In AgentReview the reviewer judges
+  the change against the policies with the prompt aoni next gives; in PR
+  the agent opens the pull request with the "summary", which holds the
+  decisions already, or waits; in Stuck it hands the change to a human;
+  and Merged and Abandoned have ended.
+
+  In HumanReview the human reviews the change beside what the review
+  screen shows (docs/design.md 4.5, invariant 2): the findings of
+  AgentReview, with how each was settled, and the decisions of Scoping and
+  Asking (screen.feature). With no screen set the human reviews in the
+  conversation (thread.feature), where the agent alone can show them; and
+  the agent answers the threads grounded in the decisions (thread.feature)
+  in either case. So aoni next in HumanReview also gives, beside the
+  "threads" and the "change" (thread.feature), the "decisions", in the
+  shape given above for Editing, and the "findings": those of the review
+  the round entered HumanReview from, the latest review, the findings the
+  screen shows as notes. They are listed as "findings" lists them in
+  AgentReview and Editing, each with its "id", the fields of its
+  severity, and its "resolution", "accepted" or "declined": every finding
+  of that review is settled, or the change would not have left
+  AgentReview. That review has no must finding, so none has a "dispute"
+  or "kept". "findings" is [] when that review found none, as "answers"
+  is [] while no question has been answered. The names are those the
+  ledger keeps and "findings" already uses, and the notes of the screen
+  are read from the same listing; a name of its own, or a shape of the
+  notes such as "AgentReview nit, accepted", would give the agent the
+  same findings in two shapes. aoni gives both whether or not [screen] is
+  set: what aoni next gives depends on the ledger, not on how the human
+  looks at it; with a screen set the agent still answers the threads, and
+  a change that adds and removes no line shows no note on the screen
+  (screen.feature).
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
@@ -579,7 +602,7 @@ Feature: Telling the agent the state of the change
       """
 
   # The scenario below passes before aoni gives any "decisions": it guards
-  # that they are given in Editing alone.
+  # that they are given in Editing and HumanReview alone.
   @sha:8a12705adeca
   Scenario: A change in AgentReview is given no decisions
     Given a git repository on the branch "add-greeting"
