@@ -328,6 +328,21 @@ Feature: Checking the work of the change
   would otherwise pass a tree that reached a stop, or send the change
   back to Stuck before the agent could act on the direction.
 
+  A check whose run reaches a stop, of a rule's violations, of
+  [workflow-failure], of a rule's exceptions or of its own time budget,
+  stops the checks after it, at task as at edit, as shampoo's guard stops
+  once a check reaches a stop (#119: what shampoo has, aoni does the same
+  way). shampoo's stop sends the work to repair the harness; aoni's moves
+  the change to Stuck, as above, where a human decides before the work
+  goes on, so the checks after it would decide nothing. Every rule that
+  points to the check is judged and counted before the checks stop, so
+  stderr names each of them that does not pass, as shampoo judges every
+  rule on a check before it stops. A violation within its rule's budget
+  and stop, or one that reaches only a budget above 0, stops nothing.
+  The checks that ran give the exit: 1, or 2 when one of them or its
+  judge misbehaved. The limit of failed runs is no stop of a check: it counts
+  whole runs once they end.
+
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
     Given a clone of a repository whose default branch is "trunk"
@@ -868,6 +883,69 @@ Feature: Checking the work of the change
     When the agent runs "aoni guard task"
     Then the exit code is 0
     And the check "lint" has run once
+
+  @skip
+  @sha:ae79de58e352
+  Scenario Outline: A violation within its budget does not stop the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 2, runs = 20 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And the check "acceptance" has run once
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  @sha:3b16fd3edf23
+  Scenario Outline: A violation exceeding a zero budget stops the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 0, runs = 1 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "Stuck"
+    And the check "acceptance" has not run
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  @sha:241dcde19cec
+  Scenario Outline: Every rule on a check is judged before stopping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "exacting" guarding <transition> with check "lint" and budget = { violations = 0, runs = 1 }
+    And a rule "lenient" guarding <transition> with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "exacting"
+    And stderr contains "lenient"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
 
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
@@ -1976,11 +2054,12 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @sha:65b16e4f5e4d
+  @skip
+  @sha:d1496980e98d
   Scenario: A rule's stop reached at edit in a run where an edit check misbehaved moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
-    And a check "lint" that prints "found TODO" and exits 1
+    And a check "lint" that needs "test", prints "found TODO" and exits 1
     And a rule "no-todo" guarding edit with check "lint" and stop = { violations = 1, runs = 1 }
     And a check "test" that exits 3
     And a rule "tests" guarding edit with check "test"
