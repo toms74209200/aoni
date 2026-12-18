@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -77,6 +78,7 @@ type Ledger struct {
 	PassEdit       func(change.EditPass) error
 	FailEdit       func(change.EditFailure) error
 	MisbehaveEdit  func(change.EditMisbehavior) error
+	Spend          func(change.Tokens) change.Recording
 	Spent          func() ([][]byte, error)
 }
 
@@ -384,6 +386,9 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		MisbehaveEdit: func(misbehavior change.EditMisbehavior) error {
 			return replace(editMisbehaved, misbehavior)
+		},
+		Spend: func(spent change.Tokens) change.Recording {
+			return write(filepath.Join(tokens, rand.Text()+".json"), spent)
 		},
 		Spent: func() ([][]byte, error) {
 			entries, err := os.ReadDir(tokens)

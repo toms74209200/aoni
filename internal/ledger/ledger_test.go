@@ -212,16 +212,12 @@ func TestOpen(t *testing.T) {
 			records, err := l.Spent()
 			return []any{records, err}
 		}, want: []any{[][]byte(nil), nil}},
-		{name: "when Open with the tokens of a stop recorded then returns their content", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens"), 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens", "a.json"), []byte(`{"input":1}`), 0o644); err != nil {
-				return err
-			}
+		{name: "when Open with the tokens of two stops recorded then returns recorded for each and reads both back", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			first := l.Spend(change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4})
+			second := l.Spend(change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4})
 			records, err := l.Spent()
-			return []any{records, err}
-		}, want: []any{[][]byte{[]byte(`{"input":1}`)}, nil}},
+			return []any{first, second, records, err}
+		}, want: []any{change.Recorded{}, change.Recorded{}, [][]byte{[]byte(`{"input":1,"cache-creation":2,"cache-read":3,"output":4}` + "\n"), []byte(`{"input":1,"cache-creation":2,"cache-read":3,"output":4}` + "\n")}, nil}},
 		{name: "when Open with tokens that cannot be listed then returns an error", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
 				return err
