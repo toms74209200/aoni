@@ -196,8 +196,9 @@ Feature: Telling the agent the state of the change
   of done. Once a review of the round is recorded and its findings await
   settlement, aoni next gives the "findings" alone, with no "action" and
   no "prompt". In Editing, while the latest review has a must finding,
-  aoni next also gives its "findings", with no "action", so that the
-  agent knows which must findings to fix or dispute (review.feature).
+  aoni next also gives its "findings", beside the "decisions" (below),
+  with no "action", so that the agent knows which must findings to fix or
+  dispute (review.feature).
 
   The change of the first round runs from the tree of the commit the
   branch was created from to the tree of the branch head, the tree an
@@ -254,6 +255,49 @@ Feature: Telling the agent the state of the change
   "text" and "example". A policy file that is not TOML, a "review" that is
   not a boolean, and a [state-machine.review.requirements] that is not a
   table are aoni's own failure.
+
+  In Editing, aoni next also gives the "decisions": what aoni agree
+  recorded in Scoping and what the human answered in Asking, the
+  decisions the agent works from (docs/design.md 4.4, invariants 1 and 2).
+  The review screen and the "summary" show them to the human
+  (screen.feature, summary.feature), but no command gave them to the
+  agent, which after a compaction or in a new session could not learn
+  what was agreed. aoni next is the agent's one entry point, as shampoo
+  next is, so they come with it rather than from a command of their own.
+  They come beside whatever else Editing gives: the "findings" of a must
+  finding, and the "action" "continue" or "fix-pr" with its "failures"
+  and "conflict".
+
+  The "decisions" are the decisions aoni agree recorded last, which take
+  the place of those agreed before (agree.feature), in the shape the
+  ledger keeps them: "scope", "done_when", "approach", "commit_plan" and
+  "skip_human_review", true or false, false when the ledger holds none, as
+  aoni agree reads its absence. Beside them, "answers", named as the
+  ledger names them, lists every question of the change the human has
+  answered, in the order they were asked, each with the "decision",
+  "alternatives" and "tradeoffs" of the question and the "answer" of the
+  human, the keys the ledger keeps them under; it is [] while none has
+  been answered, as "failures" is [] while none failed. These are the
+  decisions the review screen shows, read as it reads them: the
+  directions of Stuck are left out, as there. The note "Scoping" has a
+  line "skip_human_review" only when it is true, as a note has a line only
+  for what it says, while JSON gives the boolean the ledger holds. A list
+  of one item per note, in the order of the notes, would leave the agent
+  to tell the agreed decisions from an answer by their keys, and a field
+  "answers" of its own beside "decisions" would split what the agent
+  works from in two.
+
+  aoni gives the "decisions" in Editing alone, where the agent works on
+  the change. In Scoping none are recorded yet, and in Asking the agent
+  waits for the human. In AgentReview the reviewer judges the change
+  against the policies with the prompt aoni next gives; in PR the agent
+  opens the pull request with the "summary", which holds the decisions
+  already, or waits; in Stuck it hands the change to a human; and Merged
+  and Abandoned have ended. HumanReview, where the agent answers the
+  threads grounded in the decisions (docs/design.md 4.5, thread.feature),
+  is left to its own task (#625): it specifies there what the screen
+  would have shown, the findings and the decisions, in the shape given
+  here, so that what aoni next gives in HumanReview is specified at once.
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
