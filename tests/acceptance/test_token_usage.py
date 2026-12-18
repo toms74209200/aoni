@@ -86,6 +86,16 @@ def transcript_with_message_twice(workspace, input, creation, read, output):
     transcript_path(workspace).write_text(SESSION.read_text() + line + line)
 
 
+@given(parsers.re("the transcript writes the message again using " + USAGE))
+def transcript_writes_message_again(workspace, input, creation, read, output):
+    """Adds a line of the id of the last message with the usage given, as Claude Code writes a later part of a message."""
+    last = json.loads(transcript_path(workspace).read_text().splitlines()[-1])
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["id"] = last["message"]["id"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
 @given(parsers.re("the transcript adds a message using " + USAGE))
 def transcript_adds_message(workspace, input, creation, read, output):
     with transcript_path(workspace).open("a") as transcript:
