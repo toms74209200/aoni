@@ -66,16 +66,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			answer = showing{message: report}
 		}
 		output := struct {
-			Code          int    `json:"code"`
-			Report        string `json:"report"`
-			Decision      string `json:"decision,omitempty"`
-			Reason        string `json:"reason,omitempty"`
+			Code   int    `json:"code"`
+			Report string `json:"report"`
+			*blocked
 			SystemMessage string `json:"systemMessage,omitempty"`
 		}{Code: code, Report: report}
 		switch a := answer.(type) {
 		case letting:
 		case blocking:
-			output.Decision, output.Reason = "block", a.reason
+			output.blocked = &blocked{Decision: "block", Reason: a.reason, FollowupMessage: a.reason, AdditionalContext: a.reason}
 		case showing:
 			output.SystemMessage = a.message
 		}
@@ -103,7 +102,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				return json.NewEncoder(stdout).Encode(struct {
 					HookSpecificOutput context `json:"hookSpecificOutput"`
-				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}})
+					AdditionalContext  string  `json:"additional_context"`
+				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}, AdditionalContext: text})
 			},
 		}[*sessionStart]
 		if options.NArg() > 0 {

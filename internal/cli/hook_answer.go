@@ -12,3 +12,10 @@ type showing struct{ message string }
 func (letting) hookAnswer()  {}
 func (blocking) hookAnswer() {}
 func (showing) hookAnswer()  {}
+
+type blocked struct {
+	Decision          string `json:"decision"`
+	Reason            string `json:"reason"`
+	FollowupMessage   string `json:"followup_message"`
+	AdditionalContext string `json:"additional_context"`
+}
