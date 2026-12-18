@@ -131,11 +131,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
 		}
+		input, err := io.ReadAll(stdin)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the input of init: %w", err)
+		}
+		setup, err := change.ParseSetup(input)
+		if err != nil {
+			return 2, err
+		}
+		files, err := setup.Settings()
+		if err != nil {
+			return 2, err
+		}
 		report := struct {
 			Written []string `json:"written"`
 			Kept    []string `json:"kept"`
 		}{Written: []string{}, Kept: []string{}}
-		for _, file := range change.RecommendedPolicies() {
+		for _, file := range files {
 			switch w := writeSetting(root, file).(type) {
 			case change.SettingWritten:
 				report.Written = append(report.Written, w.Path)
