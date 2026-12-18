@@ -945,6 +945,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:4d48886e63f0
   Scenario Outline: A check reaching a stop other than its rule's violations stops the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -969,6 +970,7 @@ Feature: Checking the work of the change
       | its time budget    | edit       | 1    | time budget |
 
   @skip
+  @sha:9676f2f5125b
   Scenario Outline: A violation reaching only a budget above 0 does not stop the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -990,6 +992,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:11873f3bb36a
   Scenario: The limit of failed runs does not stop the checks
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1006,6 +1009,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:cbd6dd6ffb9c
   Scenario Outline: A check that would misbehave after a stop does not run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
