@@ -3,6 +3,10 @@ set -euo pipefail
 
 REPO="toms74209200/aoni"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
+SKILLS_DIR="${SKILLS_DIR:-$HOME/.claude/skills}"
+SKILLS=(
+  aoni-start
+)
 
 OS=$(uname -s)
 ARCH=$(uname -m)
@@ -33,3 +37,10 @@ echo "Downloading $ARTIFACT ($TAG)..."
 curl -fsSL "$URL" -o "$INSTALL_DIR/aoni"
 chmod +x "$INSTALL_DIR/aoni"
 echo "Installed aoni $TAG to $INSTALL_DIR/aoni"
+
+for SKILL in "${SKILLS[@]}"; do
+  mkdir -p "$SKILLS_DIR/$SKILL"
+  curl -fsSL "https://raw.githubusercontent.com/$REPO/$TAG/skills/$SKILL/SKILL.md" \
+    -o "$SKILLS_DIR/$SKILL/SKILL.md"
+  echo "Installed skill $SKILL ($TAG) to $SKILLS_DIR/$SKILL"
+done
