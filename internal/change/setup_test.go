@@ -129,7 +129,7 @@ func TestSetupSettings(t *testing.T) {
 			for _, setting := range got {
 				switch s := setting.(type) {
 				case RecommendedPolicy:
-					policies = append(policies, s.File.Name)
+					policies = append(policies, s.File().Name)
 				case RuleFile:
 					rules[s.Name] = string(s.Content)
 				case CheckFile:

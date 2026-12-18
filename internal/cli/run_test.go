@@ -3396,7 +3396,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3410,7 +3410,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3425,7 +3425,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3437,7 +3437,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3452,7 +3452,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3464,7 +3464,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3476,7 +3476,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3488,7 +3488,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3500,7 +3500,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3514,7 +3514,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3528,7 +3528,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3542,7 +3542,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:
@@ -3556,7 +3556,7 @@ func TestRunInit(t *testing.T) {
 			var path string
 			switch s := setting.(type) {
 			case change.RecommendedPolicy:
-				path = "p/" + s.File.Name
+				path = "p/" + s.File().Name
 			case change.RuleFile:
 				path = "r/" + s.Name
 			case change.CheckFile:

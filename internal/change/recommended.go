@@ -3,8 +3,17 @@ package change
 import "fmt"
 
 type RecommendedPolicy struct {
-	File   PolicyFile
-	Policy Policy
+	ID     PolicyID
+	Text   string
+	Review bool
+}
+
+func (r RecommendedPolicy) File() PolicyFile {
+	return PolicyFile{Name: string(r.ID), Content: []byte(fmt.Sprintf("review = %t\ntext = \"%s\"\n", r.Review, tomlBasicString.Replace(r.Text)))}
+}
+
+func (r RecommendedPolicy) Policy() Policy {
+	return Policy{ID: r.ID, Text: r.Text, Example: NoExample{}, Review: r.Review}
 }
 
 func RecommendedPolicies() []RecommendedPolicy {
@@ -24,10 +33,7 @@ func RecommendedPolicies() []RecommendedPolicy {
 		{id: "scope", text: "A change does the task and nothing else: no refactoring or reformatting on the way."},
 		{id: "tests", text: "Code and tests are two sides of one thing. Tests are as many small tests\nas possible.\n- Code with side effects is tested by medium or larger tests, written knowing their cost\n- DAMP over DRY\n- Arrange-Act-Assert"},
 	} {
-		policies = append(policies, RecommendedPolicy{
-			File:   PolicyFile{Name: string(recommended.id), Content: []byte(fmt.Sprintf("review = true\ntext = \"%s\"\n", tomlBasicString.Replace(recommended.text)))},
-			Policy: Policy{ID: recommended.id, Text: recommended.text, Example: NoExample{}, Review: true},
-		})
+		policies = append(policies, RecommendedPolicy{ID: recommended.id, Text: recommended.text, Review: true})
 	}
 	return policies
 }

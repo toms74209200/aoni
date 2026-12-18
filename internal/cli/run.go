@@ -158,7 +158,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.SettingWritten:
 				report.Written = append(report.Written, w.Path)
 				if recommended, isPolicy := file.(change.RecommendedPolicy); isPolicy {
-					written = append(written, recommended.Policy)
+					written = append(written, recommended.Policy())
 				}
 			case change.SettingKept:
 				report.Kept = append(report.Kept, w.Path)
