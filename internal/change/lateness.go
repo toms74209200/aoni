@@ -22,23 +22,11 @@ func ParseLateness(since string, before string) (Lateness, error) {
 	return Lateness{since: added, before: removed}, nil
 }
 
-func (l Lateness) Judge(review Review) error {
-	for i, finding := range review.Findings {
-		must, isMust := finding.(Must)
-		if !isMust {
-			continue
-		}
-		switch must.Repeats.(type) {
-		case RepeatsUndisputed, RepeatsDisputed:
-			continue
-		case RepeatsNothing:
-		}
-		judged, field := must.At, "at"
-		if len(must.CausedBy) > 0 {
-			judged, field = must.CausedBy, "caused_by"
-		}
-		touched := slices.ContainsFunc(judged, func(place Place) bool {
-			switch p := place.(type) {
+func (l Lateness) Judge(placed Placed) Violations {
+	var violations Violations
+	for _, judged := range placed.fresh {
+		touched := slices.ContainsFunc(judged.places, func(s spot) bool {
+			switch p := s.place.(type) {
 			case FileLine:
 				switch p.Side.(type) {
 				case NewSide:
@@ -54,8 +42,8 @@ func (l Lateness) Judge(review Review) error {
 			return false
 		})
 		if !touched {
-			return fmt.Errorf("findings[%d].%s is late: none of its places is touched by the change since the latest review, which is the lines the diff from the tree the latest review recorded to the tree of the branch head adds, the lines it removes that were in the file when the branch was created, and the commits of the change; a must finding is found in the round its place is shown, or names in repeats the must finding of the latest review it finds left unfixed", i, field)
+			violations = append(violations, violation{order: order{finding: judged.finding, stage: stageLate}, err: fmt.Errorf("findings[%d].%s is late: none of its places is touched by the change since the latest review, which is the lines the diff from the tree the latest review recorded to the tree of the branch head adds, the lines it removes that were in the file when the branch was created, and the commits of the change; a must finding is found in the round its place is shown, or names in repeats the must finding of the latest review it finds left unfixed", judged.finding, judged.field)})
 		}
 	}
-	return nil
+	return violations
 }

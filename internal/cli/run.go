@@ -1255,7 +1255,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					if err := limit.Judge(dispute.Words()); err != nil {
+					if err := limit.Judge(dispute.Words()).Err(); err != nil {
 						return 1, err
 					}
 					recording := changeLedger.Dispute(review, a.ID, dispute)
@@ -1294,11 +1294,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the review: %w", err)
 				}
-				review, err := change.ParseReview(input, s.Latest)
+				gathering, err := change.ParseReview(input, s.Latest)
 				if err != nil {
 					return 1, err
 				}
-				switch w := review.Words().(type) {
+				violations := change.Violations{}
+				switch w := gathering.Words().(type) {
 				case change.Wordless:
 				case change.Worded:
 					root, err := topLevel()
@@ -1313,9 +1314,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					if err := limit.Judge(w); err != nil {
-						return 1, err
-					}
+					violations = append(violations, limit.Judge(w)...)
 				}
 				id, err := headTree()
 				if err != nil {
@@ -1324,6 +1323,60 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				tree, err := change.ParseTree(id)
 				if err != nil {
 					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+				}
+				switch p := gathering.Places().(type) {
+				case change.Unplaced:
+				case change.Placed:
+					patch, err := diff(created.Start, tree)
+					if err != nil {
+						return 2, fmt.Errorf("cannot diff the change: %w", err)
+					}
+					log, err := subjects(created)
+					if err != nil {
+						return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
+					}
+					extent, err := change.ParseExtent(patch, log)
+					if err != nil {
+						return 2, err
+					}
+					violations = append(violations, extent.Judge(p)...)
+					root, err := topLevel()
+					if err != nil {
+						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					settings, err := readSettings(root)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					}
+					late, err := change.ParseLateMusts(settings)
+					if err != nil {
+						return 2, err
+					}
+					switch late.(type) {
+					case change.RefuseLate:
+						switch seen := s.Latest.Seen().(type) {
+						case change.Kept:
+							since, err := interdiff(seen.Tree, tree)
+							if err != nil {
+								return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
+							}
+							before, err := diff(created.Start, seen.Tree)
+							if err != nil {
+								return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
+							}
+							lateness, err := change.ParseLateness(since, before)
+							if err != nil {
+								return 2, err
+							}
+							violations = append(violations, lateness.Judge(p)...)
+						case change.Unkept:
+						}
+					case change.AllowLate:
+					}
+				}
+				review, err := gathering.Judged(violations)
+				if err != nil {
+					return 1, err
 				}
 				recordReview := func(convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
 					record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
@@ -1368,21 +1421,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.NoMust:
 					return recordReview(change.Converging{}, reviewed)
 				case change.MustFindings:
-					patch, err := diff(created.Start, tree)
-					if err != nil {
-						return 2, fmt.Errorf("cannot diff the change: %w", err)
-					}
-					log, err := subjects(created)
-					if err != nil {
-						return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
-					}
-					extent, err := change.ParseExtent(patch, log)
-					if err != nil {
-						return 2, err
-					}
-					if err := extent.Judge(review); err != nil {
-						return 1, err
-					}
 					root, err := topLevel()
 					if err != nil {
 						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
@@ -1394,33 +1432,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					budget, err := change.ParseReviewBudget(settings)
 					if err != nil {
 						return 2, err
-					}
-					late, err := change.ParseLateMusts(settings)
-					if err != nil {
-						return 2, err
-					}
-					switch late.(type) {
-					case change.RefuseLate:
-						switch seen := s.Latest.Seen().(type) {
-						case change.Kept:
-							since, err := interdiff(seen.Tree, tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
-							}
-							before, err := diff(created.Start, seen.Tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
-							}
-							lateness, err := change.ParseLateness(since, before)
-							if err != nil {
-								return 2, err
-							}
-							if err := lateness.Judge(review); err != nil {
-								return 1, err
-							}
-						case change.Unkept:
-						}
-					case change.AllowLate:
 					}
 					convergence := change.Converge(s.Counting.Reviews, m, budget)
 					switch c := convergence.(type) {

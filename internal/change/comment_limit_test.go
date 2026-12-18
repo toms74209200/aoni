@@ -37,40 +37,6 @@ func TestParseCommentLimit(t *testing.T) {
 	}
 }
 
-func TestReviewWords(t *testing.T) {
-	tests := []struct {
-		name   string
-		review Review
-		want   Wording
-	}{
-		{name: "when Words with a review of no findings then returns that it has no words", review: Review{Findings: []Finding{}}, want: Wordless{}},
-		{name: "when Words with a review of a finding of each severity then returns their texts by path without policy and places", review: Review{Findings: []Finding{
-			Must{Policy: "p", At: []Place{FileLine{File: "a.go", Line: 1, Side: NewSide{}}}, Evidence: "e", Fix: "f", CausedBy: []Place{FileLine{File: "b.go", Line: 2, Side: NewSide{}}}, Repeats: RepeatsNothing{}},
-			Task{Title: "t", Cases: []Word{"c", "d"}},
-			Imo{Alternative: "a", Tradeoff: "o"},
-			Nit{Fix: "n"},
-		}}, want: Worded{texts: []said{
-			{path: "findings[0].evidence", word: "e"},
-			{path: "findings[0].fix", word: "f"},
-			{path: "findings[1].title", word: "t"},
-			{path: "findings[1].cases[0]", word: "c"},
-			{path: "findings[1].cases[1]", word: "d"},
-			{path: "findings[2].alternative", word: "a"},
-			{path: "findings[2].tradeoff", word: "o"},
-			{path: "findings[3].fix", word: "n"},
-		}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tt.review.Words()
-
-			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestDisputeWords(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -102,10 +68,11 @@ func TestCommentLimitJudge(t *testing.T) {
 		{name: "when Judge with a text one over the limit then returns an error naming its path", limit: 3, worded: Worded{texts: []said{{path: "findings[0].fix", word: "aaaa"}}}, wantErr: `findings[0].fix has 4 characters, more than max-comment-length 3 of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again`},
 		{name: "when Judge with a text in code points of several bytes one over the limit then returns an error naming its path", limit: 3, worded: Worded{texts: []said{{path: "reason", word: "ああああ"}}}, wantErr: `reason has 4 characters, more than max-comment-length 3 of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again`},
 		{name: "when Judge with the second text over the limit then returns an error naming the second", limit: 3, worded: Worded{texts: []said{{path: "findings[0].fix", word: "a"}, {path: "findings[1].cases[0]", word: "aaaa"}}}, wantErr: `findings[1].cases[0] has 4 characters, more than max-comment-length 3 of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again`},
+		{name: "when Judge with two texts over the limit then returns an error naming each on a line of its own", limit: 3, worded: Worded{texts: []said{{order: order{finding: 0}, path: "findings[0].evidence", word: "aaaa"}, {order: order{finding: 1}, path: "findings[1].fix", word: "bbbbb"}}}, wantErr: "findings[0].evidence has 4 characters, more than max-comment-length 3 of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again\nfindings[1].fix has 5 characters, more than max-comment-length 3 of [state-machine.review.findings] of .shampoo/settings.toml; shorten it and record it again"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.limit.Judge(tt.worded)
+			err := tt.limit.Judge(tt.worded).Err()
 
 			if fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %v, want %v", err, tt.wantErr)

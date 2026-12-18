@@ -184,7 +184,8 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 		return ReviewRecord{}, fmt.Errorf("the review is not one JSON object: %s", content)
 	}
 	record := ReviewRecord{Saw: Unkept{}, Convergence: Converging{}}
-	recorded := reviewFields(&record.Review, latest)
+	var gathering Gathering
+	recorded := reviewFields(&gathering, latest)
 	recorded["tree"] = func(path string, value json.RawMessage) error {
 		var id string
 		if err := json.Unmarshal(value, &id); err != nil {
@@ -226,5 +227,10 @@ func ParseRecord(content []byte, latest Latest) (ReviewRecord, error) {
 	if err := parseObject("the review", "", "the review", fields, recorded, "tree", "direction", "diverged"); err != nil {
 		return ReviewRecord{}, err
 	}
+	review, err := gathering.Judged(Violations{})
+	if err != nil {
+		return ReviewRecord{}, err
+	}
+	record.Review = review
 	return record, nil
 }

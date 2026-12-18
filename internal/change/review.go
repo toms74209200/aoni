@@ -46,125 +46,271 @@ func (r Review) MarshalJSON() ([]byte, error) {
 	}{Findings: findings})
 }
 
-func ParseReview(input []byte, latest Latest) (Review, error) {
+func ParseReview(input []byte, latest Latest) (Gathering, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(input, &fields); err != nil {
-		return Review{}, fmt.Errorf("the review is not one JSON object: %w", err)
+		return Gathering{}, fmt.Errorf("the review is not one JSON object: %w", err)
 	}
 	if fields == nil {
-		return Review{}, fmt.Errorf("the review is not one JSON object: %s", input)
+		return Gathering{}, fmt.Errorf("the review is not one JSON object: %s", input)
 	}
-	var review Review
-	if err := parseObject("the review", "", "the review", fields, reviewFields(&review, latest)); err != nil {
-		return Review{}, err
+	var gathering Gathering
+	if err := parseObject("the review", "", "the review", fields, reviewFields(&gathering, latest)); err != nil {
+		return Gathering{}, err
 	}
-	return review, nil
+	return gathering, nil
 }
 
-func reviewFields(review *Review, latest Latest) map[string]field {
+func reviewFields(gathering *Gathering, latest Latest) map[string]field {
 	return map[string]field{
 		"findings": func(path string, value json.RawMessage) error {
-			findings, err := parseList(path, value, func(path string, input json.RawMessage) (Finding, error) {
-				return parseFinding(path, input, latest)
-			})
-			review.Findings = findings
-			return err
+			var items []json.RawMessage
+			if err := json.Unmarshal(value, &items); err != nil {
+				return fmt.Errorf("%s is not a JSON list: %w", path, err)
+			}
+			if items == nil {
+				return fmt.Errorf("%s is not a JSON list: %s", path, value)
+			}
+			*gathering = Gathering{findings: make([]Finding, 0, len(items))}
+			for i, item := range items {
+				parseFinding(i, fmt.Sprintf("%s[%d]", path, i), item, latest, gathering)
+			}
+			return nil
 		},
 	}
 }
 
-func parseFinding(path string, input json.RawMessage, latest Latest) (Finding, error) {
+func parseFinding(at int, path string, input json.RawMessage, latest Latest, gathering *Gathering) {
+	whole := order{finding: at}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(input, &fields); err != nil {
-		return nil, fmt.Errorf("%s is not one JSON object: %w", path, err)
+		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s is not one JSON object: %w", path, err)})
+		return
 	}
 	if fields == nil {
-		return nil, fmt.Errorf("%s is not one JSON object: %s", path, input)
+		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s is not one JSON object: %s", path, input)})
+		return
 	}
 	value, given := fields["severity"]
 	if !given {
-		return nil, fmt.Errorf("%s lacks \"severity\"", path)
+		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s lacks \"severity\"", path)})
+		return
 	}
 	var severity string
 	if err := json.Unmarshal(value, &severity); err != nil {
-		return nil, fmt.Errorf("%s.severity is of the wrong type: %w", path, err)
+		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s.severity is of the wrong type: %w", path, err)})
+		return
 	}
 	prefix := path + "."
-	parsed := func(string, json.RawMessage) error {
+	parsed := func(string, order, json.RawMessage) Violations {
 		return nil
 	}
-	severities := map[string]func() (Finding, error){
-		"must": func() (Finding, error) {
+	named := func(target *Word) func(string, order, json.RawMessage) Violations {
+		return func(path string, where order, value json.RawMessage) Violations {
+			if err := wordOf(target)(path, value); err != nil {
+				return Violations{{order: where, err: err}}
+			}
+			return nil
+		}
+	}
+	word := func(target *Word) func(string, order, json.RawMessage) Violations {
+		return func(path string, where order, value json.RawMessage) Violations {
+			if refused := named(target)(path, where, value); len(refused) > 0 {
+				return refused
+			}
+			gathering.texts = append(gathering.texts, said{order: where, path: path, word: *target})
+			return nil
+		}
+	}
+	words := func(target *[]Word) func(string, order, json.RawMessage) Violations {
+		return func(path string, where order, value json.RawMessage) Violations {
+			var items []json.RawMessage
+			if err := json.Unmarshal(value, &items); err != nil {
+				return Violations{{order: where, err: fmt.Errorf("%s is not a JSON list: %w", path, err)}}
+			}
+			if items == nil {
+				return Violations{{order: where, err: fmt.Errorf("%s is not a JSON list: %s", path, value)}}
+			}
+			if len(items) == 0 {
+				return Violations{{order: where, err: fmt.Errorf("%s holds no item", path)}}
+			}
+			var violations Violations
+			for i, item := range items {
+				var said Word
+				if refused := word(&said)(fmt.Sprintf("%s[%d]", path, i), where, item); len(refused) > 0 {
+					violations = append(violations, refused...)
+					continue
+				}
+				*target = append(*target, said)
+			}
+			return violations
+		}
+	}
+	places := func(target *[]Place, judged *[]spot) func(string, order, json.RawMessage) Violations {
+		return func(path string, where order, value json.RawMessage) Violations {
+			var items []json.RawMessage
+			if err := json.Unmarshal(value, &items); err != nil {
+				return Violations{{order: where, err: fmt.Errorf("%s is not a JSON list: %w", path, err)}}
+			}
+			if items == nil {
+				return Violations{{order: where, err: fmt.Errorf("%s is not a JSON list: %s", path, value)}}
+			}
+			if len(items) == 0 {
+				return Violations{{order: where, err: fmt.Errorf("%s holds no place", path)}}
+			}
+			var violations Violations
+			for i, item := range items {
+				place, err := parsePlace(fmt.Sprintf("%s[%d]", path, i), item)
+				if err != nil {
+					violations = append(violations, violation{order: where, err: err})
+					continue
+				}
+				*target = append(*target, place)
+				*judged = append(*judged, spot{index: i, place: place})
+			}
+			return violations
+		}
+	}
+	type part struct {
+		key   string
+		stage stage
+		parse func(path string, where order, value json.RawMessage) Violations
+	}
+	type form struct {
+		what     string
+		parts    []part
+		optional []string
+		value    func() Finding
+		judge    func()
+	}
+	severities := map[string]func() form{
+		"must": func() form {
 			must := Must{Repeats: RepeatsNothing{}}
-			err := parseObject(path, prefix, "a must finding", fields, map[string]field{
-				"severity":  parsed,
-				"policy":    wordOf(&must.Policy),
-				"at":        places(&must.At),
-				"evidence":  wordOf(&must.Evidence),
-				"fix":       wordOf(&must.Fix),
-				"caused_by": places(&must.CausedBy),
-				"repeats": func(path string, value json.RawMessage) error {
-					var id FindingID
-					if err := json.Unmarshal(value, &id); err != nil {
-						return fmt.Errorf("%s is of the wrong type: %w", path, err)
-					}
-					for _, listed := range latest.Listing() {
-						switch f := listed.Finding.(type) {
-						case ListedMust:
-							if listed.ID != id {
-								continue
-							}
-							switch f.Dispute.(type) {
-							case Dispute, KeptAfterDispute:
-								must.Repeats = RepeatsDisputed(id)
-							case Undisputed:
-								must.Repeats = RepeatsUndisputed(id)
-							}
-							return nil
-						case Task, Imo, Nit:
+			var placed, causes []spot
+			return form{
+				what: "a must finding",
+				parts: []part{
+					{key: "severity", parse: parsed},
+					{key: "policy", parse: named(&must.Policy)},
+					{key: "at", parse: places(&must.At, &placed)},
+					{key: "evidence", parse: word(&must.Evidence)},
+					{key: "fix", parse: word(&must.Fix)},
+					{key: "caused_by", parse: places(&must.CausedBy, &causes)},
+					{key: "repeats", stage: stageRepeats, parse: func(path string, where order, value json.RawMessage) Violations {
+						var id FindingID
+						if err := json.Unmarshal(value, &id); err != nil {
+							return Violations{{order: where, err: fmt.Errorf("%s is of the wrong type: %w", path, err)}}
 						}
-					}
-					return fmt.Errorf("%s %d names no must finding of the latest review", path, id)
+						for _, listed := range latest.Listing() {
+							switch f := listed.Finding.(type) {
+							case ListedMust:
+								if listed.ID != id {
+									continue
+								}
+								switch f.Dispute.(type) {
+								case Dispute, KeptAfterDispute:
+									must.Repeats = RepeatsDisputed(id)
+								case Undisputed:
+									must.Repeats = RepeatsUndisputed(id)
+								}
+								return nil
+							case Task, Imo, Nit:
+							}
+						}
+						return Violations{{order: where, err: fmt.Errorf("%s %d names no must finding of the latest review", path, id)}}
+					}},
 				},
-			}, "caused_by", "repeats")
-			return must, err
+				optional: []string{"caused_by", "repeats"},
+				value: func() Finding {
+					return must
+				},
+				judge: func() {
+					judged := spots{finding: at, field: "at", places: placed}
+					if _, caused := fields["caused_by"]; caused {
+						judged = spots{finding: at, field: "caused_by", places: causes}
+					}
+					if len(judged.places) == 0 {
+						return
+					}
+					gathering.judged = append(gathering.judged, judged)
+					if _, repeating := fields["repeats"]; !repeating {
+						gathering.fresh = append(gathering.fresh, judged)
+					}
+				},
+			}
 		},
-		"task": func() (Finding, error) {
+		"task": func() form {
 			var task Task
-			err := parseObject(path, prefix, "a task finding", fields, map[string]field{
-				"severity": parsed,
-				"title":    wordOf(&task.Title),
-				"cases":    wordsOf(&task.Cases),
-			})
-			return task, err
+			return form{
+				what: "a task finding",
+				parts: []part{
+					{key: "severity", parse: parsed},
+					{key: "title", parse: word(&task.Title)},
+					{key: "cases", parse: words(&task.Cases)},
+				},
+				value: func() Finding {
+					return task
+				},
+				judge: func() {},
+			}
 		},
-		"imo": func() (Finding, error) {
+		"imo": func() form {
 			var imo Imo
-			err := parseObject(path, prefix, "an imo finding", fields, map[string]field{
-				"severity":    parsed,
-				"alternative": wordOf(&imo.Alternative),
-				"tradeoff":    wordOf(&imo.Tradeoff),
-			})
-			return imo, err
+			return form{
+				what: "an imo finding",
+				parts: []part{
+					{key: "severity", parse: parsed},
+					{key: "alternative", parse: word(&imo.Alternative)},
+					{key: "tradeoff", parse: word(&imo.Tradeoff)},
+				},
+				value: func() Finding {
+					return imo
+				},
+				judge: func() {},
+			}
 		},
-		"nit": func() (Finding, error) {
+		"nit": func() form {
 			var nit Nit
-			err := parseObject(path, prefix, "a nit finding", fields, map[string]field{
-				"severity": parsed,
-				"fix":      wordOf(&nit.Fix),
-			})
-			return nit, err
+			return form{
+				what: "a nit finding",
+				parts: []part{
+					{key: "severity", parse: parsed},
+					{key: "fix", parse: word(&nit.Fix)},
+				},
+				value: func() Finding {
+					return nit
+				},
+				judge: func() {},
+			}
 		},
 	}
-	parse, known := severities[severity]
+	build, known := severities[severity]
 	if !known {
-		return nil, fmt.Errorf("%s.severity %q is none of must, task, imo and nit", path, severity)
+		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s.severity %q is none of must, task, imo and nit", path, severity)})
+		return
 	}
-	finding, err := parse()
-	if err != nil {
-		return nil, err
+	shape := build()
+	var violations Violations
+	for rank, p := range shape.parts {
+		where := order{finding: at, stage: p.stage, rank: rank}
+		value, given := fields[p.key]
+		switch {
+		case given:
+			violations = append(violations, p.parse(prefix+p.key, where, value)...)
+		case !slices.Contains(shape.optional, p.key):
+			violations = append(violations, violation{order: where, err: fmt.Errorf("%s lacks %q", path, p.key)})
+		}
 	}
-	return finding, nil
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		if !slices.ContainsFunc(shape.parts, func(p part) bool { return p.key == key }) {
+			violations = append(violations, violation{order: order{finding: at, stage: stageStray}, err: fmt.Errorf("%s%s is not a field of %s", prefix, key, shape.what)})
+		}
+	}
+	shape.judge()
+	if len(violations) == 0 {
+		gathering.findings = append(gathering.findings, shape.value())
+	}
+	gathering.violations = append(gathering.violations, violations...)
 }
 
 func parsePlace(path string, input json.RawMessage) (Place, error) {
@@ -282,20 +428,6 @@ func number(set func(int)) field {
 			return fmt.Errorf("%s is %d, not a line number from 1", path, line)
 		}
 		set(line)
-		return nil
-	}
-}
-
-func places(target *[]Place) field {
-	return func(path string, value json.RawMessage) error {
-		parsed, err := parseList(path, value, parsePlace)
-		if err != nil {
-			return err
-		}
-		if len(parsed) == 0 {
-			return fmt.Errorf("%s holds no place", path)
-		}
-		*target = parsed
 		return nil
 	}
 }

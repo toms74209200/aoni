@@ -85,19 +85,13 @@ func ParseExtent(diff string, subjects string) (Extent, error) {
 	return extent, nil
 }
 
-func (e Extent) Judge(review Review) error {
-	for i, finding := range review.Findings {
-		must, isMust := finding.(Must)
-		if !isMust {
-			continue
-		}
-		judged, field := must.At, "at"
-		if len(must.CausedBy) > 0 {
-			judged, field = must.CausedBy, "caused_by"
-		}
-		for j, place := range judged {
+func (e Extent) Judge(placed Placed) Violations {
+	var violations Violations
+	for _, judged := range placed.judged {
+		where := order{finding: judged.finding, stage: stageOutside}
+		for _, s := range judged.places {
 			inside := false
-			switch p := place.(type) {
+			switch p := s.place.(type) {
 			case FileLine:
 				_, inside = e.lines[p]
 			case Commit:
@@ -108,12 +102,13 @@ func (e Extent) Judge(review Review) error {
 			if inside {
 				continue
 			}
-			shown, err := json.Marshal(place)
+			shown, err := json.Marshal(s.place)
 			if err != nil {
-				return fmt.Errorf("findings[%d].%s[%d] cannot be shown: %w", i, field, j, err)
+				violations = append(violations, violation{order: where, err: fmt.Errorf("findings[%d].%s[%d] cannot be shown: %w", judged.finding, judged.field, s.index, err)})
+				continue
 			}
-			return fmt.Errorf("findings[%d].%s[%d] %s is outside the change, which is the lines the diff from the commit the branch was created from to its head adds or removes, and the commits the branch stacked since; a must finding is placed in the change, or names in caused_by the places of the change that cause it", i, field, j, shown)
+			violations = append(violations, violation{order: where, err: fmt.Errorf("findings[%d].%s[%d] %s is outside the change, which is the lines the diff from the commit the branch was created from to its head adds or removes, and the commits the branch stacked since; a must finding is placed in the change, or names in caused_by the places of the change that cause it", judged.finding, judged.field, s.index, shown)})
 		}
 	}
-	return nil
+	return violations
 }
