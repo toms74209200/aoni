@@ -1399,6 +1399,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:a7c912372db6
   Scenario: Every violation of a review is named at once
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
@@ -1424,6 +1425,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:88ba89df8f34
   Scenario: A finding without a known severity is named for its severity alone among the other violations
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1443,6 +1445,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:5751c1e44a58
   Scenario: A finding that is not an object is named among the other violations
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1458,6 +1461,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:4e18df621108
   Scenario: The places of a finding are named in the order of its places, those of the wrong shape first
     Given a git repository with "README.md" committed on the branch "master"
     And the branch "add-greeting" created from "master"
