@@ -162,6 +162,7 @@ Feature: Tokens a change used
     And the exit code is 0
 
   @skip
+  @sha:557e59b6aa74
   Scenario: A transcript started again is read from its start
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -176,6 +177,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
 
   @skip
+  @sha:019cd18addea
   Scenario: A transcript that does not exist is read as an empty one
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -188,6 +190,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
   @skip
+  @sha:1a8df1f041c6
   Scenario: Lines that are not JSON or have no usage add nothing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -201,6 +204,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
   @skip
+  @sha:0961272e235e
   Scenario: Tokens used on a detached HEAD count for no change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -214,6 +218,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-greeting" hold 10 input, 20 cache creation, 30 cache read and 40 output tokens
 
   @skip
+  @sha:8a045cc5ba61
   Scenario: The next change of the session does not count what the change before it counted
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -231,6 +236,7 @@ Feature: Tokens a change used
     And the measures recorded for the change "add-farewell" hold 10 input, 20 cache creation, 30 cache read and 40 output tokens
 
   @skip
+  @sha:f20690fb6857
   Scenario: aoni hook edit records no tokens
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
