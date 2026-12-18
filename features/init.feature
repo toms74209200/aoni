@@ -231,7 +231,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr does not contain "usage: aoni"
     And nothing is written in the directory
 
-  @skip
   @sha:f4063c5d249b
   Scenario: Each recommended rule given is written with its check as shampoo writes them
     Given a git repository on the branch "add-greeting"
@@ -240,7 +239,6 @@ Feature: Writing the recommended settings of a project with no choices
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init"
     And stderr is empty
 
-  @skip
   @sha:036df562483a
   Scenario: Paths given empty are not written, as shampoo writes them
     Given a git repository on the branch "add-greeting"
@@ -249,7 +247,6 @@ Feature: Writing the recommended settings of a project with no choices
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_paths"
     And stderr is empty
 
-  @skip
   @sha:84acb74bdc0c
   Scenario: A recommended rule whose check is not given is not written
     Given a git repository on the branch "add-greeting"
@@ -271,7 +268,6 @@ Feature: Writing the recommended settings of a project with no choices
       .shampoo/policies/tests.toml
       """
 
-  @skip
   @sha:ba2a38762127
   Scenario Outline: Input that gives no check writes only the policies
     Given a git repository on the branch "add-greeting"
@@ -296,7 +292,6 @@ Feature: Writing the recommended settings of a project with no choices
       | {}             |
       | {"checks": {}} |
 
-  @skip
   @sha:06547a7c7022
   Scenario: init reports the rule and the check it wrote
     Given a git repository on the branch "add-greeting"
@@ -307,7 +302,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "written" has ".shampoo/checks/lint.toml"
     And stdout is JSON whose "kept" is empty
 
-  @skip
   @sha:59c78ff9fab6
   Scenario: A rule that exists is kept and its check is written
     Given a git repository on the branch "add-greeting"
@@ -318,7 +312,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "kept" is ".shampoo/rules/lint.toml" alone
     And stdout is JSON whose "written" has ".shampoo/checks/lint.toml"
 
-  @skip
   @sha:b6f7cbfc2123
   Scenario: A check that exists is kept and its rule is written
     Given a git repository on the branch "add-greeting"
@@ -329,7 +322,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "kept" is ".shampoo/checks/lint.toml" alone
     And stdout is JSON whose "written" has ".shampoo/rules/lint.toml"
 
-  @skip
   @sha:69c2604ce1a8
   Scenario Outline: A project set up by init is guarded by the check it was given
     Given a git repository on the branch "add-greeting"
@@ -344,7 +336,6 @@ Feature: Writing the recommended settings of a project with no choices
       | true    | 0    | AgentReview |
       | false   | 1    | Editing     |
 
-  @skip
   @sha:60adb49327df
   Scenario Outline: Input that is refused writes nothing
     Given a git repository on the branch "add-greeting"
