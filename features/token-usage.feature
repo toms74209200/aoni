@@ -39,6 +39,20 @@ Feature: Tokens a change used
   state of the change: the work of AgentReview or Stuck is the change's
   work too.
 
+  The transcripts of the subagents of the agent count too, as shampoo
+  counts them. Claude Code writes the transcript of each subagent as JSON
+  Lines in the directory "subagents" of the directory beside the
+  transcript named after it without its extension. A stop reads every
+  file directly in that directory whose name ends in ".jsonl", and no file
+  in a directory under it, as shampoo's glob of "*.jsonl" there reads
+  them. Each is read as the transcript is, from its own place to the end
+  of its last ended line, and its tokens are added to those of the
+  transcript. A message counts once in each file a stop reads, not across
+  files: shampoo counts each file apart, so a message whose "id" is in
+  the transcript and in a subagent transcript counts in each. A transcript
+  without that directory has no subagents, and a stop reads it alone, as
+  in shampoo.
+
   aoni hook task reads the input on stdin to its end, as shampoo's hook
   does, except when stdin is a terminal: the agents give the input through
   a pipe, so a terminal is a human running the hook by hand, who gives
@@ -52,10 +66,11 @@ Feature: Tokens a change used
   "transcript_path" names no transcript: the stop records no tokens and
   the guard runs as it would without them, as in shampoo, since the agent
   can do nothing about the input of its hook. A transcript that exists
-  but cannot be read is aoni's own failure, as in shampoo: aoni hook task
-  runs no guard, moves no place, and answers as it answers any failure of
-  aoni (hook.feature), exit 0 with one JSON object whose "code" is 2 and
-  whose "systemMessage" names the transcript, without "decision".
+  but cannot be read, the agent's or a subagent's, is aoni's own failure,
+  as in shampoo: aoni hook task runs no guard, moves no place, and answers
+  as it answers any failure of aoni (hook.feature), exit 0 with one JSON
+  object whose "code" is 2 and whose "systemMessage" names that
+  transcript, without "decision".
 
   The tokens are seen with the measures of the change. aoni next,
   recording the measures of a merged change (measure.feature), records in
@@ -67,8 +82,8 @@ Feature: Tokens a change used
   earlier: shampoo shows them only in the statistics of a merged task, so
   the record of the merged change is the smallest place both have. The
   tokens are recorded, not measured: no limit is drawn on them, and they
-  make no outlier and no effect. The transcripts of subagents and the cost
-  of a change measured over its tokens are for later features.
+  make no outlier and no effect. The cost of a change measured over its
+  tokens is for a later feature.
 
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind
