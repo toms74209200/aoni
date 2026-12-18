@@ -1,0 +1,8 @@
+rule = "Small-test coverage is at least the project's threshold."
+check = "coverage"
+transitions = ["task", "pr"]
+
+[judge]
+  [judge.exit]
+    1 = "task-failure"
+    other = "workflow-failure"

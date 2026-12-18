@@ -1,0 +1,8 @@
+{
+  "checks": {
+    "lint": {"command": "make lint"},
+    "small-tests": {"command": "go test ./...", "paths": ["**/*.go", "go.mod"]},
+    "coverage": {"command": "scripts/coverage.sh", "size": "medium"},
+    "commit-message": {"command": "scripts/commit-message.sh", "size": "large"}
+  }
+}
