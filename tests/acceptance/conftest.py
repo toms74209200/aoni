@@ -461,6 +461,24 @@ def approval_without_by(workspace, environment):
     approval.write_text(json.dumps(record) + "\n")
 
 
+@given('the ledger holds the approval by the rules without "rules"')
+def approval_by_rules_without_rules(workspace, environment):
+    """Rewrites the one approval of the ledger as aoni recorded an approval by the rules before it named them (#414)."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (approval,) = (Path(common) / "aoni" / "changes").rglob("approvals/*.json")
+    record = json.loads(approval.read_text())
+    assert record["by"] == "rule", record
+    del record["rules"]
+    approval.write_text(json.dumps(record) + "\n")
+
+
 @given("the ledger holds the review without its tree")
 def review_without_tree(workspace, environment):
     """Rewrites the one review of the ledger as aoni recorded it before it kept the tree of each review (#491)."""
