@@ -423,11 +423,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}, 0, nil
 		}
 		judged, elapsed, written := []change.Judged{}, []change.Elapsed{}, []change.Written{}
-		excepting := change.Excepting{Judged: judged, Exceeded: []change.Exceeded{}}
-		ceiling, record, code, err := charged(excepting, elapsed)
-		if err != nil {
-			return change.Excepting{}, nil, nil, code, err
-		}
+		var excepting change.Excepting
+		var ceiling change.Ceiling = change.UnderCeilings{}
+		record := func() (int, error) { return 0, nil }
 		for _, step := range steps {
 			switch ceiling.(type) {
 			case change.OverCeilings:
@@ -460,10 +458,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return change.Excepting{}, nil, nil, 2, err
 			}
-			ceiling, record, code, err = charged(excepting, elapsed)
+			charge, chargeRecord, code, err := charged(excepting, elapsed)
 			if err != nil {
 				return change.Excepting{}, nil, nil, code, err
 			}
+			ceiling, record = charge, chargeRecord
 		}
 		return excepting, ceiling, record, 0, nil
 	}
