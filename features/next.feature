@@ -281,11 +281,11 @@ Feature: Telling the agent the state of the change
   decisions the review screen shows, read as it reads them: the
   directions of Stuck are left out, as there. The note "Scoping" has a
   line "skip_human_review" only when it is true, as a note has a line only
-  for what it says, while JSON gives the boolean the ledger holds. A list
-  of one item per note, in the order of the notes, would leave the agent
-  to tell the agreed decisions from an answer by their keys, and a field
-  "answers" of its own beside "decisions" would split what the agent
-  works from in two.
+  for what it says, while JSON always gives the boolean, true or false.
+  A list of one item per note, in the order of the notes, would leave the
+  agent to tell the agreed decisions from an answer by their keys, and a
+  field "answers" of its own beside "decisions" would split what the
+  agent works from in two.
 
   aoni gives the "decisions" in Editing alone, where the agent works on
   the change. In Scoping none are recorded yet, and in Asking the agent
