@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, pull_request, write_fake_gh
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, mark_for_review, pull_request, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
 
@@ -112,6 +112,7 @@ def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, line
         shutil.rmtree(workspace / ".shampoo")
         if event == "ran over the budget":
             assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER)).returncode == 0
+    mark_for_review(workspace)
     assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
     if event == "had a must finding":
         must = json.dumps({"findings": [{**FINDINGS["must"], "at": [{"file": f"{branch}.txt", "line": 1}]}]})

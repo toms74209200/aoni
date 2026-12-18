@@ -14,6 +14,7 @@ from conftest import (
     commit_titled,
     fix_must_finding,
     listed_findings,
+    mark_for_review,
     run_review,
 )
 
@@ -205,6 +206,8 @@ def review_with_field_of_length(aoni_binary, workspace, environment, severity, f
     texts = {name: ["a"] if name == "cases" else "a" for name in TEXTS[severity]}
     text = character * int(count)
     finding = {**FINDINGS[severity], **texts, field: [text] if field == "cases" else text}
+    if field == "policy":
+        mark_for_review(workspace, [text])
     return run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
 
 
@@ -434,7 +437,7 @@ def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, val
 @given("the review has found two must findings")
 def review_found_two_must_findings(aoni_binary, workspace, environment):
     """Records a review of two must findings at the line 1 of greeting, then commits the fix of that line, so that a must finding of the next round there is not late (#491)."""
-    review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "policy": "dead-code"}]}
+    review = {"findings": [FINDINGS["must"], {**FINDINGS["must"], "evidence": "greet is named after what it wraps"}]}
     result = run_review(aoni_binary, workspace, environment, json.dumps(review))
     assert result.returncode == 0, result.stderr
     fix_must_finding(workspace, environment)
