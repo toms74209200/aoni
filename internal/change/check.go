@@ -45,7 +45,7 @@ func ParseChecks(files []CheckFile) ([]Check, error) {
 		case nil:
 			size = Unsized{}
 		case string:
-			sized, known := map[string]TestSize{"small": Small{}, "medium": Medium{}, "large": Large{}}[s]
+			sized, known := testSizeWords[s]
 			if !known {
 				return nil, fmt.Errorf("the configuration of the check %q has the size %q, which is not small, medium or large", file.Name, s)
 			}
