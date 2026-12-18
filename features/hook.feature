@@ -338,7 +338,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "decision"
     And stdout is JSON whose "systemMessage" contains "detached"
 
-  @skip
   @sha:f2b1113392ed
   Scenario: A failing edit check sends the agents other than Claude Code back with the reason
     Given a git repository on the branch "add-greeting"
@@ -352,7 +351,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "followup_message" is its "reason"
     And stdout is JSON whose "additional_context" is its "reason"
 
-  @skip
   @sha:58856c73337f
   Scenario: A failing check sends the agents other than Claude Code back from the stop with the reason
     Given a git repository on the branch "add-greeting"
@@ -364,7 +362,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "followup_message" is its "reason"
     And stdout is JSON whose "additional_context" is its "reason"
 
-  @skip
   @sha:d70685997f60
   Scenario: A stop with every check passing sends the agents other than Claude Code on to aoni next
     Given a git repository on the branch "add-greeting"
@@ -376,7 +373,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "followup_message" is its "reason"
     And stdout is JSON whose "additional_context" is its "reason"
 
-  @skip
   @sha:32a25872f793
   Scenario: A passing edit gives the agents other than Claude Code nothing to act on
     Given a git repository on the branch "add-greeting"
@@ -389,7 +385,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON without "followup_message"
     And stdout is JSON without "additional_context"
 
-  @skip
   @sha:b2a39e051077
   Scenario: A misbehaving check gives the agents other than Claude Code nothing to act on
     Given a git repository on the branch "add-greeting"
