@@ -43,7 +43,7 @@ fail() {
 pass() {
 	echo "PASS test-small.sh: $*"
 }
-# fresh makes a new copy of the repository holding test-small.sh, and enters it.
+# fresh makes a new empty repository holding only a copy of test-small.sh, and enters it.
 fresh() {
 	repo="$work/$1"
 	mkdir -p "$repo/scripts" || exit 2
