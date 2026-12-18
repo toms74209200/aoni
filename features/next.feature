@@ -2375,6 +2375,48 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once
 
   @skip
+  Scenario: A change approved by the rules recorded without "rules" is squashed into a commit carrying the trailer with no rule named
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "squash"
+      """
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval by the rules without "rules"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --squash" once with the body "Aoni-Human-Review: skipped"
+
+  @skip
+  Scenario: A change approved without "by" in the ledger is squashed with no trailer
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a settings file committed on the branch with
+      """
+      [orchestrator]
+      merge = "squash"
+      """
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval without "by"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --squash" once
+
+  @skip
   Scenario: A change that skipped HumanReview is rebased with no trailer
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
