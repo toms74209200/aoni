@@ -581,21 +581,29 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 				}
+				noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
+				if err != nil {
+					return 2, err
+				}
 				report = struct {
-					State   change.State          `json:"state"`
-					Threads []change.ListedThread `json:"threads"`
-					Tasks   []change.ListedTask   `json:"tasks"`
-					Change  change.Span           `json:"change"`
-				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends)}
+					State     change.State          `json:"state"`
+					Threads   []change.ListedThread `json:"threads"`
+					Tasks     []change.ListedTask   `json:"tasks"`
+					Change    change.Span           `json:"change"`
+					Findings  []change.Listed       `json:"findings"`
+					Decisions change.Decided        `json:"decisions"`
+				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
 				switch change.ParseScreening(settings).(type) {
 				case change.ScreenSet, change.ScreenMisset:
 					report = struct {
-						State   change.State          `json:"state"`
-						Action  change.Action         `json:"action"`
-						Threads []change.ListedThread `json:"threads"`
-						Tasks   []change.ListedTask   `json:"tasks"`
-						Change  change.Span           `json:"change"`
-					}{state, change.ToScreen{}, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends)}
+						State     change.State          `json:"state"`
+						Action    change.Action         `json:"action"`
+						Threads   []change.ListedThread `json:"threads"`
+						Tasks     []change.ListedTask   `json:"tasks"`
+						Change    change.Span           `json:"change"`
+						Findings  []change.Listed       `json:"findings"`
+						Decisions change.Decided        `json:"decisions"`
+					}{state, change.ToScreen{}, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
 				case change.NoScreen:
 				}
 			case change.PR:
