@@ -221,7 +221,7 @@ func TestRunHookTokens(t *testing.T) {
 		args          []string
 		stat          func() (fs.FileInfo, error)
 		stdin         io.Reader
-		transcript    func(string) ([]byte, error)
+		transcript    func(string) (change.Transcripts, error)
 		gitDir        func() (string, error)
 		offsets       change.LedgerRead
 		moveErr       error
@@ -240,8 +240,8 @@ func TestRunHookTokens(t *testing.T) {
 	}{
 		{name: "when Run with hook task on a change named by a stop that names a transcript then returns 0 recording the tokens of its ended lines and moving the offset past them", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/home/agent/transcript.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n{\"message\":{\"usage\":{\"input_tokens\":10"), nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/home/agent/transcript.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n{\"message\":{\"usage\":{\"input_tokens\":10")}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git/worktrees/add-greeting", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -253,8 +253,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}},
 		{name: "when Run with hook task on the default branch named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return []byte("{}\n"), nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{}\n")}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Present{Content: []byte(`{"/other.jsonl":7}`)}, head: func() (change.Branches, error) {
@@ -262,8 +262,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/other.jsonl": 7, "/t.jsonl": 3}}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task on a detached HEAD named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -271,8 +271,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task on a branch whose creation is lost named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -303,29 +303,29 @@ func TestRunHookTokens(t *testing.T) {
 		{name: "when Run with hook task whose stdin cannot be read then returns 0 showing the failure of aoni without the guard", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: iotest.ErrReader(errors.New("input/output error")), want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the input of the hook: input/output error\\n\",\"systemMessage\":\"Error: cannot read the input of the hook: input/output error\\n\"}\n"},
-		{name: "when Run with hook task named a transcript that cannot be read then returns 0 showing the failure of aoni naming it without the guard or a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+		{name: "when Run with hook task whose transcripts cannot be read then returns 0 showing the failure of aoni without the guard or a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, errors.New("is a directory")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the transcript \\\"/t.jsonl\\\": is a directory\\n\",\"systemMessage\":\"Error: cannot read the transcript \\\"/t.jsonl\\\": is a directory\\n\"}\n", wantRead: []string{"/t.jsonl"}},
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) (change.Transcripts, error) {
+			return nil, errors.New("cannot read the transcript \"/t/subagents/agent-1.jsonl\": is a directory")
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\",\"systemMessage\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\"}\n", wantRead: []string{"/t.jsonl"}},
 		{name: "when Run with hook task whose git directory cannot be found then returns 0 showing the failure of aoni", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "", errors.New("exit status 128")
 		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}},
 		{name: "when Run with hook task whose offsets cannot be read then returns 0 showing the failure of aoni", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Unreadable{Err: errors.New("permission denied")}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\",\"systemMessage\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task whose HEAD cannot be read with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -333,8 +333,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read HEAD from git: exit status 128\\n\",\"systemMessage\":\"Error: cannot read HEAD from git: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task whose common git directory cannot be found with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -344,8 +344,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task whose branch creation cannot be read with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -357,8 +357,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\",\"systemMessage\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
 		{name: "when Run with hook task whose tokens another stop recorded first then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -370,8 +370,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, spending: change.Preempted{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\",\"systemMessage\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}},
 		{name: "when Run with hook task whose tokens cannot be recorded then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -383,8 +383,8 @@ func TestRunHookTokens(t *testing.T) {
 		}, spending: change.RecordFailed{Err: errors.New("no space left on device")}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\",\"systemMessage\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}},
 		{name: "when Run with hook task whose offset cannot be moved then returns 0 showing the failure of aoni without the guard", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
-		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return nil, nil
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, moveErr: errors.New("read-only file system"), head: func() (change.Branches, error) {
@@ -397,7 +397,7 @@ func TestRunHookTokens(t *testing.T) {
 			var ledgerAt [][]string
 			var spent []change.Tokens
 			var moved []change.Offsets
-			readTranscript := func(path string) ([]byte, error) {
+			readTranscript := func(path string) (change.Transcripts, error) {
 				read = append(read, path)
 				return tt.transcript(path)
 			}
