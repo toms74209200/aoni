@@ -72,11 +72,11 @@ Feature: Answering the hooks of the agent
   beyond the budget of failed runs moves the change to Stuck, which lets
   the agent stop; a blocked stop on a pass leaves the change in
   AgentReview, where the next stop runs no check and is let through. So
-  aoni hook does not read the input of the hook on stdin: no behaviour
-  here needs it, and "stop_hook_active", which Claude Code sets when a
-  stop follows a blocked one, would let a violation through without a
-  human. The tokens used, which shampoo reads from the transcript the
-  input names, are for a later feature.
+  aoni hook task reads the input of the hook on stdin only for the
+  transcript it names, whose tokens it records (token-usage.feature), and
+  not for "stop_hook_active", which Claude Code sets when a stop follows
+  a blocked one: no behaviour here needs it, and trusting it would let a
+  violation through without a human.
 
   aoni hook edit answers outside Editing and on a branch that holds no
   change as a pass, as aoni guard edit runs no check there, prints

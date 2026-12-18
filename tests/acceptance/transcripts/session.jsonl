@@ -1,0 +1,3 @@
+{"type":"summary","summary":"Greet the user by name","leafUuid":"5f0c1b9e-6a3d-4c52-9a0e-1d2b3c4d5e6f"}
+{"type":"user","uuid":"0b7e9f1a-2c3d-4e5f-8a9b-0c1d2e3f4a5b","sessionId":"3c9a7e52-1f4b-4d8e-9a6c-2b5d7e8f9a0b","message":{"role":"user","content":"Greet the user by name"}}
+{"type":"file-history-snapshot","messageId":"0b7e9f1a-2c3d-4e5f-8a9b-0c1d2e3f4a5b","snapshot":{"trackedFileBackups":{}}}
