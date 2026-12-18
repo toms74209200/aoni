@@ -31,11 +31,33 @@ type LintExceptingCheck struct {
 
 //sumtype:decl
 type SetupCheck interface {
-	setupCheck()
+	files() (RuleFile, CheckFile)
 }
 
-func (RecommendedCheck) setupCheck()   {}
-func (LintExceptingCheck) setupCheck() {}
+func (c LintExceptingCheck) files() (RuleFile, CheckFile) {
+	rule, check := c.Check.files()
+	rule.Content = append(rule.Content, "\n[exceptions]\n  file = \""+tomlBasicString.Replace(string(c.Exceptions))+"\"\n"...)
+	return rule, check
+}
+
+func (c RecommendedCheck) files() (RuleFile, CheckFile) {
+	transitions := []string{}
+	for _, transition := range c.Rule.transitions {
+		transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
+	}
+	paths := ""
+	if len(c.Paths) > 0 {
+		quoted := []string{}
+		for _, path := range c.Paths {
+			quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
+		}
+		paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
+	}
+	rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+		tomlBasicString.Replace(c.Rule.statement), tomlBasicString.Replace(c.Rule.ID), strings.Join(transitions, ", "), paths)
+	command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(c.Command)), c.Size.word())
+	return RuleFile{Name: c.Rule.ID, Content: []byte(rule)}, CheckFile{Name: c.Rule.ID, Content: []byte(command)}
+}
 
 type Setup struct {
 	Checks []SetupCheck
@@ -127,30 +149,8 @@ func (s Setup) Settings() []Setting {
 		settings = append(settings, policy)
 	}
 	for _, given := range s.Checks {
-		var check RecommendedCheck
-		exceptions := ""
-		switch c := given.(type) {
-		case RecommendedCheck:
-			check = c
-		case LintExceptingCheck:
-			check, exceptions = c.Check, "\n[exceptions]\n  file = \""+tomlBasicString.Replace(string(c.Exceptions))+"\"\n"
-		}
-		transitions := []string{}
-		for _, transition := range check.Rule.transitions {
-			transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
-		}
-		paths := ""
-		if len(check.Paths) > 0 {
-			quoted := []string{}
-			for _, path := range check.Paths {
-				quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
-			}
-			paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
-		}
-		rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n%s",
-			tomlBasicString.Replace(check.Rule.statement), tomlBasicString.Replace(check.Rule.ID), strings.Join(transitions, ", "), paths, exceptions)
-		command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(check.Command)), check.Size.word())
-		settings = append(settings, RuleFile{Name: check.Rule.ID, Content: []byte(rule)}, CheckFile{Name: check.Rule.ID, Content: []byte(command)})
+		rule, check := given.files()
+		settings = append(settings, rule, check)
 	}
 	return settings
 }
