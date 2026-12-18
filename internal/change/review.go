@@ -195,7 +195,13 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 				what: "a must finding",
 				parts: []part{
 					{key: "severity", parse: parsed},
-					{key: "policy", parse: named(&must.Policy)},
+					{key: "policy", parse: func(path string, where order, value json.RawMessage) Violations {
+						if refused := named(&must.Policy)(path, where, value); len(refused) > 0 {
+							return refused
+						}
+						gathering.named = append(gathering.named, said{order: where, path: path, word: must.Policy})
+						return nil
+					}},
 					{key: "at", parse: places(&must.At, &judged)},
 					{key: "evidence", parse: word(&must.Evidence)},
 					{key: "fix", parse: word(&must.Fix)},
@@ -303,9 +309,14 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 			violations = append(violations, violation{order: where, err: fmt.Errorf("%s lacks %q", path, p.key)})
 		}
 	}
-	for _, key := range slices.Sorted(maps.Keys(fields)) {
+	for rank, key := range slices.Sorted(maps.Keys(fields)) {
 		if !slices.ContainsFunc(shape.parts, func(p part) bool { return p.key == key }) {
-			violations = append(violations, violation{order: order{finding: at, stage: stageStray}, err: fmt.Errorf("%s%s is not a field of %s", prefix, key, shape.what)})
+			where := order{finding: at, stage: stageStray, rank: rank}
+			violations = append(violations, violation{order: where, err: fmt.Errorf("%s%s is not a field of %s", prefix, key, shape.what)})
+			var policy Word
+			if key == "policy" && wordOf(&policy)(prefix+key, fields[key]) == nil {
+				gathering.named = append(gathering.named, said{order: where, path: prefix + key, word: policy})
+			}
 		}
 	}
 	shape.judge()

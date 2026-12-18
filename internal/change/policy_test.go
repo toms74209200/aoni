@@ -99,3 +99,27 @@ func TestPoliciesText(t *testing.T) {
 		})
 	}
 }
+
+func TestPoliciesJudge(t *testing.T) {
+	tests := []struct {
+		name     string
+		policies Policies
+		named    Named
+		wantErr  string
+	}{
+		{name: "when Judge with a policy marked for review then returns no violation", policies: Policies{{ID: "layout", Text: "t", Example: NoExample{}}, {ID: "functions", Text: "t", Example: NoExample{}, Review: true}, {ID: "tests", Text: "t", Example: NoExample{}, Review: true}}, named: Named{policies: []said{{path: "findings[0].policy", word: "functions"}}}, wantErr: `<nil>`},
+		{name: "when Judge with a policy not marked for review then returns it naming the policies marked for review", policies: Policies{{ID: "layout", Text: "t", Example: NoExample{}}, {ID: "functions", Text: "t", Example: NoExample{}, Review: true}, {ID: "tests", Text: "t", Example: NoExample{}, Review: true}}, named: Named{policies: []said{{path: "findings[0].policy", word: "layout"}}}, wantErr: `findings[0].policy "layout" is not marked for review in .shampoo/policies/layout.toml; name one of the policies marked for review ["functions" "tests"]`},
+		{name: "when Judge with a policy with no file then returns that it does not exist naming the policies marked for review", policies: Policies{{ID: "layout", Text: "t", Example: NoExample{}}, {ID: "functions", Text: "t", Example: NoExample{}, Review: true}, {ID: "tests", Text: "t", Example: NoExample{}, Review: true}}, named: Named{policies: []said{{path: "findings[1].policy", word: "naming"}}}, wantErr: `findings[1].policy "naming" does not exist as .shampoo/policies/naming.toml; name one of the policies marked for review ["functions" "tests"]`},
+		{name: "when Judge with no policy marked for review then returns the violation naming none", policies: Policies{{ID: "functions", Text: "t", Example: NoExample{}}}, named: Named{policies: []said{{path: "findings[0].policy", word: "functions"}}}, wantErr: `findings[0].policy "functions" is not marked for review in .shampoo/policies/functions.toml; name one of the policies marked for review []`},
+		{name: "when Judge with two policies refused then returns each on a line of its own", policies: Policies{{ID: "layout", Text: "t", Example: NoExample{}}, {ID: "functions", Text: "t", Example: NoExample{}, Review: true}, {ID: "tests", Text: "t", Example: NoExample{}, Review: true}}, named: Named{policies: []said{{order: order{finding: 0}, path: "findings[0].policy", word: "layout"}, {order: order{finding: 1}, path: "findings[1].policy", word: "naming"}}}, wantErr: "findings[0].policy \"layout\" is not marked for review in .shampoo/policies/layout.toml; name one of the policies marked for review [\"functions\" \"tests\"]\nfindings[1].policy \"naming\" does not exist as .shampoo/policies/naming.toml; name one of the policies marked for review [\"functions\" \"tests\"]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.policies.Judge(tt.named).Err()
+
+			if fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
