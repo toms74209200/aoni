@@ -93,10 +93,12 @@ POLICY_SHAPES = {
     "": "",
     " for review": "review = true\n",
     " not for review": "review = false\n",
+    " that is not TOML": "review = true\ntext = 'unclosed\n",
+    " whose review is a string": 'review = "true"\n',
 }
 
 
-@given(parsers.re(r'a policy "(?P<policy>[^"]+)"(?P<shape>| for review| not for review)$'))
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)"(?P<shape>| for review| not for review| that is not TOML| whose review is a string)$'))
 def policy(workspace, policy, shape):
     """Writes .shampoo/policies/<policy>.toml in the working tree with a text and the shape named."""
     path = workspace / ".shampoo" / "policies" / f"{policy}.toml"

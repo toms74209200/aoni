@@ -802,6 +802,22 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
+  @skip
+  Scenario Outline: Reviewing with a policy aoni cannot read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" <shape>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "greeting", "line": 1}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | shape                    |
+      | that is not TOML         |
+      | whose review is a string |
+
   @sha:cb4ddc098cc5
   Scenario: Reviewing with findings that are not a list leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
