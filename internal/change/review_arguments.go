@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 )
 
@@ -52,12 +53,16 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	switch {
 	case given["dispute"] && (given["reply"] || *resolve || flags.NArg() > 0):
 		return nil, UsageError{errors.New("usage: aoni review --dispute <id>: an id is needed, and nothing more")}
+	case given["dispute"] && *dispute > math.MaxInt:
+		return nil, UsageError{fmt.Errorf("usage: aoni review --dispute <id>: the id %d is too large to name a finding", *dispute)}
 	case given["dispute"] && *dispute < 1:
 		return nil, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", *dispute)
 	case given["dispute"]:
 		return DisputeFinding{ID: FindingID(*dispute)}, nil
 	case given["reply"] && (*resolve || flags.NArg() > 0):
 		return nil, UsageError{errors.New("usage: aoni review --reply <thread>: a thread is needed, and nothing more")}
+	case given["reply"] && *reply > math.MaxInt:
+		return nil, UsageError{fmt.Errorf("usage: aoni review --reply <thread>: the thread %d is too large to name a thread", *reply)}
 	case given["reply"] && *reply < 1:
 		return nil, fmt.Errorf("the thread %d names no thread: threads count from 1", *reply)
 	case given["reply"]:
@@ -69,7 +74,7 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	case flags.NArg() != 2:
 		return nil, UsageError{errors.New("usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more")}
 	}
-	id, err := strconv.ParseUint(flags.Arg(0), 10, 0)
+	id, err := strconv.ParseUint(flags.Arg(0), 10, strconv.IntSize-1)
 	if err != nil {
 		return nil, UsageError{fmt.Errorf("usage: aoni review --resolve <id> accepted|declined: the id %q is not a whole number of 0 or more: %w", flags.Arg(0), err)}
 	}
