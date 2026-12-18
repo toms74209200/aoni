@@ -716,7 +716,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" lists the imo finding with id 1 settled as declined
     And "aoni next" lists the nit finding with id 2 settled as accepted
 
-  @skip
   @sha:8e2ab7ebba61
   Scenario: A change in HumanReview is given the findings of the latest review, not of an earlier one
     Given a git repository on the branch "add-greeting"
