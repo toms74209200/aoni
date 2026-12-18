@@ -944,6 +944,92 @@ Feature: Checking the work of the change
       | task       |
       | edit       |
 
+  @skip
+  @sha:4d48886e63f0
+  Scenario Outline: A check reaching a stop other than its rule's violations stops the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" whose run reaches the stop of <stop> under a rule "compiles" guarding <transition>
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is <exit>
+    And stderr contains "<reported>"
+    And stderr contains "Stuck"
+    And the check "acceptance" has not run
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | stop               | transition | exit | reported    |
+      | [workflow-failure] | task       | 2    | compiles    |
+      | [workflow-failure] | edit       | 2    | compiles    |
+      | its exceptions     | task       | 1    | exceptions  |
+      | its exceptions     | edit       | 1    | exceptions  |
+      | its time budget    | task       | 1    | time budget |
+      | its time budget    | edit       | 1    | time budget |
+
+  @skip
+  @sha:9676f2f5125b
+  Scenario Outline: A violation reaching only a budget above 0 does not stop the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 1, runs = 20 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "budget"
+    And the check "acceptance" has run once
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  @sha:11873f3bb36a
+  Scenario: The limit of failed runs does not stop the checks
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding task with check "build"
+    And "main.go" changed in the working tree
+    And declaring done has failed 3 times
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding task with check "acceptance"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stderr contains "Stuck"
+    And the check "acceptance" has run once
+    And "aoni next" reports the state "Stuck"
+
+  @skip
+  @sha:cbd6dd6ffb9c
+  Scenario Outline: A check that would misbehave after a stop does not run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 0, runs = 1 }
+    And a check "acceptance" that needs "build", prints "cannot run" and exits 2
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "Stuck"
+    And stderr does not contain "cannot run"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"

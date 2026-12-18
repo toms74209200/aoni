@@ -421,6 +421,64 @@ def check_that_needs_prints_and_exits(workspace, name, need, output, code):
     configuration.write_text(f'command = "scripts/{name}.sh"\nneeds = [{json.dumps(need)}]\n')
 
 
+STOPS = {
+    "[workflow-failure]": {
+        "settings": "[workflow-failure]\nstop = { violations = 1, runs = 1 }\n",
+        "script": "exit 2\n",
+        "check": "",
+        "rule": "",
+    },
+    "its exceptions": {
+        "settings": "",
+        "script": "mkdir -p out/exceptions\n"
+        + "".join(f"echo 'exception {line}' >> out/exceptions/{{check}}.txt\n" for line in range(1, 5))
+        + "exit 0\n",
+        "check": "",
+        "rule": 'exceptions = {{ file = "out/exceptions/{check}.txt" }}\n',
+    },
+    "its time budget": {
+        "settings": "[test-sizes.small]\nmax-seconds = 1\n\n[time-budget]\nstop = { violations = 1, runs = 1 }\n",
+        "script": "sleep 2\nexit 0\n",
+        "check": 'size = "small"\n',
+        "rule": "",
+    },
+}
+
+
+@given(
+    parsers.re(
+        r'a check "(?P<check>[^"]+)" whose run reaches the stop of (?P<stop>.+)'
+        r' under a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task)'
+    )
+)
+def check_reaching_stop(workspace, environment, check, stop, rule, transition):
+    settings = STOPS[stop]["settings"]
+    if settings:
+        path = workspace / ".shampoo" / "settings.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(settings)
+        for args in (
+            ["add", "--", str(path)],
+            ["commit", "-q", "-m", "Add the settings"],
+        ):
+            subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+    script = workspace / "scripts" / f"{check}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text("#!/bin/sh\n" + STOPS[stop]["script"].format(check=check))
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{check}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{check}.sh"\n' + STOPS[stop]["check"])
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n" + STOPS[stop]["rule"].format(check=check)
+    )
+
+
 @then(parsers.parse("the checks ran in the order {names}"))
 def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
