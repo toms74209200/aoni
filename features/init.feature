@@ -20,7 +20,6 @@ Feature: Writing the recommended settings of a project with no choices
     coverage and commit-message, as shampoo takes them, each written as
     its rule and its check, and a rule that is not recommended or a check
     without a command refused with exit 2 and nothing written
-  - what aoni says on stderr when no policy is marked for review
   - the file of the exceptions of the lint rule
   - the aoni-init skill, with its description
   Its choices hold no task source: shampoo's init takes "tasks" and writes
@@ -112,6 +111,40 @@ Feature: Writing the recommended settings of a project with no choices
   and this feature decides nothing about it. What init writes is what
   aoni guard reads: a project set up by init is guarded by the check it
   was given (guard.feature).
+
+  When no policy under .shampoo/policies/ is marked for review once init
+  has run, aoni init says so on stderr, as shampoo's init does (#541): no
+  policy is marked for review, so AgentReview has no policy to review the
+  change against, and a policy is marked with review = true in its file
+  under .shampoo/policies/. It does not say "no review phase", as decided
+  above. Every policy there counts, those init wrote and those it kept,
+  whoever wrote them and whatever their ids, as aoni next gives the
+  reviewer every policy there that is marked (next.feature): a policy is
+  marked when its "review" is true, and one whose "review" is false or
+  absent is not. init writes each recommended policy marked for review,
+  so it says so only when it kept every one of them and none of the
+  policies there is marked. Nothing is said when a policy is marked.
+
+  It is an explanation for a human, so it goes to stderr
+  (docs/requirements.md), and it is no failure: init has written what it
+  was given, so it exits 0, and stdout reports {"written", "kept"} as it
+  does when a policy is marked, as shampoo's init does. The scenarios fix
+  three things of the text, as help.feature fixes no more than the
+  commands named: it names AgentReview, it gives "review = true" and
+  ".shampoo/policies/", and it does not say "no review phase". Its
+  wording and its layout are the implementation's.
+
+  init reads the policies there as aoni next reads them (next.feature,
+  policies.feature), so a policy aoni does not take, such as a file that
+  is not TOML or a "review" that is not a boolean, is aoni's own failure,
+  as it is in aoni policies and aoni next, and as shampoo's init fails on
+  an invalid policy with exit 2: init exits 2, prints nothing to stdout,
+  and names the file on stderr, without aoni's usage line. It reads them
+  before it writes anything, as it parses its input before it writes
+  anything, so it then writes nothing and leaves no setup half written:
+  the agent fixes the policy and runs init again. shampoo's init writes
+  its files before it reads the policies, and aoni differs there, the
+  simplest order that leaves nothing behind a failure.
 
   aoni init parses the whole input before it writes anything, so input it
   refuses writes nothing, as shampoo's init does. It refuses, as shampoo's
