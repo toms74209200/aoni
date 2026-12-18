@@ -2,16 +2,33 @@ package change
 
 import "math"
 
+//sumtype:decl
+type sampling interface {
+	sampling()
+}
+
 type sample struct {
 	mean     float64
 	variance float64
 	count    int
 }
 
-func sampleOf(history []Tally) sample {
+type scant struct{}
+
+func (sample) sampling() {}
+func (scant) sampling()  {}
+
+func sampleOf(history []Gauge) sampling {
 	logs := make([]float64, 0, len(history))
-	for _, value := range history {
-		logs = append(logs, math.Log1p(float64(value)))
+	for _, gauged := range history {
+		switch r := gauged.(type) {
+		case Value:
+			logs = append(logs, math.Log1p(float64(r)))
+		case NoValue:
+		}
+	}
+	if len(logs) < fewestSamples {
+		return scant{}
 	}
 	shifted := 0.0
 	for _, logged := range logs {
