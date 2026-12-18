@@ -3,47 +3,68 @@
 package settings
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"testing/quick"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func TestWritePolicy(t *testing.T) {
+func TestWritePolicyProperties(t *testing.T) {
 	tests := []struct {
-		name        string
-		files       map[string]string
-		policy      change.PolicyFile
-		want        change.PolicyWriting
-		wantFile    string
-		wantContent string
+		name     string
+		property any
 	}{
-		{name: "when WritePolicy with no .shampoo then returns it written with the policy in its file", files: map[string]string{}, policy: change.PolicyFile{Name: "tests", Content: []byte("review = true\ntext = \"t\"\n")}, want: change.PolicyWritten{Path: ".shampoo/policies/tests.toml"}, wantFile: ".shampoo/policies/tests.toml", wantContent: "review = true\ntext = \"t\"\n"},
-		{name: "when WritePolicy with other policies then returns it written with the policy in its file beside them", files: map[string]string{".shampoo/policies/errors.toml": "text = \"e\"\n"}, policy: change.PolicyFile{Name: "tests", Content: []byte("text = \"t\"\n")}, want: change.PolicyWritten{Path: ".shampoo/policies/tests.toml"}, wantFile: ".shampoo/policies/tests.toml", wantContent: "text = \"t\"\n"},
-		{name: "when WritePolicy with the policy already there then returns it kept with the file as it was", files: map[string]string{".shampoo/policies/tests.toml": "text = 'by hand'\n"}, policy: change.PolicyFile{Name: "tests", Content: []byte("text = \"t\"\n")}, want: change.PolicyKept{Path: ".shampoo/policies/tests.toml"}, wantFile: ".shampoo/policies/tests.toml", wantContent: "text = 'by hand'\n"},
+		{name: "when WritePolicy with no .shampoo then returns it written with the policy in its file", property: func(content []byte) bool {
+			root := t.TempDir()
+
+			got := WritePolicy(root, change.PolicyFile{Name: "tests", Content: content})
+
+			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
+			return err == nil && reflect.DeepEqual(got, change.PolicyWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, content)
+		}},
+		{name: "when WritePolicy with other policies then returns it written with the policy in its file beside them", property: func(content, other []byte) bool {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".shampoo", "policies"), os.ModePerm); err != nil {
+				return false
+			}
+			if err := os.WriteFile(filepath.Join(root, ".shampoo", "policies", "errors.toml"), other, os.ModePerm); err != nil {
+				return false
+			}
+
+			got := WritePolicy(root, change.PolicyFile{Name: "tests", Content: content})
+
+			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
+			if err != nil {
+				return false
+			}
+			beside, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "errors.toml"))
+			return err == nil && reflect.DeepEqual(got, change.PolicyWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, content) && bytes.Equal(beside, other)
+		}},
+		{name: "when WritePolicy with the policy already there then returns it kept with the file as it was", property: func(content, existing []byte) bool {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".shampoo", "policies"), os.ModePerm); err != nil {
+				return false
+			}
+			if err := os.WriteFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"), existing, os.ModePerm); err != nil {
+				return false
+			}
+
+			got := WritePolicy(root, change.PolicyFile{Name: "tests", Content: content})
+
+			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
+			return err == nil && reflect.DeepEqual(got, change.PolicyKept{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(kept, existing)
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
-			for path, content := range tt.files {
-				if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), os.ModePerm); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(root, path), []byte(content), os.ModePerm); err != nil {
-					t.Fatal(err)
-				}
-			}
+			err := quick.Check(tt.property, nil)
 
-			got := WritePolicy(root, tt.policy)
-
-			content, err := os.ReadFile(filepath.Join(root, tt.wantFile))
 			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, tt.want) || string(content) != tt.wantContent {
-				t.Errorf("WritePolicy() = %#v, content %q, want %#v, content %q", got, content, tt.want, tt.wantContent)
+				t.Error(err)
 			}
 		})
 	}
