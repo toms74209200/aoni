@@ -36,8 +36,11 @@ func TestPoliciesReviewNotice(t *testing.T) {
 			policies = slices.Insert(policies, int(at%uint(len(policies)+1)), Policy{ID: marked.ID, Text: marked.Text, Example: NoExample{}, Review: true})
 			return reflect.DeepEqual(policies.ReviewNotice(), NoReviewNotice{})
 		}},
-		{name: "when ReviewNotice with every policy marked then returns no notice", property: func(policy unmarked) bool {
-			policies := Policies{{ID: policy.ID, Text: policy.Text, Example: NoExample{}, Review: true}}
+		{name: "when ReviewNotice with several policies all marked then returns no notice", property: func(first, second unmarked, rest []unmarked) bool {
+			policies := Policies{}
+			for _, policy := range append([]unmarked{first, second}, rest...) {
+				policies = append(policies, Policy{ID: policy.ID, Text: policy.Text, Example: NoExample{}, Review: true})
+			}
 			return reflect.DeepEqual(policies.ReviewNotice(), NoReviewNotice{})
 		}},
 	}
