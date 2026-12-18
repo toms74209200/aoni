@@ -19,12 +19,12 @@ Feature: Tokens a change used
   A message counts once in what a stop reads, as shampoo counts it, by the
   "id" of its "message": Claude Code writes a message on more than one
   line, each with the "id" and a "usage", so the lines of one "id" count
-  once, with the "usage" of the last of them, as shampoo keeps the last.
-  A line with a "usage" and no "id" names no message and
-  adds nothing, as in shampoo. A message counts once in each stop's read,
-  not across stops: shampoo keeps no "id" from one stop to the next, so
-  the lines of a message that a stop has read, written again after it,
-  count again at the next stop.
+  once, with the "usage" of the last of them, as shampoo keeps the last. A
+  line with a "usage" and no "id" names no message and adds nothing, as in
+  shampoo. A message counts once in each stop's read, not across stops:
+  shampoo keeps no "id" from one stop to the next, so the lines of a
+  message that a stop has read, written again after it, count again at the
+  next stop.
 
   "Since the previous stop" is anchored as shampoo anchors it: for each
   transcript, aoni keeps the place where the previous stop in the working
