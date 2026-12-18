@@ -2320,6 +2320,7 @@ Feature: Telling the agent the state of the change
       | rebase |
 
   @skip
+  @sha:880121eba0bf
   Scenario: A change that skipped HumanReview is merged with a merge commit carrying the trailer of its rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -2335,6 +2336,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once with the body "Aoni-Human-Review: skipped (dependency-updates)"
 
   @skip
+  @sha:f25c8ac5b14e
   Scenario: A change that skipped HumanReview is squashed into a commit carrying the trailer of its rules
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
@@ -2356,6 +2358,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once with the body "Aoni-Human-Review: skipped (dependency-updates, lock-files)"
 
   @skip
+  @sha:6dacbf25b641
   Scenario: A change approved by the human is squashed with no trailer
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -2375,6 +2378,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once
 
   @skip
+  @sha:9936977cb0d7
   Scenario: A change approved by the rules recorded without "rules" is squashed into a commit carrying the trailer with no rule named
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
@@ -2396,6 +2400,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once with the body "Aoni-Human-Review: skipped"
 
   @skip
+  @sha:241cd4d0c3a1
   Scenario: A change approved without "by" in the ledger is squashed with no trailer
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
@@ -2417,6 +2422,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --squash" once
 
   @skip
+  @sha:b8dad5e176f2
   Scenario: A change that skipped HumanReview is rebased with no trailer
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
