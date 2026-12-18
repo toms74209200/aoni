@@ -65,7 +65,7 @@ def stopped(result):
 def stop_input(path):
     return json.dumps(
         {
-            "session_id": "3c9a7e52-1f4b-4d8e-9a6c-2b5d7e8f9a0b",
+            "session_id": secrets.token_hex(16),
             "transcript_path": str(path),
             "hook_event_name": "Stop",
             "stop_hook_active": False,
