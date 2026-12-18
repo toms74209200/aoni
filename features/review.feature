@@ -397,6 +397,22 @@ Feature: Recording the findings of AgentReview
   tells the reviewer to fix what a refusal names and record the findings
   again (next.feature).
 
+  aoni review takes a finding only of a severity in use, as shampoo
+  does: the "severities" under [state-machine.review] of
+  .shampoo/settings.toml, all four while the file or the key is absent,
+  as next.feature states. A finding of a severity not in use is refused
+  as one of an unknown severity is, as the agent's error and not aoni's,
+  where shampoo exits 2: aoni review exits 1, with nothing on stdout and
+  on stderr the path of its severity, such as findings[1].severity, and
+  the severity, records nothing, one such finding refusing the whole
+  review, and the change stays in AgentReview. aoni reads them from the
+  working tree when aoni review records a review with a finding, as for
+  the limit of the texts above; a review with no findings has no
+  severity to hold to them. "severities" that aoni next refuses
+  (next.feature) are aoni's own failure here too: aoni review exits 2,
+  with nothing on stdout and the reason on stderr, records nothing, and
+  the change stays as it was.
+
   aoni review names every violation of a review at once, as shampoo
   does (#518): aoni keeps what shampoo has (#119), and a refusal that
   names only the first violation costs the reviewer a run for each one.

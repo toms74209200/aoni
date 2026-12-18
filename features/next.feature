@@ -155,9 +155,9 @@ Feature: Telling the agent the state of the change
   tells the agent to have the change reviewed, as shampoo next does with
   its review action. The "action" is "review", and beside the "findings"
   aoni next gives the "branch"; the "policies", the ids of the policies
-  marked for review; the "severities", must, task, imo and nit in this
-  order, each as {"severity", "fields"} with the fields aoni review asks
-  of it; the "requirements", the table
+  marked for review; the "severities", those in use of must, task, imo
+  and nit, in this order, each as {"severity", "fields"} with the fields
+  aoni review asks of it; the "requirements", the table
   [state-machine.review.requirements] of .shampoo/settings.toml passed
   through unchanged, as shampoo passes it, and absent while the table is;
   the "change", {"from", "to"}, two trees for "git diff"; and the
@@ -201,10 +201,20 @@ Feature: Telling the agent the state of the change
 
   aoni differs from shampoo where it lacks what shampoo has. The prompt
   names the files of the policies, .shampoo/policies/<id>.toml, rather
-  than "shampoo policies", as aoni runs no command of shampoo. aoni
-  review takes the four severities, so aoni next gives all four, and it
-  ignores the "severities" of [state-machine.review], as it ignores the
-  keys of the settings it does not read.
+  than "shampoo policies", as aoni runs no command of shampoo.
+
+  The severities in use are the "severities" under [state-machine.review]
+  of .shampoo/settings.toml, as in shampoo, all four while the file or
+  the key is absent. aoni next gives those in use in the order above,
+  whatever their order in the settings, as shampoo does, and the prompt
+  names only them and their fields, so the reviewer is not asked for a
+  finding aoni review refuses (review.feature). aoni reads them in
+  AgentReview while it tells the agent to have the change reviewed, from
+  the working tree, in any shape of TOML, beside other keys it ignores.
+  "severities" that are not an array of some of must, task, imo and nit,
+  each at most once and must among them, as shampoo refuses them, are
+  aoni's own failure, as shampoo's is a workflow failure: aoni next exits
+  2 with nothing on stdout and the reason on stderr.
 
   aoni reads the policies, .shampoo/policies/*.toml, in AgentReview alone,
   from the working tree and in the order of their names, as shampoo
