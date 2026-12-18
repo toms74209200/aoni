@@ -18,6 +18,8 @@ type Offset int
 
 type Offsets map[string]Offset
 
+type Transcripts map[string][]byte
+
 func (o *Offset) UnmarshalJSON(content []byte) error {
 	var at int
 	if err := json.Unmarshal(content, &at); err != nil {
