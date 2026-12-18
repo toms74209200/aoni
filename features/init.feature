@@ -393,3 +393,70 @@ Feature: Writing the recommended settings of a project with no choices
       | {"tasks": "todo.md", "checks": {"lint": {"command": "make lint"}}}                |
       | {"checks": ["lint"]}                                                              |
       | not JSON                                                                          |
+
+  @skip
+  Scenario Outline: With no policy marked for review init says so on stderr
+    Given a git repository on the branch "add-greeting"
+    And every recommended policy written by hand with <review>
+    When the agent runs "aoni init" with no input
+    Then the exit code is 0
+    And stderr contains "AgentReview"
+    And stderr contains "review = true"
+    And stderr contains ".shampoo/policies/"
+    And stderr does not contain "no review phase"
+
+    Examples:
+      | review           |
+      | no "review"      |
+      | "review" false   |
+
+  @skip
+  Scenario: With no policy marked for review the report is unchanged
+    Given a git repository on the branch "add-greeting"
+    And every recommended policy written by hand with no "review"
+    When the agent runs "aoni init" with no input
+    Then the exit code is 0
+    And stdout is JSON whose "kept" lists the files under ".shampoo/"
+    And stdout is JSON whose "written" is empty
+
+  @skip
+  Scenario: A recommended policy init writes is marked for review
+    Given a git repository on the branch "add-greeting"
+    And every recommended policy but "tests" written by hand with no "review"
+    When the agent runs "aoni init" with no input
+    Then the exit code is 0
+    And stdout is JSON whose "written" is ".shampoo/policies/tests.toml" alone
+    And stderr is empty
+
+  @skip
+  Scenario Outline: A policy kept from before init that is marked for review counts
+    Given a git repository on the branch "add-greeting"
+    And every recommended policy written by hand with no "review"
+    And a policy "<policy>" written by hand marked for review
+    When the agent runs "aoni init" with no input
+    Then the exit code is 0
+    And stderr is empty
+
+    Examples:
+      | policy    |
+      | functions |
+      | naming    |
+
+  @skip
+  Scenario Outline: A policy aoni does not take is its own failure and nothing is written
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming" <shape>
+    When the agent runs "aoni init" with no input
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains ".shampoo/policies/naming.toml"
+    And stderr does not contain "usage: aoni"
+    And the files under ".shampoo/" are
+      """
+      .shampoo/policies/naming.toml
+      """
+
+    Examples:
+      | shape                     |
+      | that is not TOML          |
+      | whose review is a string  |
