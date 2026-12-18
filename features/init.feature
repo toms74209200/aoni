@@ -495,6 +495,7 @@ Feature: Writing the recommended settings of a project with no choices
       | whose review is a string  |
 
   @skip
+  @sha:eaf952ae7f97
   Scenario: The exceptions of lint are written on its rule as shampoo writes them
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_exceptions"
@@ -503,6 +504,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr is empty
 
   @skip
+  @sha:38e7af155098
   Scenario Outline: Exceptions given empty are not written, as shampoo writes them
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_exceptions" as "<input>"
@@ -516,6 +518,7 @@ Feature: Writing the recommended settings of a project with no choices
       | null-input.json |
 
   @skip
+  @sha:e02ce45401c1
   Scenario Outline: A project set up by init counts the exceptions of lint
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -531,6 +534,7 @@ Feature: Writing the recommended settings of a project with no choices
       | 4     | 1    | Stuck       |
 
   @skip
+  @sha:54946e3c8493
   Scenario Outline: Exceptions that are refused write nothing
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the input <input>
