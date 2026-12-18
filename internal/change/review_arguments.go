@@ -55,10 +55,12 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 		return nil, UsageError{errors.New("usage: aoni review --dispute <id>: an id is needed, and nothing more")}
 	case given["dispute"] && *dispute > math.MaxInt:
 		return nil, UsageError{fmt.Errorf("usage: aoni review --dispute <id>: the id %d is too large to name a finding", *dispute)}
-	case given["dispute"] && *dispute < 1:
-		return nil, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", *dispute)
 	case given["dispute"]:
-		return DisputeFinding{ID: FindingID(*dispute)}, nil
+		found, err := parseFindingID(int(*dispute))
+		if err != nil {
+			return nil, err
+		}
+		return DisputeFinding{ID: found}, nil
 	case given["reply"] && (*resolve || flags.NArg() > 0):
 		return nil, UsageError{errors.New("usage: aoni review --reply <thread>: a thread is needed, and nothing more")}
 	case given["reply"] && *reply > math.MaxInt:
@@ -82,8 +84,9 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	if err != nil {
 		return nil, UsageError{fmt.Errorf("usage: aoni review --resolve <id> accepted|declined: %w", err)}
 	}
-	if id < 1 {
-		return nil, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
+	found, err := parseFindingID(int(id))
+	if err != nil {
+		return nil, err
 	}
-	return ResolveFinding{Resolution: Resolution{ID: FindingID(id), Settlement: settled}}, nil
+	return ResolveFinding{Resolution: Resolution{ID: found, Settlement: settled}}, nil
 }

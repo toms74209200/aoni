@@ -71,14 +71,22 @@ func ParseResolution(input []byte) (Resolution, error) {
 }
 
 func resolution(id int, name string) (Resolution, error) {
-	if id < 1 {
-		return Resolution{}, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
+	found, err := parseFindingID(id)
+	if err != nil {
+		return Resolution{}, err
 	}
 	settled, err := parseSettlement(name)
 	if err != nil {
 		return Resolution{}, err
 	}
-	return Resolution{ID: FindingID(id), Settlement: settled}, nil
+	return Resolution{ID: found, Settlement: settled}, nil
+}
+
+func parseFindingID(id int) (FindingID, error) {
+	if id < 1 {
+		return 0, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
+	}
+	return FindingID(id), nil
 }
 
 func parseSettlement(name string) (Settlement, error) {
