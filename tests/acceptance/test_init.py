@@ -65,6 +65,12 @@ def check_written_by_hand(workspace, check):
     path.write_text(HAND_WRITTEN)
 
 
+@given(parsers.parse('a script "{script}" that writes {lines:d} lines to "{path}"'))
+def script_writing_lines(workspace, script, lines, path):
+    written = "".join(f"exception {line}\\n" for line in range(lines))
+    (workspace / script).write_text(f"mkdir -p '{os.path.dirname(path)}'\nprintf '{written}' > '{path}'\n")
+
+
 @given(parsers.parse('"aoni {arguments}" has been run with the input {given}'))
 def aoni_run_with_input(aoni_binary, workspace, environment, arguments, given):
     subprocess.run(
