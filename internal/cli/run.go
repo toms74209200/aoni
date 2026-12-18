@@ -1647,6 +1647,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						violations = append(violations, limit.Judge(w)...)
 					}
+					switch n := gathering.Policies().(type) {
+					case change.Unnamed:
+					case change.Named:
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						files, err := readPolicies(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the policies: %w", err)
+						}
+						policies, err := change.ParsePolicies(files)
+						if err != nil {
+							return 2, err
+						}
+						violations = append(violations, policies.Judge(n)...)
+					}
 					id, err := headTree()
 					if err != nil {
 						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)

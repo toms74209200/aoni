@@ -47,6 +47,7 @@ type Gathering struct {
 	texts      []said
 	judged     []spots
 	fresh      []spots
+	named      []said
 	Musts      Musts
 }
 
@@ -89,6 +90,13 @@ func (g Gathering) Places() Placement {
 		return Unplaced{}
 	}
 	return Placed{judged: g.judged, fresh: g.fresh}
+}
+
+func (g Gathering) Policies() Naming {
+	if len(g.named) == 0 {
+		return Unnamed{}
+	}
+	return Named{policies: g.named}
 }
 
 func (g Gathering) Judged(judged Violations) (Review, error) {
