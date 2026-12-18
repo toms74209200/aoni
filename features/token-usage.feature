@@ -1,0 +1,162 @@
+Feature: Tokens a change used
+  At each stop, aoni hook task reads the transcript of the agent that the
+  input of the Stop hook names in "transcript_path", and records in the
+  ledger of the change the tokens the transcript added since the previous
+  stop, each kind apart: input, cache creation, cache read and output.
+  shampoo's hook task adds them to its task the same way (#119: what
+  shampoo has, aoni does the same way). They are what the change cost the
+  agent, the evidence for whether a change cost more than its size
+  explains.
+
+  The transcript is JSON Lines, as Claude Code writes it. A line whose
+  "message" has a "usage" gives its "input_tokens",
+  "cache_creation_input_tokens", "cache_read_input_tokens" and
+  "output_tokens"; any other line, and a line that is not JSON, adds
+  nothing. Only ended lines are read: a last line without its line break
+  is still being written, and the next stop reads it whole. A transcript
+  that does not exist is read as an empty one, as in shampoo.
+
+  "Since the previous stop" is anchored as shampoo anchors it: for each
+  transcript, aoni keeps the place where the previous stop in the working
+  tree finished reading it, in the git directory of the working tree, and
+  a stop reads from there to the end of the last ended line and moves the
+  place there. A transcript shorter than that place was started again,
+  and is read from its start. The place belongs to the working tree, not
+  to a change: what a stop on the default branch or on a detached HEAD
+  reads, where no change is, counts for no change, and what a change has
+  counted is not counted again by the next change of the session. Every
+  stop on a branch that holds a change records its tokens, whatever the
+  state of the change: the work of AgentReview or Stuck is the change's
+  work too.
+
+  aoni hook task reads the input on stdin to its end, as shampoo's hook
+  does, except when stdin is a terminal: the agents give the input through
+  a pipe, so a terminal is a human running the hook by hand, who gives
+  none, and aoni reads it as no input rather than waiting. aoni guard
+  reads no input at all, as shampoo's guard reads none, so a guard run by
+  hand records no tokens and does not wait for its input, even when stdin
+  is left open. aoni hook edit records no tokens: shampoo counts them at a
+  stop only.
+
+  Input that is empty, that is not a JSON object, or that names no
+  "transcript_path" names no transcript: the stop records no tokens and
+  the guard runs as it would without them, as in shampoo, since the agent
+  can do nothing about the input of its hook. A transcript that exists
+  but cannot be read is aoni's own failure, as in shampoo: aoni hook task
+  runs no guard, moves no place, and answers as it answers any failure of
+  aoni (hook.feature), exit 0 with one JSON object whose "code" is 2 and
+  whose "systemMessage" names the transcript, without "decision".
+
+  The tokens are seen with the measures of the change. aoni next,
+  recording the measures of a merged change (measure.feature), records in
+  the same record its "tokens": the sum of what the stops of the change
+  recorded in its ledger, as an object of "input", "cache-creation",
+  "cache-read" and "output", the names shampoo gives them in the
+  statistics of a merged task. A change none of whose stops named a
+  transcript has no "tokens", as in shampoo. No command shows the tokens
+  earlier: shampoo shows them only in the statistics of a merged task, so
+  the record of the merged change is the smallest place both have. The
+  tokens are recorded, not measured: no limit is drawn on them, and they
+  make no outlier and no effect. A message the transcript holds more than
+  once, the transcripts of subagents, and the cost of a change measured
+  over its tokens are for later features.
+
+  @skip
+  Scenario: A merged change has the tokens of its transcript by kind
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  Scenario: A stop counts only what the transcript added since the previous stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  Scenario: A message still being written at a stop counts at the next stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript has written half of a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the transcript has written the rest of the message
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  Scenario: Tokens used on the default branch count for no change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped on the default branch with the transcript
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 10 input, 20 cache creation, 30 cache read and 40 output tokens
+
+  @skip
+  Scenario: A stop with no input records no tokens
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the agent has stopped with no input
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold no tokens
+
+  @skip
+  Scenario: A stop whose input is not JSON runs the guard and records no tokens
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the agent has stopped with the input "not JSON"
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold no tokens
+
+  @skip
+  Scenario: A transcript that cannot be read shows the human the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni hook task" with a transcript that cannot be read
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 2
+    And stdout is JSON without "decision"
+    And stdout is JSON whose "systemMessage" names the transcript
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: A stop run by hand from a terminal does not wait for its input
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni hook task" with a terminal as its stdin
+    Then it finishes within 10 seconds
+    And the exit code is 0
+    And stdout is JSON whose "code" is 0
+
+  @skip
+  Scenario: A guard run by hand does not wait for its input
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task" leaving stdin open
+    Then it finishes within 10 seconds
+    And the exit code is 0
