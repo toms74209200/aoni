@@ -60,10 +60,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.NoTranscript:
 			return 0, nil
 		case change.NamedTranscript:
-			transcripts, err := readTranscript(t.Path)
-			if err != nil {
-				return 2, err
-			}
 			dir, err := gitDir()
 			if err != nil {
 				return 2, fmt.Errorf("cannot find the git directory of the working tree: %w", err)
@@ -94,13 +90,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			holding := kept.Hold()
 			switch held := holding.(type) {
 			case change.Held:
-				offsets, err := change.ParseOffsets(kept.Read())
+				transcripts, err := readTranscript(t.Path)
 				var tokens change.Tokens
 				if err == nil {
-					var moved change.Offsets
-					tokens, moved = offsets.Read(transcripts)
-					if moveErr := kept.Move(moved); moveErr != nil {
-						err = fmt.Errorf("cannot keep where the stop finished reading the transcript %q: %w", t.Path, moveErr)
+					var offsets change.Offsets
+					offsets, err = change.ParseOffsets(kept.Read())
+					if err == nil {
+						var moved change.Offsets
+						tokens, moved = offsets.Read(transcripts)
+						if moveErr := kept.Move(moved); moveErr != nil {
+							err = fmt.Errorf("cannot keep where the stop finished reading the transcript %q: %w", t.Path, moveErr)
+						}
 					}
 				}
 				if releaseErr := held.Release(); releaseErr != nil {
