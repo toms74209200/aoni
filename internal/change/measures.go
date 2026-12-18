@@ -21,6 +21,7 @@ type Measures struct {
 	LeadTime          LeadTime `json:"lead-time"`
 	MustThreads       Tally    `json:"must-threads"`
 	ShiftRightThreads Tally    `json:"shift-right-threads"`
+	Tokens            *Tokens  `json:"tokens,omitempty"`
 }
 
 func (l LeadTime) MarshalJSON() ([]byte, error) {
@@ -51,7 +52,7 @@ func (l *LeadTime) UnmarshalJSON(content []byte) error {
 	return nil
 }
 
-func ParseMeasures(facts Facts, changedLines func() (string, error), created Known, now time.Time) (Measures, []MustThread, error) {
+func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tokens, created Known, now time.Time) (Measures, []MustThread, error) {
 	rounds, err := entries("rounds declared done", facts.Declarations())
 	if err != nil {
 		return Measures{}, nil, err
@@ -166,5 +167,6 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), created Kno
 		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
 		MustThreads:       Tally(len(listed)),
 		ShiftRightThreads: Tally(shiftedRight),
+		Tokens:            tokens,
 	}, listed, nil
 }
