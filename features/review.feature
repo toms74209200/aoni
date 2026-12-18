@@ -1634,6 +1634,7 @@ Feature: Recording the findings of AgentReview
       | 0  | accepted   |
 
   @skip
+  @sha:424365893485
   Scenario Outline: Settling with malformed arguments leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1770,6 +1771,7 @@ Feature: Recording the findings of AgentReview
       | 0  |
 
   @skip
+  @sha:2ed505fe1b2d
   Scenario Outline: Disputing with malformed arguments leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1790,6 +1792,7 @@ Feature: Recording the findings of AgentReview
       | 1 2       |
 
   @skip
+  @sha:c758ba3ad5b2
   Scenario: Disputing without an id leaves the change in Editing
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
