@@ -146,9 +146,14 @@ Feature: Discussing the change in threads in HumanReview
   gave it; only the human resolves, so the human has the last word. A
   severity other than the four, a "shift-right" that is not true or false,
   and either of them on a comment that opens a thread are rejected as
-  input that is not valid. In HumanReview aoni next lists, on each open
-  thread, its "severity" once one is given and its "shift-right" once one
-  is given, as the review screen shows "read as must". Neither is required:
+  input that is not valid. The four hold whatever the severities in use
+  (review.feature): shampoo uses those only to narrow what its reviewing
+  agent may find and has no thread of a human for them to narrow (#119),
+  and a thread records what a human caught that AgentReview missed
+  (measure.feature), which a setting for the reviewer does not bound. In
+  HumanReview aoni next lists, on each open thread, its "severity" once
+  one is given and its "shift-right" once one is given, as the review
+  screen shows "read as must". Neither is required:
   a thread the human resolves before any reply has no one else to classify
   it, and the human is not asked to, so it counts as neither. A thread
   classified "task" becomes an issue as an accepted task finding does: the
