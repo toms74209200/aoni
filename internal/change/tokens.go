@@ -52,10 +52,11 @@ func (o Offsets) Read(path string, transcript []byte) (Tokens, Offsets) {
 	if from > end {
 		from = 0
 	}
-	var tokens Tokens
+	messages := map[string]Tokens{}
 	for _, line := range bytes.Split(transcript[from:end], []byte("\n")) {
 		var entry struct {
 			Message struct {
+				ID    string `json:"id"`
 				Usage struct {
 					Input         Tally `json:"input_tokens"`
 					CacheCreation Tally `json:"cache_creation_input_tokens"`
@@ -64,13 +65,22 @@ func (o Offsets) Read(path string, transcript []byte) (Tokens, Offsets) {
 				} `json:"usage"`
 			} `json:"message"`
 		}
-		if json.Unmarshal(line, &entry) != nil {
+		if json.Unmarshal(line, &entry) != nil || entry.Message.ID == "" {
 			continue
 		}
-		tokens.Input += entry.Message.Usage.Input
-		tokens.CacheCreation += entry.Message.Usage.CacheCreation
-		tokens.CacheRead += entry.Message.Usage.CacheRead
-		tokens.Output += entry.Message.Usage.Output
+		messages[entry.Message.ID] = Tokens{
+			Input:         entry.Message.Usage.Input,
+			CacheCreation: entry.Message.Usage.CacheCreation,
+			CacheRead:     entry.Message.Usage.CacheRead,
+			Output:        entry.Message.Usage.Output,
+		}
+	}
+	var tokens Tokens
+	for _, message := range messages {
+		tokens.Input += message.Input
+		tokens.CacheCreation += message.CacheCreation
+		tokens.CacheRead += message.CacheRead
+		tokens.Output += message.Output
 	}
 	moved := Offsets{}
 	maps.Copy(moved, o)

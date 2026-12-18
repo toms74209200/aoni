@@ -241,7 +241,7 @@ func TestRunHookTokens(t *testing.T) {
 		{name: "when Run with hook task on a change named by a stop that names a transcript then returns 0 recording the tokens of its ended lines and moving the offset past them", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/home/agent/transcript.jsonl"}`), transcript: func(string) ([]byte, error) {
-			return []byte("{\"message\":{\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n{\"message\":{\"usage\":{\"input_tokens\":10"), nil
+			return []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n{\"message\":{\"usage\":{\"input_tokens\":10"), nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git/worktrees/add-greeting", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
@@ -250,7 +250,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
-		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 119}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}},
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}},
 		{name: "when Run with hook task on the default branch named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) ([]byte, error) {
