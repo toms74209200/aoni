@@ -716,6 +716,18 @@ Feature: Telling the agent the state of the change
     And "aoni next" lists the imo finding with id 1 settled as declined
     And "aoni next" lists the nit finding with id 2 settled as accepted
 
+  @skip
+  Scenario: A change in HumanReview whose latest review found no findings is given no findings
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "findings" is []
+
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
     Given a git repository on the branch "add-greeting"
