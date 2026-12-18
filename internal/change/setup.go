@@ -44,8 +44,9 @@ type Setup struct {
 var recommendedRules = map[string]struct {
 	statement   string
 	transitions []string
+	excepting   bool
 }{
-	"lint":           {statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}},
+	"lint":           {statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}, excepting: true},
 	"small-tests":    {statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}},
 	"coverage":       {statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}},
 	"commit-message": {statement: "Every commit message follows the project's format.", transitions: []string{"pr"}},
@@ -108,8 +109,8 @@ func ParseSetup(input []byte) (Setup, error) {
 			setup.Checks = append(setup.Checks, check)
 			continue
 		}
-		if id != "lint" {
-			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, but only lint has an exceptions file", id, given.Exceptions)
+		if !rule.excepting {
+			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, but the rule has no exceptions file", id, given.Exceptions)
 		}
 		file, local := parseLocalFile(given.Exceptions)
 		if !local {
