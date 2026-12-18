@@ -41,7 +41,11 @@ func ParseInUse(settings []byte) (InUse, error) {
 			} `toml:"review"`
 		} `toml:"state-machine"`
 	}
-	fields.StateMachine.Review.Severities = []any{"must", "task", "imo", "nit"}
+	every := make([]any, 0, len(severities))
+	for _, severity := range severities {
+		every = append(every, severity.Severity)
+	}
+	fields.StateMachine.Review.Severities = every
 	if _, err := toml.Decode(string(settings), &fields); err != nil {
 		return InUse{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.review] a table: %w", err)
 	}
@@ -53,7 +57,7 @@ func ParseInUse(settings []byte) (InUse, error) {
 	for _, item := range items {
 		name, known := item.(string)
 		if !known || !slices.ContainsFunc(severities, func(s Severity) bool { return s.Severity == name }) {
-			return InUse{}, fmt.Errorf("[state-machine.review] severities of .shampoo/settings.toml holds %v, none of must, task, imo and nit", item)
+			return InUse{}, fmt.Errorf("[state-machine.review] severities of .shampoo/settings.toml holds %v, none of %v", item, every)
 		}
 		if slices.Contains(names, name) {
 			return InUse{}, fmt.Errorf("[state-machine.review] severities of .shampoo/settings.toml holds %s more than once", name)

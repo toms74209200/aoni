@@ -184,7 +184,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 		value    func() Finding
 		judge    func()
 	}
-	severities := map[string]func() form{
+	forms := map[string]func() form{
 		"must": func() form {
 			must := Must{Repeats: RepeatsNothing{}}
 			judged := spots{finding: at, field: "at"}
@@ -292,7 +292,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 			}
 		},
 	}
-	build, known := severities[severity]
+	build, known := forms[severity]
 	if !known {
 		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s.severity %q is none of must, task, imo and nit", path, severity)})
 		return
