@@ -20,6 +20,7 @@ const helpText = `Usage: aoni <command> [args]
   aoni approve                Record a human's approval of the tree
   aoni screen                 Open the review screen in HumanReview
   aoni policies               Print policies (JSON via policies --json)
+  aoni init                   Write the recommended policies into .shampoo/
   aoni version                Print the version (also -v, --version)
   aoni help                   Print what commands do (also -h, --help)
 `

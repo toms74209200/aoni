@@ -84,7 +84,6 @@ Feature: Writing the recommended settings of a project with no choices
   exit 2 there the same way. It is not a usage error: aoni init is a
   command, so stderr does not give aoni's usage line.
 
-  @skip
   @sha:f60e407c9864
   Scenario Outline: With no choices only the recommended policies are written, whatever the repository holds
     Given <repository>
@@ -110,7 +109,6 @@ Feature: Writing the recommended settings of a project with no choices
       | a git repository on the branch "add-greeting"                                              |
       | a git repository with "go.mod" and ".golangci.yml" and "Makefile" committed on the branch "master" |
 
-  @skip
   @sha:3ddef7976ef0
   Scenario: The recommended policies hold shampoo's texts and are marked for review
     Given a git repository on the branch "add-greeting"
@@ -118,7 +116,6 @@ Feature: Writing the recommended settings of a project with no choices
     Then the exit code is 0
     And every policy under ".shampoo/policies/" holds shampoo's recommended text and is marked for review
 
-  @skip
   @sha:b14a559fd91d
   Scenario: The recommended policies are the ones aoni policies prints
     Given a git repository on the branch "add-greeting"
@@ -126,7 +123,6 @@ Feature: Writing the recommended settings of a project with no choices
     Then the exit code is 0
     And "aoni policies" prints every policy under ".shampoo/policies/"
 
-  @skip
   @sha:ee63d81ede37
   Scenario: init reports the files it wrote
     Given a git repository on the branch "add-greeting"
@@ -135,7 +131,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "written" lists the files under ".shampoo/"
     And stdout is JSON whose "kept" is empty
 
-  @skip
   @sha:014026523dfe
   Scenario: A file that exists is kept
     Given a git repository on the branch "add-greeting"
@@ -146,7 +141,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "kept" is ".shampoo/policies/functions.toml" alone
     And stdout is JSON whose "written" has ".shampoo/policies/tests.toml"
 
-  @skip
   @sha:2010444d431e
   Scenario: Nothing is written outside .shampoo/
     Given a git repository on the branch "add-greeting"
@@ -154,7 +148,6 @@ Feature: Writing the recommended settings of a project with no choices
     Then the exit code is 0
     And nothing is written outside ".shampoo/"
 
-  @skip
   @sha:06eaa0cddcd3
   Scenario: Run from a directory of the repository, init writes at its root
     Given a git repository with "docs/guide.md" committed on the branch "master"
@@ -163,7 +156,6 @@ Feature: Writing the recommended settings of a project with no choices
     And the file ".shampoo/policies/tests.toml" exists
     And the file "docs/.shampoo" does not exist
 
-  @skip
   @sha:402a98225159
   Scenario: Outside a git repository nothing is written
     Given a directory that is not a git repository

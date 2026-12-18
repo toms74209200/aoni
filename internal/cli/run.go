@@ -14,7 +14,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writePolicy func(string, change.PolicyFile) change.PolicyWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -52,7 +52,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	if hook, hooked := hooks[strings.Join(asked, " ")]; hooked {
 		var written strings.Builder
-		code, err := Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, treeOf, keep, drop, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, now, strings.NewReader(""), io.Discard, &written)
+		code, err := Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writePolicy, treeOf, keep, drop, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, now, strings.NewReader(""), io.Discard, &written)
 		report := written.String()
 		var answer hookAnswer
 		switch err.(type) {
@@ -123,6 +123,30 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		if err := write(policies.Text()); err != nil {
 			return 2, fmt.Errorf("cannot write the policies: %w", err)
+		}
+		return 0, nil
+	}
+	if strings.Join(asked, " ") == "init" {
+		root, err := topLevel()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
+		}
+		report := struct {
+			Written []string `json:"written"`
+			Kept    []string `json:"kept"`
+		}{Written: []string{}, Kept: []string{}}
+		for _, file := range change.RecommendedPolicies() {
+			switch w := writePolicy(root, file).(type) {
+			case change.PolicyWritten:
+				report.Written = append(report.Written, w.Path)
+			case change.PolicyKept:
+				report.Kept = append(report.Kept, w.Path)
+			case change.PolicyUnwritten:
+				return 2, fmt.Errorf("cannot write %s: %w", w.Path, w.Err)
+			}
+		}
+		if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			return 2, fmt.Errorf("cannot write the report of init: %w", err)
 		}
 		return 0, nil
 	}
@@ -1768,7 +1792,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	name := strings.Join(words, " ")
 	command, known := commands[name]
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|version|help")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")
 	}
 	branches, err := head()
 	if err != nil {
