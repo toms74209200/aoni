@@ -360,6 +360,70 @@ Feature: Recording the findings of AgentReview
   tells the reviewer to fix what a refusal names and record the findings
   again (next.feature).
 
+  aoni review names every violation of a review at once, as shampoo
+  does (#518): aoni keeps what shampoo has (#119), and a refusal that
+  names only the first violation costs the reviewer a run for each one.
+  It gathers in one run every refusal above that a finding earns, from
+  every finding: a field missing, empty, of only white space, of the
+  wrong type or not of its severity, a finding that is not an object, a
+  severity missing or unknown, a place of the wrong shape, a "repeats"
+  that names no must finding of the latest review, and a text over the
+  limit. It gathers with them the refusals that need the repository, a
+  place outside the change and a late must finding, as shampoo gathers
+  them with the rest: the reviewer fixes them all alike before it records
+  the findings again, and to hold them back until the rest are fixed
+  would cost the round trip this saves. A finding whose severity is
+  missing or unknown is named for its severity alone, as in shampoo, as
+  its fields are those of its severity.
+
+  aoni review then exits 1, as for each refusal above, with nothing on
+  stdout, records nothing, and the change stays in AgentReview. On stderr
+  it gives one line for each violation, with its path, finding by
+  finding in the order of the input, as shampoo walks the findings in
+  turn. One line each, as shampoo puts each violation on a line of its
+  own, lets the reviewer read each refusal apart.
+
+  Within a finding the violations come in a fixed order, not in the order
+  of its keys in the input: Go's encoding/json, which reads the input,
+  drops the order of the keys of an object, and keeping it would take a
+  parse of the tokens of the input, a parser of aoni's own for an order
+  that tells the reviewer nothing the path does not. The fixed order is
+  shampoo's (#119), which checks the fields of a severity in their order
+  before it judges where the places lie, and judges lateness last: first
+  the fields of its severity in their order, policy, at, evidence and fix
+  for a must finding, title and cases for a task finding, alternative and
+  tradeoff for an imo finding, fix for a nit finding, and within a field
+  its items in their order, such as findings[0].at[0] before
+  findings[0].at[1]; then caused_by; then each key that is no field of
+  it, in the order of their names, as shampoo walks them in the order of
+  a Go map, which is none; then each place outside the change; then a
+  "repeats" that names no must finding of the latest review; and last
+  the finding late.
+
+  A place counts as shampoo counts it. Each place outside the change is
+  a violation of its own, with the path of the place, such as
+  findings[1].at[0], in the order of the places judged, those of at or
+  of caused_by, as shampoo gives a line to each place outside the
+  change. A late finding is one violation more, with the path of the
+  places judged, such as findings[1].at, as lateness judges the finding
+  by all its places and not by one. A finding outside the change is
+  judged late as well, as shampoo judges the two apart: a must finding
+  whose only place, line 1 of README.md, is neither in the change nor
+  touched by the change since the latest review gives two lines,
+  findings[1].at[0] outside the change and then findings[1].at late. A
+  place of the wrong shape is a violation of its field, at or caused_by,
+  and the places of the right shape beside it are still judged, as
+  shampoo judges every place it could parse.
+
+  What leaves nothing past it to read is still refused alone, as in
+  shampoo, which refuses such input before it looks at any finding: no
+  input, input that is not JSON, JSON that is not one object, a review
+  without "findings", and "findings" that is not a list. So is aoni's
+  own failure, such as settings that are not valid, which exits 2: it is
+  not the reviewer's to fix. The refusal of a move to PR while a fixup
+  commit is on the branch is no violation of the review, as it judges
+  the branch and not the findings, and stays as it is.
+
   @sha:7c6ce833f766
   Scenario: On the default branch there is no change to review
     Given a clone of a repository whose default branch is "trunk"
@@ -1332,6 +1396,87 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 1
     And stdout is empty
     And stderr contains "findings[1].fix"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:a7c912372db6
+  Scenario: Every violation of a review is named at once
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding placed at line 1 of "greeting.txt"
+    And a settings file committed on the branch with the line state-machine.review.findings.max-comment-length = 10
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"fix": "aaaaaaaaaaa", "evidence": "aaaaaaaaaaa", "at": [{"file": "farewell.txt", "line": 1}], "policy": "functions", "severity": "must"}, {"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "must", "policy": "functions", "at": [{"file": "greeting.txt", "line": 1}], "evidence": "a", "fix": "a"}, {"severity": "nit", "fix": ""}, {"severity": "imo", "alternative": "a", "tradeoff": "a", "fix": "a"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path                 | words                        |
+      | findings[0].evidence | more than max-comment-length |
+      | findings[0].fix      | more than max-comment-length |
+      | findings[1].at[0]    | is outside the change        |
+      | findings[1].at       | is late                      |
+      | findings[2].at       | is late                      |
+      | findings[3].fix      | empty                        |
+      | findings[4].fix      | is not a field               |
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:88ba89df8f34
+  Scenario: A finding without a known severity is named for its severity alone among the other violations
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"fix": "", "evidence": ""}, {"severity": "should", "fix": "", "evidence": ""}, {"severity": "nit", "fix": ""}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path                 | words    |
+      | findings[0]          | severity |
+      | findings[1].severity | should   |
+      | findings[2].fix      | empty    |
+    And stderr does not contain "findings[0].fix"
+    And stderr does not contain "findings[0].evidence"
+    And stderr does not contain "findings[1].fix"
+    And stderr does not contain "findings[1].evidence"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:5751c1e44a58
+  Scenario: A finding that is not an object is named among the other violations
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "nit", "fix": ""}, "Spell greeting in the help", {"severity": "nit", "fix": ""}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path            | words               |
+      | findings[0].fix | empty               |
+      | findings[1]     | not one JSON object |
+      | findings[2].fix | empty               |
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:4e18df621108
+  Scenario: The places of a finding are named in the order of its places, those of the wrong shape first
+    Given a git repository with "README.md" committed on the branch "master"
+    And the branch "add-greeting" created from "master"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with the input {"findings": [{"severity": "must", "policy": "functions", "at": [{"file": "README.md", "line": 1}, {"commit": "abc"}, {"file": "greeting.txt", "line": 1}, {"file": "greeting.txt", "line": 2}], "evidence": "a", "fix": "a"}]}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr names, one line each and in this order:
+      | path              | words                 |
+      | findings[0].at[1] | not a sha             |
+      | findings[0].at[0] | is outside the change |
+      | findings[0].at[3] | is outside the change |
+    And stderr does not contain "findings[0].at[2]"
     And "aoni next" still reports the state "AgentReview"
 
   @sha:dc0f0654b840
