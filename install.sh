@@ -5,6 +5,7 @@ REPO="toms74209200/aoni"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 SKILLS_DIR="${SKILLS_DIR:-$HOME/.claude/skills}"
 SKILLS=(
+  aoni-init
   aoni-start
 )
 
