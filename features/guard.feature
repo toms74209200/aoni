@@ -989,6 +989,22 @@ Feature: Checking the work of the change
       | task       |
       | edit       |
 
+  @skip
+  Scenario: The limit of failed runs does not stop the checks
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding task with check "build"
+    And "main.go" changed in the working tree
+    And declaring done has failed 3 times
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding task with check "acceptance"
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And stderr contains "Stuck"
+    And the check "acceptance" has run once
+    And "aoni next" reports the state "Stuck"
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
