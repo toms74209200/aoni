@@ -1731,6 +1731,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						violations = append(violations, limit.Judge(w)...)
 					}
+					switch g := gathering.Grades().(type) {
+					case change.Ungraded:
+					case change.Graded:
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						settings, err := readSettings(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						inUse, err := change.ParseInUse(settings)
+						if err != nil {
+							return 2, err
+						}
+						violations = append(violations, inUse.Judge(g)...)
+					}
 					switch n := gathering.Policies().(type) {
 					case change.Unnamed:
 					case change.Named:

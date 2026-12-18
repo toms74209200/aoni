@@ -297,6 +297,7 @@ func parseFinding(at int, path string, input json.RawMessage, latest Latest, gat
 		gathering.violations = append(gathering.violations, violation{order: whole, err: fmt.Errorf("%s.severity %q is none of must, task, imo and nit", path, severity)})
 		return
 	}
+	gathering.graded = append(gathering.graded, said{order: whole, path: prefix + "severity", word: Word(severity)})
 	shape := build()
 	var violations Violations
 	for rank, p := range shape.parts {

@@ -43,3 +43,25 @@ func TestParseInUse(t *testing.T) {
 		})
 	}
 }
+
+func TestInUseJudge(t *testing.T) {
+	tests := []struct {
+		name    string
+		inUse   InUse
+		graded  Graded
+		wantErr string
+	}{
+		{name: "when Judge with severities all in use then returns no error", inUse: InUse{severities: []Severity{{Severity: "must"}, {Severity: "nit"}}}, graded: Graded{severities: []said{{path: "findings[0].severity", word: "must"}, {path: "findings[1].severity", word: "nit"}}}, wantErr: `<nil>`},
+		{name: "when Judge with a severity not in use then returns an error naming its path and the severity", inUse: InUse{severities: []Severity{{Severity: "must"}, {Severity: "imo"}}}, graded: Graded{severities: []said{{order: order{finding: 0}, path: "findings[0].severity", word: "must"}, {order: order{finding: 1}, path: "findings[1].severity", word: "nit"}}}, wantErr: `findings[1].severity "nit" is not in use; give one of the severities in use ["must" "imo"] of [state-machine.review] of .shampoo/settings.toml`},
+		{name: "when Judge with two severities not in use then returns an error naming each on a line of its own", inUse: InUse{severities: []Severity{{Severity: "must"}}}, graded: Graded{severities: []said{{order: order{finding: 0}, path: "findings[0].severity", word: "task"}, {order: order{finding: 1}, path: "findings[1].severity", word: "imo"}}}, wantErr: "findings[0].severity \"task\" is not in use; give one of the severities in use [\"must\"] of [state-machine.review] of .shampoo/settings.toml\nfindings[1].severity \"imo\" is not in use; give one of the severities in use [\"must\"] of [state-machine.review] of .shampoo/settings.toml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.inUse.Judge(tt.graded).Err()
+
+			if fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}

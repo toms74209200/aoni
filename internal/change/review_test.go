@@ -330,6 +330,32 @@ func TestParseReviewPolicies(t *testing.T) {
 	}
 }
 
+func TestParseReviewGrades(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  Grading
+	}{
+		{name: "when ParseReview with no finding then returns that no severity is given", input: `{"findings": []}`, want: Ungraded{}},
+		{name: "when ParseReview with a finding of an unknown severity then returns that no severity is given", input: `{"findings": [{"severity": "should", "fix": "f"}]}`, want: Ungraded{}},
+		{name: "when ParseReview with findings of known severities then returns each severity by its path", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f"}, {"severity": "should"}, {"severity": "nit"}]}`, want: Graded{severities: []said{
+			{order: order{finding: 0}, path: "findings[0].severity", word: "must"},
+			{order: order{finding: 2}, path: "findings[2].severity", word: "nit"},
+		}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gathering, err := ParseReview([]byte(tt.input), FirstRound{})
+
+			got := gathering.Grades()
+
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, %v, want %#v", got, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseReviewViolations(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -652,7 +652,6 @@ Feature: Recording the findings of AgentReview
     And stderr contains "should"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:147f0e52b473
   Scenario: Reviewing with a finding of a severity not in use leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
@@ -666,7 +665,6 @@ Feature: Recording the findings of AgentReview
     And stderr does not contain "findings[0]"
     And "aoni next" still reports the state "AgentReview"
 
-  @skip
   @sha:4b7e1a9411bc
   Scenario Outline: Severities in use that are not valid are the failure of aoni
     Given a git repository on the branch "add-greeting"
