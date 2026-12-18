@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
@@ -46,6 +47,40 @@ func TestOpenOffsets(t *testing.T) {
 			entries, err := os.ReadDir(filepath.Join(gitDir, "aoni"))
 			return []any{moved != nil, len(entries), err}
 		}, want: []any{true, 1, nil}},
+		{name: "when OpenOffsets with the offsets held then returns a second hold only once they are released", act: func(o Offsets, gitDir string) any {
+			first, ok := o.Hold().(change.Held)
+			if !ok {
+				return first
+			}
+			second := make(chan change.Holding)
+			go func() {
+				second <- OpenOffsets(gitDir).Hold()
+			}()
+			var waited bool
+			select {
+			case <-second:
+			case <-time.After(200 * time.Millisecond):
+				waited = true
+			}
+			released := first.Release()
+			again, ok := (<-second).(change.Held)
+			if !ok {
+				return again
+			}
+			return []any{waited, released, again.Release()}
+		}, want: []any{true, nil, nil}},
+		{name: "when OpenOffsets with no place for them that can be made then returns unheld", act: func(o Offsets, gitDir string) any {
+			if err := os.WriteFile(filepath.Join(gitDir, "aoni"), nil, 0o644); err != nil {
+				return err
+			}
+			return reflect.TypeOf(o.Hold())
+		}, want: reflect.TypeOf(change.Unheld{})},
+		{name: "when OpenOffsets with a lock that cannot be opened then returns unheld", act: func(o Offsets, gitDir string) any {
+			if err := os.MkdirAll(filepath.Join(gitDir, "aoni", "transcripts.lock"), 0o755); err != nil {
+				return err
+			}
+			return reflect.TypeOf(o.Hold())
+		}, want: reflect.TypeOf(change.Unheld{})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

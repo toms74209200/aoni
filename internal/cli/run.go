@@ -60,24 +60,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.NoTranscript:
 			return 0, nil
 		case change.NamedTranscript:
-			transcripts, err := readTranscript(t.Path)
-			if err != nil {
-				return 2, err
-			}
 			dir, err := gitDir()
 			if err != nil {
 				return 2, fmt.Errorf("cannot find the git directory of the working tree: %w", err)
 			}
-			kept := openOffsets(dir)
-			offsets, err := change.ParseOffsets(kept.Read())
-			if err != nil {
-				return 2, err
-			}
-			tokens, moved := offsets.Read(transcripts)
 			branches, err := head()
 			if err != nil {
 				return 2, fmt.Errorf("cannot read HEAD from git: %w", err)
 			}
+			record := func(change.Tokens) change.Recording { return change.Recorded{} }
 			switch h := change.ParseHead(branches).(type) {
 			case change.ChangeBranch:
 				common, err := commonDir()
@@ -90,22 +81,46 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				switch c := created.(type) {
 				case change.Known:
-					recording := open(common, h.Name, c).Spend(tokens)
-					switch r := recording.(type) {
-					case change.Recorded:
-					case change.Preempted:
-						return 2, fmt.Errorf("another stop recorded its tokens in the place of the tokens of the transcript %q", t.Path)
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the tokens of the transcript %q: %w", t.Path, r.Err)
-					}
+					record = open(common, h.Name, c).Spend
 				case change.Lost:
 				}
 			case change.DefaultBranch, change.Detached:
 			}
-			if err := kept.Move(moved); err != nil {
-				return 2, fmt.Errorf("cannot keep where the stop finished reading the transcript %q: %w", t.Path, err)
+			kept := openOffsets(dir)
+			holding := kept.Hold()
+			switch held := holding.(type) {
+			case change.Held:
+				transcripts, err := readTranscript(t.Path)
+				var tokens change.Tokens
+				if err == nil {
+					var offsets change.Offsets
+					offsets, err = change.ParseOffsets(kept.Read())
+					if err == nil {
+						var moved change.Offsets
+						tokens, moved = offsets.Read(transcripts)
+						if moveErr := kept.Move(moved); moveErr != nil {
+							err = fmt.Errorf("cannot keep where the stop finished reading the transcript %q: %w", t.Path, moveErr)
+						}
+					}
+				}
+				if releaseErr := held.Release(); releaseErr != nil {
+					err = errors.Join(err, fmt.Errorf("cannot release the offsets of the transcripts: %w", releaseErr))
+				}
+				if err != nil {
+					return 2, err
+				}
+				switch r := record(tokens).(type) {
+				case change.Recorded:
+				case change.Preempted:
+					return 2, fmt.Errorf("another stop recorded its tokens in the place of the tokens of the transcript %q", t.Path)
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the tokens of the transcript %q: %w", t.Path, r.Err)
+				}
+				return 0, nil
+			case change.Unheld:
+				return 2, fmt.Errorf("cannot hold the offsets of the transcripts: %w", held.Err)
 			}
-			return 0, nil
+			return 2, fmt.Errorf("the offsets of the transcripts were not held: %v", holding)
 		}
 		return 2, fmt.Errorf("the input of the hook was not parsed: %v", named)
 	}

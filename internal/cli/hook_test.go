@@ -215,6 +215,17 @@ func TestRunHook(t *testing.T) {
 	}
 }
 
+type hookStep int
+
+const (
+	holdStep hookStep = iota
+	transcriptStep
+	readStep
+	moveStep
+	releaseStep
+	spendStep
+)
+
 func TestRunHookTokens(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -224,6 +235,8 @@ func TestRunHookTokens(t *testing.T) {
 		transcript    func(string) (change.Transcripts, error)
 		gitDir        func() (string, error)
 		offsets       change.LedgerRead
+		holdErr       error
+		releaseErr    error
 		moveErr       error
 		head          func() (change.Branches, error)
 		commonDir     func() (string, error)
@@ -237,6 +250,7 @@ func TestRunHookTokens(t *testing.T) {
 		wantMoved     []change.Offsets
 		wantOffsetsAt []string
 		wantLedgerAt  [][]string
+		wantSteps     []hookStep
 	}{
 		{name: "when Run with hook task on a change named by a stop that names a transcript then returns 0 recording the tokens of its ended lines and moving the offset past them", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
@@ -250,7 +264,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
-		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}},
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep}},
 		{name: "when Run with hook task on the default branch named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -259,7 +273,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, offsets: change.Present{Content: []byte(`{"/other.jsonl":7}`)}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
-		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/other.jsonl": 7, "/t.jsonl": 3}}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: the default branch \\\"trunk\\\" holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/other.jsonl": 7, "/t.jsonl": 3}}, wantOffsetsAt: []string{"/repo/.git"}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
 		{name: "when Run with hook task on a detached HEAD named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -268,7 +282,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
 			return change.Branches{}, nil
-		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\",\"systemMessage\":\"Error: a detached HEAD holds no change; switch to the branch of a change\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
 		{name: "when Run with hook task on a branch whose creation is lost named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -281,7 +295,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Lost{}, nil
-		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the reflog of the branch \\\"add-greeting\\\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired\\n\",\"systemMessage\":\"Error: the reflog of the branch \\\"add-greeting\\\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the reflog of the branch \\\"add-greeting\\\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired\\n\",\"systemMessage\":\"Error: the reflog of the branch \\\"add-greeting\\\" does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
 		{name: "when Run with hook task with a terminal as stdin then returns 0 reading no input and running the guard", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {Mode: fs.ModeDevice | fs.ModeCharDevice}}.Stat("stdin")
 		}, stdin: iotest.ErrReader(errors.New("a terminal is not read")), head: func() (change.Branches, error) {
@@ -307,21 +321,31 @@ func TestRunHookTokens(t *testing.T) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(string) (change.Transcripts, error) {
 			return nil, errors.New("cannot read the transcript \"/t/subagents/agent-1.jsonl\": is a directory")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\",\"systemMessage\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\"}\n", wantRead: []string{"/t.jsonl"}},
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\",\"systemMessage\":\"Error: cannot read the transcript \\\"/t/subagents/agent-1.jsonl\\\": is a directory\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, releaseStep}},
 		{name: "when Run with hook task whose git directory cannot be found then returns 0 showing the failure of aoni", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
 			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "", errors.New("exit status 128")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}},
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory of the working tree: exit status 128\\n\"}\n"},
 		{name: "when Run with hook task whose offsets cannot be read then returns 0 showing the failure of aoni", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
 			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, offsets: change.Unreadable{Err: errors.New("permission denied")}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\",\"systemMessage\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, offsets: change.Unreadable{Err: errors.New("permission denied")}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\",\"systemMessage\":\"Error: cannot read the offsets of the transcripts: permission denied\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, releaseStep}},
 		{name: "when Run with hook task whose HEAD cannot be read with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -330,7 +354,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
 			return change.Branches{}, errors.New("exit status 128")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read HEAD from git: exit status 128\\n\",\"systemMessage\":\"Error: cannot read HEAD from git: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read HEAD from git: exit status 128\\n\",\"systemMessage\":\"Error: cannot read HEAD from git: exit status 128\\n\"}\n"},
 		{name: "when Run with hook task whose common git directory cannot be found with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -341,7 +365,7 @@ func TestRunHookTokens(t *testing.T) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "", errors.New("exit status 128")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot find the git directory: exit status 128\\n\",\"systemMessage\":\"Error: cannot find the git directory: exit status 128\\n\"}\n"},
 		{name: "when Run with hook task whose branch creation cannot be read with a transcript then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -354,8 +378,8 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return nil, errors.New("exit status 128")
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\",\"systemMessage\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}},
-		{name: "when Run with hook task whose tokens another stop recorded first then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\",\"systemMessage\":\"Error: cannot read the creation of the branch from its reflog: exit status 128\\n\"}\n"},
+		{name: "when Run with hook task whose tokens another stop recorded first then returns 0 showing the failure of aoni after moving the offset", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
 			return change.Transcripts{path: nil}, nil
@@ -367,8 +391,8 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
-		}, spending: change.Preempted{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\",\"systemMessage\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}},
-		{name: "when Run with hook task whose tokens cannot be recorded then returns 0 showing the failure of aoni without a move", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+		}, spending: change.Preempted{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\",\"systemMessage\":\"Error: another stop recorded its tokens in the place of the tokens of the transcript \\\"/t.jsonl\\\"\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep}},
+		{name: "when Run with hook task whose tokens cannot be recorded then returns 0 showing the failure of aoni after moving the offset", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
 			return change.Transcripts{path: nil}, nil
@@ -380,7 +404,7 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
-		}, spending: change.RecordFailed{Err: errors.New("no space left on device")}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\",\"systemMessage\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}},
+		}, spending: change.RecordFailed{Err: errors.New("no space left on device")}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\",\"systemMessage\":\"Error: cannot record the tokens of the transcript \\\"/t.jsonl\\\": no space left on device\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantSpent: []change.Tokens{{}}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep}},
 		{name: "when Run with hook task whose offset cannot be moved then returns 0 showing the failure of aoni without the guard", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -389,25 +413,78 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, offsets: change.Absent{}, moveErr: errors.New("read-only file system"), head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
-		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\",\"systemMessage\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}},
+		}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\",\"systemMessage\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
+		{name: "when Run with hook task on a change whose offset cannot be moved then returns 0 showing the failure of aoni recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n")}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, offsets: change.Absent{}, moveErr: errors.New("read-only file system"), head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\",\"systemMessage\":\"Error: cannot keep where the stop finished reading the transcript \\\"/t.jsonl\\\": read-only file system\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
+		{name: "when Run with hook task whose offsets cannot be held then returns 0 showing the failure of aoni reading and recording nothing", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, holdErr: errors.New("no locks available"), head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot hold the offsets of the transcripts: no locks available\\n\",\"systemMessage\":\"Error: cannot hold the offsets of the transcripts: no locks available\\n\"}\n", wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep}},
+		{name: "when Run with hook task whose offsets cannot be released then returns 0 showing the failure of aoni recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, offsets: change.Absent{}, releaseErr: errors.New("bad file descriptor"), head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot release the offsets of the transcripts: bad file descriptor\\n\",\"systemMessage\":\"Error: cannot release the offsets of the transcripts: bad file descriptor\\n\"}\n", wantRead: []string{"/t.jsonl"}, wantMoved: []change.Offsets{{"/t.jsonl": 0}}, wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var read, offsetsAt []string
+			var steps []hookStep
 			var ledgerAt [][]string
 			var spent []change.Tokens
 			var moved []change.Offsets
 			readTranscript := func(path string) (change.Transcripts, error) {
+				steps = append(steps, transcriptStep)
 				read = append(read, path)
 				return tt.transcript(path)
 			}
 			openOffsets := func(dir string) ledger.Offsets {
 				offsetsAt = append(offsetsAt, dir)
 				return ledger.Offsets{
+					Hold: func() change.Holding {
+						steps = append(steps, holdStep)
+						if tt.holdErr != nil {
+							return change.Unheld{Err: tt.holdErr}
+						}
+						return change.Held{Release: func() error {
+							steps = append(steps, releaseStep)
+							return tt.releaseErr
+						}}
+					},
 					Read: func() change.LedgerRead {
+						steps = append(steps, readStep)
 						return tt.offsets
 					},
 					Move: func(offsets change.Offsets) error {
+						steps = append(steps, moveStep)
 						moved = append(moved, offsets)
 						return tt.moveErr
 					},
@@ -417,6 +494,7 @@ func TestRunHookTokens(t *testing.T) {
 				ledgerAt = append(ledgerAt, []string{dir, branch, created.Entry})
 				return ledger.Ledger{
 					Spend: func(tokens change.Tokens) change.Recording {
+						steps = append(steps, spendStep)
 						spent = append(spent, tokens)
 						return tt.spending
 					},
@@ -464,8 +542,8 @@ func TestRunHookTokens(t *testing.T) {
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) {
-				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt)
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) || !reflect.DeepEqual(steps, tt.wantSteps) {
+				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, steps, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt, tt.wantSteps)
 			}
 		})
 	}
