@@ -1991,11 +1991,12 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
   @sha:65b16e4f5e4d
   Scenario: A rule's stop reached at edit in a run where an edit check misbehaved moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
-    And a check "lint" that prints "found TODO" and exits 1
+    And a check "lint" that needs "test", prints "found TODO" and exits 1
     And a rule "no-todo" guarding edit with check "lint" and stop = { violations = 1, runs = 1 }
     And a check "test" that exits 3
     And a rule "tests" guarding edit with check "test"

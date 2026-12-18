@@ -410,6 +410,17 @@ def check_that_needs_and_records(workspace, name, need):
     configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\nneeds = [{json.dumps(need)}]\n')
 
 
+@given(parsers.parse('a check "{name}" that needs "{need}", prints "{output}" and exits {code:d}'))
+def check_that_needs_prints_and_exits(workspace, name, need, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\nneeds = [{json.dumps(need)}]\n')
+
+
 @then(parsers.parse("the checks ran in the order {names}"))
 def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
