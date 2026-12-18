@@ -106,7 +106,10 @@ with (Path(__file__).parent / "gh-calls").open("a") as calls:
     calls.write(json.dumps(arguments) + "\\n")
 if GITHUB["failure"]:
     sys.exit(GITHUB["failure"])
-if arguments[:2] == ["pr", "merge"] and len(arguments) == 4 and arguments[3] in ("--merge", "--squash", "--rebase"):
+flags = arguments[3:]
+body_at = flags.index("--body") if "--body" in flags else len(flags)
+merging = flags[:body_at] + flags[body_at + 2 :]
+if arguments[:2] == ["pr", "merge"] and len(merging) == 1 and merging[0] in ("--merge", "--squash", "--rebase"):
     if GITHUB["merge_failure"]:
         sys.exit(GITHUB["merge_failure"])
     opened = [p for p in GITHUB["pull_requests"] if str(p["number"]) == arguments[2] and p["state"] == "OPEN"]
@@ -156,11 +159,11 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
 
     It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
-    add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase` of an open pull
-    request by marking it merged and recording the call, which fake_merges gives, and refuses it as GitHub
-    does while the pull request is "mergeable": "CONFLICTING". It fails with failure on stderr when failure
-    is given, and on any other call. It records the arguments of every call, which fake_calls gives, from
-    the latest write_fake_gh on.
+    add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
+    `--body <body>`, of an open pull request by marking it merged and recording the call, which fake_merges
+    gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It fails with
+    failure on stderr when failure is given, and on any other call. It records the arguments of every call,
+    which fake_calls gives, from the latest write_fake_gh on.
     """
     (directory / "gh-calls").unlink(missing_ok=True)
     gh = directory / "gh"
