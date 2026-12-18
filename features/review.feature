@@ -652,7 +652,8 @@ Feature: Recording the findings of AgentReview
     And stderr contains "should"
     And "aoni next" still reports the state "AgentReview"
 
-  @sha:147f0e52b473
+  @skip
+  @sha:67ffdf54ea1a
   Scenario: Reviewing with a finding of a severity not in use leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.severities = ["must", "imo"]
@@ -662,6 +663,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 1
     And stdout is empty
     And stderr contains "findings[1].severity"
+    And stderr contains "nit"
     And stderr does not contain "findings[0]"
     And "aoni next" still reports the state "AgentReview"
 
@@ -681,6 +683,30 @@ Feature: Recording the findings of AgentReview
       | line                                                 |
       | state-machine.review.severities = ["task", "nit"]    |
       | state-machine.review.severities = ["must", "should"] |
+
+  @skip
+  @sha:14856f77b454
+  Scenario: Reviewing with findings of the severities in use records them
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.severities = ["nit", "must"]
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding and a nit finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  @sha:cf2cd8efd777
+  Scenario: A review with no findings is recorded even under severities that are not valid
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.severities = ["task", "nit"]
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
 
   @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
