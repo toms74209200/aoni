@@ -1237,6 +1237,24 @@ func TestRun(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{Entries: 1}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"accepted"}`)}}}, recording: change.Recorded{}, want: 1, wantErr: errors.New("usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: aoni review reads the findings from stdin and takes no argument \"2\""), wantLedger: nil},
+		{name: "when Run with review -h then returns 2 with the usage recording nothing", args: []string{"review", "-h"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{Entries: 1}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"accepted"}`)}}}, recording: change.Recorded{}, want: 2, wantErr: errors.New("usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: flag: help requested"), wantLedger: nil},
+		{name: "when Run with review --help then returns 2 with the usage recording nothing", args: []string{"review", "--help"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{Entries: 1}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"accepted"}`)}}}, recording: change.Recorded{}, want: 2, wantErr: errors.New("usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: flag: help requested"), wantLedger: nil},
 		{name: "when Run with review --resolve in Scoping then returns 1 recording nothing", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

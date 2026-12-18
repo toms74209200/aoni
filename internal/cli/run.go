@@ -1084,6 +1084,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		},
 		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			arguments, err := change.ParseReviewArguments(asked[1:])
+			if errors.Is(err, flag.ErrHelp) {
+				return 2, err
+			}
 			if err != nil {
 				return 1, err
 			}
