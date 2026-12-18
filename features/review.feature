@@ -694,6 +694,17 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And "aoni next" reports the state "Editing"
 
+  @skip
+  Scenario: A review with no findings is recorded whatever the severities in use
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.severities = ["task", "nit"]
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with no findings
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "HumanReview"
+
   @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
