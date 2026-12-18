@@ -85,3 +85,43 @@ func TestParseReviewArguments(t *testing.T) {
 		})
 	}
 }
+
+func TestParseReviewArgumentsHelp(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "when ParseReviewArguments with -h then returns HelpAsked", args: []string{"-h"}},
+		{name: "when ParseReviewArguments with --help then returns HelpAsked", args: []string{"--help"}},
+		{name: "when ParseReviewArguments with --help after --resolve then returns HelpAsked", args: []string{"--resolve", "--help", "1", "accepted"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseReviewArguments(tt.args)
+
+			if _, asked := err.(HelpAsked); got != nil || !asked {
+				t.Errorf("got %#v, %#v, want nil, HelpAsked", got, err)
+			}
+		})
+	}
+}
+
+func TestParseReviewArgumentsNotHelp(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "when ParseReviewArguments with an unknown flag then returns an error that is not HelpAsked", args: []string{"--settle"}},
+		{name: "when ParseReviewArguments with --dispute and no id then returns an error that is not HelpAsked", args: []string{"--dispute"}},
+		{name: "when ParseReviewArguments with an argument but no --resolve then returns an error that is not HelpAsked", args: []string{"2"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := ParseReviewArguments(tt.args)
+
+			if _, asked := err.(HelpAsked); err == nil || asked {
+				t.Errorf("got %#v, want an error that is not HelpAsked", err)
+			}
+		})
+	}
+}

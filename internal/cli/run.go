@@ -1084,10 +1084,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		},
 		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			arguments, err := change.ParseReviewArguments(asked[1:])
-			if errors.Is(err, flag.ErrHelp) {
+			switch err.(type) {
+			case nil:
+			case change.HelpAsked:
 				return 2, err
-			}
-			if err != nil {
+			default:
 				return 1, err
 			}
 			decide := func(facts change.Facts, record func(func() (int, error)) (int, error)) (int, error) {

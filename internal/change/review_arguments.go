@@ -32,13 +32,21 @@ func (ResolveFinding) reviewArguments() {}
 func (ReplyInThread) reviewArguments()  {}
 func (DisputeFinding) reviewArguments() {}
 
+type HelpAsked struct {
+	error
+}
+
 func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	flags := flag.NewFlagSet("aoni review", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	resolve := flags.Bool("resolve", false, "settle a finding of the latest review")
 	reply := flags.Int("reply", 0, "reply in a thread of HumanReview")
 	dispute := flags.Int("dispute", 0, "dispute a must finding of the latest review")
-	if err := flags.Parse(args); err != nil {
+	err := flags.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil, HelpAsked{fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: %w", err)}
+	}
+	if err != nil {
 		return nil, fmt.Errorf("usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: %w", err)
 	}
 	given := map[string]bool{}
