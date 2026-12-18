@@ -670,7 +670,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @skip
   @sha:858fdf230976
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
@@ -702,7 +701,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:0a0e4cc226b0
   Scenario: A change in HumanReview is given the findings of the latest review with how each was settled
     Given a git repository on the branch "add-greeting"
@@ -718,7 +716,6 @@ Feature: Telling the agent the state of the change
     And "aoni next" lists the imo finding with id 1 settled as declined
     And "aoni next" lists the nit finding with id 2 settled as accepted
 
-  @skip
   @sha:5501cebd4316
   Scenario: A change in HumanReview whose latest review found no findings is given no findings
     Given a git repository on the branch "add-greeting"
@@ -731,7 +728,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @skip
   @sha:92254bcc2b07
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
