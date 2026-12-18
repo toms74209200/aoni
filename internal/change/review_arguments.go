@@ -42,6 +42,9 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 	count := func(into *int) func(string) error {
 		return func(text string) error {
 			parsed, err := strconv.ParseUint(text, 10, strconv.IntSize-1)
+			if errors.Is(err, strconv.ErrRange) {
+				return fmt.Errorf("%s is too large to name a finding or a thread", text)
+			}
 			if err != nil {
 				return fmt.Errorf("%q is not a whole number of 0 or more", text)
 			}
