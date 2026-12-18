@@ -772,6 +772,7 @@ Feature: Recording the findings of AgentReview
   Scenario Outline: Reviewing with a must finding on a policy not marked for review leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And a policy "layout" not for review
+    And a policy "tests"
     And a policy "functions" for review
     And the scope of the change has been agreed
     And the work of the change has been declared done
@@ -787,6 +788,7 @@ Feature: Recording the findings of AgentReview
     Examples:
       | policy | words                    |
       | layout | is not marked for review |
+      | tests  | is not marked for review |
       | naming | does not exist           |
 
   @skip

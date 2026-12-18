@@ -89,12 +89,19 @@ def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
     )
 
 
-@given(parsers.re(r'a policy "(?P<policy>[^"]+)" (?P<marked>for review|not for review)'))
-def policy(workspace, policy, marked):
-    """Writes .shampoo/policies/<policy>.toml in the working tree, marked for review or not."""
+POLICY_SHAPES = {
+    "": "",
+    " for review": "review = true\n",
+    " not for review": "review = false\n",
+}
+
+
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)"(?P<shape>| for review| not for review)$'))
+def policy(workspace, policy, shape):
+    """Writes .shampoo/policies/<policy>.toml in the working tree with a text and the shape named."""
     path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"review = {str(marked == 'for review').lower()}\ntext = 'The policy {policy}.'\n")
+    path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
 
 
 @then("stderr names, one line each and in this order:")
