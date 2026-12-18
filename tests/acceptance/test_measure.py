@@ -1,5 +1,7 @@
 import json
 import math
+import re
+import secrets
 import shutil
 import subprocess
 import time
@@ -23,7 +25,10 @@ MEASURES = [
     "lead-time",
     "must-threads",
     "shift-right-threads",
+    "tokens-per-changed-line",
 ]
+
+USAGE = r"(?P<input>\d+) input, (?P<creation>\d+) cache creation, (?P<read>\d+) cache read and (?P<output>\d+) output tokens"
 
 THREADS = {
     "had a thread read as must": ({"stance": "agree", "severity": "must"}, {}),
@@ -87,10 +92,57 @@ def failing_check(workspace, budget):
     configuration.write_text('command = "exit 1"\n')
 
 
+def used_tokens(event):
+    """Gives the tokens of each kind that event says the change used, as input, cache creation, cache read and output.
+
+    "used <n> tokens" gives them all as output tokens. Gives None when event says nothing of tokens.
+    """
+    total = re.fullmatch(r"used (?P<output>\d+) tokens", event)
+    if total:
+        return {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": int(total["output"])}
+    kinds = re.fullmatch("used " + USAGE, event)
+    if kinds:
+        return {
+            "input_tokens": int(kinds["input"]),
+            "cache_creation_input_tokens": int(kinds["creation"]),
+            "cache_read_input_tokens": int(kinds["read"]),
+            "output_tokens": int(kinds["output"]),
+        }
+    return None
+
+
+def stop_with_tokens(aoni_binary, workspace, environment, branch, usage):
+    """Stops the agent of the change of branch with a transcript of its own holding one message that used usage.
+
+    The stop runs the guard, as aoni guard task does, and records the tokens in the ledger of the change.
+    """
+    transcript = workspace.parent / f"{branch}.jsonl"
+    entry = {
+        "type": "assistant",
+        "uuid": secrets.token_hex(16),
+        "message": {
+            "id": f"msg_{secrets.token_hex(12)}",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-opus-4-5",
+            "content": [{"type": "text", "text": "Done."}],
+            "usage": usage,
+        },
+    }
+    transcript.write_text(json.dumps(entry) + "\n")
+    stop = json.dumps(
+        {"session_id": secrets.token_hex(16), "transcript_path": str(transcript), "hook_event_name": "Stop", "stop_hook_active": False}
+    )
+    result = run(aoni_binary, workspace, environment, ["hook", "task"], stop)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] == 0, result.stdout
+
+
 def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event=""):
     """Takes the change of branch, created now from master, to an open pull request, through the commands of aoni.
 
-    The change commits a file of lines lines. event names what else the change went through on the way.
+    The change commits a file of lines lines. event names what else the change went through on the way: a change
+    that used tokens records them at the stop that sends it to AgentReview, in place of aoni guard task.
     """
     created = environment
     if event == "was created a day before":
@@ -113,7 +165,11 @@ def open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, line
         if event == "ran over the budget":
             assert run(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER)).returncode == 0
     mark_for_review(workspace)
-    assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
+    usage = used_tokens(event)
+    if usage is None:
+        assert run(aoni_binary, workspace, environment, ["guard", "task"]).returncode == 0
+    else:
+        stop_with_tokens(aoni_binary, workspace, environment, branch, usage)
     if event == "had a must finding":
         must = json.dumps({"findings": [{**FINDINGS["must"], "at": [{"file": f"{branch}.txt", "line": 1}]}]})
         assert run(aoni_binary, workspace, environment, ["review"], must).returncode == 0
@@ -235,7 +291,7 @@ def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, c
 
 
 @given(
-    parsers.re(r"a merged change of (?P<lines>\d+) changed lines that (?:(?P<event>.+) and )?reviewed the workflow"),
+    parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?:(?P<event>.+) and )?reviewed the workflow"),
     converters={"lines": int},
 )
 def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
@@ -250,6 +306,11 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
 def merged_change_after(aoni_binary, workspace, environment, fake_gh, merged, discussed, lines, event):
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
     discussed[merged[-1]] = event
+
+
+@given(parsers.re(r"a merged change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
+def merged_change(aoni_binary, workspace, environment, fake_gh, merged, lines):
+    merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
 
 
 @given(parsers.re(r"an abandoned change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
@@ -299,7 +360,7 @@ def outlier_matches(outlier, measure, branch, value, limit):
     return (
         outlier["change"] == branch
         and outlier["measure"] == measure
-        and outlier["value"] == int(value)
+        and math.isclose(outlier["value"], float(value), abs_tol=0.005)
         and math.isclose(outlier["limit"], float(limit), abs_tol=0.005)
     )
 
