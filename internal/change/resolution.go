@@ -71,12 +71,28 @@ func ParseResolution(input []byte) (Resolution, error) {
 }
 
 func resolution(id int, name string) (Resolution, error) {
+	found, err := parseFindingID(id)
+	if err != nil {
+		return Resolution{}, err
+	}
+	settled, err := parseSettlement(name)
+	if err != nil {
+		return Resolution{}, err
+	}
+	return Resolution{ID: found, Settlement: settled}, nil
+}
+
+func parseFindingID(id int) (FindingID, error) {
 	if id < 1 {
-		return Resolution{}, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
+		return 0, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
 	}
-	settlement, known := map[string]Settlement{Accepted{}.String(): Accepted{}, Declined{}.String(): Declined{}}[name]
+	return FindingID(id), nil
+}
+
+func parseSettlement(name string) (Settlement, error) {
+	settled, known := map[string]Settlement{Accepted{}.String(): Accepted{}, Declined{}.String(): Declined{}}[name]
 	if !known {
-		return Resolution{}, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
+		return nil, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
 	}
-	return Resolution{ID: FindingID(id), Settlement: settlement}, nil
+	return settled, nil
 }
