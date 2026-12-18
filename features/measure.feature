@@ -493,3 +493,14 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
     And stdout is JSON without "must-threads"
+
+  @skip
+  Scenario: A change beyond the limit of tokens per changed line reviews the workflow
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
+    And the change has come to an open pull request with 1 changed line after it used 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 20000 beyond 19902.61
