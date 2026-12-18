@@ -79,6 +79,13 @@ def transcript_with_message(workspace, input, creation, read, output):
     transcript_path(workspace).write_text(SESSION.read_text() + message(input, creation, read, output))
 
 
+@given(parsers.re("a transcript with a message written twice using " + USAGE))
+def transcript_with_message_twice(workspace, input, creation, read, output):
+    """Writes the message on two lines of the same id, as Claude Code writes a message of two parts."""
+    line = message(input, creation, read, output)
+    transcript_path(workspace).write_text(SESSION.read_text() + line + line)
+
+
 @given(parsers.re("the transcript adds a message using " + USAGE))
 def transcript_adds_message(workspace, input, creation, read, output):
     with transcript_path(workspace).open("a") as transcript:
