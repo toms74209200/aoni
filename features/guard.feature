@@ -188,6 +188,9 @@ Feature: Checking the work of the change
   Outside Editing, and on a branch that holds no change, aoni guard edit
   runs no check, prints nothing and exits 0, since shampoo's edit hook
   never refuses a tool call for the phase of the work.
+  aoni guard edit reaches no network, as docs/requirements.md asks of the
+  edit hook: it runs no gh, whatever the state of the change, even on a
+  branch with an open pull request, whose state aoni next reads with gh.
 
   aoni guard edit counts the budget and the stop of each rule it judges
   at edit, as aoni guard task counts them at task and as shampoo charges
@@ -1937,6 +1940,44 @@ Feature: Checking the work of the change
     And stdout is empty
     And stderr contains "found TODO"
     And the check "lint" has run once
+
+  @skip
+  Scenario: An edit in PR runs no check without running gh
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr is empty
+    And the check "lint" has not run
+    And aoni has run no "gh"
+
+  @skip
+  Scenario: An edit in Editing with an open pull request is checked without running gh
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "farewell.txt" changed and committed on the branch
+    And a check "lint" that records that it ran
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And the check "lint" has run once
+    And aoni has run no "gh"
 
   @sha:935ec9a60845
   Scenario Outline: A rule's first violation at edit moves the change to Stuck under a budget of none or a stop of one
