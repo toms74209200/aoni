@@ -1814,7 +1814,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		arguments, err := change.ParseReviewArguments(asked[1:])
 		switch err.(type) {
 		case nil:
-		case change.HelpAsked:
+		case change.UsageError:
 			return 2, err
 		default:
 			return 1, err
