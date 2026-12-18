@@ -944,6 +944,30 @@ Feature: Checking the work of the change
       | task       |
       | edit       |
 
+  @skip
+  Scenario Outline: A check reaching a stop other than its rule's violations stops the checks after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" whose run reaches the stop of <stop> under a rule "compiles" guarding <transition>
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is <exit>
+    And stderr contains "<reported>"
+    And stderr contains "Stuck"
+    And the check "acceptance" has not run
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | stop               | transition | exit | reported    |
+      | [workflow-failure] | task       | 2    | compiles    |
+      | [workflow-failure] | edit       | 2    | compiles    |
+      | its exceptions     | task       | 1    | exceptions  |
+      | its exceptions     | edit       | 1    | exceptions  |
+      | its time budget    | task       | 1    | time budget |
+      | its time budget    | edit       | 1    | time budget |
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
