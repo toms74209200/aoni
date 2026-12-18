@@ -512,6 +512,66 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
+  @skip
+  Scenario: A change in Editing is given the decisions agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": []
+      }
+      """
+
+  @skip
+  Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [
+          {
+            "decision": "Greet the user in English",
+            "alternatives": "Greet the user in the language of the locale",
+            "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
+            "answer": "Greet the user in English"
+          }
+        ]
+      }
+      """
+
+  # The scenario below passes before aoni gives any "decisions": it guards
+  # that they are given in Editing alone.
+  @skip
+  Scenario: A change in AgentReview is given no decisions
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON without "decisions"
+
   @sha:faa2fcffc0fc
   Scenario: A change whose checks have failed beyond the budget is in Stuck and handed to a human
     Given a git repository on the branch "add-greeting"
