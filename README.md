@@ -57,13 +57,9 @@ stateDiagram-v2
 curl -fsSL https://raw.githubusercontent.com/toms74209200/aoni/master/install.sh | bash
 ```
 
-This installs the binary to `~/.local/bin/aoni` (set `INSTALL_DIR` to change the directory). To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
+This installs the binary to `~/.local/bin/aoni` and the skills of the same release to `~/.claude/skills/` (set `INSTALL_DIR` and `SKILLS_DIR` to change the directories). It overwrites only the skills aoni installs. To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
 
-Make sure `aoni` is on your `PATH`, then download the skill into your agent's skills directory (for example, `~/.claude/skills/`):
-
-```bash
-curl -fsSL --create-dirs -o ~/.claude/skills/aoni-start/SKILL.md https://raw.githubusercontent.com/toms74209200/aoni/master/skills/aoni-start/SKILL.md
-```
+Make sure `aoni` is on your `PATH`. Once `aoni init` is released, run it in each repository.
 
 ## Usage
 
