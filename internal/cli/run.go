@@ -102,7 +102,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				return json.NewEncoder(stdout).Encode(struct {
 					HookSpecificOutput context `json:"hookSpecificOutput"`
-				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}})
+					AdditionalContext  string  `json:"additional_context"`
+				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}, AdditionalContext: text})
 			},
 		}[*sessionStart]
 		if options.NArg() > 0 {
