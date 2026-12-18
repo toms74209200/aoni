@@ -1,0 +1,6 @@
+{
+  "checks": {
+    "lint": {"command": "make lint", "exceptions": null},
+    "small-tests": {"command": "go test ./...", "exceptions": null}
+  }
+}

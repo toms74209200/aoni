@@ -105,12 +105,42 @@ Feature: Writing the recommended settings of a project with no choices
     as well (guard.feature)
   A recommended rule whose check is not given is not written, nor its
   check. Input with no "checks", or with no rule in them, gives no check,
-  so init writes only the policies, as with no input. The "exceptions" of
-  a check, the file the lint rule's exceptions are written to, is the
-  feature of the lint exceptions above (#542): no scenario here gives it,
-  and this feature decides nothing about it. What init writes is what
-  aoni guard reads: a project set up by init is guarded by the check it
-  was given (guard.feature).
+  so init writes only the policies, as with no input. What init writes is
+  what aoni guard reads: a project set up by init is guarded by the check
+  it was given (guard.feature).
+
+  The check of lint may also be given "exceptions", the path of the file
+  the check writes its exceptions to, as shampoo's init takes it (#542):
+  {"checks": {"lint": {"command": "make lint", "exceptions":
+  "out/exceptions/lint.txt"}}}. aoni init writes it on the rule, not on
+  the check, as aoni guard and shampoo read it there (guard.feature): the
+  table [exceptions] with the "file" given, after the judge, byte for byte
+  as shampoo's init writes it (tests/acceptance/shampoo_init_exceptions
+  holds an input and the rule and check shampoo 0.0.9's init wrote for
+  it). It writes no "limit", as shampoo's init writes none, so the rule
+  has the limit of 3 that aoni guard gives an absent one, as shampoo
+  does. The check is written as it is without "exceptions". What init
+  writes is what aoni guard reads: a check that writes more lines to that
+  file than the limit moves the change to Stuck (guard.feature).
+
+  "exceptions" given as an empty string or as null is no exceptions file,
+  as in shampoo's init, which takes null as it takes the empty string
+  (#119): the rule is written without [exceptions], on lint and on any
+  other rule, as if "exceptions" were not given
+  (tests/acceptance/shampoo_init_empty_exceptions holds both inputs and
+  what shampoo 0.0.9's init wrote for each, the same rules and checks).
+  Every other "exceptions" names a file, and only lint has one:
+  "exceptions" on another recommended rule is refused, as shampoo's init
+  refuses it, since the input aoni init parses has a place for the
+  exceptions file of lint alone (the parse-dont-validate policy). A file
+  that is not inside the repository is refused as well, where shampoo's
+  init writes it: an absolute path, or any path that leads out of the
+  repository once cleaned, not only one that starts with "..", such as
+  "out/../../lint.txt", which descends before it leads out. aoni guard
+  reads such a rule as malformed (guard.feature), as shampoo's guard does,
+  so writing it would set up a project its guard refuses; parsing the
+  input into what the rule holds refuses it where it enters, before
+  anything is written (the parse-dont-validate policy).
 
   When no policy under .shampoo/policies/ is marked for review once init
   has run, aoni init says so on stderr, as shampoo's init does (#541): no
@@ -156,15 +186,18 @@ Feature: Writing the recommended settings of a project with no choices
     malformed check (guard.feature)
   - a size other than small, medium and large, which aoni reads as a
     malformed check as well (guard.feature)
-  A refusal exits 2, prints nothing to stdout and says why on stderr,
-  without aoni's usage line, as aoni init is a command. Exit 2 is what
-  #540 decides, and the decisions policy puts the task issue first; it is
-  also shampoo's exit for every refusal of its init (#119, #72: a skill
-  that reads shampoo's init reads aoni's). It differs from aoni agree, ask
-  and review, which exit 1 for input they refuse (docs/requirements.md:
-  1 sends the work back to the agent): there the change keeps its state
-  and the agent sends its step again, while aoni init is no step of a
-  change.
+  - "exceptions" on a rule other than lint, unless it is empty or null, and
+    "exceptions" that is not a string, as above
+  and, where shampoo's init writes it, an exceptions file outside the
+  repository, as above. A refusal exits 2, prints nothing to stdout and
+  says why on stderr, without aoni's usage line, as aoni init is a
+  command. Exit 2 is what #540 decides, and the decisions policy puts the
+  task issue first; it is also shampoo's exit for every refusal of its
+  init (#119, #72: a skill that reads shampoo's init reads aoni's). It
+  differs from aoni agree, ask and review, which exit 1 for input they
+  refuse (docs/requirements.md: 1 sends the work back to the agent):
+  there the change keeps its state and the agent sends its step again,
+  while aoni init is no step of a change.
 
   "tasks" is refused as any key the input does not have. shampoo's init
   takes it, but aoni has no task source and reads no "tasks" (above), so
@@ -460,3 +493,63 @@ Feature: Writing the recommended settings of a project with no choices
       | shape                     |
       | that is not TOML          |
       | whose review is a string  |
+
+  @skip
+  @sha:eaf952ae7f97
+  Scenario: The exceptions of lint are written on its rule as shampoo writes them
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_exceptions"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_exceptions"
+    And stderr is empty
+
+  @skip
+  @sha:38e7af155098
+  Scenario Outline: Exceptions given empty are not written, as shampoo writes them
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_exceptions" as "<input>"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_exceptions"
+    And stderr is empty
+
+    Examples:
+      | input           |
+      | input.json      |
+      | null-input.json |
+
+  @skip
+  @sha:e02ce45401c1
+  Scenario Outline: A project set up by init counts the exceptions of lint
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a script "lint.sh" that writes <lines> lines to "out/exceptions/lint.txt"
+    And "aoni init" has been run with the input {"checks": {"lint": {"command": "sh lint.sh", "exceptions": "out/exceptions/lint.txt"}}}
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | lines | code | state       |
+      | 3     | 0    | AgentReview |
+      | 4     | 1    | Stuck       |
+
+  @skip
+  @sha:54946e3c8493
+  Scenario Outline: Exceptions that are refused write nothing
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input <input>
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And stderr does not contain "usage: aoni"
+    And nothing is written in the repository
+
+    Examples:
+      | input                                                                                              |
+      | {"checks": {"small-tests": {"command": "go test ./...", "exceptions": "out/exceptions/lint.txt"}}} |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": 3}}}                                    |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": ["out/exceptions/lint.txt"]}}}          |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": {"file": "out/exceptions/lint.txt"}}}}  |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": "/tmp/lint.txt"}}}                      |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": "../lint.txt"}}}                        |
+      | {"checks": {"lint": {"command": "make lint", "exceptions": "out/../../lint.txt"}}}                 |

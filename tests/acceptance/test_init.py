@@ -65,6 +65,12 @@ def check_written_by_hand(workspace, check):
     path.write_text(HAND_WRITTEN)
 
 
+@given(parsers.parse('a script "{script}" that writes {lines:d} lines to "{path}"'))
+def script_writing_lines(workspace, script, lines, path):
+    written = "".join(f"exception {line}\\n" for line in range(lines))
+    (workspace / script).write_text(f"mkdir -p '{os.path.dirname(path)}'\nprintf '{written}' > '{path}'\n")
+
+
 @given(parsers.parse('"aoni {arguments}" has been run with the input {given}'))
 def aoni_run_with_input(aoni_binary, workspace, environment, arguments, given):
     subprocess.run(
@@ -114,6 +120,18 @@ def run_aoni_with_shampoo_input(aoni_binary, workspace, environment, arguments, 
         cwd=workspace,
         env=environment,
         input=(ACCEPTANCE / fixture / "input.json").read_text(),
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with the checks shampoo\'s init was given in "{fixture}" as "{given}"'), target_fixture="result")
+def run_aoni_with_shampoo_input_file(aoni_binary, workspace, environment, arguments, fixture, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=(ACCEPTANCE / fixture / given).read_text(),
         capture_output=True,
         text=True,
     )

@@ -1,0 +1,12 @@
+rule = "The code passes the project's linter."
+check = "lint"
+transitions = ["edit", "task", "pr"]
+paths = ["**/*.go"]
+
+[judge]
+  [judge.exit]
+    1 = "task-failure"
+    other = "workflow-failure"
+
+[exceptions]
+  file = "out/exceptions/lint.txt"
