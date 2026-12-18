@@ -405,13 +405,13 @@ Feature: Recording the findings of AgentReview
   wrong type or not of its severity, a finding that is not an object, a
   severity missing or unknown, a policy not marked for review, a place of
   the wrong shape, a "repeats" that names no must finding of the latest
-  review, and a text over the limit. It gathers with them the refusals that need the repository, a
-  place outside the change and a late must finding, as shampoo gathers
-  them with the rest: the reviewer fixes them all alike before it records
-  the findings again, and to hold them back until the rest are fixed
-  would cost the round trip this saves. A finding whose severity is
-  missing or unknown is named for its severity alone, as in shampoo, as
-  its fields are those of its severity.
+  review, and a text over the limit. It gathers with them the refusals
+  that need the repository, a place outside the change and a late must
+  finding, as shampoo gathers them with the rest: the reviewer fixes
+  them all alike before it records the findings again, and to hold them
+  back until the rest are fixed would cost the round trip this saves. A
+  finding whose severity is missing or unknown is named for its severity
+  alone, as in shampoo, as its fields are those of its severity.
 
   aoni review then exits 1, as for each refusal above, with nothing on
   stdout, records nothing, and the change stays in AgentReview. On stderr
@@ -436,9 +436,8 @@ Feature: Recording the findings of AgentReview
   is no field of it, in the order of their names, as shampoo walks them
   in the order of a Go map, which is none, a policy among them followed
   by its line when it is not marked for review; then each place outside
-  the change; then a
-  "repeats" that names no must finding of the latest review; and last
-  the finding late.
+  the change; then a "repeats" that names no must finding of the latest
+  review; and last the finding late.
 
   A place counts as shampoo counts it. Each place outside the change is
   a violation of its own, with the path of the place, such as
