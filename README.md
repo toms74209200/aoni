@@ -63,6 +63,8 @@ Make sure `aoni` is on your `PATH`. Once `aoni init` is released, run it in each
 
 ## Usage
 
+Run `/aoni-init` to set aoni up in a repository: the agent inspects its conventions, writes `.shampoo/` with `aoni init`, wires the hooks and opens the setup pull request.
+
 Run `/aoni-start` in a repository with `.shampoo/`.
 
 The agent follows the skill and drives the change through `aoni next`: it agrees the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
