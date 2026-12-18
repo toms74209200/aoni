@@ -89,6 +89,14 @@ def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
     )
 
 
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)" (?P<marked>for review|not for review)'))
+def policy(workspace, policy, marked):
+    """Writes .shampoo/policies/<policy>.toml in the working tree, marked for review or not."""
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"review = {str(marked == 'for review').lower()}\ntext = 'The policy {policy}.'\n")
+
+
 @then("stderr names, one line each and in this order:")
 def stderr_names_in_order(result, datatable):
     """Each path is on a line of stderr with its words, after the line of the row before it."""
