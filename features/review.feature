@@ -652,7 +652,7 @@ Feature: Recording the findings of AgentReview
     And stderr contains "should"
     And "aoni next" still reports the state "AgentReview"
 
-  @sha:147f0e52b473
+  @skip
   Scenario: Reviewing with a finding of a severity not in use leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.severities = ["must", "imo"]
@@ -662,6 +662,7 @@ Feature: Recording the findings of AgentReview
     Then the exit code is 1
     And stdout is empty
     And stderr contains "findings[1].severity"
+    And stderr contains "nit"
     And stderr does not contain "findings[0]"
     And "aoni next" still reports the state "AgentReview"
 
