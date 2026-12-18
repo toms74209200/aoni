@@ -10,6 +10,7 @@ from conftest import REPO_ROOT
 scenarios(str(REPO_ROOT / "features" / "init.feature"))
 
 HAND_WRITTEN = "text = 'Written by hand.'\n"
+SHAMPOO_INIT = REPO_ROOT / "tests" / "acceptance" / "shampoo_init"
 
 
 def files_under(workspace, directory):
@@ -24,6 +25,26 @@ def policy_written_by_hand(workspace, policy):
     path.write_text(HAND_WRITTEN)
 
 
+@given(parsers.parse('a rule "{rule}" written by hand'))
+def rule_written_by_hand(workspace, rule):
+    path = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(HAND_WRITTEN)
+
+
+@given(parsers.parse('"aoni {arguments}" has been run with the input {given}'))
+def aoni_run_with_input(aoni_binary, workspace, environment, arguments, given):
+    subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
 @given("a directory that is not a git repository", target_fixture="environment")
 def directory_outside_git(workspace):
     return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
@@ -36,6 +57,30 @@ def run_aoni_from_directory(aoni_binary, workspace, environment, arguments, dire
         cwd=workspace / directory,
         env=environment,
         input="",
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
+def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with the checks shampoo\'s init was given'), target_fixture="result")
+def run_aoni_with_shampoo_input(aoni_binary, workspace, environment, arguments):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=(SHAMPOO_INIT / "input.json").read_text(),
         capture_output=True,
         text=True,
     )
@@ -100,6 +145,34 @@ def json_list_has(result, key, path):
 @then(parsers.parse('the policy "{policy}" is the one written by hand'))
 def policy_is_hand_written(workspace, policy):
     assert (workspace / ".shampoo" / "policies" / f"{policy}.toml").read_text() == HAND_WRITTEN
+
+
+@then(parsers.parse('the rules and checks under "{directory}" are byte for byte the ones shampoo\'s init wrote'))
+def rules_and_checks_are_shampoos(workspace, directory):
+    for kind in ("rules", "checks"):
+        expected = {path.name: path.read_bytes() for path in (SHAMPOO_INIT / kind).glob("*.toml")}
+        written = {path.name: path.read_bytes() for path in (workspace / directory / kind).glob("*.toml")}
+        assert sorted(written) == sorted(expected), f"{kind}: {sorted(written)}"
+        for name, data in expected.items():
+            assert written[name] == data, f"{kind}/{name}: {written[name]!r}"
+
+
+@then(parsers.parse('the rule "{rule}" is the one written by hand'))
+def rule_is_hand_written(workspace, rule):
+    assert (workspace / ".shampoo" / "rules" / f"{rule}.toml").read_text() == HAND_WRITTEN
+
+
+@then("nothing is written in the repository")
+def nothing_written_in_repository(workspace, environment):
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all", "--ignored"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert status == "", status
 
 
 @then(parsers.parse('nothing is written outside "{directory}"'))
