@@ -23,6 +23,9 @@ func TestMergeBodyOf(t *testing.T) {
 		{name: "when MergeBodyOf with MergeCommit and an approval by the human then returns no trailer", method: MergeCommit{}, by: ApprovedByHuman{}, want: NoTrailer{}},
 		{name: "when MergeBodyOf with SquashMerge and an approval by the human then returns no trailer", method: SquashMerge{}, by: ApprovedByHuman{}, want: NoTrailer{}},
 		{name: "when MergeBodyOf with SquashMerge and an approval without by then returns no trailer", method: SquashMerge{}, by: ApprovedByUnknown{}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with MergeCommit and an approval without by then returns no trailer", method: MergeCommit{}, by: ApprovedByUnknown{}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with RebaseMerge and an approval by rule recorded without rules then returns no trailer", method: RebaseMerge{}, by: ApprovedByRule{}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with RebaseMerge and an approval by the human then returns no trailer", method: RebaseMerge{}, by: ApprovedByHuman{}, want: NoTrailer{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
