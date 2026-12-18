@@ -183,6 +183,22 @@ def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment)], files=changed_files(workspace, environment))])
 
 
+@given('"aoni next" has merged the change')
+def next_merged_change(aoni_binary, workspace, environment):
+    result = run(aoni_binary, workspace, environment, ["next"], None)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["state"] == "Merged", result.stdout
+
+
+@given(parsers.parse('the agent has started a change on the branch "{branch}"'))
+def change_started(workspace, environment, branch):
+    """Creates branch from the default branch with one commit, in the working tree of the session."""
+    subprocess.run(["git", "switch", "-q", "-c", branch, "master"], cwd=workspace, env=environment, check=True, capture_output=True)
+    (workspace / "farewell").write_text("goodbye\n")
+    for args in (["add", "--", "farewell"], ["commit", "-q", "-m", "Add farewell"]):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @when(parsers.parse('the agent runs "aoni {arguments}" with a transcript that cannot be read'), target_fixture="result")
 def run_with_unreadable_transcript(aoni_binary, workspace, environment, arguments):
     """Names as the transcript a directory, which exists and cannot be read as a file."""
