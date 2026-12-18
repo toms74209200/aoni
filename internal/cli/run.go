@@ -15,7 +15,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, gitDir func() (string, error), readTranscript func(string) ([]byte, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -60,9 +60,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		case change.NoTranscript:
 			return 0, nil
 		case change.NamedTranscript:
-			content, err := readTranscript(t.Path)
+			transcripts, err := readTranscript(t.Path)
 			if err != nil {
-				return 2, fmt.Errorf("cannot read the transcript %q: %w", t.Path, err)
+				return 2, err
 			}
 			dir, err := gitDir()
 			if err != nil {
@@ -73,7 +73,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return 2, err
 			}
-			tokens, moved := offsets.Read(t.Path, content)
+			tokens, moved := offsets.Read(transcripts)
 			branches, err := head()
 			if err != nil {
 				return 2, fmt.Errorf("cannot read HEAD from git: %w", err)

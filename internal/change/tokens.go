@@ -46,45 +46,47 @@ func ParseOffsets(read LedgerRead) (Offsets, error) {
 	return nil, fmt.Errorf("the offsets of the transcripts were not read: %v", read)
 }
 
-func (o Offsets) Read(path string, transcript []byte) (Tokens, Offsets) {
-	end := bytes.LastIndexByte(transcript, '\n') + 1
-	from := int(o[path])
-	if from > end {
-		from = 0
-	}
-	messages := map[string]Tokens{}
-	for _, line := range bytes.Split(transcript[from:end], []byte("\n")) {
-		var entry struct {
-			Message struct {
-				ID    string `json:"id"`
-				Usage *struct {
-					Input         Tally `json:"input_tokens"`
-					CacheCreation Tally `json:"cache_creation_input_tokens"`
-					CacheRead     Tally `json:"cache_read_input_tokens"`
-					Output        Tally `json:"output_tokens"`
-				} `json:"usage"`
-			} `json:"message"`
-		}
-		if json.Unmarshal(line, &entry) != nil || entry.Message.ID == "" || entry.Message.Usage == nil {
-			continue
-		}
-		messages[entry.Message.ID] = Tokens{
-			Input:         entry.Message.Usage.Input,
-			CacheCreation: entry.Message.Usage.CacheCreation,
-			CacheRead:     entry.Message.Usage.CacheRead,
-			Output:        entry.Message.Usage.Output,
-		}
-	}
+func (o Offsets) Read(transcripts Transcripts) (Tokens, Offsets) {
 	var tokens Tokens
-	for _, message := range messages {
-		tokens.Input += message.Input
-		tokens.CacheCreation += message.CacheCreation
-		tokens.CacheRead += message.CacheRead
-		tokens.Output += message.Output
-	}
 	moved := Offsets{}
 	maps.Copy(moved, o)
-	moved[path] = Offset(end)
+	for path, transcript := range transcripts {
+		end := bytes.LastIndexByte(transcript, '\n') + 1
+		from := int(o[path])
+		if from > end {
+			from = 0
+		}
+		messages := map[string]Tokens{}
+		for _, line := range bytes.Split(transcript[from:end], []byte("\n")) {
+			var entry struct {
+				Message struct {
+					ID    string `json:"id"`
+					Usage *struct {
+						Input         Tally `json:"input_tokens"`
+						CacheCreation Tally `json:"cache_creation_input_tokens"`
+						CacheRead     Tally `json:"cache_read_input_tokens"`
+						Output        Tally `json:"output_tokens"`
+					} `json:"usage"`
+				} `json:"message"`
+			}
+			if json.Unmarshal(line, &entry) != nil || entry.Message.ID == "" || entry.Message.Usage == nil {
+				continue
+			}
+			messages[entry.Message.ID] = Tokens{
+				Input:         entry.Message.Usage.Input,
+				CacheCreation: entry.Message.Usage.CacheCreation,
+				CacheRead:     entry.Message.Usage.CacheRead,
+				Output:        entry.Message.Usage.Output,
+			}
+		}
+		for _, message := range messages {
+			tokens.Input += message.Input
+			tokens.CacheCreation += message.CacheCreation
+			tokens.CacheRead += message.CacheRead
+			tokens.Output += message.Output
+		}
+		moved[path] = Offset(end)
+	}
 	return tokens, moved
 }
 
