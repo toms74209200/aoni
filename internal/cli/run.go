@@ -66,16 +66,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			answer = showing{message: report}
 		}
 		output := struct {
-			Code          int    `json:"code"`
-			Report        string `json:"report"`
-			Decision      string `json:"decision,omitempty"`
-			Reason        string `json:"reason,omitempty"`
+			Code   int    `json:"code"`
+			Report string `json:"report"`
+			*blocked
 			SystemMessage string `json:"systemMessage,omitempty"`
 		}{Code: code, Report: report}
 		switch a := answer.(type) {
 		case letting:
 		case blocking:
-			output.Decision, output.Reason = "block", a.reason
+			output.blocked = a.answer()
 		case showing:
 			output.SystemMessage = a.message
 		}
