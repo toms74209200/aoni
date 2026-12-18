@@ -401,7 +401,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 	}
-	arguments, parsing := change.ParseReviewArguments(asked[min(len(asked), 1):])
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			last, err := change.ParseLeftScreen(state, facts.Reviews(), changeLedger.Screens, changeLedger.ScreenOpened)
@@ -1083,441 +1082,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"review": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
-			decide := func(facts change.Facts, record func(func() (int, error)) (int, error)) (int, error) {
-				done := func() (int, error) {
-					return 0, nil
-				}
-				reviewed, err := change.ParseState(facts, headTree)
-				if err != nil {
-					return 2, err
-				}
-				switch h := reviewed.(type) {
-				case change.HumanReview:
-					root, err := topLevel()
-					if err != nil {
-						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-					}
-					ruleFiles, err := readRules(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-					}
-					rules, err := change.ParseRules(ruleFiles)
-					if err != nil {
-						return 2, err
-					}
-					id, err := headTree()
-					if err != nil {
-						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-					}
-					tree, err := change.ParseTree(id)
-					if err != nil {
-						return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
-					}
-					diff, err := changed(created, tree)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
-					}
-					files, err := readChecks(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-					}
-					checks, err := change.ParseChecks(files)
-					if err != nil {
-						return 2, err
-					}
-					steps, err := change.ParseReviewPlan(checks, rules)
-					if err != nil {
-						return 2, err
-					}
-					checked, judged := map[string]change.Attempt{}, map[string]change.Attempt{}
-					for _, step := range steps {
-						checked[step.Check.Name] = change.ParseAttempt(runCheck(root, step.Check.Command))
-						for _, judge := range step.Judges {
-							switch j := judge.(type) {
-							case change.ByCommand:
-								judged[j.Rule] = change.ParseAttempt(runCheck(root, j.Command))
-							case change.ByExit, change.ByDefault:
-							}
-						}
-					}
-					rulings := change.ParseRulings(checks, rules, checked, judged)
-					for _, r := range rulings {
-						switch ruling := r.(type) {
-						case change.Unrun:
-							if _, err := fmt.Fprintf(stderr, "the rule %q needs human review of its files, as its check did not run: %v\n", ruling.Rule.Name, ruling.Err); err != nil {
-								return 2, fmt.Errorf("cannot write why the rule %q needs human review: %w", ruling.Rule.Name, err)
-							}
-						case change.ByPaths, change.ByCheck:
-						}
-					}
-					switch requirement := change.ParseRequirement(rulings, diff, h.Skip).(type) {
-					case change.Always:
-						return record(done)
-					case change.Waived:
-						return squashed(created, func() (int, error) {
-							return record(func() (int, error) {
-								recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule(requirement)})
-								switch r := recording.(type) {
-								case change.Recorded:
-									return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
-								case change.Preempted:
-									return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
-								case change.RecordFailed:
-									return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
-								}
-								return 2, fmt.Errorf("the approval was not recorded: %v", recording)
-							})
-						})
-					}
-					return 2, errors.New("the change has no requirement of human review")
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-					return record(done)
-				}
-				return 2, fmt.Errorf("the change is in no state: %v", reviewed)
-			}
-			switch a := arguments.(type) {
-			case change.ResolveFinding:
-				switch s := state.(type) {
-				case change.AgentReview:
-					review, next, err := s.Awaiting.Resolve(a.Resolution)
-					if err != nil {
-						return 1, err
-					}
-					content, err := json.Marshal(a.Resolution)
-					if err != nil {
-						return 2, fmt.Errorf("cannot encode the resolution: %w", err)
-					}
-					resolved := facts
-					resolved.Resolutions = func(index change.ReviewIndex) change.Count {
-						if index == review {
-							return change.Counted{Entries: int(next) + 1}
-						}
-						return facts.Resolutions(index)
-					}
-					resolved.Resolution = func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
-						if index == review && at == next {
-							return change.Present{Content: content}
-						}
-						return facts.Resolution(index, at)
-					}
-					return decide(resolved, func(then func() (int, error)) (int, error) {
-						recording := changeLedger.Resolve(review, next, a.Resolution)
-						switch r := recording.(type) {
-						case change.Recorded:
-							return then()
-						case change.Preempted:
-							return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
-						case change.RecordFailed:
-							return 2, fmt.Errorf("cannot record the resolution: %w", r.Err)
-						}
-						return 2, fmt.Errorf("the resolution was not recorded: %v", recording)
-					})
-				case change.Scoping:
-					return 1, errors.New("the scope of this change is not agreed; aoni review --resolve settles findings in AgentReview only")
-				case change.Editing:
-					return 1, errors.New("the change is in Editing, as its work is not declared done or a must finding sent it back; a must finding is settled by the next review, and aoni review --resolve settles task, imo and nit findings in AgentReview only")
-				case change.Asking:
-					return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
-				case change.HumanReview:
-					thread, err := s.Threads.File(a.Resolution)
-					if err != nil {
-						return 1, err
-					}
-					recording := changeLedger.File(s.Review, thread)
-					switch r := recording.(type) {
-					case change.Recorded:
-						return 0, nil
-					case change.Preempted:
-						return 1, fmt.Errorf("another aoni review --resolve filed the task of the thread %d first", thread)
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the task of the thread %d filed: %w", thread, r.Err)
-					}
-					return 2, fmt.Errorf("the task of the thread %d was not recorded filed: %v", thread, recording)
-				case change.PR, change.Failing, change.Overtaken:
-					return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
-				case change.Merged:
-					return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
-				case change.Stuck:
-					return 1, fmt.Errorf("%s and it is in Stuck; aoni review --resolve settles findings in AgentReview only", s.Cause)
-				case change.Abandoned:
-					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --resolve settles findings in AgentReview only")
-				}
-				return 2, fmt.Errorf("the change is in no state: %v", state)
-			case change.ReplyInThread:
-				switch s := state.(type) {
-				case change.HumanReview:
-					input, err := io.ReadAll(stdin)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read the reply: %w", err)
-					}
-					reply, err := change.ParseReply(input)
-					if err != nil {
-						return 1, err
-					}
-					next, err := s.Threads.NextEntry(a.Thread)
-					if err != nil {
-						return 1, err
-					}
-					recording := changeLedger.Add(s.Review, a.Thread, next, reply)
-					switch r := recording.(type) {
-					case change.Recorded:
-						return 0, nil
-					case change.Preempted:
-						return 1, fmt.Errorf("another aoni answer or aoni review --reply recorded an entry of the thread %d first; run aoni next to see the thread as it stands", a.Thread)
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the reply: %w", r.Err)
-					}
-					return 2, fmt.Errorf("the reply was not recorded: %v", recording)
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-					return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
-				}
-				return 2, fmt.Errorf("the change is in no state: %v", state)
-			case change.DisputeFinding:
-				switch s := state.(type) {
-				case change.Editing:
-					review, err := s.Sent.Dispute(a.ID)
-					if err != nil {
-						return 1, err
-					}
-					input, err := io.ReadAll(stdin)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read the dispute: %w", err)
-					}
-					dispute, err := change.ParseDispute(input)
-					if err != nil {
-						return 1, err
-					}
-					root, err := topLevel()
-					if err != nil {
-						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-					}
-					settings, err := readSettings(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-					}
-					limit, err := change.ParseCommentLimit(settings)
-					if err != nil {
-						return 2, err
-					}
-					if err := limit.Judge(dispute.Words()).Err(); err != nil {
-						return 1, err
-					}
-					recording := changeLedger.Dispute(review, a.ID, dispute)
-					switch r := recording.(type) {
-					case change.Recorded:
-						return 0, nil
-					case change.Preempted:
-						return 1, fmt.Errorf("another aoni review --dispute recorded a dispute of the must finding %d first; a must finding is disputed once", a.ID)
-					case change.RecordFailed:
-						return 2, fmt.Errorf("cannot record the dispute: %w", r.Err)
-					}
-					return 2, fmt.Errorf("the dispute was not recorded: %v", recording)
-				case change.Scoping:
-					return 1, errors.New("the scope of this change is not agreed; aoni review --dispute disputes a must finding in Editing only")
-				case change.AgentReview:
-					return 1, errors.New("the work of this change is declared done and in AgentReview, where the next review would not see a dispute; aoni review --dispute disputes a must finding in Editing only, before the work is declared done")
-				case change.Asking:
-					return 1, fmt.Errorf("a question asked in %s is open; aoni review --dispute waits for aoni answer", s.From)
-				case change.HumanReview:
-					return 1, errors.New("the review of this change found no must finding and it is in HumanReview; aoni review --dispute disputes a must finding in Editing only")
-				case change.PR, change.Failing, change.Overtaken:
-					return 1, errors.New("the change is approved and in PR; aoni review --dispute disputes a must finding in Editing only")
-				case change.Merged:
-					return 1, errors.New("the pull request of this change is merged; aoni review --dispute disputes a must finding in Editing only")
-				case change.Stuck:
-					return 1, fmt.Errorf("%s and it is in Stuck; aoni review --dispute disputes a must finding in Editing only", s.Cause)
-				case change.Abandoned:
-					return 1, errors.New("the change is abandoned and in Abandoned; aoni review --dispute disputes a must finding in Editing only")
-				}
-				return 2, fmt.Errorf("the change is in no state: %v", state)
-			case change.ReadFindings:
-			}
-			switch s := state.(type) {
-			case change.AgentReview:
-				input, err := io.ReadAll(stdin)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the review: %w", err)
-				}
-				gathering, err := change.ParseReview(input, s.Latest)
-				if err != nil {
-					return 1, err
-				}
-				violations := change.Violations{}
-				switch w := gathering.Words().(type) {
-				case change.Wordless:
-				case change.Worded:
-					root, err := topLevel()
-					if err != nil {
-						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-					}
-					settings, err := readSettings(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-					}
-					limit, err := change.ParseCommentLimit(settings)
-					if err != nil {
-						return 2, err
-					}
-					violations = append(violations, limit.Judge(w)...)
-				}
-				id, err := headTree()
-				if err != nil {
-					return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-				}
-				tree, err := change.ParseTree(id)
-				if err != nil {
-					return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
-				}
-				switch p := gathering.Places().(type) {
-				case change.Unplaced:
-				case change.Placed:
-					patch, err := diff(created.Start, tree)
-					if err != nil {
-						return 2, fmt.Errorf("cannot diff the change: %w", err)
-					}
-					log, err := subjects(created)
-					if err != nil {
-						return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
-					}
-					extent, err := change.ParseExtent(patch, log)
-					if err != nil {
-						return 2, err
-					}
-					violations = append(violations, extent.Judge(p)...)
-					root, err := topLevel()
-					if err != nil {
-						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-					}
-					settings, err := readSettings(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-					}
-					late, err := change.ParseLateMusts(settings)
-					if err != nil {
-						return 2, err
-					}
-					switch late.(type) {
-					case change.RefuseLate:
-						switch seen := s.Latest.Seen().(type) {
-						case change.Kept:
-							since, err := interdiff(seen.Tree, tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
-							}
-							before, err := diff(created.Start, seen.Tree)
-							if err != nil {
-								return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
-							}
-							lateness, err := change.ParseLateness(since, before)
-							if err != nil {
-								return 2, err
-							}
-							violations = append(violations, lateness.Judge(p)...)
-						case change.Unkept:
-						}
-					case change.AllowLate:
-					}
-				}
-				recordReview := func(review change.Review, convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
-					record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
-					content, err := json.Marshal(record)
-					if err != nil {
-						return 2, fmt.Errorf("cannot encode the review: %w", err)
-					}
-					return then(content, func(after func() (int, error)) (int, error) {
-						recording := changeLedger.Review(s.Review, record)
-						switch r := recording.(type) {
-						case change.Recorded:
-							return kept(changeLedger, branch, change.KeepingReview{Review: s.Review}, "the review", after)
-						case change.Preempted:
-							return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
-						case change.RecordFailed:
-							return 2, fmt.Errorf("cannot record the review: %w", r.Err)
-						}
-						return 2, fmt.Errorf("the review was not recorded: %v", recording)
-					})
-				}
-				reviewed := func(content []byte, record func(func() (int, error)) (int, error)) (int, error) {
-					recorded := facts
-					recorded.Reviews = func() change.Count {
-						return change.Counted{Entries: int(s.Review) + 1}
-					}
-					recorded.Review = func(index change.ReviewIndex) change.LedgerRead {
-						if index == s.Review {
-							return change.Present{Content: content}
-						}
-						return facts.Review(index)
-					}
-					recorded.Resolutions = func(index change.ReviewIndex) change.Count {
-						if index == s.Review {
-							return change.Counted{}
-						}
-						return facts.Resolutions(index)
-					}
-					return decide(recorded, record)
-				}
-				musts := gathering.Musts
-				switch m := musts.(type) {
-				case change.NoMust:
-					review, err := gathering.Judged(violations)
-					if err != nil {
-						return 1, err
-					}
-					return recordReview(review, change.Converging{}, reviewed)
-				case change.MustFindings:
-					root, err := topLevel()
-					if err != nil {
-						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-					}
-					settings, err := readSettings(root)
-					if err != nil {
-						return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-					}
-					budget, err := change.ParseReviewBudget(settings)
-					if err != nil {
-						return 2, err
-					}
-					review, err := gathering.Judged(violations)
-					if err != nil {
-						return 1, err
-					}
-					convergence := change.Converge(s.Counting.Reviews, m, budget)
-					switch c := convergence.(type) {
-					case change.Converging:
-						return recordReview(review, c, reviewed)
-					case change.Diverged:
-						return recordReview(review, c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
-							return record(func() (int, error) {
-								if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
-									return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)
-								}
-								return 0, nil
-							})
-						})
-					}
-					return 2, fmt.Errorf("the review was not judged against the budget of reviews: %v", convergence)
-				}
-				return 2, fmt.Errorf("the must findings of the review were not counted: %v", musts)
-			case change.Scoping:
-				return 1, errors.New("the scope of this change is not agreed; aoni review leaves AgentReview only")
-			case change.Editing:
-				return 1, errors.New("the work of this change is not declared done; aoni review leaves AgentReview only")
-			case change.Asking:
-				return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
-			case change.HumanReview:
-				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
-			case change.PR, change.Failing, change.Overtaken:
-				return 1, errors.New("the change is approved and in PR; aoni review leaves AgentReview only")
-			case change.Merged:
-				return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
-			case change.Stuck:
-				return 1, fmt.Errorf("%s and it is in Stuck; aoni review leaves AgentReview only", s.Cause)
-			case change.Abandoned:
-				return 1, errors.New("the change is abandoned and in Abandoned; aoni review leaves AgentReview only")
-			}
-			return 2, fmt.Errorf("the change is in no state: %v", state)
-		},
 		"screen": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
@@ -1803,12 +1367,451 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
 	}
-	parsesItsArguments := map[string]error{"review": parsing}
+	parsesItsArguments := map[string]func(change.ReviewArguments) func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
+		"review": func(arguments change.ReviewArguments) func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error) {
+			return func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
+				decide := func(facts change.Facts, record func(func() (int, error)) (int, error)) (int, error) {
+					done := func() (int, error) {
+						return 0, nil
+					}
+					reviewed, err := change.ParseState(facts, headTree)
+					if err != nil {
+						return 2, err
+					}
+					switch h := reviewed.(type) {
+					case change.HumanReview:
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						ruleFiles, err := readRules(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+						}
+						rules, err := change.ParseRules(ruleFiles)
+						if err != nil {
+							return 2, err
+						}
+						id, err := headTree()
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+						}
+						tree, err := change.ParseTree(id)
+						if err != nil {
+							return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+						}
+						diff, err := changed(created, tree)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
+						}
+						files, err := readChecks(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+						}
+						checks, err := change.ParseChecks(files)
+						if err != nil {
+							return 2, err
+						}
+						steps, err := change.ParseReviewPlan(checks, rules)
+						if err != nil {
+							return 2, err
+						}
+						checked, judged := map[string]change.Attempt{}, map[string]change.Attempt{}
+						for _, step := range steps {
+							checked[step.Check.Name] = change.ParseAttempt(runCheck(root, step.Check.Command))
+							for _, judge := range step.Judges {
+								switch j := judge.(type) {
+								case change.ByCommand:
+									judged[j.Rule] = change.ParseAttempt(runCheck(root, j.Command))
+								case change.ByExit, change.ByDefault:
+								}
+							}
+						}
+						rulings := change.ParseRulings(checks, rules, checked, judged)
+						for _, r := range rulings {
+							switch ruling := r.(type) {
+							case change.Unrun:
+								if _, err := fmt.Fprintf(stderr, "the rule %q needs human review of its files, as its check did not run: %v\n", ruling.Rule.Name, ruling.Err); err != nil {
+									return 2, fmt.Errorf("cannot write why the rule %q needs human review: %w", ruling.Rule.Name, err)
+								}
+							case change.ByPaths, change.ByCheck:
+							}
+						}
+						switch requirement := change.ParseRequirement(rulings, diff, h.Skip).(type) {
+						case change.Always:
+							return record(done)
+						case change.Waived:
+							return squashed(created, func() (int, error) {
+								return record(func() (int, error) {
+									recording := changeLedger.Approve(h.Review, change.Approval{Tree: tree, By: change.ApprovedByRule(requirement)})
+									switch r := recording.(type) {
+									case change.Recorded:
+										return kept(changeLedger, branch, change.KeepingApproval{Review: h.Review}, "the approval", done)
+									case change.Preempted:
+										return 1, errors.New("another aoni approve or aoni review recorded the approval of this change first; it is in PR")
+									case change.RecordFailed:
+										return 2, fmt.Errorf("cannot record the approval: %w", r.Err)
+									}
+									return 2, fmt.Errorf("the approval was not recorded: %v", recording)
+								})
+							})
+						}
+						return 2, errors.New("the change has no requirement of human review")
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+						return record(done)
+					}
+					return 2, fmt.Errorf("the change is in no state: %v", reviewed)
+				}
+				switch a := arguments.(type) {
+				case change.ResolveFinding:
+					switch s := state.(type) {
+					case change.AgentReview:
+						review, next, err := s.Awaiting.Resolve(a.Resolution)
+						if err != nil {
+							return 1, err
+						}
+						content, err := json.Marshal(a.Resolution)
+						if err != nil {
+							return 2, fmt.Errorf("cannot encode the resolution: %w", err)
+						}
+						resolved := facts
+						resolved.Resolutions = func(index change.ReviewIndex) change.Count {
+							if index == review {
+								return change.Counted{Entries: int(next) + 1}
+							}
+							return facts.Resolutions(index)
+						}
+						resolved.Resolution = func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
+							if index == review && at == next {
+								return change.Present{Content: content}
+							}
+							return facts.Resolution(index, at)
+						}
+						return decide(resolved, func(then func() (int, error)) (int, error) {
+							recording := changeLedger.Resolve(review, next, a.Resolution)
+							switch r := recording.(type) {
+							case change.Recorded:
+								return then()
+							case change.Preempted:
+								return 1, errors.New("another aoni review --resolve recorded a resolution of this review first; run aoni next to see the findings as they stand")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record the resolution: %w", r.Err)
+							}
+							return 2, fmt.Errorf("the resolution was not recorded: %v", recording)
+						})
+					case change.Scoping:
+						return 1, errors.New("the scope of this change is not agreed; aoni review --resolve settles findings in AgentReview only")
+					case change.Editing:
+						return 1, errors.New("the change is in Editing, as its work is not declared done or a must finding sent it back; a must finding is settled by the next review, and aoni review --resolve settles task, imo and nit findings in AgentReview only")
+					case change.Asking:
+						return 1, fmt.Errorf("a question asked in %s is open; aoni review --resolve waits for aoni answer", s.From)
+					case change.HumanReview:
+						thread, err := s.Threads.File(a.Resolution)
+						if err != nil {
+							return 1, err
+						}
+						recording := changeLedger.File(s.Review, thread)
+						switch r := recording.(type) {
+						case change.Recorded:
+							return 0, nil
+						case change.Preempted:
+							return 1, fmt.Errorf("another aoni review --resolve filed the task of the thread %d first", thread)
+						case change.RecordFailed:
+							return 2, fmt.Errorf("cannot record the task of the thread %d filed: %w", thread, r.Err)
+						}
+						return 2, fmt.Errorf("the task of the thread %d was not recorded filed: %v", thread, recording)
+					case change.PR, change.Failing, change.Overtaken:
+						return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
+					case change.Merged:
+						return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
+					case change.Stuck:
+						return 1, fmt.Errorf("%s and it is in Stuck; aoni review --resolve settles findings in AgentReview only", s.Cause)
+					case change.Abandoned:
+						return 1, errors.New("the change is abandoned and in Abandoned; aoni review --resolve settles findings in AgentReview only")
+					}
+					return 2, fmt.Errorf("the change is in no state: %v", state)
+				case change.ReplyInThread:
+					switch s := state.(type) {
+					case change.HumanReview:
+						input, err := io.ReadAll(stdin)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the reply: %w", err)
+						}
+						reply, err := change.ParseReply(input)
+						if err != nil {
+							return 1, err
+						}
+						next, err := s.Threads.NextEntry(a.Thread)
+						if err != nil {
+							return 1, err
+						}
+						recording := changeLedger.Add(s.Review, a.Thread, next, reply)
+						switch r := recording.(type) {
+						case change.Recorded:
+							return 0, nil
+						case change.Preempted:
+							return 1, fmt.Errorf("another aoni answer or aoni review --reply recorded an entry of the thread %d first; run aoni next to see the thread as it stands", a.Thread)
+						case change.RecordFailed:
+							return 2, fmt.Errorf("cannot record the reply: %w", r.Err)
+						}
+						return 2, fmt.Errorf("the reply was not recorded: %v", recording)
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+						return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
+					}
+					return 2, fmt.Errorf("the change is in no state: %v", state)
+				case change.DisputeFinding:
+					switch s := state.(type) {
+					case change.Editing:
+						review, err := s.Sent.Dispute(a.ID)
+						if err != nil {
+							return 1, err
+						}
+						input, err := io.ReadAll(stdin)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read the dispute: %w", err)
+						}
+						dispute, err := change.ParseDispute(input)
+						if err != nil {
+							return 1, err
+						}
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						settings, err := readSettings(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						limit, err := change.ParseCommentLimit(settings)
+						if err != nil {
+							return 2, err
+						}
+						if err := limit.Judge(dispute.Words()).Err(); err != nil {
+							return 1, err
+						}
+						recording := changeLedger.Dispute(review, a.ID, dispute)
+						switch r := recording.(type) {
+						case change.Recorded:
+							return 0, nil
+						case change.Preempted:
+							return 1, fmt.Errorf("another aoni review --dispute recorded a dispute of the must finding %d first; a must finding is disputed once", a.ID)
+						case change.RecordFailed:
+							return 2, fmt.Errorf("cannot record the dispute: %w", r.Err)
+						}
+						return 2, fmt.Errorf("the dispute was not recorded: %v", recording)
+					case change.Scoping:
+						return 1, errors.New("the scope of this change is not agreed; aoni review --dispute disputes a must finding in Editing only")
+					case change.AgentReview:
+						return 1, errors.New("the work of this change is declared done and in AgentReview, where the next review would not see a dispute; aoni review --dispute disputes a must finding in Editing only, before the work is declared done")
+					case change.Asking:
+						return 1, fmt.Errorf("a question asked in %s is open; aoni review --dispute waits for aoni answer", s.From)
+					case change.HumanReview:
+						return 1, errors.New("the review of this change found no must finding and it is in HumanReview; aoni review --dispute disputes a must finding in Editing only")
+					case change.PR, change.Failing, change.Overtaken:
+						return 1, errors.New("the change is approved and in PR; aoni review --dispute disputes a must finding in Editing only")
+					case change.Merged:
+						return 1, errors.New("the pull request of this change is merged; aoni review --dispute disputes a must finding in Editing only")
+					case change.Stuck:
+						return 1, fmt.Errorf("%s and it is in Stuck; aoni review --dispute disputes a must finding in Editing only", s.Cause)
+					case change.Abandoned:
+						return 1, errors.New("the change is abandoned and in Abandoned; aoni review --dispute disputes a must finding in Editing only")
+					}
+					return 2, fmt.Errorf("the change is in no state: %v", state)
+				case change.ReadFindings:
+				}
+				switch s := state.(type) {
+				case change.AgentReview:
+					input, err := io.ReadAll(stdin)
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the review: %w", err)
+					}
+					gathering, err := change.ParseReview(input, s.Latest)
+					if err != nil {
+						return 1, err
+					}
+					violations := change.Violations{}
+					switch w := gathering.Words().(type) {
+					case change.Wordless:
+					case change.Worded:
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						settings, err := readSettings(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						limit, err := change.ParseCommentLimit(settings)
+						if err != nil {
+							return 2, err
+						}
+						violations = append(violations, limit.Judge(w)...)
+					}
+					id, err := headTree()
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
+					}
+					tree, err := change.ParseTree(id)
+					if err != nil {
+						return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+					}
+					switch p := gathering.Places().(type) {
+					case change.Unplaced:
+					case change.Placed:
+						patch, err := diff(created.Start, tree)
+						if err != nil {
+							return 2, fmt.Errorf("cannot diff the change: %w", err)
+						}
+						log, err := subjects(created)
+						if err != nil {
+							return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
+						}
+						extent, err := change.ParseExtent(patch, log)
+						if err != nil {
+							return 2, err
+						}
+						violations = append(violations, extent.Judge(p)...)
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						settings, err := readSettings(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						late, err := change.ParseLateMusts(settings)
+						if err != nil {
+							return 2, err
+						}
+						switch late.(type) {
+						case change.RefuseLate:
+							switch seen := s.Latest.Seen().(type) {
+							case change.Kept:
+								since, err := interdiff(seen.Tree, tree)
+								if err != nil {
+									return 2, fmt.Errorf("cannot diff the change since the latest review: %w", err)
+								}
+								before, err := diff(created.Start, seen.Tree)
+								if err != nil {
+									return 2, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
+								}
+								lateness, err := change.ParseLateness(since, before)
+								if err != nil {
+									return 2, err
+								}
+								violations = append(violations, lateness.Judge(p)...)
+							case change.Unkept:
+							}
+						case change.AllowLate:
+						}
+					}
+					recordReview := func(review change.Review, convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
+						record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
+						content, err := json.Marshal(record)
+						if err != nil {
+							return 2, fmt.Errorf("cannot encode the review: %w", err)
+						}
+						return then(content, func(after func() (int, error)) (int, error) {
+							recording := changeLedger.Review(s.Review, record)
+							switch r := recording.(type) {
+							case change.Recorded:
+								return kept(changeLedger, branch, change.KeepingReview{Review: s.Review}, "the review", after)
+							case change.Preempted:
+								return 1, errors.New("another aoni review recorded a review of this change first; its findings stay in the ledger")
+							case change.RecordFailed:
+								return 2, fmt.Errorf("cannot record the review: %w", r.Err)
+							}
+							return 2, fmt.Errorf("the review was not recorded: %v", recording)
+						})
+					}
+					reviewed := func(content []byte, record func(func() (int, error)) (int, error)) (int, error) {
+						recorded := facts
+						recorded.Reviews = func() change.Count {
+							return change.Counted{Entries: int(s.Review) + 1}
+						}
+						recorded.Review = func(index change.ReviewIndex) change.LedgerRead {
+							if index == s.Review {
+								return change.Present{Content: content}
+							}
+							return facts.Review(index)
+						}
+						recorded.Resolutions = func(index change.ReviewIndex) change.Count {
+							if index == s.Review {
+								return change.Counted{}
+							}
+							return facts.Resolutions(index)
+						}
+						return decide(recorded, record)
+					}
+					musts := gathering.Musts
+					switch m := musts.(type) {
+					case change.NoMust:
+						review, err := gathering.Judged(violations)
+						if err != nil {
+							return 1, err
+						}
+						return recordReview(review, change.Converging{}, reviewed)
+					case change.MustFindings:
+						root, err := topLevel()
+						if err != nil {
+							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						settings, err := readSettings(root)
+						if err != nil {
+							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						budget, err := change.ParseReviewBudget(settings)
+						if err != nil {
+							return 2, err
+						}
+						review, err := gathering.Judged(violations)
+						if err != nil {
+							return 1, err
+						}
+						convergence := change.Converge(s.Counting.Reviews, m, budget)
+						switch c := convergence.(type) {
+						case change.Converging:
+							return recordReview(review, c, reviewed)
+						case change.Diverged:
+							return recordReview(review, c, func(_ []byte, record func(func() (int, error)) (int, error)) (int, error) {
+								return record(func() (int, error) {
+									if _, err := fmt.Fprintf(stderr, "the must findings of the reviews did not converge within their budget of %d reviews and %d charged reviews; the change is in Stuck, for a human to direct through aoni answer\n", budget.Reviews, budget.Charges); err != nil {
+										return 2, fmt.Errorf("cannot write that the change is in Stuck: %w", err)
+									}
+									return 0, nil
+								})
+							})
+						}
+						return 2, fmt.Errorf("the review was not judged against the budget of reviews: %v", convergence)
+					}
+					return 2, fmt.Errorf("the must findings of the review were not counted: %v", musts)
+				case change.Scoping:
+					return 1, errors.New("the scope of this change is not agreed; aoni review leaves AgentReview only")
+				case change.Editing:
+					return 1, errors.New("the work of this change is not declared done; aoni review leaves AgentReview only")
+				case change.Asking:
+					return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
+				case change.HumanReview:
+					return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
+				case change.PR, change.Failing, change.Overtaken:
+					return 1, errors.New("the change is approved and in PR; aoni review leaves AgentReview only")
+				case change.Merged:
+					return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
+				case change.Stuck:
+					return 1, fmt.Errorf("%s and it is in Stuck; aoni review leaves AgentReview only", s.Cause)
+				case change.Abandoned:
+					return 1, errors.New("the change is abandoned and in Abandoned; aoni review leaves AgentReview only")
+				}
+				return 2, fmt.Errorf("the change is in no state: %v", state)
+			}
+		},
+	}
 	settlesItsPullRequest := map[string]bool{"next": true}
 	actsInEditingOnly := map[string]bool{"guard edit": true}
-	words := asked
-	if err, parses := parsesItsArguments[first]; parses {
-		words = words[:1]
+	name := strings.Join(asked, " ")
+	command, known := commands[name]
+	if review, parses := parsesItsArguments[first]; parses {
+		arguments, err := change.ParseReviewArguments(asked[1:])
 		switch err.(type) {
 		case nil:
 		case change.HelpAsked:
@@ -1816,9 +1819,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		default:
 			return 1, err
 		}
+		name, command, known = first, review(arguments), true
 	}
-	name := strings.Join(words, " ")
-	command, known := commands[name]
 	if !known {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")
 	}
