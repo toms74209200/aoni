@@ -4,6 +4,7 @@ package change
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"testing/quick"
@@ -21,15 +22,29 @@ func TestParseSetup(t *testing.T) {
 		{name: "when ParseSetup with an empty input then returns no check", input: "", want: Setup{}},
 		{name: "when ParseSetup with no checks then returns no check", input: `{}`, want: Setup{}},
 		{name: "when ParseSetup with checks holding no rule then returns no check", input: `{"checks": {}}`, want: Setup{}},
-		{name: "when ParseSetup with a check with no size then returns it small", input: `{"checks": {"lint": {"command": "make lint"}}}`, want: Setup{Checks: []RecommendedCheck{
-			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+		{name: "when ParseSetup with a check with no size then returns it small", input: `{"checks": {"lint": {"command": "make lint"}}}`, want: Setup{Checks: []SetupCheck{
+			RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
 		}}},
-		{name: "when ParseSetup with every recommended rule then returns their checks in the order of their ids", input: `{"checks": {"lint": {"command": "make lint", "size": "small"}, "small-tests": {"command": "go test ./...", "paths": ["**/*.go", "go.mod"]}, "coverage": {"command": "scripts/coverage.sh", "size": "medium"}, "commit-message": {"command": "scripts/commit-message.sh", "size": "large"}}}`, want: Setup{Checks: []RecommendedCheck{
-			{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
-			{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
-			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
-			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
+		{name: "when ParseSetup with every recommended rule then returns their checks in the order of their ids", input: `{"checks": {"lint": {"command": "make lint", "size": "small"}, "small-tests": {"command": "go test ./...", "paths": ["**/*.go", "go.mod"]}, "coverage": {"command": "scripts/coverage.sh", "size": "medium"}, "commit-message": {"command": "scripts/commit-message.sh", "size": "large"}}}`, want: Setup{Checks: []SetupCheck{
+			RecommendedCheck{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
 		}}},
+		{name: "when ParseSetup with exceptions on lint then returns the lint check excepting into the file", input: `{"checks": {"lint": {"command": "make lint", "exceptions": "out/exceptions/lint.txt"}}}`, want: Setup{Checks: []SetupCheck{
+			LintExceptingCheck{Check: RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}}, Exceptions: "out/exceptions/lint.txt"},
+		}}},
+		{name: "when ParseSetup with empty exceptions on lint then returns the check without exceptions", input: `{"checks": {"lint": {"command": "make lint", "exceptions": ""}}}`, want: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}}}}},
+		{name: "when ParseSetup with null exceptions on lint then returns the check without exceptions", input: `{"checks": {"lint": {"command": "make lint", "exceptions": null}}}`, want: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}}}}},
+		{name: "when ParseSetup with empty exceptions on another rule then returns the check without exceptions", input: `{"checks": {"small-tests": {"command": "go test ./...", "exceptions": ""}}}`, want: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}}}}},
+		{name: "when ParseSetup with null exceptions on another rule then returns the check without exceptions", input: `{"checks": {"small-tests": {"command": "go test ./...", "exceptions": null}}}`, want: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}}}}},
+		{name: "when ParseSetup with exceptions on another rule then returns an error", input: `{"checks": {"small-tests": {"command": "go test ./...", "exceptions": "out/exceptions/lint.txt"}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions that are a number then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": 3}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions that are a list then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": ["out/exceptions/lint.txt"]}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions that are an object then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": {"file": "out/exceptions/lint.txt"}}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions of an absolute path then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": "/tmp/lint.txt"}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions starting outside the repository then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": "../lint.txt"}}}`, wantErr: true},
+		{name: "when ParseSetup with exceptions leading out of the repository once cleaned then returns an error", input: `{"checks": {"lint": {"command": "make lint", "exceptions": "out/../../lint.txt"}}}`, wantErr: true},
 		{name: "when ParseSetup with a rule that is not recommended then returns an error", input: `{"checks": {"style": {"command": "make style"}}}`, wantErr: true},
 		{name: "when ParseSetup with a rule that is not recommended among recommended ones then returns an error", input: `{"checks": {"lint": {"command": "make lint"}, "style": {"command": "make style"}}}`, wantErr: true},
 		{name: "when ParseSetup with an empty command then returns an error", input: `{"checks": {"lint": {"command": ""}}}`, wantErr: true},
@@ -72,7 +87,18 @@ func TestParseSetupProperties(t *testing.T) {
 
 			got, err := ParseSetup(input)
 
-			return err == nil && len(got.Checks) == 1 && got.Checks[0].Command == Command(command) && reflect.DeepEqual(got.Checks[0].Paths, paths)
+			return err == nil && len(got.Checks) == 1 && reflect.DeepEqual(got.Checks[0], SetupCheck(RecommendedCheck{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: Command(command), Size: Small{}, Paths: paths}))
+		}},
+		{name: "when ParseSetup with exceptions of any file inside the repository on lint then returns the lint check excepting into it", property: func(command, name string) bool {
+			file := fmt.Sprintf("out/%x.txt", name)
+			input, err := json.Marshal(map[string]any{"checks": map[string]any{"lint": map[string]any{"command": "c" + command, "exceptions": file}}})
+			if err != nil {
+				return false
+			}
+
+			got, err := ParseSetup(input)
+
+			return err == nil && reflect.DeepEqual(got.Checks, []SetupCheck{LintExceptingCheck{Check: RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: Command("c" + command), Size: Small{}}, Exceptions: LocalFile(file)}})
 		}},
 	}
 	for _, tt := range tests {
@@ -95,11 +121,11 @@ func TestSetupSettings(t *testing.T) {
 		wantChecks   map[string]string
 	}{
 		{name: "when Settings with no check then returns the recommended policies alone", setup: Setup{}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{}, wantChecks: map[string]string{}},
-		{name: "when Settings with every recommended rule then returns each rule and its check as shampoo init writes them", setup: Setup{Checks: []RecommendedCheck{
-			{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
-			{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
-			{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
-			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
+		{name: "when Settings with every recommended rule then returns each rule and its check as shampoo init writes them", setup: Setup{Checks: []SetupCheck{
+			RecommendedCheck{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+			RecommendedCheck{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{"**/*.go", "go.mod"}},
 		}}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{
 			"lint":           "rule = \"The code passes the project's linter.\"\ncheck = \"lint\"\ntransitions = [\"edit\", \"task\", \"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
 			"small-tests":    "rule = \"Every small test passes.\"\ncheck = \"small-tests\"\ntransitions = [\"edit\", \"task\", \"pr\"]\npaths = [\"**/*.go\", \"go.mod\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
@@ -111,12 +137,19 @@ func TestSetupSettings(t *testing.T) {
 			"coverage":       "command = \"scripts/coverage.sh\"\nsize = \"medium\"\n",
 			"commit-message": "command = \"scripts/commit-message.sh\"\nsize = \"large\"\n",
 		}},
-		{name: "when Settings with paths given empty then returns the rule without paths", setup: Setup{Checks: []RecommendedCheck{
-			{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{}},
+		{name: "when Settings with paths given empty then returns the rule without paths", setup: Setup{Checks: []SetupCheck{
+			RecommendedCheck{Rule: RecommendedRule{ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}}, Command: "go test ./...", Size: Small{}, Paths: []string{}},
 		}}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{
 			"small-tests": "rule = \"Every small test passes.\"\ncheck = \"small-tests\"\ntransitions = [\"edit\", \"task\", \"pr\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
 		}, wantChecks: map[string]string{
 			"small-tests": "command = \"go test ./...\"\nsize = \"small\"\n",
+		}},
+		{name: "when Settings with a lint check excepting into a file then returns the rule with its exceptions after the judge", setup: Setup{Checks: []SetupCheck{
+			LintExceptingCheck{Check: RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}, Paths: []string{"**/*.go"}}, Exceptions: "out/exceptions/lint.txt"},
+		}}, wantPolicies: []string{"assertions", "comments", "dead-code", "errors", "functions", "overfitting", "pull-requests", "reuse", "scope", "tests"}, wantRules: map[string]string{
+			"lint": "rule = \"The code passes the project's linter.\"\ncheck = \"lint\"\ntransitions = [\"edit\", \"task\", \"pr\"]\npaths = [\"**/*.go\"]\n\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n\n[exceptions]\n  file = \"out/exceptions/lint.txt\"\n",
+		}, wantChecks: map[string]string{
+			"lint": "command = \"make lint\"\nsize = \"small\"\n",
 		}},
 	}
 	for _, tt := range tests {
@@ -149,7 +182,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 		property any
 	}{
 		{name: "when Settings with a check of any command and paths then returns the check and the rule holding them as TOML", property: func(id, command string, paths []string) bool {
-			setup := Setup{Checks: []RecommendedCheck{{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Large{}, Paths: paths}}}
+			setup := Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Large{}, Paths: paths}}}
 
 			got := setup.Settings()
 
@@ -175,6 +208,25 @@ func TestSetupSettingsProperties(t *testing.T) {
 				}
 			}
 			return check.Command == command && check.Size == "large" && rule.Check == id && len(rule.Paths) == len(paths) && (len(paths) == 0 || reflect.DeepEqual(rule.Paths, paths))
+		}},
+		{name: "when Settings with a lint check excepting into any file then returns the rule holding the file as TOML", property: func(id, command, file string) bool {
+			setup := Setup{Checks: []SetupCheck{LintExceptingCheck{Check: RecommendedCheck{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Small{}}, Exceptions: LocalFile(file)}}}
+
+			got := setup.Settings()
+
+			var rule struct {
+				Exceptions struct {
+					File string `toml:"file"`
+				} `toml:"exceptions"`
+			}
+			for _, setting := range got {
+				if s, isRule := setting.(RuleFile); isRule {
+					if _, err := toml.Decode(string(s.Content), &rule); err != nil {
+						return false
+					}
+				}
+			}
+			return rule.Exceptions.File == file
 		}},
 	}
 	for _, tt := range tests {

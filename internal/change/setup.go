@@ -24,8 +24,21 @@ type RecommendedCheck struct {
 	Paths   []string
 }
 
+type LintExceptingCheck struct {
+	Check      RecommendedCheck
+	Exceptions LocalFile
+}
+
+//sumtype:decl
+type SetupCheck interface {
+	setupCheck()
+}
+
+func (RecommendedCheck) setupCheck()   {}
+func (LintExceptingCheck) setupCheck() {}
+
 type Setup struct {
-	Checks []RecommendedCheck
+	Checks []SetupCheck
 }
 
 var recommendedRules = map[string]struct {
@@ -54,9 +67,10 @@ var tomlBasicString = strings.NewReplacer(
 func ParseSetup(input []byte) (Setup, error) {
 	var fields struct {
 		Checks map[string]struct {
-			Command string   `json:"command"`
-			Size    *string  `json:"size"`
-			Paths   []string `json:"paths"`
+			Command    string   `json:"command"`
+			Size       *string  `json:"size"`
+			Paths      []string `json:"paths"`
+			Exceptions any      `json:"exceptions"`
 		} `json:"checks"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(input))
@@ -89,7 +103,19 @@ func ParseSetup(input []byte) (Setup, error) {
 			}
 			size = sized
 		}
-		setup.Checks = append(setup.Checks, RecommendedCheck{Rule: RecommendedRule{ID: id, statement: rule.statement, transitions: rule.transitions}, Command: Command(given.Command), Size: size, Paths: given.Paths})
+		check := RecommendedCheck{Rule: RecommendedRule{ID: id, statement: rule.statement, transitions: rule.transitions}, Command: Command(given.Command), Size: size, Paths: given.Paths}
+		if given.Exceptions == nil || given.Exceptions == "" {
+			setup.Checks = append(setup.Checks, check)
+			continue
+		}
+		if id != "lint" {
+			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, but only lint has an exceptions file", id, given.Exceptions)
+		}
+		file, local := parseLocalFile(given.Exceptions)
+		if !local {
+			return Setup{}, fmt.Errorf("the input of init gives the rule %q the exceptions %#v, not the path of a file inside the repository", id, given.Exceptions)
+		}
+		setup.Checks = append(setup.Checks, LintExceptingCheck{Check: check, Exceptions: file})
 	}
 	return setup, nil
 }
@@ -99,7 +125,15 @@ func (s Setup) Settings() []Setting {
 	for _, policy := range RecommendedPolicies() {
 		settings = append(settings, policy)
 	}
-	for _, check := range s.Checks {
+	for _, given := range s.Checks {
+		var check RecommendedCheck
+		exceptions := ""
+		switch c := given.(type) {
+		case RecommendedCheck:
+			check = c
+		case LintExceptingCheck:
+			check, exceptions = c.Check, "\n[exceptions]\n  file = \""+tomlBasicString.Replace(string(c.Exceptions))+"\"\n"
+		}
 		transitions := []string{}
 		for _, transition := range check.Rule.transitions {
 			transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
@@ -112,8 +146,8 @@ func (s Setup) Settings() []Setting {
 			}
 			paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
 		}
-		rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
-			tomlBasicString.Replace(check.Rule.statement), tomlBasicString.Replace(check.Rule.ID), strings.Join(transitions, ", "), paths)
+		rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n%s",
+			tomlBasicString.Replace(check.Rule.statement), tomlBasicString.Replace(check.Rule.ID), strings.Join(transitions, ", "), paths, exceptions)
 		command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(check.Command)), check.Size.word())
 		settings = append(settings, RuleFile{Name: check.Rule.ID, Content: []byte(rule)}, CheckFile{Name: check.Rule.ID, Content: []byte(command)})
 	}
