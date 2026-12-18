@@ -10,9 +10,8 @@ Feature: Writing the recommended settings of a project with no choices
   splits them the same way, `shampoo init` and its shampoo-init skill
   (#119: what shampoo has, aoni does the same way; the decisions policy:
   a command shampoo already has keeps shampoo's name and shape). So the
-  help of aoni names aoni init as the command that writes .shampoo/ from
-  the choices given, and the description of the skill names it as the
-  procedure. install.sh does not run aoni init (#537).
+  help of aoni names aoni init, as it names every command (help.feature),
+  and the description of the skill names it as the procedure. install.sh does not run aoni init (#537).
 
   The choices are JSON on stdin, as shampoo's are. An empty stdin gives no
   choices. This feature is aoni init with no choices; later features give
@@ -155,13 +154,6 @@ Feature: Writing the recommended settings of a project with no choices
     Then the exit code is 0
     And the file ".shampoo/policies/tests.toml" exists
     And the file "docs/.shampoo" does not exist
-
-  @skip
-  Scenario: The help names aoni init as the command that writes the choices given
-    Given a git repository on the branch "add-greeting"
-    When the agent runs "aoni help"
-    Then the exit code is 0
-    And the line of stdout that names "aoni init" contains "from the choices given"
 
   @skip
   Scenario: Outside a git repository nothing is written

@@ -132,10 +132,3 @@ def file_exists(workspace, path):
 @then(parsers.parse('the file "{path}" does not exist'))
 def file_does_not_exist(workspace, path):
     assert not (workspace / path).exists(), path
-
-
-@then(parsers.parse('the line of stdout that names "{name}" contains "{text}"'))
-def line_naming_contains(result, name, text):
-    lines = [line for line in result.stdout.splitlines() if name in line]
-    assert lines, result.stdout
-    assert any(text in line for line in lines), lines
