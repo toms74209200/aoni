@@ -81,9 +81,10 @@ Feature: Tokens a change used
   transcript has no "tokens", as in shampoo. No command shows the tokens
   earlier: shampoo shows them only in the statistics of a merged task, so
   the record of the merged change is the smallest place both have. The
-  tokens are recorded, not measured: no limit is drawn on them, and they
-  make no outlier and no effect. The cost of a change measured over its
-  tokens is for a later feature.
+  tokens themselves are recorded, not measured: no limit is drawn on
+  them, and they make no outlier and no effect of their own. What a change
+  cost for its size is measured over them as "tokens-per-changed-line"
+  (measure.feature).
 
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind

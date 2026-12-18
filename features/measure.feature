@@ -34,9 +34,21 @@ Feature: Measuring the process of merged changes against its own history
   - "shift-right-threads": the threads of every round of HumanReview of
     the change marked shift right, the design discussions that Scoping
     left to review
+  - "tokens-per-changed-line": the tokens of the change, the sum of the
+    four kinds of its "tokens" (token-usage.feature), over its
+    "changed-lines": what the change cost the agent for its size, as
+    shampoo's workflow review weighs the tokens of a task, every kind
+    summed, against its changed lines
   A thread is counted by how it was classified and marked when it was
   resolved, after any correction of the human. A record written before
-  the last two were measured reads them as 0.
+  the threads were measured reads them as 0. "tokens-per-changed-line" is
+  read from the "tokens" and the "changed-lines" of the record, so every
+  record that holds tokens has it. A change with no "tokens", whose tokens
+  sum to 0, or with 0 changed lines has no value for it, as shampoo's
+  workflow review compares only the tasks with tokens and changed lines
+  both above 0: such a change counts for no limit and no effect of this
+  measure, and is no outlier on it. Its value is a ratio, not a count, so
+  it may have a fraction.
 
   The limit of a measure comes from the changes recorded before the
   change, the latest 20 of them, as shampoo's workflow review counts the
@@ -49,6 +61,21 @@ Feature: Measuring the process of merged changes against its own history
   before the change, as shampoo's workflow review compares no fewer than
   10 tasks, no limit is drawn and no change is an outlier. Only the
   samples count, not the time they span. aoni reads no settings for them.
+
+  For "tokens-per-changed-line", of the latest 20 changes recorded before
+  the change, only those with a value count, as shampoo's workflow review
+  takes the latest 20 merged tasks and keeps those with tokens and changed
+  lines; with fewer than 10 of them, as shampoo's "min-cost-tasks"
+  (default 10), no limit is drawn on it. Its limit is drawn as every
+  other's, three deviations above the mean of the logs, and not with
+  shampoo's "cost-deviations" (default 2), which counts deviations of a
+  robust spread around a line that shampoo fits to the log of the tokens
+  over the log of the changed lines: the measure is one of the measures,
+  so its limit, its outliers and its effect are theirs, and aoni reads no
+  settings for it either. A change that is an outlier on it is what
+  shampoo's workflow review lists as "costly": a change cut too large or
+  across what the work needs shows in its tokens before it shows in
+  anything else.
 
   When the change of the branch is an outlier on any measure, and no
   workflow review is recorded after its measures, aoni next in Merged
@@ -80,9 +107,12 @@ Feature: Measuring the process of merged changes against its own history
   root of the sum of the sample variance of the logs over the count on each
   side (Welch): "worse" when d is above 3e, "improved" when d is below -3e,
   and "unchanged" otherwise, the same three deviations as a limit. With no
-  spread on both sides, e is 0 and any difference is a change. The effect
-  only reports: whatever it says, aoni next gives the same "action", and no
-  command refuses and no check fails because of it.
+  spread on both sides, e is 0 and any difference is a change. For
+  "tokens-per-changed-line" each side counts only the changes with a
+  value, and its entry is left out while either side has fewer than 10 of
+  them, the same fewest as for its limit. The effect only reports:
+  whatever it says, aoni next gives the same "action", and no command
+  refuses and no check fails because of it.
 
   A must thread is counted, and it is also listed, so that what only a
   human caught is fed back into the checks and the policies (docs/design.md
