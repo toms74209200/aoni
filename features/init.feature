@@ -318,6 +318,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr is empty
 
   @skip
+  @sha:c731ce5535dd
   Scenario Outline: A size given empty is small, as shampoo writes it
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_size" as "<input>"
