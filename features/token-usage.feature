@@ -16,6 +16,16 @@ Feature: Tokens a change used
   is still being written, and the next stop reads it whole. A transcript
   that does not exist is read as an empty one, as in shampoo.
 
+  A message counts once in what a stop reads, as shampoo counts it, by the
+  "id" of its "message": Claude Code writes a message on more than one
+  line, each with the "id" and a "usage", so the lines of one "id" count
+  once, with the "usage" of the last of them, as shampoo keeps the last. A
+  line with a "usage" and no "id" names no message and adds nothing, as in
+  shampoo. A message counts once in each stop's read, not across stops:
+  shampoo keeps no "id" from one stop to the next, so the lines of a
+  message that a stop has read, written again after it, count again at the
+  next stop.
+
   "Since the previous stop" is anchored as shampoo anchors it: for each
   transcript, aoni keeps the place where the previous stop in the working
   tree finished reading it, in the git directory of the working tree, and
@@ -57,9 +67,8 @@ Feature: Tokens a change used
   earlier: shampoo shows them only in the statistics of a merged task, so
   the record of the merged change is the smallest place both have. The
   tokens are recorded, not measured: no limit is drawn on them, and they
-  make no outlier and no effect. A message the transcript holds more than
-  once, the transcripts of subagents, and the cost of a change measured
-  over its tokens are for later features.
+  make no outlier and no effect. The transcripts of subagents and the cost
+  of a change measured over its tokens are for later features.
 
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind
@@ -241,3 +250,55 @@ Feature: Tokens a change used
     When the agent runs "aoni next"
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold no tokens
+
+  @skip
+  @sha:40958f123350
+  Scenario: A message written more than once counts once
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message written twice using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  @sha:52f66a35a88a
+  Scenario: A message written more than once counts with its last usage
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 40 output tokens
+    And the transcript writes the message again using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  @sha:f5daee855962
+  Scenario: A message written again after a stop counts again at the next stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the transcript writes the message again using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  @sha:bb6b30ff0cb7
+  Scenario: A message with no id adds nothing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message with no id using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens

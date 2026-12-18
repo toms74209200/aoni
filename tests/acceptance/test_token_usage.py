@@ -79,6 +79,25 @@ def transcript_with_message(workspace, input, creation, read, output):
     transcript_path(workspace).write_text(SESSION.read_text() + message(input, creation, read, output))
 
 
+@given(parsers.re("a transcript with a message written twice using " + USAGE))
+def transcript_with_message_twice(workspace, input, creation, read, output):
+    """Writes the message on two lines of the same id, each with its own uuid, as Claude Code writes a message of two parts."""
+    first = json.loads(message(input, creation, read, output))
+    second = json.loads(message(input, creation, read, output))
+    second["message"]["id"] = first["message"]["id"]
+    transcript_path(workspace).write_text(SESSION.read_text() + json.dumps(first) + "\n" + json.dumps(second) + "\n")
+
+
+@given(parsers.re("the transcript writes the message again using " + USAGE))
+def transcript_writes_message_again(workspace, input, creation, read, output):
+    """Adds a line of the id of the last message, with its own uuid and the usage given, as Claude Code writes a later part of a message."""
+    last = json.loads(transcript_path(workspace).read_text().splitlines()[-1])
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["id"] = last["message"]["id"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
 @given(parsers.re("the transcript adds a message using " + USAGE))
 def transcript_adds_message(workspace, input, creation, read, output):
     with transcript_path(workspace).open("a") as transcript:
@@ -97,6 +116,14 @@ def transcript_adds_line_not_json(workspace):
 def transcript_adds_message_without_usage(workspace):
     entry = json.loads(message(10, 20, 30, 40))
     del entry["message"]["usage"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
+@given(parsers.re("the transcript adds a message with no id using " + USAGE))
+def transcript_adds_message_without_id(workspace, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    del entry["message"]["id"]
     with transcript_path(workspace).open("a") as transcript:
         transcript.write(json.dumps(entry) + "\n")
 
