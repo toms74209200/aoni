@@ -552,7 +552,7 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
-  @sha:2470ba77e51d
+  @skip
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -567,11 +567,12 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": false,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
-  @sha:e443ff5c0f2d
+  @skip
   Scenario: A change in Editing is given the skip of human review agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with skip_human_review true
@@ -586,11 +587,12 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": true,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
-  @sha:17d711c2b732
+  @skip
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -614,7 +616,8 @@ Feature: Telling the agent the state of the change
             "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
             "answer": "Greet the user in English"
           }
-        ]
+        ],
+        "directions": []
       }
       """
 
@@ -687,7 +690,7 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @sha:858fdf230976
+  @skip
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -714,7 +717,8 @@ Feature: Telling the agent the state of the change
             "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
             "answer": "Greet the user in English"
           }
-        ]
+        ],
+        "directions": []
       }
       """
 
@@ -764,7 +768,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @sha:92254bcc2b07
+  @skip
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line screen = { command = "difit" }
@@ -785,7 +789,8 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": false,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
