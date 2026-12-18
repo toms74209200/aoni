@@ -17,7 +17,6 @@ type MergedChange struct {
 	Creation string `json:"creation"`
 	Measures
 	Listed []MustThread `json:"listed-must-threads,omitempty"`
-	Tokens *Tokens      `json:"tokens,omitempty"`
 }
 
 type WorkflowReview struct{}

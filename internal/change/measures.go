@@ -21,6 +21,7 @@ type Measures struct {
 	LeadTime          LeadTime `json:"lead-time"`
 	MustThreads       Tally    `json:"must-threads"`
 	ShiftRightThreads Tally    `json:"shift-right-threads"`
+	Tokens            *Tokens  `json:"tokens,omitempty"`
 }
 
 func (l LeadTime) MarshalJSON() ([]byte, error) {
