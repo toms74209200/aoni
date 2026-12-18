@@ -6,15 +6,9 @@ import (
 	"strings"
 )
 
-type AnsweredQuestion struct {
-	Question Question
-	Answer   Answer
-}
-
 type Noted struct {
-	Decisions Decisions
-	Answered  []AnsweredQuestion
-	Findings  []Listed
+	Decided
+	Findings []Listed
 }
 
 //sumtype:decl
@@ -33,48 +27,11 @@ func (NotesOn) notesPlace()       {}
 func (NotesUnplaced) notesPlace() {}
 
 func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func(OpenQuestion) LedgerRead) (Noted, error) {
-	directions, err := entries("directions", facts.Directions())
+	decided, err := ParseDecided(facts, question, answer)
 	if err != nil {
 		return Noted{}, err
 	}
-	chosen, err := choicesOf(directions, facts.Direction)
-	if err != nil {
-		return Noted{}, err
-	}
-	scope, err := scopeOf(facts.Decisions(), chosen, facts.Rescope)
-	if err != nil {
-		return Noted{}, err
-	}
-	noted := Noted{Answered: []AnsweredQuestion{}}
-	switch s := scope.(type) {
-	case Unscoped:
-		return Noted{}, fmt.Errorf("the ledger is broken: it holds no decisions of Scoping for the review screen to show")
-	case Scoped:
-		noted.Decisions = s.Decisions
-	}
-	answers, err := entries("answers", facts.Answers())
-	if err != nil {
-		return Noted{}, err
-	}
-	for index := range OpenQuestion(answers) {
-		asked, err := present(fmt.Sprintf("question %d", index), question(index))
-		if err != nil {
-			return Noted{}, err
-		}
-		parsedQuestion, err := ParseQuestion(asked)
-		if err != nil {
-			return Noted{}, fmt.Errorf("the ledger is broken: the question %d: %w", index, err)
-		}
-		given, err := present(fmt.Sprintf("answer %d", index), answer(index))
-		if err != nil {
-			return Noted{}, err
-		}
-		parsedAnswer, err := ParseAnswer(given)
-		if err != nil {
-			return Noted{}, fmt.Errorf("the ledger is broken: the answer %d: %w", index, err)
-		}
-		noted.Answered = append(noted.Answered, AnsweredQuestion{Question: parsedQuestion, Answer: parsedAnswer})
-	}
+	noted := Noted{Decided: decided}
 	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
 		return Unreviewed{}, nil
 	})
@@ -102,31 +59,31 @@ func noteBody(heading string, fields ...noteField) string {
 
 func NoteBodies(noted Noted) ([]string, error) {
 	doneWhen := []string{}
-	for _, item := range noted.Decisions.DoneWhen {
+	for _, item := range noted.DoneWhen {
 		doneWhen = append(doneWhen, string(item))
 	}
 	commitPlan := []string{}
-	for _, item := range noted.Decisions.CommitPlan {
+	for _, item := range noted.CommitPlan {
 		commitPlan = append(commitPlan, string(item))
 	}
 	scoping := []noteField{
-		{key: "scope", items: []string{string(noted.Decisions.Scope)}},
+		{key: "scope", items: []string{string(noted.Scope)}},
 		{key: "done_when", items: doneWhen},
-		{key: "approach", items: []string{string(noted.Decisions.Approach)}},
+		{key: "approach", items: []string{string(noted.Approach)}},
 		{key: "commit_plan", items: commitPlan},
 	}
-	switch noted.Decisions.Skip.(type) {
+	switch noted.Skip.(type) {
 	case Skipped:
 		scoping = append(scoping, noteField{key: skipKey, items: []string{"true"}})
 	case Unskipped:
 	}
 	bodies := []string{noteBody("Scoping", scoping...)}
-	for _, asked := range noted.Answered {
+	for _, asked := range noted.Answers {
 		bodies = append(bodies, noteBody("Asking",
-			noteField{key: "decision", items: []string{string(asked.Question.Decision)}},
-			noteField{key: "alternatives", items: []string{string(asked.Question.Alternatives)}},
-			noteField{key: "tradeoffs", items: []string{string(asked.Question.Tradeoffs)}},
-			noteField{key: "answer", items: []string{string(asked.Answer.Answer)}},
+			noteField{key: "decision", items: []string{string(asked.Decision)}},
+			noteField{key: "alternatives", items: []string{string(asked.Alternatives)}},
+			noteField{key: "tradeoffs", items: []string{string(asked.Tradeoffs)}},
+			noteField{key: "answer", items: []string{string(asked.Answer)}},
 		))
 	}
 	for _, listed := range noted.Findings {
