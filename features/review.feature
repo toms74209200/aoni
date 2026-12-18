@@ -397,6 +397,22 @@ Feature: Recording the findings of AgentReview
   tells the reviewer to fix what a refusal names and record the findings
   again (next.feature).
 
+  aoni review takes a finding only of a severity in use, as shampoo
+  does: the "severities" under [state-machine.review] of
+  .shampoo/settings.toml, all four while the file or the key is absent,
+  as next.feature states. A finding of a severity not in use is refused
+  as one of an unknown severity is, as the agent's error and not aoni's,
+  where shampoo exits 2: aoni review exits 1, with nothing on stdout and
+  on stderr the path of its severity, such as findings[1].severity, and
+  the severity, records nothing, one such finding refusing the whole
+  review, and the change stays in AgentReview. aoni reads them from the
+  working tree when aoni review records a review with a finding, as for
+  the limit of the texts above; a review with no findings has no
+  severity to hold to them. "severities" that aoni next refuses
+  (next.feature) are aoni's own failure here too: aoni review exits 2,
+  with nothing on stdout and the reason on stderr, records nothing, and
+  the change stays as it was.
+
   aoni review names every violation of a review at once, as shampoo
   does (#518): aoni keeps what shampoo has (#119), and a refusal that
   names only the first violation costs the reviewer a run for each one.
@@ -635,6 +651,38 @@ Feature: Recording the findings of AgentReview
     And stdout is empty
     And stderr contains "should"
     And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:147f0e52b473
+  Scenario: Reviewing with a finding of a severity not in use leaves the change in AgentReview
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.severities = ["must", "imo"]
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding and a nit finding
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "findings[1].severity"
+    And stderr does not contain "findings[0]"
+    And "aoni next" still reports the state "AgentReview"
+
+  @skip
+  @sha:4b7e1a9411bc
+  Scenario Outline: Severities in use that are not valid are the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a nit finding
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "AgentReview" once the settings file is removed
+
+    Examples:
+      | line                                                 |
+      | state-machine.review.severities = ["task", "nit"]    |
+      | state-machine.review.severities = ["must", "should"] |
 
   @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
