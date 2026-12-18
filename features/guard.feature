@@ -885,6 +885,7 @@ Feature: Checking the work of the change
     And the check "lint" has run once
 
   @skip
+  @sha:ae79de58e352
   Scenario Outline: A violation within its budget does not stop the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -904,6 +905,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:3b16fd3edf23
   Scenario Outline: A violation exceeding a zero budget stops the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -925,6 +927,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:241dcde19cec
   Scenario Outline: Every rule on a check is judged before stopping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2052,7 +2055,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
-  @sha:65b16e4f5e4d
+  @sha:d1496980e98d
   Scenario: A rule's stop reached at edit in a run where an edit check misbehaved moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
