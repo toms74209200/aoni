@@ -304,6 +304,13 @@ def run_with_unreadable_transcript(aoni_binary, workspace, environment, argument
     return run(aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace)))
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with a subagent transcript that cannot be read'), target_fixture="result")
+def run_with_unreadable_subagent_transcript(aoni_binary, workspace, environment, arguments):
+    """Puts as the subagent transcript a directory, which the glob of "*.jsonl" finds and which cannot be read as a file."""
+    subagent_transcript_path(workspace).mkdir(parents=True)
+    return run(aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace)))
+
+
 @when(parsers.parse('the agent runs "aoni {arguments}" with a terminal as its stdin'), target_fixture="result")
 def run_with_terminal(aoni_binary, workspace, environment, arguments):
     """Runs aoni with a terminal on stdin that nobody types into, as a human running it by hand gives."""
@@ -376,6 +383,11 @@ def stdout_json_field_is_number(result, key, value):
 @then(parsers.parse('stdout is JSON whose "{key}" names the transcript'))
 def stdout_json_field_names_transcript(workspace, result, key):
     assert str(transcript_path(workspace)) in json.loads(result.stdout)[key], result.stdout
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" names the subagent transcript'))
+def stdout_json_field_names_subagent_transcript(workspace, result, key):
+    assert str(subagent_transcript_path(workspace)) in json.loads(result.stdout)[key], result.stdout
 
 
 def recorded(workspace, environment, branch):

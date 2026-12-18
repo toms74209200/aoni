@@ -387,3 +387,15 @@ Feature: Tokens a change used
     When the agent runs "aoni next"
     Then the exit code is 0
     And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  Scenario: A subagent transcript that cannot be read shows the human the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    When the agent runs "aoni hook task" with a subagent transcript that cannot be read
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 2
+    And stdout is JSON without "decision"
+    And stdout is JSON whose "systemMessage" names the subagent transcript
+    And "aoni next" still reports the state "Editing"
