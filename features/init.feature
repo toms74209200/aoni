@@ -313,6 +313,16 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "written" has ".shampoo/checks/lint.toml"
 
   @skip
+  Scenario: A check that exists is kept and its rule is written
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" written by hand
+    When the agent runs "aoni init" with the input {"checks": {"lint": {"command": "make lint"}}}
+    Then the exit code is 0
+    And the check "lint" is the one written by hand
+    And stdout is JSON whose "kept" is ".shampoo/checks/lint.toml" alone
+    And stdout is JSON whose "written" has ".shampoo/rules/lint.toml"
+
+  @skip
   Scenario Outline: A project set up by init is guarded by the check it was given
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

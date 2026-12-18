@@ -32,6 +32,13 @@ def rule_written_by_hand(workspace, rule):
     path.write_text(HAND_WRITTEN)
 
 
+@given(parsers.parse('a check "{check}" written by hand'))
+def check_written_by_hand(workspace, check):
+    path = workspace / ".shampoo" / "checks" / f"{check}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(HAND_WRITTEN)
+
+
 @given(parsers.parse('"aoni {arguments}" has been run with the input {given}'))
 def aoni_run_with_input(aoni_binary, workspace, environment, arguments, given):
     subprocess.run(
@@ -160,6 +167,11 @@ def rules_and_checks_are_shampoos(workspace, directory, fixture):
 @then(parsers.parse('the rule "{rule}" is the one written by hand'))
 def rule_is_hand_written(workspace, rule):
     assert (workspace / ".shampoo" / "rules" / f"{rule}.toml").read_text() == HAND_WRITTEN
+
+
+@then(parsers.parse('the check "{check}" is the one written by hand'))
+def check_is_hand_written(workspace, check):
+    assert (workspace / ".shampoo" / "checks" / f"{check}.toml").read_text() == HAND_WRITTEN
 
 
 @then("nothing is written in the repository")
