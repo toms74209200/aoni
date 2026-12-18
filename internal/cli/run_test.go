@@ -3380,45 +3380,50 @@ func TestRunVersion(t *testing.T) {
 
 func TestRunInit(t *testing.T) {
 	tests := []struct {
-		name        string
-		args        []string
-		topLevel    func() (string, error)
-		writePolicy func(string, change.PolicyFile) change.PolicyWriting
-		want        int
-		wantStdout  string
-		wantErr     string
-		wantRoots   []string
-		wantStderr  string
+		name         string
+		args         []string
+		topLevel     func() (string, error)
+		writeSetting func(string, change.Setting) change.SettingWriting
+		want         int
+		wantStdout   string
+		wantErr      string
+		wantRoots    []string
+		wantStderr   string
 	}{
-		{name: "when Run with init and no file then returns 0 reporting every recommended policy written at the root", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
+		{name: "when Run with init and no file then returns 0 reporting every recommended policy written at the root", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			file := setting.(change.PolicyFile)
+			return change.SettingWritten{Path: "p/" + file.Name}
 		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init and a policy that exists then returns 0 reporting it kept and the others written", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
+		{name: "when Run with init and a policy that exists then returns 0 reporting it kept and the others written", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			file := setting.(change.PolicyFile)
 			if file.Name == "functions" {
-				return change.PolicyKept{Path: "p/" + file.Name}
+				return change.SettingKept{Path: "p/" + file.Name}
 			}
-			return change.PolicyWritten{Path: "p/" + file.Name}
+			return change.SettingWritten{Path: "p/" + file.Name}
 		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":["p/functions"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init outside a git repository then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "", errors.New("not a git repository") }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
+		{name: "when Run with init outside a git repository then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "", errors.New("not a git repository") }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			file := setting.(change.PolicyFile)
+			return change.SettingWritten{Path: "p/" + file.Name}
 		}, want: 2, wantStdout: "", wantErr: `cannot find the root of the repository to write .shampoo/ at: not a git repository`, wantRoots: []string{}, wantStderr: ""},
-		{name: "when Run with init and a policy it cannot write then returns 2 naming its file with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyUnwritten{Path: "p/" + file.Name, Err: errors.New("permission denied")}
+		{name: "when Run with init and a policy it cannot write then returns 2 naming its file with nothing on stdout", args: []string{"init"}, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			file := setting.(change.PolicyFile)
+			return change.SettingUnwritten{Path: "p/" + file.Name, Err: errors.New("permission denied")}
 		}, want: 2, wantStdout: "", wantErr: `cannot write p/assertions: permission denied`, wantRoots: []string{"/repo"}, wantStderr: ""},
-		{name: "when Run with init followed by an argument then returns 2 with the usage writing nothing", args: []string{"init", "now"}, topLevel: func() (string, error) { return "/repo", nil }, writePolicy: func(root string, file change.PolicyFile) change.PolicyWriting {
-			return change.PolicyWritten{Path: "p/" + file.Name}
+		{name: "when Run with init followed by an argument then returns 2 with the usage writing nothing", args: []string{"init", "now"}, topLevel: func() (string, error) { return "/repo", nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			file := setting.(change.PolicyFile)
+			return change.SettingWritten{Path: "p/" + file.Name}
 		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			roots := []string{}
-			writePolicy := func(root string, file change.PolicyFile) change.PolicyWriting {
+			writeSetting := func(root string, setting change.Setting) change.SettingWriting {
 				roots = append(roots, root)
-				return tt.writePolicy(root, file)
+				return tt.writeSetting(root, setting)
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, writePolicy, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(slices.Compact(roots), tt.wantRoots) {
 				t.Errorf("got %d, %q, %v, roots %q, stderr %q, want %d, %q, %s, roots %q", got, stdout.String(), err, roots, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantRoots)

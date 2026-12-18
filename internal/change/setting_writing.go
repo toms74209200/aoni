@@ -1,0 +1,32 @@
+package change
+
+//sumtype:decl
+type Setting interface {
+	setting()
+}
+
+func (PolicyFile) setting() {}
+func (RuleFile) setting()   {}
+func (CheckFile) setting()  {}
+
+//sumtype:decl
+type SettingWriting interface {
+	settingWriting()
+}
+
+type SettingWritten struct {
+	Path string
+}
+
+type SettingKept struct {
+	Path string
+}
+
+type SettingUnwritten struct {
+	Path string
+	Err  error
+}
+
+func (SettingWritten) settingWriting()   {}
+func (SettingKept) settingWriting()      {}
+func (SettingUnwritten) settingWriting() {}
