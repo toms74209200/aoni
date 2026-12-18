@@ -196,8 +196,9 @@ Feature: Telling the agent the state of the change
   of done. Once a review of the round is recorded and its findings await
   settlement, aoni next gives the "findings" alone, with no "action" and
   no "prompt". In Editing, while the latest review has a must finding,
-  aoni next also gives its "findings", with no "action", so that the
-  agent knows which must findings to fix or dispute (review.feature).
+  aoni next also gives its "findings", beside the "decisions" (below),
+  with no "action", so that the agent knows which must findings to fix or
+  dispute (review.feature).
 
   The change of the first round runs from the tree of the commit the
   branch was created from to the tree of the branch head, the tree an
@@ -254,6 +255,49 @@ Feature: Telling the agent the state of the change
   "text" and "example". A policy file that is not TOML, a "review" that is
   not a boolean, and a [state-machine.review.requirements] that is not a
   table are aoni's own failure.
+
+  In Editing, aoni next also gives the "decisions": what aoni agree
+  recorded in Scoping and what the human answered in Asking, the
+  decisions the agent works from (docs/design.md 4.4, invariants 1 and 2).
+  The review screen and the "summary" show them to the human
+  (screen.feature, summary.feature), but no command gave them to the
+  agent, which after a compaction or in a new session could not learn
+  what was agreed. aoni next is the agent's one entry point, as shampoo
+  next is, so they come with it rather than from a command of their own.
+  They come beside whatever else Editing gives: the "findings" of a must
+  finding, and the "action" "continue" or "fix-pr" with its "failures"
+  and "conflict".
+
+  The "decisions" are the decisions aoni agree recorded last, which take
+  the place of those agreed before (agree.feature), in the shape the
+  ledger keeps them: "scope", "done_when", "approach", "commit_plan" and
+  "skip_human_review", true or false, false when the ledger holds none, as
+  aoni agree reads its absence. Beside them, "answers", named as the
+  ledger names them, lists every question of the change the human has
+  answered, in the order they were asked, each with the "decision",
+  "alternatives" and "tradeoffs" of the question and the "answer" of the
+  human, the keys the ledger keeps them under; it is [] while none has
+  been answered, as "failures" is [] while none failed. These are the
+  decisions the review screen shows, read as it reads them: the
+  directions of Stuck are left out, as there. The note "Scoping" has a
+  line "skip_human_review" only when it is true, as a note has a line only
+  for what it says, while JSON always gives the boolean, true or false.
+  A list of one item per note, in the order of the notes, would leave the
+  agent to tell the agreed decisions from an answer by their keys, and a
+  field "answers" of its own beside "decisions" would split what the
+  agent works from in two.
+
+  aoni gives the "decisions" in Editing alone, where the agent works on
+  the change. In Scoping none are recorded yet, and in Asking the agent
+  waits for the human. In AgentReview the reviewer judges the change
+  against the policies with the prompt aoni next gives; in PR the agent
+  opens the pull request with the "summary", which holds the decisions
+  already, or waits; in Stuck it hands the change to a human; and Merged
+  and Abandoned have ended. HumanReview, where the agent answers the
+  threads grounded in the decisions (docs/design.md 4.5, thread.feature),
+  is left to its own task (#625): it specifies there what the screen
+  would have shown, the findings and the decisions, in the shape given
+  here, so that what aoni next gives in HumanReview is specified at once.
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
@@ -467,6 +511,89 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
+
+  @skip
+  @sha:2470ba77e51d
+  Scenario: A change in Editing is given the decisions agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": []
+      }
+      """
+
+  @skip
+  @sha:e443ff5c0f2d
+  Scenario: A change in Editing is given the skip of human review agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with skip_human_review true
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": true,
+        "answers": []
+      }
+      """
+
+  @skip
+  @sha:17d711c2b732
+  Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [
+          {
+            "decision": "Greet the user in English",
+            "alternatives": "Greet the user in the language of the locale",
+            "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
+            "answer": "Greet the user in English"
+          }
+        ]
+      }
+      """
+
+  # The scenario below passes before aoni gives any "decisions": it guards
+  # that they are given in Editing alone.
+  @skip
+  @sha:8a12705adeca
+  Scenario: A change in AgentReview is given no decisions
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "AgentReview"
+    And stdout is JSON without "decisions"
 
   @sha:faa2fcffc0fc
   Scenario: A change whose checks have failed beyond the budget is in Stuck and handed to a human
