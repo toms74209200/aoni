@@ -683,6 +683,17 @@ Feature: Recording the findings of AgentReview
       | state-machine.review.severities = ["task", "nit"]    |
       | state-machine.review.severities = ["must", "should"] |
 
+  @skip
+  Scenario: Reviewing with findings of the severities in use records them
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.review.severities = ["nit", "must"]
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni review" with a must finding and a nit finding
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
+
   @sha:0d20ee361fb5
   Scenario: Reviewing with a finding without a severity leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
