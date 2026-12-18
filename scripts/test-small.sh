@@ -19,5 +19,5 @@ if [ -d out/traces ] && [ ! -L out/traces ]; then
 fi
 ln -s "${run#"$root"/out/}/traces" "$run.link" || exit 2
 mv -T "$run.link" out/traces || exit 2
-find out -maxdepth 1 -name 'small-run.*' -mmin +60 ! -path "out/${run#"$root"/out/}" -exec rm -rf {} + || exit 2
+find out -maxdepth 1 -name 'small-run.*' -mmin +60 ! -path "out/${run#"$root"/out/}" -exec rm -rf {} + 2>/dev/null || echo "test-small: cannot clean up every old run under out/" >&2
 exit $status
