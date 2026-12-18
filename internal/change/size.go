@@ -17,6 +17,7 @@ type Sized struct {
 type TestSize interface {
 	testSize()
 	Limit(sizes TestSizes) time.Duration
+	word() string
 }
 
 type Small struct{}
@@ -38,6 +39,6 @@ func (Small) Limit(sizes TestSizes) time.Duration  { return sizes.Small }
 func (Medium) Limit(sizes TestSizes) time.Duration { return sizes.Medium }
 func (Large) Limit(sizes TestSizes) time.Duration  { return sizes.Large }
 
-func (Small) MarshalText() ([]byte, error)  { return []byte("small"), nil }
-func (Medium) MarshalText() ([]byte, error) { return []byte("medium"), nil }
-func (Large) MarshalText() ([]byte, error)  { return []byte("large"), nil }
+func (Small) word() string  { return "small" }
+func (Medium) word() string { return "medium" }
+func (Large) word() string  { return "large" }

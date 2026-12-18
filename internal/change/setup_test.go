@@ -121,7 +121,7 @@ func TestSetupSettings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.setup.Settings()
+			got := tt.setup.Settings()
 
 			policies := []string{}
 			rules := map[string]string{}
@@ -136,8 +136,8 @@ func TestSetupSettings(t *testing.T) {
 					checks[s.Name] = string(s.Content)
 				}
 			}
-			if err != nil || !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) {
-				t.Errorf("Settings() = %q, %q, %q, %v, want %q, %q, %q", policies, rules, checks, err, tt.wantPolicies, tt.wantRules, tt.wantChecks)
+			if !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) {
+				t.Errorf("Settings() = %q, %q, %q, want %q, %q, %q", policies, rules, checks, tt.wantPolicies, tt.wantRules, tt.wantChecks)
 			}
 		})
 	}
@@ -151,7 +151,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 		{name: "when Settings with a check of any command and paths then returns the check and the rule holding them as TOML", property: func(id, command string, paths []string) bool {
 			setup := Setup{Checks: []RecommendedCheck{{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Large{}, Paths: paths}}}
 
-			got, err := setup.Settings()
+			got := setup.Settings()
 
 			var check struct {
 				Command string `toml:"command"`
@@ -162,6 +162,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 				Paths []string `toml:"paths"`
 			}
 			for _, setting := range got {
+				var err error
 				switch s := setting.(type) {
 				case PolicyFile:
 				case RuleFile:

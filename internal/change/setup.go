@@ -8,8 +8,7 @@ import (
 	"io"
 	"maps"
 	"slices"
-
-	"github.com/BurntSushi/toml"
+	"strings"
 )
 
 type RecommendedRule struct {
@@ -38,6 +37,19 @@ var recommendedRules = map[string]struct {
 	"coverage":       {statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}},
 	"commit-message": {statement: "Every commit message follows the project's format.", transitions: []string{"pr"}},
 }
+
+var tomlBasicString = strings.NewReplacer(
+	"\"", `\"`, "\\", `\\`,
+	"\x00", `\u0000`, "\x01", `\u0001`, "\x02", `\u0002`, "\x03", `\u0003`,
+	"\x04", `\u0004`, "\x05", `\u0005`, "\x06", `\u0006`, "\x07", `\u0007`,
+	"\b", `\b`, "\t", `\t`, "\n", `\n`, "\x0b", `\u000b`,
+	"\f", `\f`, "\r", `\r`, "\x0e", `\u000e`, "\x0f", `\u000f`,
+	"\x10", `\u0010`, "\x11", `\u0011`, "\x12", `\u0012`, "\x13", `\u0013`,
+	"\x14", `\u0014`, "\x15", `\u0015`, "\x16", `\u0016`, "\x17", `\u0017`,
+	"\x18", `\u0018`, "\x19", `\u0019`, "\x1a", `\u001a`, "\x1b", `\u001b`,
+	"\x1c", `\u001c`, "\x1d", `\u001d`, "\x1e", `\u001e`, "\x1f", `\u001f`,
+	"\x7f", `\u007f`,
+)
 
 func ParseSetup(input []byte) (Setup, error) {
 	var fields struct {
@@ -82,30 +94,28 @@ func ParseSetup(input []byte) (Setup, error) {
 	return setup, nil
 }
 
-func (s Setup) Settings() ([]Setting, error) {
+func (s Setup) Settings() []Setting {
 	settings := []Setting{}
 	for _, policy := range RecommendedPolicies() {
 		settings = append(settings, policy)
 	}
 	for _, check := range s.Checks {
-		var rule, command bytes.Buffer
-		err := errors.Join(
-			toml.NewEncoder(&rule).Encode(struct {
-				Rule        string                       `toml:"rule"`
-				Check       string                       `toml:"check"`
-				Transitions []string                     `toml:"transitions"`
-				Paths       []string                     `toml:"paths,omitempty"`
-				Judge       map[string]map[string]string `toml:"judge"`
-			}{Rule: check.Rule.statement, Check: check.Rule.ID, Transitions: check.Rule.transitions, Paths: check.Paths, Judge: map[string]map[string]string{"exit": {"1": "task-failure", "other": "workflow-failure"}}}),
-			toml.NewEncoder(&command).Encode(struct {
-				Command Command  `toml:"command"`
-				Size    TestSize `toml:"size"`
-			}{Command: check.Command, Size: check.Size}),
-		)
-		if err != nil {
-			return nil, fmt.Errorf("cannot write the rule %q and its check as TOML: %w", check.Rule.ID, err)
+		transitions := []string{}
+		for _, transition := range check.Rule.transitions {
+			transitions = append(transitions, `"`+tomlBasicString.Replace(transition)+`"`)
 		}
-		settings = append(settings, RuleFile{Name: check.Rule.ID, Content: rule.Bytes()}, CheckFile{Name: check.Rule.ID, Content: command.Bytes()})
+		paths := ""
+		if len(check.Paths) > 0 {
+			quoted := []string{}
+			for _, path := range check.Paths {
+				quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
+			}
+			paths = "paths = [" + strings.Join(quoted, ", ") + "]\n"
+		}
+		rule := fmt.Sprintf("rule = \"%s\"\ncheck = \"%s\"\ntransitions = [%s]\n%s\n[judge]\n  [judge.exit]\n    1 = \"task-failure\"\n    other = \"workflow-failure\"\n",
+			tomlBasicString.Replace(check.Rule.statement), tomlBasicString.Replace(check.Rule.ID), strings.Join(transitions, ", "), paths)
+		command := fmt.Sprintf("command = \"%s\"\nsize = \"%s\"\n", tomlBasicString.Replace(string(check.Command)), check.Size.word())
+		settings = append(settings, RuleFile{Name: check.Rule.ID, Content: []byte(rule)}, CheckFile{Name: check.Rule.ID, Content: []byte(command)})
 	}
-	return settings, nil
+	return settings
 }
