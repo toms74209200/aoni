@@ -591,7 +591,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed}), "the measures of the change", func() (any, int, error) {
+					spent, err := changeLedger.Spent()
+					if err != nil {
+						return 2, fmt.Errorf("cannot read the tokens in the ledger: %w", err)
+					}
+					tokens, err := change.ParseSpent(spent)
+					if err != nil {
+						return 2, err
+					}
+					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Tokens: tokens}), "the measures of the change", func() (any, int, error) {
 						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
 					})
 					if err != nil {

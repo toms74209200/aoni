@@ -75,6 +75,8 @@ func TestRun(t *testing.T) {
 		approval      change.LedgerRead
 		statistics    change.Count
 		statistic     []change.LedgerRead
+		spent         [][]byte
+		spentErr      error
 		numstat       func(change.Known) (string, error)
 		stdin         string
 		recording     change.Recording
@@ -1778,6 +1780,51 @@ func TestRun(t *testing.T) {
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
+		{name: "when Run with next in Merged with no statistic and the tokens of two stops then returns 0 recording their sum with the measures of the change", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "e6e7", At: 1700000000}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Pushing, error) { return change.Pushable{Push: change.Unpushed{}}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"state":"MERGED","mergeable":"UNKNOWN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}]`)}[branch], nil
+		}, statistics: change.Counted{}, spent: [][]byte{[]byte(`{"input":1,"cache-creation":2,"cache-read":3,"output":4}`), []byte(`{"input":10,"cache-creation":20,"cache-read":30,"output":40}`)}, numstat: func(created change.Known) (string, error) {
+			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
+		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Tokens: &change.Tokens{Input: 11, CacheCreation: 22, CacheRead: 33, Output: 44}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
+		{name: "when Run with next in Merged with tokens that cannot be read then returns 2 recording nothing", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "e6e7", At: 1700000000}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Pushing, error) { return change.Pushable{Push: change.Unpushed{}}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"state":"MERGED","mergeable":"UNKNOWN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}]`)}[branch], nil
+		}, statistics: change.Counted{}, spentErr: errors.New("permission denied"), numstat: func(created change.Known) (string, error) {
+			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
+		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the tokens in the ledger: permission denied"), wantLedger: nil},
+		{name: "when Run with next in Merged with broken tokens then returns 2 recording nothing", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "e6e7", At: 1700000000}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Pushing, error) { return change.Pushable{Push: change.Unpushed{}}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"state":"MERGED","mergeable":"UNKNOWN","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}]`)}[branch], nil
+		}, statistics: change.Counted{}, spent: [][]byte{[]byte(`{"input":-1}`)}, numstat: func(created change.Known) (string, error) {
+			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
+		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: the tokens of a stop {\"input\":-1}: the tally -1 is negative"), wantLedger: nil},
 		{name: "when Run with next in Merged with statistics that cannot be counted then returns 2 recording nothing", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3267,6 +3314,9 @@ func TestRun(t *testing.T) {
 					Statistic: func(index change.StatisticIndex) change.LedgerRead {
 						unheld = unheld || !held
 						return tt.statistic[index]
+					},
+					Spent: func() ([][]byte, error) {
+						return tt.spent, tt.spentErr
 					},
 					Measure: func(index change.StatisticIndex, merged change.MergedChange) change.Recording {
 						unheld = unheld || !held

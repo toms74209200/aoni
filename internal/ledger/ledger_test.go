@@ -208,6 +208,37 @@ func TestOpen(t *testing.T) {
 			}
 			return []any{l.LegacyApproval(), l.Approval(0)}
 		}, want: []any{change.Present{Content: []byte(`{"tree":"t"}`)}, change.Absent{}}},
+		{name: "when Open with no tokens recorded then returns none", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			records, err := l.Spent()
+			return []any{records, err}
+		}, want: []any{[][]byte(nil), nil}},
+		{name: "when Open with the tokens of a stop recorded then returns their content", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens"), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens", "a.json"), []byte(`{"input":1}`), 0o644); err != nil {
+				return err
+			}
+			records, err := l.Spent()
+			return []any{records, err}
+		}, want: []any{[][]byte{[]byte(`{"input":1}`)}, nil}},
+		{name: "when Open with tokens that cannot be listed then returns an error", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens"), nil, 0o644); err != nil {
+				return err
+			}
+			_, err := l.Spent()
+			return err != nil
+		}, want: true},
+		{name: "when Open with a record of tokens that cannot be read then returns an error", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
+			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name, "tokens", "broken.json"), 0o755); err != nil {
+				return err
+			}
+			_, err := l.Spent()
+			return err != nil
+		}, want: true},
 		{name: "when Open with the common directory then returns a hold whose release succeeds", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			held, ok := l.Hold().(change.Held)
 			if !ok {

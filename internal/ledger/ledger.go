@@ -77,6 +77,7 @@ type Ledger struct {
 	PassEdit       func(change.EditPass) error
 	FailEdit       func(change.EditFailure) error
 	MisbehaveEdit  func(change.EditMisbehavior) error
+	Spent          func() ([][]byte, error)
 }
 
 type RuleRuns struct {
@@ -96,6 +97,7 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 	editPassed := filepath.Join(dir, "edit", "passed.json")
 	editFailed := filepath.Join(dir, "edit", "failed.json")
 	editMisbehaved := filepath.Join(dir, "edit", "misbehaved.json")
+	tokens := filepath.Join(dir, "tokens")
 	count := func(records string) func() change.Count {
 		return func() change.Count {
 			entries, err := os.ReadDir(records)
@@ -382,6 +384,24 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		MisbehaveEdit: func(misbehavior change.EditMisbehavior) error {
 			return replace(editMisbehaved, misbehavior)
+		},
+		Spent: func() ([][]byte, error) {
+			entries, err := os.ReadDir(tokens)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			records := make([][]byte, 0, len(entries))
+			for _, entry := range entries {
+				content, err := os.ReadFile(filepath.Join(tokens, entry.Name()))
+				if err != nil {
+					return nil, err
+				}
+				records = append(records, content)
+			}
+			return records, nil
 		},
 	}
 }
