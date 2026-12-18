@@ -768,6 +768,7 @@ Feature: Recording the findings of AgentReview
       | nit      | title    |
 
   @skip
+  @sha:abb561f0a342
   Scenario Outline: Reviewing with a must finding on a policy not marked for review leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And a policy "layout" not for review
@@ -791,6 +792,7 @@ Feature: Recording the findings of AgentReview
       | naming | does not exist           |
 
   @skip
+  @sha:ed8e16c7d52f
   Scenario: Reviewing with a must finding on a policy marked for review in the working tree sends the change back to Editing
     Given a git repository on the branch "add-greeting"
     And a policy "layout" for review
@@ -802,6 +804,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:a227d503c65f
   Scenario Outline: Reviewing with a policy aoni cannot read reports its own failure
     Given a git repository on the branch "add-greeting"
     And a policy "functions" <shape>
@@ -1547,6 +1550,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:d620c7711980
   Scenario: A policy not marked for review is named among the other violations
     Given a git repository on the branch "add-greeting"
     And a policy "layout" not for review
