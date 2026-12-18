@@ -5,30 +5,37 @@ package change
 import (
 	"reflect"
 	"testing"
+	"testing/quick"
 )
 
 func TestMergeBodyOf(t *testing.T) {
 	tests := []struct {
-		name     string
-		method   MergeMethod
-		approval Approval
-		want     MergeBody
+		name   string
+		method MergeMethod
+		by     Approver
+		want   MergeBody
 	}{
-		{name: "when MergeBodyOf with MergeCommit and an approval by one rule then returns the trailer naming it", method: MergeCommit{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByRule{Rules: []string{"dependency-updates"}}}, want: Trailer{Text: "Aoni-Human-Review: skipped (dependency-updates)"}},
-		{name: "when MergeBodyOf with SquashMerge and an approval by two rules then returns the trailer naming them in their order", method: SquashMerge{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByRule{Rules: []string{"lock-files", "dependency-updates"}}}, want: Trailer{Text: "Aoni-Human-Review: skipped (lock-files, dependency-updates)"}},
-		{name: "when MergeBodyOf with MergeCommit and an approval by rule recorded without rules then returns the trailer naming no rule", method: MergeCommit{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByRule{}}, want: Trailer{Text: "Aoni-Human-Review: skipped"}},
-		{name: "when MergeBodyOf with SquashMerge and an approval by rule recorded without rules then returns the trailer naming no rule", method: SquashMerge{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByRule{}}, want: Trailer{Text: "Aoni-Human-Review: skipped"}},
-		{name: "when MergeBodyOf with RebaseMerge and an approval by rule then returns no trailer", method: RebaseMerge{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByRule{Rules: []string{"dependency-updates"}}}, want: NoTrailer{}},
-		{name: "when MergeBodyOf with MergeCommit and an approval by the human then returns no trailer", method: MergeCommit{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByHuman{}}, want: NoTrailer{}},
-		{name: "when MergeBodyOf with SquashMerge and an approval by the human then returns no trailer", method: SquashMerge{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByHuman{}}, want: NoTrailer{}},
-		{name: "when MergeBodyOf with SquashMerge and an approval without by then returns no trailer", method: SquashMerge{}, approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: ApprovedByUnknown{}}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with MergeCommit and an approval by one rule then returns the trailer naming it", method: MergeCommit{}, by: ApprovedByRule{Rules: []string{"dependency-updates"}}, want: Trailer{Text: "Aoni-Human-Review: skipped (dependency-updates)"}},
+		{name: "when MergeBodyOf with SquashMerge and an approval by two rules then returns the trailer naming them in their order", method: SquashMerge{}, by: ApprovedByRule{Rules: []string{"lock-files", "dependency-updates"}}, want: Trailer{Text: "Aoni-Human-Review: skipped (lock-files, dependency-updates)"}},
+		{name: "when MergeBodyOf with MergeCommit and an approval by rule recorded without rules then returns the trailer naming no rule", method: MergeCommit{}, by: ApprovedByRule{}, want: Trailer{Text: "Aoni-Human-Review: skipped"}},
+		{name: "when MergeBodyOf with SquashMerge and an approval by rule recorded without rules then returns the trailer naming no rule", method: SquashMerge{}, by: ApprovedByRule{}, want: Trailer{Text: "Aoni-Human-Review: skipped"}},
+		{name: "when MergeBodyOf with RebaseMerge and an approval by rule then returns no trailer", method: RebaseMerge{}, by: ApprovedByRule{Rules: []string{"dependency-updates"}}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with MergeCommit and an approval by the human then returns no trailer", method: MergeCommit{}, by: ApprovedByHuman{}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with SquashMerge and an approval by the human then returns no trailer", method: SquashMerge{}, by: ApprovedByHuman{}, want: NoTrailer{}},
+		{name: "when MergeBodyOf with SquashMerge and an approval without by then returns no trailer", method: SquashMerge{}, by: ApprovedByUnknown{}, want: NoTrailer{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := MergeBodyOf(tt.method, tt.approval)
+			property := func(tree Tree) bool {
+				got := MergeBodyOf(tt.method, Approval{Tree: tree, By: tt.by})
 
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("got %#v, want %#v", got, tt.want)
+				return reflect.DeepEqual(got, tt.want)
+			}
+
+			err := quick.Check(property, nil)
+
+			if err != nil {
+				t.Error(err)
 			}
 		})
 	}
