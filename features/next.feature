@@ -548,6 +548,43 @@ Feature: Telling the agent the state of the change
       ]
       """
 
+  @skip
+  Scenario: A change in AgentReview is told only the severities in use and their fields
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review]
+      severities = ["nit", "must"]
+      """
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review"
+    And stdout is JSON whose "severities" is
+      """
+      [
+        {"severity": "must", "fields": ["policy", "at", "evidence", "fix"]},
+        {"severity": "nit", "fields": ["fix"]}
+      ]
+      """
+
+  @skip
+  Scenario: The prompt names only the severities in use and their fields
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine = { review = { severities = ["must", "nit"] } }
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the "prompt" on stdout contains "policy, at, evidence, fix"
+    And the "prompt" on stdout does not contain "title, cases"
+    And the "prompt" on stdout does not contain "alternative, tradeoff"
+
   @sha:f5bce9a847c7
   Scenario: A change in AgentReview is told the requirements on the review
     Given a git repository on the branch "add-greeting"
@@ -756,6 +793,26 @@ Feature: Telling the agent the state of the change
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario Outline: A change in AgentReview whose severities in use are not valid reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | line                                                 |
+      | state-machine.review.severities = ["task", "nit"]    |
+      | state-machine.review.severities = []                 |
+      | state-machine.review.severities = ["must", "must"]   |
+      | state-machine.review.severities = ["must", "should"] |
+      | state-machine.review.severities = "must"             |
 
   @sha:5f44ca9c7eaf
   Scenario: A change approved in the old layout of the ledger is in PR
