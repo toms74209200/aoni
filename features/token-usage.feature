@@ -399,3 +399,16 @@ Feature: Tokens a change used
     And stdout is JSON without "decision"
     And stdout is JSON whose "systemMessage" names the subagent transcript
     And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario: A stop that fails on a subagent transcript counts the transcript at the next stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with a subagent transcript that cannot be read
+    And the subagent transcript has been removed
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens

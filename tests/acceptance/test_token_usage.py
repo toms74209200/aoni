@@ -219,6 +219,20 @@ def stopped_with_missing_transcript(aoni_binary, workspace, environment):
     assert json.loads(result.stdout)["code"] == 0, result.stdout
 
 
+@given("the agent has stopped with a subagent transcript that cannot be read")
+def stopped_with_unreadable_subagent_transcript(aoni_binary, workspace, environment):
+    """Puts as the subagent transcript a directory, which cannot be read as a file, and asserts that the stop failed as aoni fails."""
+    subagent_transcript_path(workspace).mkdir(parents=True)
+    result = run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace)))
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] == 2, result.stdout
+
+
+@given("the subagent transcript has been removed")
+def subagent_transcript_removed(workspace):
+    subagent_transcript_path(workspace).rmdir()
+
+
 @given("the agent has stopped on the default branch with the transcript")
 def stopped_on_default_branch(aoni_binary, workspace, environment):
     branch = subprocess.run(
