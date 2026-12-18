@@ -338,9 +338,9 @@ Feature: Checking the work of the change
   points to the check is judged and counted before the checks stop, so
   stderr names each of them that does not pass, as shampoo judges every
   rule on a check before it stops. A violation within its rule's budget
-  and stop, or one that reaches only a budget, stops nothing. The checks
-  that ran give the exit: 1, or 2 when one of them or its judge
-  misbehaved. The limit of failed runs is no stop of a check: it counts
+  and stop, or one that reaches only a budget above 0, stops nothing.
+  The checks that ran give the exit: 1, or 2 when one of them or its
+  judge misbehaved. The limit of failed runs is no stop of a check: it counts
   whole runs once they end.
 
   @sha:d432682a392f
