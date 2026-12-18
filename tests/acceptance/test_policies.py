@@ -77,9 +77,9 @@ def stderr_is_empty(result):
     assert result.stderr == "", result.stderr
 
 
-@then(parsers.parse('stdout is JSON with "{key}" alone'))
-def stdout_json_with_key_alone(result, key):
-    assert list(json.loads(result.stdout)) == [key], result.stdout
+@then(parsers.re(r'stdout is JSON with the keys (?P<keys>"[^"]+"(?:, "[^"]+")*(?: and "[^"]+")) alone'))
+def stdout_json_with_keys_alone(result, keys):
+    assert sorted(json.loads(result.stdout)) == sorted(re.findall(r'"([^"]+)"', keys)), result.stdout
 
 
 @then('stdout is JSON whose "hookSpecificOutput" is the SessionStart context of what "aoni policies" prints')
@@ -96,3 +96,16 @@ def stdout_json_session_start_context(aoni_binary, workspace, environment, resul
         "hookEventName": "SessionStart",
         "additionalContext": printed.stdout,
     }, result.stdout
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is what "aoni policies" prints'))
+def stdout_json_field_is_printed_text(aoni_binary, workspace, environment, result, key):
+    printed = subprocess.run(
+        [str(aoni_binary), "policies"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert printed.returncode == 0, printed.stderr
+    assert json.loads(result.stdout)[key] == printed.stdout, result.stdout

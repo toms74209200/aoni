@@ -38,12 +38,21 @@ Feature: Answering the hooks of the agent
     harness's and the agent cannot fix it, and in Stuck a human directs
     the work, so blocking would only hold the agent where it cannot act
   - none of these on a pass of aoni hook edit, as in shampoo
-  The fields of other agents that shampoo also gives, "followup_message"
-  and "additional_context", and its "outcome", are left out: the layer
-  for agents other than Claude Code is out of this feature
-  (docs/requirements.md: supporting other agents needs a layer that
-  absorbs the differences in hook input and output), and aoni names no
-  outcome of a run beyond its exit code.
+  It also has the fields the other agents shampoo supports read, Codex
+  CLI, Gemini CLI and Cursor, so one command answers the hooks of every
+  agent the aoni-init skill wires and the hook passes stdout through
+  unchanged, as shampoo's does (docs/requirements.md: supporting other
+  agents needs a layer that absorbs the differences in hook input and
+  output; this object is that layer for the output). Codex CLI and
+  Gemini CLI read "decision", "reason" and "systemMessage" as Claude Code
+  does. Cursor reads "followup_message" at its stop and
+  "additional_context" after a tool call, so wherever "decision" is
+  "block", "followup_message" and "additional_context" are there too and
+  hold the "reason", as shampoo 0.0.9 gives them; where it does not
+  block, neither is there, as in shampoo, so a message for the human is
+  not sent to the agent of Cursor as work. shampoo's "outcome" is left
+  out: no agent reads it, and aoni names no outcome of a run beyond its
+  exit code.
 
   aoni hook task blocks the stop on a violation, and also on a pass: a
   pass moves the change from Editing to AgentReview, where the agent goes
@@ -328,3 +337,66 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "code" is 1
     And stdout is JSON without "decision"
     And stdout is JSON whose "systemMessage" contains "detached"
+
+  @skip
+  @sha:f2b1113392ed
+  Scenario: A failing edit check sends the agents other than Claude Code back with the reason
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "followup_message" is its "reason"
+    And stdout is JSON whose "additional_context" is its "reason"
+
+  @skip
+  @sha:58856c73337f
+  Scenario: A failing check sends the agents other than Claude Code back from the stop with the reason
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    When the agent runs "aoni hook task"
+    Then the exit code is 0
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "followup_message" is its "reason"
+    And stdout is JSON whose "additional_context" is its "reason"
+
+  @skip
+  @sha:d70685997f60
+  Scenario: A stop with every check passing sends the agents other than Claude Code on to aoni next
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    When the agent runs "aoni hook task"
+    Then the exit code is 0
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "followup_message" is its "reason"
+    And stdout is JSON whose "additional_context" is its "reason"
+
+  @skip
+  @sha:32a25872f793
+  Scenario: A passing edit gives the agents other than Claude Code nothing to act on
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And a rule "lint" guarding edit with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON without "followup_message"
+    And stdout is JSON without "additional_context"
+
+  @skip
+  @sha:b2a39e051077
+  Scenario: A misbehaving check gives the agents other than Claude Code nothing to act on
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 2
+    When the agent runs "aoni hook task"
+    Then the exit code is 0
+    And stdout is JSON whose "systemMessage" contains "lint"
+    And stdout is JSON without "followup_message"
+    And stdout is JSON without "additional_context"

@@ -29,11 +29,13 @@ Feature: Giving the agent the policies of the project
   {"hookEventName": "SessionStart", "additionalContext": <the text>}},
   the text being what aoni policies prints, as in shampoo
   (docs/requirements.md: what the agent reads goes to stdout as JSON).
-  shampoo also gives "additional_context" at the top for other agents;
-  aoni leaves it out, as hook.feature leaves out the fields of other
-  agents: the layer for agents other than Claude Code is out of this
-  feature (docs/requirements.md: supporting other agents needs a layer
-  that absorbs the differences in hook input and output).
+  Next to it the object has "additional_context", the same text, for the
+  sessionStart hook of Cursor, as shampoo 0.0.9 gives it, and nothing
+  else: Codex CLI and Gemini CLI read "hookSpecificOutput" as Claude Code
+  does, so one command answers the hooks of every agent the aoni-init
+  skill wires, as hook.feature answers theirs (docs/requirements.md:
+  supporting other agents needs a layer that absorbs the differences in
+  hook input and output).
 
   The part on asking a human is aoni's, not shampoo's, as the way of
   asking differs. shampoo tells the agent to decide, go on and ask with
@@ -76,8 +78,7 @@ Feature: Giving the agent the policies of the project
   on a detached HEAD among them, as a session starts wherever the agent
   is, and it records nothing in the ledger. It does not read the input of
   the hook on stdin: no behaviour here needs it, as the text is the same
-  whatever started the session. Hooks of other agents are out of this
-  feature, as above.
+  whatever started the session and whichever agent runs the hook.
 
   @sha:ab75340ea912
   Scenario: Every policy is printed with its id and its text
@@ -148,15 +149,17 @@ Feature: Giving the agent the policies of the project
       | no directory ".shampoo/policies/"         |
       | an empty directory ".shampoo/policies/"   |
 
-  @sha:0df44aea56cd
+  @skip
+  @sha:db194566b8eb
   Scenario: The policies answer the SessionStart hook in JSON
     Given a git repository on the branch "add-greeting"
     And a policy "layout"
     And a policy "functions" for review with an example
     When the agent runs "aoni policies --json"
     Then the exit code is 0
-    And stdout is JSON with "hookSpecificOutput" alone
+    And stdout is JSON with the keys "hookSpecificOutput" and "additional_context" alone
     And stdout is JSON whose "hookSpecificOutput" is the SessionStart context of what "aoni policies" prints
+    And stdout is JSON whose "additional_context" is what "aoni policies" prints
 
   @sha:5edbd7d3bfc3
   Scenario: Without a policy the SessionStart hook is given asking a human
