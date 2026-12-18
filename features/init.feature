@@ -102,7 +102,11 @@ Feature: Writing the recommended settings of a project with no choices
   - the check holds the "command" given and its "size": the size given,
     one of small, medium and large, or small when none is given, as
     shampoo writes it, though a check without a size is one aoni reads
-    as well (guard.feature)
+    as well (guard.feature). A size given as an empty string or as null
+    is no size, as in shampoo's init, which takes both as it takes a
+    missing size (#550, #119): the check is written with size "small"
+    (tests/acceptance/shampoo_init_empty_size holds an input of each and
+    the rule and check shampoo 0.0.9's init wrote for them)
   A recommended rule whose check is not given is not written, nor its
   check. Input with no "checks", or with no rule in them, gives no check,
   so init writes only the policies, as with no input. What init writes is
@@ -185,7 +189,7 @@ Feature: Writing the recommended settings of a project with no choices
   - a check with no command, or an empty one, which aoni reads as a
     malformed check (guard.feature)
   - a size other than small, medium and large, which aoni reads as a
-    malformed check as well (guard.feature)
+    malformed check as well (guard.feature), unless it is empty or null
   - "exceptions" on a rule other than lint, unless it is empty or null, and
     "exceptions" that is not a string, as above
   and, where shampoo's init writes it, an exceptions file outside the
@@ -312,6 +316,20 @@ Feature: Writing the recommended settings of a project with no choices
     Then the exit code is 0
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_paths"
     And stderr is empty
+
+  @skip
+  @sha:c731ce5535dd
+  Scenario Outline: A size given empty is small, as shampoo writes it
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_size" as "<input>"
+    Then the exit code is 0
+    And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_size"
+    And stderr is empty
+
+    Examples:
+      | input           |
+      | input.json      |
+      | null-input.json |
 
   @sha:84acb74bdc0c
   Scenario: A recommended rule whose check is not given is not written
