@@ -150,6 +150,7 @@ Feature: Giving the agent the policies of the project
       | an empty directory ".shampoo/policies/"   |
 
   @skip
+  @sha:db194566b8eb
   Scenario: The policies answer the SessionStart hook in JSON
     Given a git repository on the branch "add-greeting"
     And a policy "layout"
