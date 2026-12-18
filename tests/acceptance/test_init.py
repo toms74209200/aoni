@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tomllib
 
@@ -21,6 +22,11 @@ def policy_written_by_hand(workspace, policy):
     path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(HAND_WRITTEN)
+
+
+@given("a directory that is not a git repository", target_fixture="environment")
+def directory_outside_git(workspace):
+    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
 
 
 @when(parsers.parse('the agent runs "aoni {arguments}" with no input from the directory "{directory}"'), target_fixture="result")
@@ -110,6 +116,12 @@ def nothing_outside(workspace, environment, directory):
     ).stdout
     outside = [line[3:] for line in status.splitlines() if not line[3:].startswith(directory)]
     assert outside == [], outside
+
+
+@then("nothing is written in the directory")
+def nothing_written_in_directory(workspace):
+    written = [path.relative_to(workspace).as_posix() for path in workspace.rglob("*")]
+    assert written == [], written
 
 
 @then(parsers.parse('the file "{path}" exists'))

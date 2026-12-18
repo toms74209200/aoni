@@ -76,6 +76,14 @@ Feature: Writing the recommended settings of a project with no choices
   kept, as shampoo's init does (docs/requirements.md: what the agent reads
   goes to stdout as JSON), and exits 0.
 
+  Outside a git repository there is no root to write .shampoo/ at, so aoni
+  init writes nothing, prints nothing to stdout, says why on stderr and
+  exits 2, as every command of aoni that reads the repository refuses
+  there: aoni next exits 2 outside a git repository as the failure of aoni
+  itself (next.feature), and aoni policies, guard task, agree and review
+  exit 2 there the same way. It is not a usage error: aoni init is a
+  command, so stderr does not give aoni's usage line.
+
   @skip
   Scenario Outline: With no choices only the recommended policies are written, whatever the repository holds
     Given <repository>
@@ -154,3 +162,13 @@ Feature: Writing the recommended settings of a project with no choices
     When the agent runs "aoni help"
     Then the exit code is 0
     And the line of stdout that names "aoni init" contains "from the choices given"
+
+  @skip
+  Scenario: Outside a git repository nothing is written
+    Given a directory that is not a git repository
+    When the agent runs "aoni init" with no input
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And stderr does not contain "usage: aoni"
+    And nothing is written in the directory
