@@ -317,7 +317,6 @@ Feature: Writing the recommended settings of a project with no choices
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_paths"
     And stderr is empty
 
-  @skip
   @sha:c731ce5535dd
   Scenario Outline: A size given empty is small, as shampoo writes it
     Given a git repository on the branch "add-greeting"

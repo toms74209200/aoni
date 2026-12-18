@@ -119,7 +119,7 @@ func ParseSetup(input []byte) (Setup, error) {
 			return Setup{}, fmt.Errorf("the input of init gives the rule %q a check with no command, or an empty one", id)
 		}
 		size := TestSize(Small{})
-		if given.Size != nil {
+		if given.Size != nil && *given.Size != "" {
 			sized, known := testSizeWords[*given.Size]
 			if !known {
 				return Setup{}, fmt.Errorf("the input of init gives the check of the rule %q the size %q, which is not small, medium or large", id, *given.Size)

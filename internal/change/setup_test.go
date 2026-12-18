@@ -25,6 +25,9 @@ func TestParseSetup(t *testing.T) {
 		{name: "when ParseSetup with a check with no size then returns it small", input: `{"checks": {"lint": {"command": "make lint"}}}`, want: Setup{Checks: []SetupCheck{
 			RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
 		}}},
+		{name: "when ParseSetup with an empty size then returns it small", input: `{"checks": {"lint": {"command": "make lint", "size": ""}}}`, want: Setup{Checks: []SetupCheck{
+			RecommendedCheck{Rule: RecommendedRule{ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}}, Command: "make lint", Size: Small{}},
+		}}},
 		{name: "when ParseSetup with every recommended rule then returns their checks in the order of their ids", input: `{"checks": {"lint": {"command": "make lint", "size": "small"}, "small-tests": {"command": "go test ./...", "paths": ["**/*.go", "go.mod"]}, "coverage": {"command": "scripts/coverage.sh", "size": "medium"}, "commit-message": {"command": "scripts/commit-message.sh", "size": "large"}}}`, want: Setup{Checks: []SetupCheck{
 			RecommendedCheck{Rule: RecommendedRule{ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}}, Command: "scripts/commit-message.sh", Size: Large{}},
 			RecommendedCheck{Rule: RecommendedRule{ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}}, Command: "scripts/coverage.sh", Size: Medium{}},
@@ -51,7 +54,6 @@ func TestParseSetup(t *testing.T) {
 		{name: "when ParseSetup with no command then returns an error", input: `{"checks": {"lint": {}}}`, wantErr: true},
 		{name: "when ParseSetup with a null check then returns an error", input: `{"checks": {"lint": null}}`, wantErr: true},
 		{name: "when ParseSetup with a size other than small, medium and large then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": "huge"}}}`, wantErr: true},
-		{name: "when ParseSetup with an empty size then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": ""}}}`, wantErr: true},
 		{name: "when ParseSetup with a key a check does not have then returns an error", input: `{"checks": {"lint": {"command": "make lint", "timeout": 60}}}`, wantErr: true},
 		{name: "when ParseSetup with a command that is not a string then returns an error", input: `{"checks": {"lint": {"command": 3}}}`, wantErr: true},
 		{name: "when ParseSetup with a size that is not a string then returns an error", input: `{"checks": {"lint": {"command": "make lint", "size": 1}}}`, wantErr: true},
