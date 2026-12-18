@@ -550,6 +550,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
+			decided := func() (change.Decided, error) {
+				noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
+				if err != nil {
+					return change.Decided{}, err
+				}
+				answers := []change.DecidedAnswer{}
+				for _, asked := range noted.Answered {
+					answers = append(answers, change.DecidedAnswer{Question: asked.Question, Answer: asked.Answer.Answer})
+				}
+				return change.Decided{Decisions: noted.Decisions, Answers: answers}, nil
+			}
 			switch s := state.(type) {
 			case change.AgentReview:
 				switch a := s.Awaiting.(type) {
@@ -620,13 +631,18 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.ToScreen:
 				}
 			case change.Failing:
+				decisions, err := decided()
+				if err != nil {
+					return 2, err
+				}
 				switch f := s.Fault.(type) {
 				case change.ChecksFailed:
 					report = struct {
-						State    change.State     `json:"state"`
-						Action   change.Action    `json:"action"`
-						Failures []change.Failure `json:"failures"`
-					}{state, change.FixPR{}, append([]change.Failure{f.First}, f.Rest...)}
+						State     change.State     `json:"state"`
+						Action    change.Action    `json:"action"`
+						Failures  []change.Failure `json:"failures"`
+						Decisions change.Decided   `json:"decisions"`
+					}{state, change.FixPR{}, append([]change.Failure{f.First}, f.Rest...), decisions}
 				case change.Conflicted:
 					report = struct {
 						State    change.State     `json:"state"`
@@ -635,15 +651,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Conflict struct {
 							Base string `json:"base"`
 						} `json:"conflict"`
+						Decisions change.Decided `json:"decisions"`
 					}{state, change.FixPR{}, f.Failures, struct {
 						Base string `json:"base"`
-					}{f.Base}}
+					}{f.Base}, decisions}
 				}
 			case change.Overtaken:
+				decisions, err := decided()
+				if err != nil {
+					return 2, err
+				}
 				report = struct {
-					State  change.State  `json:"state"`
-					Action change.Action `json:"action"`
-				}{state, change.Continue{}}
+					State     change.State   `json:"state"`
+					Action    change.Action  `json:"action"`
+					Decisions change.Decided `json:"decisions"`
+				}{state, change.Continue{}, decisions}
 			case change.Merged:
 				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
 				if err != nil {
@@ -743,12 +765,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}{state, change.HandToHuman{}, branch, c.Policies}
 				}
 			case change.Editing:
+				decisions, err := decided()
+				if err != nil {
+					return 2, err
+				}
+				report = struct {
+					State     change.State   `json:"state"`
+					Decisions change.Decided `json:"decisions"`
+				}{state, decisions}
 				switch sent := s.Sent.(type) {
 				case change.SentBack:
 					report = struct {
-						State    change.State    `json:"state"`
-						Findings []change.Listed `json:"findings"`
-					}{state, sent.Latest.Listing()}
+						State     change.State    `json:"state"`
+						Findings  []change.Listed `json:"findings"`
+						Decisions change.Decided  `json:"decisions"`
+					}{state, sent.Latest.Listing(), decisions}
 				case change.Unsent:
 				}
 			case change.Scoping, change.Asking:
