@@ -1005,6 +1005,27 @@ Feature: Checking the work of the change
     And the check "acceptance" has run once
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  Scenario Outline: A check that would misbehave after a stop does not run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build" and budget = { violations = 0, runs = 1 }
+    And a check "acceptance" that needs "build", prints "cannot run" and exits 2
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "Stuck"
+    And stderr does not contain "cannot run"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
