@@ -42,6 +42,18 @@ func TestRead(t *testing.T) {
 			}
 			return os.WriteFile(filepath.Join(dir, "t", "subagents", "agent-2.json"), []byte("{}\n"), 0o644)
 		}, path: "t.jsonl", want: map[string]string{"t.jsonl": ""}, wantErr: false},
+		{name: "when Read with subagent transcripts among other files then returns the content of those named as JSON Lines with the transcript", arrange: func(dir string) error {
+			if err := os.MkdirAll(filepath.Join(dir, "t", "subagents"), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(dir, "t", "subagents", "agent-1.jsonl"), []byte("{\"a\":1}\n"), 0o644); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(dir, "t", "subagents", "agent-2.txt"), []byte("{}\n"), 0o644); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(dir, "t", "subagents", "agent-3.jsonl"), []byte("{\"a\":3}\n"), 0o644)
+		}, path: "t.jsonl", want: map[string]string{"t.jsonl": "", "t/subagents/agent-1.jsonl": "{\"a\":1}\n", "t/subagents/agent-3.jsonl": "{\"a\":3}\n"}, wantErr: false},
 		{name: "when Read with a directory in the place of a subagent transcript then returns an error", arrange: func(dir string) error {
 			return os.MkdirAll(filepath.Join(dir, "t", "subagents", "agent-1.jsonl"), 0o755)
 		}, path: "t.jsonl", want: map[string]string{}, wantErr: true},
