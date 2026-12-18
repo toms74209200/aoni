@@ -123,20 +123,22 @@ Feature: Writing the recommended settings of a project with no choices
   writes is what aoni guard reads: a check that writes more lines to that
   file than the limit moves the change to Stuck (guard.feature).
 
-  "exceptions" given as an empty string is no exceptions file, as in
-  shampoo's init: the rule is written without [exceptions], on lint and on
-  any other rule, as if "exceptions" were not given
-  (tests/acceptance/shampoo_init_empty_exceptions holds what shampoo
-  0.0.9's init wrote for it). Every other "exceptions" names a file, and
-  only lint has one: "exceptions" on another recommended rule is refused,
-  as shampoo's init refuses it, since the input aoni init parses has a
-  place for the exceptions file of lint alone (the parse-dont-validate
-  policy). A file that is not inside the repository, absolute or leading
-  out of it, is refused as well, where shampoo's init writes it: aoni
-  guard reads such a rule as malformed (guard.feature), as shampoo's guard
-  does, so writing it would set up a project its guard refuses; parsing
-  the input into what the rule holds refuses it where it enters, before
-  anything is written (the parse-dont-validate policy).
+  "exceptions" given as an empty string or as null is no exceptions file,
+  as in shampoo's init, which takes null as it takes the empty string
+  (#119): the rule is written without [exceptions], on lint and on any
+  other rule, as if "exceptions" were not given
+  (tests/acceptance/shampoo_init_empty_exceptions holds both inputs and
+  what shampoo 0.0.9's init wrote for each, the same rules and checks).
+  Every other "exceptions" names a file, and only lint has one:
+  "exceptions" on another recommended rule is refused, as shampoo's init
+  refuses it, since the input aoni init parses has a place for the
+  exceptions file of lint alone (the parse-dont-validate policy). A file
+  that is not inside the repository, absolute or leading out of it, is
+  refused as well, where shampoo's init writes it: aoni guard reads such a
+  rule as malformed (guard.feature), as shampoo's guard does, so writing
+  it would set up a project its guard refuses; parsing the input into what
+  the rule holds refuses it where it enters, before anything is written
+  (the parse-dont-validate policy).
 
   When no policy under .shampoo/policies/ is marked for review once init
   has run, aoni init says so on stderr, as shampoo's init does (#541): no
@@ -182,7 +184,7 @@ Feature: Writing the recommended settings of a project with no choices
     malformed check (guard.feature)
   - a size other than small, medium and large, which aoni reads as a
     malformed check as well (guard.feature)
-  - "exceptions" on a rule other than lint, unless it is empty, and
+  - "exceptions" on a rule other than lint, unless it is empty or null, and
     "exceptions" that is not a string, as above
   and, where shampoo's init writes it, an exceptions file outside the
   repository, as above. A refusal exits 2, prints nothing to stdout and
@@ -499,12 +501,17 @@ Feature: Writing the recommended settings of a project with no choices
     And stderr is empty
 
   @skip
-  Scenario: Exceptions given empty are not written, as shampoo writes them
+  Scenario Outline: Exceptions given empty are not written, as shampoo writes them
     Given a git repository on the branch "add-greeting"
-    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_exceptions"
+    When the agent runs "aoni init" with the checks shampoo's init was given in "shampoo_init_empty_exceptions" as "<input>"
     Then the exit code is 0
     And the rules and checks under ".shampoo/" are byte for byte the ones shampoo's init wrote in "shampoo_init_empty_exceptions"
     And stderr is empty
+
+    Examples:
+      | input           |
+      | input.json      |
+      | null-input.json |
 
   @skip
   Scenario Outline: A project set up by init counts the exceptions of lint
