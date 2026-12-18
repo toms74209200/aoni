@@ -2,9 +2,9 @@
 name: aoni-init
 description: >-
   The procedure an agent follows to set aoni up in a repository: inspect the existing
-  lint, test, coverage, commit and CI conventions (plus any reference repository), ask
-  the human only what stays open, call `aoni init` (the command that writes the choices
-  it is given into `.shampoo/`), wire the agent hooks (`aoni hook edit`, `aoni hook task`,
+  lint, test, coverage, commit and CI conventions (plus any reference repository), agree
+  the scope with the human (`aoni agree`), asking only what stays open, call `aoni init`
+  (the command that writes the choices it is given into `.shampoo/`), wire the agent hooks (`aoni hook edit`, `aoni hook task`,
   `aoni policies --json`), check that `aoni guard task` passes, and open the setup PR.
   Use when asked to initialize, install or adopt aoni in a project, or to move a project
   from shampoo to aoni.
@@ -12,7 +12,7 @@ description: >-
 
 # Setting up aoni
 
-Configure aoni in the target repository: infer what the repository (and any reference repository) already establishes, ask the human only about choices that stay open, write `.shampoo/` with `aoni init`, wire the agent hooks, check that `aoni guard task` passes, and open a setup PR.
+Configure aoni in the target repository: infer what the repository (and any reference repository) already establishes, agree the scope of the setup with the human, asking only about choices that stay open, write `.shampoo/` with `aoni init`, wire the agent hooks, check that `aoni guard task` passes, and open a setup PR.
 
 `aoni init` never inspects the repository and never asks: it writes what it is given. This skill is the other half.
 
@@ -42,16 +42,7 @@ Inspect the target repository first, then any reference repository the human pro
 
 If a reference repository already uses aoni or shampoo, copy and adapt its `.shampoo/` rules, checks and policies into the target repository first: `aoni init` keeps every existing file.
 
-## 2. Ask only what stays open
-
-Do not ask about conventions the repositories already establish. Ask the human only when:
-
-- Several valid choices stay open, or
-- The setup would change `.github/workflows/` or how pull requests merge.
-
-Batch all questions into a single message, each with a concrete recommendation. If asked for a hands-off setup, ask nothing, choose sensible defaults, and state your decisions in the pull request description.
-
-## 3. Prepare the check commands
+## 2. Prepare the check commands
 
 Build a check command for each recommended rule the project supports. Leave out a rule the project does not support: `aoni init` writes a rule only with its check.
 
@@ -70,13 +61,26 @@ Check command requirements:
 - **Avoid `make`**: Run the tools or `scripts/` directly rather than `make` targets (`make` exits `2` when a recipe fails, which aoni reads as the check malfunctioning).
 - **Fields**: each check takes `command` (required, not empty), and optionally `size` (`"small"` by default, `"medium"` or `"large"`) and `paths` (a list of globs, such as `["**.go", "go.mod"]`). `exceptions` is taken on `lint` only, as a path inside the repository.
 
-## 4. Create the setup branch
+## 3. Create the setup branch
 
 `aoni next` and `aoni guard task` work on a branch other than the default branch: a change is one branch. Create one for the setup from the default branch:
 
 ```sh
 git switch -c <branch>
 ```
+
+## 4. Agree the scope
+
+The setup is a change like any other: it is scoped before anything is written. Run `aoni next`; the new branch is a change in Scoping.
+
+Propose the scope of the setup to the human in a single message: the scope (the rules and checks from Step 2, the policies, the agents whose hooks you wire), the done-when (such as `aoni guard task` exits `0`), the approach and the commit plan. Put in it your questions too, each with a concrete recommendation. Do not ask about conventions the repositories already establish. Ask only when:
+
+- Several valid choices stay open, or
+- The setup would change `.github/workflows/` or how pull requests merge.
+
+If asked for a hands-off setup, ask nothing: choose sensible defaults, and the scope you propose states them, so that agreeing to it is all the human does.
+
+Once the human agrees, record their decisions with `aoni agree`, as the aoni-start skill says, and run `aoni next`: the change is in Editing.
 
 ## 5. Run `aoni init`
 
@@ -118,7 +122,6 @@ Configuration notes:
 ## 7. Verify and open the setup PR
 
 1. Run every configured check command on the clean repository and fix any check that fails. Run `commit-message` with a commit SHA in place of `<commit>`.
-2. Commit the setup on the setup branch.
-3. Run `aoni next`. The setup branch is a change in Scoping: agree its scope with the human and record it with `aoni agree`, as the aoni-start skill says.
-4. Run `aoni guard task`. It must exit `0`, which moves the change to AgentReview; on exit `1`, fix what stderr names and run it again.
-5. Go on as the aoni-start skill says from `aoni next`. The setup touches `.shampoo/`, so a human reviews it after the agent review. When `aoni next` gives `open-pr`, push the branch and open the pull request, its description summarizing your configuration choices and any hook-trust steps.
+2. Commit the setup on the setup branch, as the agreed commit plan says.
+3. Run `aoni guard task`. It must exit `0`, which moves the change to AgentReview; on exit `1`, fix what stderr names and run it again.
+4. Go on as the aoni-start skill says from `aoni next`. The setup touches `.shampoo/`, so a human reviews it after the agent review. When `aoni next` gives `open-pr`, push the branch and open the pull request, its description summarizing your configuration choices (the defaults you chose, on a hands-off setup) and any hook-trust steps.
