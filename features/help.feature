@@ -34,6 +34,22 @@ Feature: Printing what the commands do
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
 
+  A help flag after a command, such as `aoni next -h`, `aoni review
+  --help` or `aoni help -h`, is a usage error, as it is in shampoo 0.0.9:
+  `shampoo <command> -h` and `shampoo <command> --help` exit 2, print
+  nothing to stdout and print shampoo's usage line on stderr, for every
+  command shampoo has, and print no help of the command, whole or its own.
+  shampoo takes `help`, `-h` and `--help` only alone (#119: what shampoo
+  has, aoni does the same way). shampoo does so before it reads stdin: its
+  ask, review and init exit 2 at once with stdin left open and write
+  nothing, so aoni agree, ask, answer, review and init do not wait for
+  stdin either; the scenario leaves stdin open, so that a command that
+  read it would not end. aoni does so for every command today but aoni
+  review, which exits 1 for its own usage error; 1 is for the agent's
+  work (docs/requirements.md), and a flag aoni does not take is aoni's
+  usage, exit 2, as for every other command. Of stderr the scenario fixes
+  only that it is aoni's usage, as the guards above do.
+
   @sha:30bc072bdb83
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
@@ -77,3 +93,45 @@ Feature: Printing what the commands do
     Then the exit code is 2
     And stdout is empty
     And stderr contains "-greet"
+
+  @skip
+  @sha:b74322a410e3
+  Scenario Outline: A help flag after a command is a usage error
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni <command> <flag>" leaving stdin open
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "usage: aoni"
+
+    Examples:
+      | command    | flag   |
+      | next       | -h     |
+      | next       | --help |
+      | agree      | -h     |
+      | agree      | --help |
+      | ask        | -h     |
+      | ask        | --help |
+      | answer     | -h     |
+      | answer     | --help |
+      | guard task | -h     |
+      | guard task | --help |
+      | guard edit | -h     |
+      | guard edit | --help |
+      | hook task  | -h     |
+      | hook task  | --help |
+      | hook edit  | -h     |
+      | hook edit  | --help |
+      | review     | -h     |
+      | review     | --help |
+      | approve    | -h     |
+      | approve    | --help |
+      | screen     | -h     |
+      | screen     | --help |
+      | policies   | -h     |
+      | policies   | --help |
+      | init       | -h     |
+      | init       | --help |
+      | version    | -h     |
+      | version    | --help |
+      | help       | -h     |
+      | help       | --help |
