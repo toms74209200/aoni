@@ -74,7 +74,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		switch a := answer.(type) {
 		case letting:
 		case blocking:
-			output.blocked = a.answer()
+			output.blocked = &blocked{Decision: "block", Reason: a.reason, FollowupMessage: a.reason, AdditionalContext: a.reason}
 		case showing:
 			output.SystemMessage = a.message
 		}
