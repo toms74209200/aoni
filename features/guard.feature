@@ -328,6 +328,21 @@ Feature: Checking the work of the change
   would otherwise pass a tree that reached a stop, or send the change
   back to Stuck before the agent could act on the direction.
 
+  A check whose run reaches a stop, of a rule's violations, of
+  [workflow-failure], of a rule's exceptions or of its own time budget,
+  stops the checks after it, at task as at edit, as shampoo's guard stops
+  once a check reaches a stop (#119: what shampoo has, aoni does the same
+  way). shampoo's stop sends the work to repair the harness; aoni's moves
+  the change to Stuck, as above, where a human decides before the work
+  goes on, so the checks after it would decide nothing. Every rule that
+  points to the check is judged and counted before the checks stop, so
+  stderr names each of them that does not pass, as shampoo judges every
+  rule on a check before it stops. A violation within its rule's budget
+  and stop, or one that reaches only a budget, stops nothing. The checks
+  that ran give the exit: 1, or 2 when one of them or its judge
+  misbehaved. The limit of failed runs is no stop of a check: it counts
+  whole runs once they end.
+
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
     Given a clone of a repository whose default branch is "trunk"
