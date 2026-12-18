@@ -39,6 +39,20 @@ Feature: Tokens a change used
   state of the change: the work of AgentReview or Stuck is the change's
   work too.
 
+  The transcripts of the subagents of the agent count too, as shampoo
+  counts them. Claude Code writes the transcript of each subagent as JSON
+  Lines in the directory "subagents" of the directory beside the
+  transcript named after it without its extension. A stop reads every
+  file directly in that directory whose name ends in ".jsonl", and no file
+  in a directory under it, as shampoo's glob of "*.jsonl" there reads
+  them. Each is read as the transcript is, from its own place to the end
+  of its last ended line, and its tokens are added to those of the
+  transcript. A message counts once in each file a stop reads, not across
+  files: shampoo counts each file apart, so a message whose "id" is in
+  the transcript and in a subagent transcript counts in each. A transcript
+  without that directory has no subagents, and a stop reads it alone, as
+  in shampoo.
+
   aoni hook task reads the input on stdin to its end, as shampoo's hook
   does, except when stdin is a terminal: the agents give the input through
   a pipe, so a terminal is a human running the hook by hand, who gives
@@ -52,10 +66,11 @@ Feature: Tokens a change used
   "transcript_path" names no transcript: the stop records no tokens and
   the guard runs as it would without them, as in shampoo, since the agent
   can do nothing about the input of its hook. A transcript that exists
-  but cannot be read is aoni's own failure, as in shampoo: aoni hook task
-  runs no guard, moves no place, and answers as it answers any failure of
-  aoni (hook.feature), exit 0 with one JSON object whose "code" is 2 and
-  whose "systemMessage" names the transcript, without "decision".
+  but cannot be read, the agent's or a subagent's, is aoni's own failure,
+  as in shampoo: aoni hook task runs no guard, moves no place, and answers
+  as it answers any failure of aoni (hook.feature), exit 0 with one JSON
+  object whose "code" is 2 and whose "systemMessage" names that
+  transcript, without "decision".
 
   The tokens are seen with the measures of the change. aoni next,
   recording the measures of a merged change (measure.feature), records in
@@ -67,8 +82,8 @@ Feature: Tokens a change used
   earlier: shampoo shows them only in the statistics of a merged task, so
   the record of the merged change is the smallest place both have. The
   tokens are recorded, not measured: no limit is drawn on them, and they
-  make no outlier and no effect. The transcripts of subagents and the cost
-  of a change measured over its tokens are for later features.
+  make no outlier and no effect. The cost of a change measured over its
+  tokens is for a later feature.
 
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind
@@ -293,6 +308,113 @@ Feature: Tokens a change used
     And the scope of the change has been agreed
     And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
     And the transcript adds a message with no id using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  @sha:a9458cdac5b7
+  Scenario: The tokens of a subagent count for the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  @sha:2c65e3e73c27
+  Scenario: A subagent transcript counts only what it added since the previous stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the subagent transcript adds a message using 100 input, 200 cache creation, 300 cache read and 400 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
+
+  @skip
+  @sha:6e3f00768a77
+  Scenario: A message written more than once in a subagent transcript counts once
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message written twice using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  @sha:616b4ced2722
+  Scenario: A message in the transcript and in a subagent transcript counts in each
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with the last message of the transcript
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 2 input, 4 cache creation, 6 cache read and 8 output tokens
+
+  @skip
+  @sha:710c427b7a64
+  Scenario: A file in the subagents directory not named as JSON Lines adds nothing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a file in the subagents directory whose name does not end in ".jsonl" with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  @sha:774ab3e9b049
+  Scenario: A subagent transcript in a directory under the subagents directory adds nothing
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript in a directory under the subagents directory with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the measures recorded for the change "add-greeting" hold 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  @sha:7dd5496d4755
+  Scenario: A subagent transcript that cannot be read shows the human the failure of aoni
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    When the agent runs "aoni hook task" with a subagent transcript that cannot be read
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 2
+    And stdout is JSON without "decision"
+    And stdout is JSON whose "systemMessage" names the subagent transcript
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  @sha:e8e655620ee4
+  Scenario: A stop that fails on a subagent transcript counts the transcript at the next stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with a subagent transcript that cannot be read
+    And the subagent transcript has been removed
     And the agent has stopped with the transcript
     And the change has come to an open pull request
     When the agent runs "aoni next"

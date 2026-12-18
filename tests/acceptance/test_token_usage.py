@@ -23,6 +23,15 @@ def transcript_path(workspace):
     return workspace.parent / "transcript.jsonl"
 
 
+def subagents_path(workspace):
+    """Gives the directory of the transcripts of the subagents, which Claude Code keeps beside the transcript, named after it without its extension."""
+    return transcript_path(workspace).with_suffix("") / "subagents"
+
+
+def subagent_transcript_path(workspace):
+    return subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.jsonl"
+
+
 def message(input, creation, read, output):
     """Gives one line of an assistant message using the tokens given, as Claude Code writes it."""
     entry = {
@@ -77,6 +86,51 @@ def stop_input(path):
 def transcript_with_message(workspace, input, creation, read, output):
     """Writes the lines of the start of a session that use no tokens, then the message."""
     transcript_path(workspace).write_text(SESSION.read_text() + message(input, creation, read, output))
+
+
+@given(parsers.re("a subagent transcript with a message using " + USAGE))
+def subagent_transcript_with_message(workspace, input, creation, read, output):
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(message(input, creation, read, output))
+
+
+@given(parsers.re("a subagent transcript with a message written twice using " + USAGE))
+def subagent_transcript_with_message_twice(workspace, input, creation, read, output):
+    """Writes the message on two lines of the same id, each with its own uuid, as Claude Code writes a message of two parts."""
+    first = json.loads(message(input, creation, read, output))
+    second = json.loads(message(input, creation, read, output))
+    second["message"]["id"] = first["message"]["id"]
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(json.dumps(first) + "\n" + json.dumps(second) + "\n")
+
+
+@given("a subagent transcript with the last message of the transcript")
+def subagent_transcript_with_message_of_transcript(workspace):
+    """Writes the last line of the transcript, its id and its usage, as the line of a message of the subagent with its own uuid."""
+    entry = json.loads(transcript_path(workspace).read_text().splitlines()[-1])
+    entry["uuid"] = secrets.token_hex(16)
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(json.dumps(entry) + "\n")
+
+
+@given(parsers.re('a file in the subagents directory whose name does not end in ".jsonl" with a message using ' + USAGE))
+def subagents_file_not_jsonl(workspace, input, creation, read, output):
+    """Writes the message in JSON Lines under a name that the glob of "*.jsonl" leaves out."""
+    subagents_path(workspace).mkdir(parents=True, exist_ok=True)
+    (subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.json").write_text(message(input, creation, read, output))
+
+
+@given(parsers.re("a subagent transcript in a directory under the subagents directory with a message using " + USAGE))
+def subagent_transcript_in_subdirectory(workspace, input, creation, read, output):
+    nested = subagents_path(workspace) / "nested"
+    nested.mkdir(parents=True, exist_ok=True)
+    (nested / "agent-a1b2c3d4e5f6a7b8c.jsonl").write_text(message(input, creation, read, output))
+
+
+@given(parsers.re("the subagent transcript adds a message using " + USAGE))
+def subagent_transcript_adds_message(workspace, input, creation, read, output):
+    with subagent_transcript_path(workspace).open("a") as transcript:
+        transcript.write(message(input, creation, read, output))
 
 
 @given(parsers.re("a transcript with a message written twice using " + USAGE))
@@ -165,6 +219,20 @@ def stopped_with_missing_transcript(aoni_binary, workspace, environment):
     assert json.loads(result.stdout)["code"] == 0, result.stdout
 
 
+@given("the agent has stopped with a subagent transcript that cannot be read")
+def stopped_with_unreadable_subagent_transcript(aoni_binary, workspace, environment):
+    """Puts as the subagent transcript a directory, which cannot be read as a file, and asserts that the stop failed as aoni fails."""
+    subagent_transcript_path(workspace).mkdir(parents=True)
+    result = run(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace)))
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] == 2, result.stdout
+
+
+@given("the subagent transcript has been removed")
+def subagent_transcript_removed(workspace):
+    subagent_transcript_path(workspace).rmdir()
+
+
 @given("the agent has stopped on the default branch with the transcript")
 def stopped_on_default_branch(aoni_binary, workspace, environment):
     branch = subprocess.run(
@@ -250,6 +318,13 @@ def run_with_unreadable_transcript(aoni_binary, workspace, environment, argument
     return run(aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace)))
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with a subagent transcript that cannot be read'), target_fixture="result")
+def run_with_unreadable_subagent_transcript(aoni_binary, workspace, environment, arguments):
+    """Puts as the subagent transcript a directory, which the glob of "*.jsonl" finds and which cannot be read as a file."""
+    subagent_transcript_path(workspace).mkdir(parents=True)
+    return run(aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace)))
+
+
 @when(parsers.parse('the agent runs "aoni {arguments}" with a terminal as its stdin'), target_fixture="result")
 def run_with_terminal(aoni_binary, workspace, environment, arguments):
     """Runs aoni with a terminal on stdin that nobody types into, as a human running it by hand gives."""
@@ -322,6 +397,11 @@ def stdout_json_field_is_number(result, key, value):
 @then(parsers.parse('stdout is JSON whose "{key}" names the transcript'))
 def stdout_json_field_names_transcript(workspace, result, key):
     assert str(transcript_path(workspace)) in json.loads(result.stdout)[key], result.stdout
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" names the subagent transcript'))
+def stdout_json_field_names_subagent_transcript(workspace, result, key):
+    assert str(subagent_transcript_path(workspace)) in json.loads(result.stdout)[key], result.stdout
 
 
 def recorded(workspace, environment, branch):
