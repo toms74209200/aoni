@@ -277,15 +277,32 @@ Feature: Telling the agent the state of the change
   answered, in the order they were asked, each with the "decision",
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
-  been answered, as "failures" is [] while none failed. These are the
-  decisions the review screen shows, read as it reads them: the
-  directions of Stuck are left out, as there. The note "Scoping" has a
+  been answered, as "failures" is [] while none failed. The agreed
+  decisions and the "answers" are those the review screen shows, read as
+  it reads them. The note "Scoping" has a
   line "skip_human_review" only when it is true, as a note has a line only
   for what it says, while JSON always gives the boolean, true or false.
   A list of one item per note, in the order of the notes, would leave the
   agent to tell the agreed decisions from an answer by their keys, and a
   field "answers" of its own beside "decisions" would split what the
   agent works from in two.
+
+  Beside them, "directions", named as the ledger names them, lists every
+  direction the human gave in Stuck (ask.feature), in the order the
+  ledger keeps them, each in the shape aoni answer recorded it: the
+  "answer", the human's own words, and the "choice" "rescope" for a
+  direction that rescoped the change; it is [] while the change has not
+  been in Stuck, as "answers" is. A direction is what the agent works from
+  once a human sent the change back to Editing, and after a compaction or
+  in a new session no command gave it to the agent, which would go on as
+  if the human had not spoken. A rescope's direction stays listed beside
+  the decisions agreed after it, as answers asked before a rescope stay
+  listed: the ledger removes nothing on a rescope, and the human's words
+  say why the scope changed. A direction to abandon is never listed,
+  since aoni next gives no "decisions" in Abandoned. The review screen
+  and the "summary" still leave the directions out (screen.feature,
+  summary.feature): they show the human the decisions of the design,
+  while the agent needs every word it works from.
 
   aoni gives the "decisions" in Editing, where the agent works on the
   change, and in HumanReview, where it answers the threads grounded in
