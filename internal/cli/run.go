@@ -302,55 +302,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return checks, rules, nil
 	}
-	ran := func(root string, steps []change.Step) ([]change.Judged, []change.Elapsed, error) {
-		judged, elapsed := []change.Judged{}, []change.Elapsed{}
-		for _, step := range steps {
-			exited, err := runCheck(root, step.Check.Command)
-			if err != nil {
-				return nil, nil, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
-			}
-			elapsed = append(elapsed, change.Elapsed{Check: step.Check, Took: exited.Took})
-			for _, judge := range step.Judges {
-				switch j := judge.(type) {
-				case change.ByDefault:
-					judged = append(judged, change.DefaultJudged{Check: step.Check.Name, Exited: exited})
-				case change.ByExit:
-					judged = append(judged, change.ExitJudged{Check: step.Check.Name, Judge: j, Exited: exited})
-				case change.ByCommand:
-					verdict, err := runCheck(root, j.Command)
-					if err != nil {
-						return nil, nil, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
-					}
-					judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Verdict: verdict})
-				}
-			}
-		}
-		return judged, elapsed, nil
-	}
-	excepted := func(root string, steps []change.Step) (change.Excepting, []change.Elapsed, error) {
-		for _, step := range steps {
-			for _, excepted := range step.Exceptions {
-				if err := clearExceptions(root, excepted.Exceptions); err != nil {
-					return change.Excepting{}, nil, fmt.Errorf("cannot remove %q, the exceptions file of the rule %q, before its check runs: %w", excepted.Exceptions.File, excepted.Rule, err)
-				}
-			}
-		}
-		judged, elapsed, err := ran(root, steps)
-		if err != nil {
-			return change.Excepting{}, nil, err
-		}
-		written := []change.Written{}
-		for _, step := range steps {
-			for _, excepted := range step.Exceptions {
-				written = append(written, change.Written{Check: step.Check.Name, Exceptions: excepted, Read: readExceptions(root, excepted.Exceptions)})
-			}
-		}
-		excepting, err := change.ParseExceptions(written, judged)
-		if err != nil {
-			return change.Excepting{}, nil, err
-		}
-		return excepting, elapsed, nil
-	}
 	chargedRules := func(changeLedger ledger.Ledger, root string, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
@@ -443,6 +394,77 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}, 0, nil
 		}
 		return nil, nil, 2, fmt.Errorf("the checks were not timed: %v", timing)
+	}
+	checked := func(changeLedger ledger.Ledger, root string, transition ruleTransition, direction change.NextDirection, rules []change.Rule, command string, steps []change.Step) (change.Excepting, change.Ceiling, func() (int, error), int, error) {
+		for _, step := range steps {
+			for _, excepted := range step.Exceptions {
+				if err := clearExceptions(root, excepted.Exceptions); err != nil {
+					return change.Excepting{}, nil, nil, 2, fmt.Errorf("cannot remove %q, the exceptions file of the rule %q, before its check runs: %w", excepted.Exceptions.File, excepted.Rule, err)
+				}
+			}
+		}
+		charged := func(excepting change.Excepting, elapsed []change.Elapsed) (change.Ceiling, func() (int, error), int, error) {
+			timeStop, timeRecord, code, err := timed(changeLedger, root, direction, elapsed, command)
+			if err != nil {
+				return nil, nil, code, err
+			}
+			transition.exceeded = excepting.Exceeded
+			ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, transition, direction, excepting.Judged, rules)
+			if err != nil {
+				return nil, nil, code, err
+			}
+			return change.ParseCeiling(timeStop, ruleStop), func() (int, error) {
+				for _, record := range []func() (int, error){timeRecord, ruleRecord} {
+					if code, err := record(); err != nil {
+						return code, err
+					}
+				}
+				return 0, nil
+			}, 0, nil
+		}
+		judged, elapsed, written := []change.Judged{}, []change.Elapsed{}, []change.Written{}
+		var excepting change.Excepting
+		var ceiling change.Ceiling = change.UnderCeilings{}
+		record := func() (int, error) { return 0, nil }
+		for _, step := range steps {
+			switch ceiling.(type) {
+			case change.OverCeilings:
+				return excepting, ceiling, record, 0, nil
+			case change.UnderCeilings:
+			}
+			exited, err := runCheck(root, step.Check.Command)
+			if err != nil {
+				return change.Excepting{}, nil, nil, 2, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)
+			}
+			elapsed = append(elapsed, change.Elapsed{Check: step.Check, Took: exited.Took})
+			for _, judge := range step.Judges {
+				switch j := judge.(type) {
+				case change.ByDefault:
+					judged = append(judged, change.DefaultJudged{Check: step.Check.Name, Exited: exited})
+				case change.ByExit:
+					judged = append(judged, change.ExitJudged{Check: step.Check.Name, Judge: j, Exited: exited})
+				case change.ByCommand:
+					verdict, err := runCheck(root, j.Command)
+					if err != nil {
+						return change.Excepting{}, nil, nil, 2, fmt.Errorf("cannot run the judge of the rule %q: %w", j.Rule, err)
+					}
+					judged = append(judged, change.CommandJudged{Check: step.Check.Name, Judge: j, Verdict: verdict})
+				}
+			}
+			for _, excepted := range step.Exceptions {
+				written = append(written, change.Written{Check: step.Check.Name, Exceptions: excepted, Read: readExceptions(root, excepted.Exceptions)})
+			}
+			excepting, err = change.ParseExceptions(written, judged)
+			if err != nil {
+				return change.Excepting{}, nil, nil, 2, err
+			}
+			charge, chargeRecord, code, err := charged(excepting, elapsed)
+			if err != nil {
+				return change.Excepting{}, nil, nil, code, err
+			}
+			ceiling, record = charge, chargeRecord
+		}
+		return excepting, ceiling, record, 0, nil
 	}
 	stopped := func(changeLedger ledger.Ledger, direction change.NextDirection, code int, cause error, c change.OverCeilings, recordRuns func() (int, error), command string) (int, error) {
 		over := change.OverBudget{}
@@ -966,27 +988,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				excepting, elapsed, err := excepted(root, steps)
+				excepting, ceiling, recordRuns, code, err := checked(changeLedger, root, ruleTransition{transition: change.OnTask, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }}, s.Direction, rules, "aoni guard task", steps)
 				if err != nil {
-					return 2, err
+					return code, err
 				}
 				outcome := change.ParseRuns(excepting.Judged)
-				timeStop, timeRecord, code, err := timed(changeLedger, root, s.Direction, elapsed, "aoni guard task")
-				if err != nil {
-					return code, err
-				}
-				ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnTask, at: func(rule change.Checked) change.RuleCounting { return rule.AtTask }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
-				if err != nil {
-					return code, err
-				}
-				recordRuns := func() (int, error) {
-					for _, record := range []func() (int, error){timeRecord, ruleRecord} {
-						if code, err := record(); err != nil {
-							return code, err
-						}
-					}
-					return 0, nil
-				}
 				failed := func(code int, cause error, wrap func(...error) error) (int, error) {
 					content, err := readSettings(root)
 					if err != nil {
@@ -1044,7 +1050,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return 2, fmt.Errorf("the work done was not recorded: %v", recording)
 				}
-				ceiling := change.ParseCeiling(timeStop, ruleStop)
 				switch c := ceiling.(type) {
 				case change.UnderCeilings:
 					return settled()
@@ -1114,19 +1119,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					excepting, elapsed, err := excepted(root, steps)
-					if err != nil {
-						return 2, err
-					}
-					timeStop, timeRecord, code, err := timed(changeLedger, root, s.Direction, elapsed, "aoni guard edit")
+					excepting, ceiling, recordCharges, code, err := checked(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }}, s.Direction, rules, "aoni guard edit", steps)
 					if err != nil {
 						return code, err
 					}
-					ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, ruleTransition{transition: change.OnEdit, at: func(rule change.Checked) change.RuleCounting { return rule.AtEdit }, exceeded: excepting.Exceeded}, s.Direction, excepting.Judged, rules)
-					if err != nil {
-						return code, err
-					}
-					ceiling := change.ParseCeiling(timeStop, ruleStop)
 					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ceiling)
 					if err != nil {
 						return 2, err
@@ -1146,12 +1142,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								return 2, fmt.Errorf("cannot record the misbehaving edit check: %w", err)
 							}
 						}
-						for _, record := range []func() (int, error){timeRecord, ruleRecord} {
-							if code, err := record(); err != nil {
-								return code, err
-							}
-						}
-						return 0, nil
+						return recordCharges()
 					}
 					switch c := ceiling.(type) {
 					case change.UnderCeilings:
