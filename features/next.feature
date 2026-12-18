@@ -701,6 +701,21 @@ Feature: Telling the agent the state of the change
       }
       """
 
+  @skip
+  Scenario: A change in HumanReview is given the findings of the latest review with how each was settled
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as declined
+    And the finding 2 has been settled as accepted
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And "aoni next" lists the imo finding with id 1 settled as declined
+    And "aoni next" lists the nit finding with id 2 settled as accepted
+
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
     Given a git repository on the branch "add-greeting"
