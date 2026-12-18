@@ -29,11 +29,14 @@ type Setup struct {
 	Checks []RecommendedCheck
 }
 
-var recommendedRules = map[string]RecommendedRule{
-	"lint":           {ID: "lint", statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}},
-	"small-tests":    {ID: "small-tests", statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}},
-	"coverage":       {ID: "coverage", statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}},
-	"commit-message": {ID: "commit-message", statement: "Every commit message follows the project's format.", transitions: []string{"pr"}},
+var recommendedRules = map[string]struct {
+	statement   string
+	transitions []string
+}{
+	"lint":           {statement: "The code passes the project's linter.", transitions: []string{"edit", "task", "pr"}},
+	"small-tests":    {statement: "Every small test passes.", transitions: []string{"edit", "task", "pr"}},
+	"coverage":       {statement: "Small-test coverage is at least the project's threshold.", transitions: []string{"task", "pr"}},
+	"commit-message": {statement: "Every commit message follows the project's format.", transitions: []string{"pr"}},
 }
 
 func ParseSetup(input []byte) (Setup, error) {
@@ -74,7 +77,7 @@ func ParseSetup(input []byte) (Setup, error) {
 			}
 			size = sized
 		}
-		setup.Checks = append(setup.Checks, RecommendedCheck{Rule: rule, Command: Command(given.Command), Size: size, Paths: given.Paths})
+		setup.Checks = append(setup.Checks, RecommendedCheck{Rule: RecommendedRule{ID: id, statement: rule.statement, transitions: rule.transitions}, Command: Command(given.Command), Size: size, Paths: given.Paths})
 	}
 	return setup, nil
 }
