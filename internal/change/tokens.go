@@ -57,7 +57,7 @@ func (o Offsets) Read(path string, transcript []byte) (Tokens, Offsets) {
 		var entry struct {
 			Message struct {
 				ID    string `json:"id"`
-				Usage struct {
+				Usage *struct {
 					Input         Tally `json:"input_tokens"`
 					CacheCreation Tally `json:"cache_creation_input_tokens"`
 					CacheRead     Tally `json:"cache_read_input_tokens"`
@@ -65,7 +65,7 @@ func (o Offsets) Read(path string, transcript []byte) (Tokens, Offsets) {
 				} `json:"usage"`
 			} `json:"message"`
 		}
-		if json.Unmarshal(line, &entry) != nil || entry.Message.ID == "" {
+		if json.Unmarshal(line, &entry) != nil || entry.Message.ID == "" || entry.Message.Usage == nil {
 			continue
 		}
 		messages[entry.Message.ID] = Tokens{
