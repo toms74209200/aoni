@@ -23,6 +23,15 @@ def transcript_path(workspace):
     return workspace.parent / "transcript.jsonl"
 
 
+def subagents_path(workspace):
+    """Gives the directory of the transcripts of the subagents, which Claude Code keeps beside the transcript, named after it without its extension."""
+    return transcript_path(workspace).with_suffix("") / "subagents"
+
+
+def subagent_transcript_path(workspace):
+    return subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.jsonl"
+
+
 def message(input, creation, read, output):
     """Gives one line of an assistant message using the tokens given, as Claude Code writes it."""
     entry = {
@@ -77,6 +86,18 @@ def stop_input(path):
 def transcript_with_message(workspace, input, creation, read, output):
     """Writes the lines of the start of a session that use no tokens, then the message."""
     transcript_path(workspace).write_text(SESSION.read_text() + message(input, creation, read, output))
+
+
+@given(parsers.re("a subagent transcript with a message using " + USAGE))
+def subagent_transcript_with_message(workspace, input, creation, read, output):
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(message(input, creation, read, output))
+
+
+@given(parsers.re("the subagent transcript adds a message using " + USAGE))
+def subagent_transcript_adds_message(workspace, input, creation, read, output):
+    with subagent_transcript_path(workspace).open("a") as transcript:
+        transcript.write(message(input, creation, read, output))
 
 
 @given(parsers.re("a transcript with a message written twice using " + USAGE))
