@@ -5,9 +5,9 @@ type Setting interface {
 	setting()
 }
 
-func (PolicyFile) setting() {}
-func (RuleFile) setting()   {}
-func (CheckFile) setting()  {}
+func (RecommendedPolicy) setting() {}
+func (RuleFile) setting()          {}
+func (CheckFile) setting()         {}
 
 //sumtype:decl
 type SettingWriting interface {

@@ -32,7 +32,8 @@ func TestRecommendedPolicies(t *testing.T) {
 
 			names := []string{}
 			contents := map[string]string{}
-			for _, file := range got {
+			for _, recommended := range got {
+				file := recommended.File()
 				names = append(names, file.Name)
 				contents[file.Name] = string(file.Content)
 			}

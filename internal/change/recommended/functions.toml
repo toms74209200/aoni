@@ -1,2 +1,0 @@
-review = true
-text = "A function adds something its callers would otherwise write: no wrapper used in one place, and no function that only calls one level down."

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/quick"
@@ -21,16 +22,18 @@ func TestWriteSettingProperties(t *testing.T) {
 		name     string
 		property any
 	}{
-		{name: "when WriteSetting with no .shampoo then returns it written with the policy in its file", property: func(content []byte) bool {
+		{name: "when WriteSetting with no .shampoo then returns it written with the policy in its file", property: func(text string, review bool) bool {
 			root := t.TempDir()
+			policy := change.RecommendedPolicy{ID: "tests", Text: text, Review: review}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, policy)
 
 			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
-			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, content)
+			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, policy.File().Content)
 		}},
-		{name: "when WriteSetting with other policies then returns it written with the policy in its file beside them", property: func(content, other []byte) bool {
+		{name: "when WriteSetting with other policies then returns it written with the policy in its file beside them", property: func(text string, review bool, other []byte) bool {
 			root := t.TempDir()
+			policy := change.RecommendedPolicy{ID: "tests", Text: text, Review: review}
 			if err := os.MkdirAll(filepath.Join(root, ".shampoo", "policies"), os.ModePerm); err != nil {
 				return false
 			}
@@ -38,16 +41,16 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, policy)
 
 			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			if err != nil {
 				return false
 			}
 			beside, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "errors.toml"))
-			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, content) && bytes.Equal(beside, other)
+			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(written, policy.File().Content) && bytes.Equal(beside, other)
 		}},
-		{name: "when WriteSetting with the policy already there then returns it kept with the file as it was", property: func(content, existing []byte) bool {
+		{name: "when WriteSetting with the policy already there then returns it kept with the file as it was", property: func(text string, review bool, existing []byte) bool {
 			root := t.TempDir()
 			if err := os.MkdirAll(filepath.Join(root, ".shampoo", "policies"), os.ModePerm); err != nil {
 				return false
@@ -56,7 +59,7 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: content})
+			got := WriteSetting(root, change.RecommendedPolicy{ID: "tests", Text: text, Review: review})
 
 			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "policies", "tests.toml"))
 			return err == nil && reflect.DeepEqual(got, change.SettingKept{Path: ".shampoo/policies/tests.toml"}) && bytes.Equal(kept, existing)
@@ -105,7 +108,7 @@ func TestWriteSettingProperties(t *testing.T) {
 			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "checks", "lint.toml"))
 			return err == nil && reflect.DeepEqual(got, change.SettingKept{Path: ".shampoo/checks/lint.toml"}) && bytes.Equal(kept, existing)
 		}},
-		{name: "when WriteSetting with a policy beyond the file size limit then returns it unwritten with no file left", property: func(first byte, rest []byte) bool {
+		{name: "when WriteSetting with a policy beyond the file size limit then returns it unwritten with no file left", property: func(first byte, rest string) bool {
 			root := t.TempDir()
 			var limit syscall.Rlimit
 			if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
@@ -115,7 +118,7 @@ func TestWriteSettingProperties(t *testing.T) {
 				return false
 			}
 
-			got := WriteSetting(root, change.PolicyFile{Name: "tests", Content: append(bytes.Repeat([]byte{first}, 1<<20+1), rest...)})
+			got := WriteSetting(root, change.RecommendedPolicy{ID: "tests", Text: strings.Repeat(string(rune(first)), 1<<20+1) + rest, Review: true})
 
 			if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
 				return false
