@@ -1,7 +1,6 @@
 import json
 import re
 import subprocess
-from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then
 
@@ -143,24 +142,6 @@ def pull_request_open_before_head(fake_gh, workspace, environment, branch):
 def question_answered(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
     assert result.returncode == 0, result.stderr
-
-
-@given('the ledger holds the approval by the rules without "rules"')
-def approval_by_rules_without_rules(workspace, environment):
-    """Rewrites the one approval of the ledger as aoni recorded an approval by the rules before it named them (#414)."""
-    common = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    (approval,) = (Path(common) / "aoni" / "changes").rglob("approvals/*.json")
-    record = json.loads(approval.read_text())
-    assert record["by"] == "rule", record
-    del record["rules"]
-    approval.write_text(json.dumps(record) + "\n")
 
 
 @given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
