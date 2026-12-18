@@ -549,6 +549,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:ac4814b17277
   Scenario: A change in AgentReview is told only the severities in use and their fields
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -572,6 +573,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:1baf81f8499e
   Scenario: The prompt names only the severities in use and their fields
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine = { review = { severities = ["must", "nit"] } }
@@ -795,6 +797,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:a1fa3190e062
   Scenario Outline: A change in AgentReview whose severities in use are not valid reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>

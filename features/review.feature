@@ -653,6 +653,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:147f0e52b473
   Scenario: Reviewing with a finding of a severity not in use leaves the change in AgentReview
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.review.severities = ["must", "imo"]
@@ -666,6 +667,7 @@ Feature: Recording the findings of AgentReview
     And "aoni next" still reports the state "AgentReview"
 
   @skip
+  @sha:4b7e1a9411bc
   Scenario Outline: Severities in use that are not valid are the failure of aoni
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line <line>
