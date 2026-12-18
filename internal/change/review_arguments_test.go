@@ -4,6 +4,7 @@ package change
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -50,6 +51,7 @@ func TestParseReviewArguments(t *testing.T) {
 		{name: "when ParseReviewArguments with no arguments then returns ReadFindings", args: []string{}, want: ReadFindings{}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --resolve 1 accepted then returns ResolveFinding accepting the first finding", args: []string{"--resolve", "1", "accepted"}, want: ResolveFinding{Resolution: Resolution{ID: 1, Settlement: Accepted{}}}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --resolve 2 declined then returns ResolveFinding declining the second finding", args: []string{"--resolve", "2", "declined"}, want: ResolveFinding{Resolution: Resolution{ID: 2, Settlement: Declined{}}}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --resolve, the largest int as id and accepted then returns ResolveFinding accepting the id", args: []string{"--resolve", strconv.Itoa(math.MaxInt), "accepted"}, want: ResolveFinding{Resolution: Resolution{ID: math.MaxInt, Settlement: Accepted{}}}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with an id that is not a number then returns an error naming it", args: []string{"--resolve", "one", "accepted"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: "one" is not a whole number of 0 or more`},
 		{name: "when ParseReviewArguments with a negative id then returns an error", args: []string{"--resolve", "-1", "accepted"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: flag provided but not defined: -1`},
 		{name: "when ParseReviewArguments with the id 0 then returns an error naming the id", args: []string{"--resolve", "0", "accepted"}, wantErr: `the id 0 names no finding: ids count the findings of the review from 1`},
@@ -59,12 +61,14 @@ func TestParseReviewArguments(t *testing.T) {
 		{name: "when ParseReviewArguments with an argument after the resolution then returns an error", args: []string{"--resolve", "1", "accepted", "now"}, wantErr: `usage: aoni review --resolve <id> accepted|declined: an id and a resolution are needed, and nothing more`},
 		{name: "when ParseReviewArguments with --reply 1 then returns ReplyInThread of the first thread", args: []string{"--reply", "1"}, want: ReplyInThread{Thread: 1}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --reply 3 then returns ReplyInThread of the third thread", args: []string{"--reply", "3"}, want: ReplyInThread{Thread: 3}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --reply of the largest int then returns ReplyInThread of that thread", args: []string{"--reply", strconv.Itoa(math.MaxInt)}, want: ReplyInThread{Thread: math.MaxInt}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --reply 0 then returns an error naming the thread", args: []string{"--reply", "0"}, wantErr: `the thread 0 names no thread: threads count from 1`},
 		{name: "when ParseReviewArguments with --reply of a thread that is not a number then returns an error", args: []string{"--reply", "one"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: invalid value "one" for flag -reply: `},
 		{name: "when ParseReviewArguments with --reply and an argument after the thread then returns an error", args: []string{"--reply", "1", "agree"}, wantErr: `usage: aoni review --reply <thread>: a thread is needed, and nothing more`},
 		{name: "when ParseReviewArguments with --reply and --resolve then returns an error", args: []string{"--resolve", "--reply", "1"}, wantErr: `usage: aoni review --reply <thread>: a thread is needed, and nothing more`},
 		{name: "when ParseReviewArguments with --dispute 1 then returns DisputeFinding of the first finding", args: []string{"--dispute", "1"}, want: DisputeFinding{ID: 1}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --dispute 3 then returns DisputeFinding of the third finding", args: []string{"--dispute", "3"}, want: DisputeFinding{ID: 3}, wantErr: `<nil>`},
+		{name: "when ParseReviewArguments with --dispute of the largest int then returns DisputeFinding of that finding", args: []string{"--dispute", strconv.Itoa(math.MaxInt)}, want: DisputeFinding{ID: math.MaxInt}, wantErr: `<nil>`},
 		{name: "when ParseReviewArguments with --dispute 0 then returns an error naming the id", args: []string{"--dispute", "0"}, wantErr: `the id 0 names no finding: ids count the findings of the review from 1`},
 		{name: "when ParseReviewArguments with --dispute -1 then returns an error naming the id", args: []string{"--dispute", "-1"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: invalid value "-1" for flag -dispute: `},
 		{name: "when ParseReviewArguments with --dispute of an id that is not a number then returns an error", args: []string{"--dispute", "one"}, wantErr: `usage: aoni review [--resolve <id> accepted|declined | --reply <thread> | --dispute <id>]: invalid value "one" for flag -dispute: `},
