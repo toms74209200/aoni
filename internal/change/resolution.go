@@ -74,9 +74,17 @@ func resolution(id int, name string) (Resolution, error) {
 	if id < 1 {
 		return Resolution{}, fmt.Errorf("the id %d names no finding: ids count the findings of the review from 1", id)
 	}
-	settlement, known := map[string]Settlement{Accepted{}.String(): Accepted{}, Declined{}.String(): Declined{}}[name]
-	if !known {
-		return Resolution{}, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
+	settled, err := parseSettlement(name)
+	if err != nil {
+		return Resolution{}, err
 	}
-	return Resolution{ID: FindingID(id), Settlement: settlement}, nil
+	return Resolution{ID: FindingID(id), Settlement: settled}, nil
+}
+
+func parseSettlement(name string) (Settlement, error) {
+	settled, known := map[string]Settlement{Accepted{}.String(): Accepted{}, Declined{}.String(): Declined{}}[name]
+	if !known {
+		return nil, fmt.Errorf("the resolution %q is neither accepted nor declined", name)
+	}
+	return settled, nil
 }
