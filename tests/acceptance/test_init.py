@@ -25,6 +25,32 @@ def policy_written_by_hand(workspace, policy):
     path.write_text(HAND_WRITTEN)
 
 
+@given(parsers.parse('a policy "{policy}" written by hand marked for review'))
+def policy_written_by_hand_marked(workspace, policy):
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("review = true\ntext = 'Written by hand.'\n")
+
+
+@given(parsers.re(r'every recommended policy(?: but "(?P<but>[^"]+)")? written by hand with (?P<review>no "review"|"review" false)$'))
+def recommended_policies_written_by_hand(workspace, but, review):
+    content = {'no "review"': HAND_WRITTEN, '"review" false': "review = false\n" + HAND_WRITTEN}[review]
+    recommended = tomllib.loads((ACCEPTANCE / "recommended_policies.toml").read_text())
+    directory = workspace / ".shampoo" / "policies"
+    directory.mkdir(parents=True, exist_ok=True)
+    for policy in recommended:
+        if policy != but:
+            (directory / f"{policy}.toml").write_text(content)
+
+
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)" (?P<shape>that is not TOML|whose review is a string)$'))
+def policy_not_taken(workspace, policy, shape):
+    content = {"that is not TOML": "text = 'unclosed\n", "whose review is a string": "review = \"true\"\ntext = 'Written by hand.'\n"}[shape]
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+
+
 @given(parsers.parse('a rule "{rule}" written by hand'))
 def rule_written_by_hand(workspace, rule):
     path = workspace / ".shampoo" / "rules" / f"{rule}.toml"
@@ -129,9 +155,9 @@ def policies_prints_every_policy(aoni_binary, workspace, environment, directory)
         assert tomllib.loads(path.read_text())["text"] in printed.stdout, printed.stdout
 
 
-@then(parsers.parse('stdout is JSON whose "written" lists the files under "{directory}"'))
-def written_lists_files(workspace, result, directory):
-    assert sorted(json.loads(result.stdout)["written"]) == files_under(workspace, directory), result.stdout
+@then(parsers.parse('stdout is JSON whose "{key}" lists the files under "{directory}"'))
+def json_list_lists_files(workspace, result, key, directory):
+    assert sorted(json.loads(result.stdout)[key]) == files_under(workspace, directory), result.stdout
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is empty'))
