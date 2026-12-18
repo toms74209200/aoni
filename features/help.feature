@@ -95,6 +95,7 @@ Feature: Printing what the commands do
     And stderr contains "-greet"
 
   @skip
+  @sha:b74322a410e3
   Scenario Outline: A help flag after a command is a usage error
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <command> <flag>" leaving stdin open
