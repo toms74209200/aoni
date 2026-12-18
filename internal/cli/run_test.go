@@ -3508,6 +3508,34 @@ func TestRunInit(t *testing.T) {
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
+		{name: "when Run with init and every policy kept with none marked for review then returns 0 reporting them kept with the notice of no policy marked on stderr", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "functions", Content: []byte("text = 'f'\n")}, {Name: "tests", Content: []byte("review = false\ntext = 't'\n")}}, nil
+		}, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingKept{Path: path}
+		}, want: 0, wantStdout: `{"written":[],"kept":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: "no policy under .shampoo/policies/ is marked for review, so AgentReview has no policy to review the change against; a policy is marked for review with review = true in its file under .shampoo/policies/\n"},
+		{name: "when Run with init and every policy kept with one marked for review then returns 0 reporting them kept with nothing on stderr", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "functions", Content: []byte("text = 'f'\n")}, {Name: "naming", Content: []byte("review = true\ntext = 'n'\n")}}, nil
+		}, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
+			var path string
+			switch s := setting.(type) {
+			case change.PolicyFile:
+				path = "p/" + s.Name
+			case change.RuleFile:
+				path = "r/" + s.Name
+			case change.CheckFile:
+				path = "c/" + s.Name
+			}
+			return change.SettingKept{Path: path}
+		}, want: 0, wantStdout: `{"written":[],"kept":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
 		{name: "when Run with init and a policy that is not TOML then returns 2 naming its file writing nothing with nothing on stdout", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "naming", Content: []byte("text = 'unclosed\n")}}, nil
 		}, writeSetting: func(root string, setting change.Setting) change.SettingWriting {

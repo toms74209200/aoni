@@ -394,7 +394,6 @@ Feature: Writing the recommended settings of a project with no choices
       | {"checks": ["lint"]}                                                              |
       | not JSON                                                                          |
 
-  @skip
   @sha:0413c99d9f23
   Scenario Outline: With no policy marked for review init says so on stderr
     Given a git repository on the branch "add-greeting"
@@ -411,7 +410,6 @@ Feature: Writing the recommended settings of a project with no choices
       | no "review"      |
       | "review" false   |
 
-  @skip
   @sha:0a54faace6be
   Scenario: With no policy marked for review the report is unchanged
     Given a git repository on the branch "add-greeting"
@@ -421,7 +419,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "kept" lists the files under ".shampoo/"
     And stdout is JSON whose "written" is empty
 
-  @skip
   @sha:e2d176a29eb8
   Scenario: A recommended policy init writes is marked for review
     Given a git repository on the branch "add-greeting"
@@ -431,7 +428,6 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "written" is ".shampoo/policies/tests.toml" alone
     And stderr is empty
 
-  @skip
   @sha:d22f69d04314
   Scenario Outline: A policy kept from before init that is marked for review counts
     Given a git repository on the branch "add-greeting"

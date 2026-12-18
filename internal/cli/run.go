@@ -143,7 +143,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, fmt.Errorf("cannot read the policies: %w", err)
 		}
-		if _, err := change.ParsePolicies(read); err != nil {
+		found, err := change.ParsePolicies(read)
+		if err != nil {
 			return 2, err
 		}
 		files := setup.Settings()
@@ -151,10 +152,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			Written []string `json:"written"`
 			Kept    []string `json:"kept"`
 		}{Written: []string{}, Kept: []string{}}
+		written := []change.PolicyFile{}
 		for _, file := range files {
 			switch w := writeSetting(root, file).(type) {
 			case change.SettingWritten:
 				report.Written = append(report.Written, w.Path)
+				if policy, isPolicy := file.(change.PolicyFile); isPolicy {
+					written = append(written, policy)
+				}
 			case change.SettingKept:
 				report.Kept = append(report.Kept, w.Path)
 			case change.SettingUnwritten:
@@ -163,6 +168,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		if err := json.NewEncoder(stdout).Encode(report); err != nil {
 			return 2, fmt.Errorf("cannot write the report of init: %w", err)
+		}
+		added, err := change.ParsePolicies(written)
+		if err != nil {
+			return 2, err
+		}
+		if _, err := fmt.Fprint(stderr, append(found, added...).ReviewNotice()); err != nil {
+			return 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
 		}
 		return 0, nil
 	}
