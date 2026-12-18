@@ -924,6 +924,26 @@ Feature: Checking the work of the change
       | task       |
       | edit       |
 
+  @skip
+  Scenario Outline: Every rule on a check is judged before stopping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "exacting" guarding <transition> with check "lint" and budget = { violations = 0, runs = 1 }
+    And a rule "lenient" guarding <transition> with check "lint"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "exacting"
+    And stderr contains "lenient"
+    And stderr contains "Stuck"
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:919d05190b54
   Scenario Outline: A check's size, which aoni does not time yet, leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
