@@ -522,12 +522,12 @@ func TestParseState(t *testing.T) {
 func TestDivergences(t *testing.T) {
 	tests := []struct {
 		name    string
-		records []ReviewRecord
+		records ReviewRecords
 		want    []Stuck
 	}{
-		{name: "when divergences with no review then returns none", records: []ReviewRecord{}, want: []Stuck{}},
-		{name: "when divergences with reviews that converge then returns none", records: []ReviewRecord{{Direction: 0, Convergence: Converging{}}, {Direction: 1, Convergence: Converging{}}}, want: []Stuck{}},
-		{name: "when divergences with reviews that did not converge then returns each stuck in its direction", records: []ReviewRecord{{Direction: 0, Convergence: Diverged{Policies: []string{"functions"}}}, {Direction: 1, Convergence: Converging{}}, {Direction: 1, Convergence: Diverged{Policies: []string{"tests", "dead-code"}}}}, want: []Stuck{{Direction: 0, Cause: Diverged{Policies: []string{"functions"}}}, {Direction: 1, Cause: Diverged{Policies: []string{"tests", "dead-code"}}}}},
+		{name: "when divergences with no review then returns none", records: ReviewRecords{}, want: []Stuck{}},
+		{name: "when divergences with reviews that converge then returns none", records: ReviewRecords{SettledRecord{Record: ReviewRecord{Direction: 0, Convergence: Converging{}}}, SettledRecord{Record: ReviewRecord{Direction: 1, Convergence: Converging{}}}}, want: []Stuck{}},
+		{name: "when divergences with reviews that did not converge then returns each stuck in its direction", records: ReviewRecords{SettledRecord{Record: ReviewRecord{Direction: 0, Convergence: Diverged{Policies: []string{"functions"}}}}, SettledRecord{Record: ReviewRecord{Direction: 1, Convergence: Converging{}}}, SettledRecord{Record: ReviewRecord{Direction: 1, Convergence: Diverged{Policies: []string{"tests", "dead-code"}}}}}, want: []Stuck{{Direction: 0, Cause: Diverged{Policies: []string{"functions"}}}, {Direction: 1, Cause: Diverged{Policies: []string{"tests", "dead-code"}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -535,6 +535,34 @@ func TestDivergences(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestVerdicts(t *testing.T) {
+	tests := []struct {
+		name      string
+		records   ReviewRecords
+		discussed map[ReviewIndex]Verdict
+		failed    error
+		want      []Verdict
+		wantErr   error
+	}{
+		{name: "when verdicts with no record then returns no verdict", records: ReviewRecords{}, want: []Verdict{}},
+		{name: "when verdicts with a record sent back then returns it sent back over its discussion", records: ReviewRecords{SentBackRecord{Record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}}, discussed: map[ReviewIndex]Verdict{0: Fixing{Saw: Unkept{}}}, want: []Verdict{SentBack{Review: 0, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}}},
+		{name: "when verdicts with a record settled with a finding unresolved then returns it unsettled after its resolutions", records: ReviewRecords{SettledRecord{Record: ReviewRecord{Review: Review{Findings: []Finding{Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Convergence: Converging{}, closed: []Resolution{{ID: 1, Settlement: Accepted{}}}}}}, discussed: map[ReviewIndex]Verdict{0: Clean{Review: 0, Saw: Unkept{}, Threads: SettledThreads{Discussions: Discussions{}}}}, want: []Verdict{Unsettled{Review: 0, Next: 1, Listed: []Listed{{ID: 1, Finding: Imo{Alternative: "a", Tradeoff: "t"}, Standing: Accepted{}}, {ID: 2, Finding: Nit{Fix: "f"}, Standing: Unresolved{}}}}}},
+		{name: "when verdicts with records of every finding settled then returns the verdict of each discussion", records: ReviewRecords{SettledRecord{Record: ReviewRecord{Review: Review{Findings: []Finding{Nit{Fix: "f"}}}, Saw: Unkept{}, Convergence: Converging{}, closed: []Resolution{{ID: 1, Settlement: Declined{}}}}}, SettledRecord{Record: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}}}, discussed: map[ReviewIndex]Verdict{0: Fixing{Saw: Unkept{}}, 1: Clean{Review: 1, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Threads: SettledThreads{Discussions: Discussions{}}}}, want: []Verdict{Fixing{Saw: Unkept{}}, Clean{Review: 1, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Threads: SettledThreads{Discussions: Discussions{}}}}},
+		{name: "when verdicts with a discussion that fails then returns the error", records: ReviewRecords{SentBackRecord{Record: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}}, failed: errors.New("cannot count the threads of the review 0 in the ledger: permission denied"), wantErr: errors.New("cannot count the threads of the review 0 in the ledger: permission denied")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := verdicts(tt.records, func(review ReviewIndex, _ Saw) (Verdict, error) {
+				return tt.discussed[review], tt.failed
+			})
+
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

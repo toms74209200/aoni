@@ -32,13 +32,11 @@ func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func
 		return Noted{}, err
 	}
 	noted := Noted{Decided: decided}
-	_, latest, _, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
-		return Unreviewed{}, nil
-	})
+	read, err := reviewRecords(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute)
 	if err != nil {
 		return Noted{}, err
 	}
-	noted.Findings = latest.Listing()
+	noted.Findings = read.Latest().Listing()
 	return noted, nil
 }
 
