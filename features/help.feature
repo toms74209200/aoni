@@ -4,9 +4,9 @@ Feature: Printing what the commands do
   command shampoo already has keeps shampoo's name and shape in aoni
   (#119: what shampoo has, aoni does the same way; the decisions policy),
   so aoni takes the three spellings shampoo takes: `help`, `-h` and
-  `--help`. Today aoni takes none of them: `aoni help` is an unknown
-  command and `-h` and `--help` are flags it does not define, and each
-  exits 2 with an error on stderr.
+  `--help`. Before this feature aoni took none of them: `aoni help` was
+  an unknown command and `-h` and `--help` were flags it did not define,
+  and each exited 2 with an error on stderr.
 
   The help goes to stdout with exit 0, as shampoo's does: asking for help
   is not a failure, so it is not exit 2, which docs/requirements.md keeps
