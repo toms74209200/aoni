@@ -1185,7 +1185,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping
     And the review screen shows no thread
 
-  @skip
   @sha:69ff16512a17
   Scenario: The review screen shows the why and why not in the note of the decisions of Scoping
     Given a git repository on the branch "add-greeting"

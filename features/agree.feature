@@ -75,7 +75,6 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @skip
   @sha:4bb2da49376d
   Scenario Outline: Agreeing with an empty decision leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -94,7 +93,6 @@ Feature: Recording the agreed scope of the change
       | why         |
       | why_not     |
 
-  @skip
   @sha:67741699fc88
   Scenario Outline: Agreeing with a decision of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -129,7 +127,6 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @skip
   @sha:7f15bd608780
   Scenario Outline: Agreeing with a decision of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
@@ -216,7 +213,6 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:cd3fd85e711b
   Scenario: Agreeing with why and why_not records the scope
     Given a git repository on the branch "add-greeting"

@@ -177,7 +177,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "summary"
 
-  @skip
   @sha:289a4caa631b
   Scenario: The summary holds the why and why not of the agreed decisions
     Given a git repository on the branch "add-greeting"
@@ -208,7 +207,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the answered question and of the approval by the human
 
-  @skip
   @sha:e6e503570449
   Scenario: The summary leaves out the findings of the approved review
     Given a git repository on the branch "add-greeting"
@@ -225,7 +223,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
 
-  @skip
   @sha:ca82be691b41
   Scenario: The summary leaves out the threads of the approved round of HumanReview
     Given a git repository on the branch "add-greeting"
