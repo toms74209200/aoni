@@ -573,7 +573,6 @@ Feature: Measuring the process of merged changes against its own history
       | a merged change of 10 changed lines that used 0 tokens    |
       | a merged change of 0 changed lines that used 10000 tokens |
 
-  @skip
   @sha:b2789073ff95
   Scenario: A merged change approved by the human records the approval of the human
     Given a git repository on the branch "add-greeting"
@@ -583,7 +582,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
 
-  @skip
   @sha:8bb9a3dbe0e0
   Scenario: A merged change that skipped HumanReview records the rules that approved it
     Given a git repository with "go.sum" committed on the branch "master"
@@ -600,7 +598,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
 
-  @skip
   @sha:9e3da26bb680
   Scenario: A merged change approved by the rules recorded without "rules" records the approval by the rules with no rule named
     Given a git repository with "go.sum" committed on the branch "master"
@@ -617,7 +614,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule"}
 
-  @skip
   @sha:9735f140e656
   Scenario: A merged change approved without "by" in the ledger records the approval with no approver
     Given a git repository with "go.sum" committed on the branch "master"
@@ -634,7 +630,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "update-dependencies" hold the "approval" {}
 
-  @skip
   @sha:84caab249779
   Scenario: A record written before the approval was recorded draws the limits with no approval
     Given a git repository on the branch "add-greeting"
@@ -646,7 +641,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
 
-  @skip
   @sha:b09d56a3d965
   Scenario: The approval of a merged change is no outlier and has no entry in the effect
     Given a git repository on the branch "add-greeting"
