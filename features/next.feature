@@ -253,11 +253,15 @@ Feature: Telling the agent the state of the change
 
   The "decisions" are the decisions aoni agree recorded last, which take
   the place of those agreed before (agree.feature), in the shape the
-  ledger keeps them: "scope", "done_when", "approach", "commit_plan" and
-  "skip_human_review", true or false, false when the ledger holds none, as
-  aoni agree reads its absence. Beside them, "answers", named as the
-  ledger names them, lists every question of the change the human has
-  answered, in the order they were asked, each with the "decision",
+  ledger keeps them: "scope", "done_when", "approach", "commit_plan",
+  "why" and "why_not" when the ledger holds them, and "skip_human_review",
+  true or false, false when the ledger holds none, as aoni agree reads its
+  absence. An agreement without "why" or "why_not", as those recorded
+  before aoni took them, gives no key for it: the absence is in the shape
+  the ledger keeps, and an empty string would read as an agreed "why"
+  with nothing in it, which aoni agree rejects. Beside them, "answers",
+  named as the ledger names them, lists every question of the change the
+  human has answered, in the order they were asked, each with the "decision",
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
   been answered, as "failures" is [] while none failed. The agreed
@@ -570,6 +574,28 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": true,
+        "answers": [],
+        "directions": []
+      }
+      """
+
+  @skip
+  Scenario: A change in Editing is given the why and why not agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with why and why_not
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
         "answers": [],
         "directions": []
       }
