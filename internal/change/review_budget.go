@@ -40,13 +40,11 @@ func ParseReviewBudget(settings SettingsFile) (ReviewBudget, error) {
 	var fields struct {
 		StateMachine struct {
 			Review struct {
-				MaxReviews        any `toml:"max-reviews"`
-				MaxFailedAttempts any `toml:"max-failed-attempts"`
+				MaxReviews any `toml:"max-reviews"`
 			} `toml:"review"`
 		}
 	}
 	fields.StateMachine.Review.MaxReviews = int64(5)
-	fields.StateMachine.Review.MaxFailedAttempts = int64(2)
 	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
 		return ReviewBudget{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.review] a table: %w", err)
 	}
@@ -57,12 +55,9 @@ func ParseReviewBudget(settings SettingsFile) (ReviewBudget, error) {
 	if reviews < 1 {
 		return ReviewBudget{}, fmt.Errorf("[state-machine.review] max-reviews %d of .shampoo/settings.toml is less than one", reviews)
 	}
-	charges, integer := fields.StateMachine.Review.MaxFailedAttempts.(int64)
-	if !integer {
-		return ReviewBudget{}, errors.New("[state-machine.review] max-failed-attempts of .shampoo/settings.toml is not an integer")
-	}
-	if charges < 0 {
-		return ReviewBudget{}, fmt.Errorf("[state-machine.review] max-failed-attempts %d of .shampoo/settings.toml is negative", charges)
+	charges, err := ParseBudget(settings, ReviewAttempts, 2)
+	if err != nil {
+		return ReviewBudget{}, err
 	}
 	return ReviewBudget{Reviews: int(reviews), Charges: int(charges)}, nil
 }

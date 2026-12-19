@@ -671,7 +671,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Decisions change.Decided `json:"decisions"`
 				}{state, change.Continue{}, decisions}
 			case change.Merged:
-				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				telemetry, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
 				if err != nil {
 					return 2, err
 				}
@@ -690,7 +690,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return nil, 2, fmt.Errorf("%s was not recorded: %v", what, recording)
 				}
-				signal := func(measured change.Measured) (any, int, error) {
+				signal := func(measured change.Measured, history []change.Statistic) (any, int, error) {
 					effect := change.ParseEffect(measured.Earlier, measured.Measures).Comparisons()
 					outliers := change.ParseLimits(measured.Earlier).Outliers(branch, measured.Measures)
 					if len(outliers) == 0 {
@@ -700,7 +700,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							Effect []change.Comparison `json:"effect,omitempty"`
 						}{state, change.MergedPR{}, effect}, 0, nil
 					}
-					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
+					return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
 						return struct {
 							State       change.State              `json:"state"`
 							Action      change.Action             `json:"action"`
@@ -710,9 +710,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}{state, change.ReviewWorkflow{}, outliers, measured.MustThreads(branch), effect}, 0, nil
 					})
 				}
+				handedOver := func(history []change.Statistic, then func() (any, int, error)) (any, int, error) {
+					handOver, err := change.ParseHandOver(history, settled)
+					if err != nil {
+						return nil, 2, err
+					}
+					switch h := handOver.(type) {
+					case change.BudgetLeft:
+						return then()
+					case change.HandedOver:
+						return struct {
+							State   change.State          `json:"state"`
+							Action  change.Action         `json:"action"`
+							Reviews []change.FailedReview `json:"reviews"`
+						}{state, change.HandToHuman{}, h.Reviews}, 0, nil
+					}
+					return nil, 2, fmt.Errorf("the budget of failed workflow reviews is neither left nor spent: %v", handOver)
+				}
 				switch t := telemetry.(type) {
 				case change.Measured:
-					signalled, code, err := signal(t)
+					signalled, code, err := handedOver(history, func() (any, int, error) {
+						return signal(t, history)
+					})
 					if err != nil {
 						return code, err
 					}
@@ -732,14 +751,25 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}), "the measures of the change", func() (any, int, error) {
-						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
+					merged := change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}
+					signalled, code, err := recorded(changeLedger.Measure(change.StatisticIndex(len(history)), merged), "the measures of the change", func() (any, int, error) {
+						withMerged := append(slices.Clip(history), merged)
+						return handedOver(withMerged, func() (any, int, error) {
+							return signal(change.Measured{Measures: measures, Listed: listed, Earlier: history}, withMerged)
+						})
 					})
 					if err != nil {
 						return code, err
 					}
 					report = signalled
 				case change.Reviewed:
+					handed, code, err := handedOver(history, func() (any, int, error) {
+						return report, 0, nil
+					})
+					if err != nil {
+						return code, err
+					}
+					report = handed
 				}
 				switch d := drop(branch, changeLedger.Name).(type) {
 				case change.DropFailed:
@@ -887,7 +917,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			answer := func(record func([]byte) (change.Recording, error)) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -939,7 +969,27 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.Merged:
-				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+				_, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				if err != nil {
+					return 2, err
+				}
+				handOver, err := change.ParseHandOver(history, settled)
+				if err != nil {
+					return 2, err
+				}
+				switch handOver.(type) {
+				case change.BudgetLeft:
+					return 1, errors.New("the pull request of this change is merged and the budget of failed workflow reviews is not spent; no direction is open; aoni answer leaves Asking, Stuck, HumanReview and a spent budget in Merged only")
+				case change.HandedOver:
+					return answer(func(input []byte) (change.Recording, error) {
+						parsed, err := change.ParseAnswer(input)
+						if err != nil {
+							return nil, err
+						}
+						return changeLedger.DirectProcess(change.StatisticIndex(len(history)), change.HumanDirection{Direction: parsed}), nil
+					})
+				}
+				return 2, fmt.Errorf("the budget of failed workflow reviews is neither left nor spent: %v", handOver)
 			case change.Abandoned:
 				return 1, errors.New("the change is abandoned and in Abandoned; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			}
@@ -1033,7 +1083,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}
-					budget, err := change.ParseBudget(settings)
+					budget, err := change.ParseBudget(settings, change.HarnessRepairAttempts, 3)
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}

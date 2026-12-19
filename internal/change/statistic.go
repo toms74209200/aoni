@@ -22,8 +22,13 @@ type MergedChange struct {
 
 type WorkflowReview struct{}
 
+type HumanDirection struct {
+	Direction Answer `json:"direction"`
+}
+
 func (MergedChange) statistic()   {}
 func (WorkflowReview) statistic() {}
+func (HumanDirection) statistic() {}
 
 func (WorkflowReview) MarshalJSON() ([]byte, error) {
 	return []byte(`{"review":"workflow"}`), nil
@@ -35,7 +40,7 @@ func changesOf(records []Statistic) []Measures {
 		switch r := record.(type) {
 		case MergedChange:
 			changes = append(changes, r.Measures)
-		case WorkflowReview:
+		case WorkflowReview, HumanDirection:
 		}
 	}
 	return changes
@@ -58,6 +63,13 @@ func ParseStatistic(content []byte) (Statistic, error) {
 			return nil, fmt.Errorf("the statistic records the review %q, which is not of the workflow", name)
 		}
 		return WorkflowReview{}, nil
+	}
+	if direction, given := fields["direction"]; given {
+		answer, err := ParseAnswer(direction)
+		if err != nil {
+			return nil, fmt.Errorf("the direction of the statistic %s is broken: %w", content, err)
+		}
+		return HumanDirection{Direction: answer}, nil
 	}
 	var merged MergedChange
 	lacking := func(key string) error {

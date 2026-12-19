@@ -27,9 +27,7 @@ func TestParseReviewBudget(t *testing.T) {
 		{name: "when ParseReviewBudget with a review that is an integer then returns an error", settings: "state-machine.review = 3\n", wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.review] a table`},
 		{name: "when ParseReviewBudget with a max-reviews that is a float then returns an error", settings: "state-machine.review.max-reviews = 1.5\n", wantErr: `[state-machine.review] max-reviews of .shampoo/settings.toml is not an integer`},
 		{name: "when ParseReviewBudget with a max-reviews of zero then returns an error naming it", settings: "state-machine.review.max-reviews = 0\n", wantErr: `[state-machine.review] max-reviews 0 of .shampoo/settings.toml is less than one`},
-		{name: "when ParseReviewBudget with a max-failed-attempts that is a string then returns an error", settings: "state-machine.review.max-failed-attempts = \"2\"\n", wantErr: `[state-machine.review] max-failed-attempts of .shampoo/settings.toml is not an integer`},
-		{name: "when ParseReviewBudget with a max-failed-attempts that is a float then returns an error", settings: "state-machine.review.max-failed-attempts = 1.5\n", wantErr: `[state-machine.review] max-failed-attempts of .shampoo/settings.toml is not an integer`},
-		{name: "when ParseReviewBudget with a negative max-failed-attempts then returns an error naming it", settings: "state-machine.review.max-failed-attempts = -1\n", wantErr: `[state-machine.review] max-failed-attempts -1 of .shampoo/settings.toml is negative`},
+		{name: "when ParseReviewBudget with a negative max-failed-attempts then returns the error of the budget", settings: "state-machine.review.max-failed-attempts = -1\n", wantErr: `[state-machine.review] max-failed-attempts -1 of .shampoo/settings.toml is negative`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

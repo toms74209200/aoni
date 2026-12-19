@@ -86,6 +86,10 @@ func TestParseEffectOfTokensPerChangedLine(t *testing.T) {
 			MergedChange{Measures: Measures{ChangedLines: 1, Tokens: &Tokens{Input: 80}}},
 			MergedChange{Measures: Measures{ChangedLines: 1, Tokens: &Tokens{Input: 90}}},
 		}, current: Measures{ChangedLines: 1, Tokens: &Tokens{Output: 100}}, want: Effect{Compared: []Comparison{{Measure: "rounds", Verdict: Unchanged{}}, {Measure: "must-findings", Verdict: Unchanged{}}, {Measure: "failed-runs", Verdict: Unchanged{}}, {Measure: "stuck", Verdict: Unchanged{}}, {Measure: "questions", Verdict: Unchanged{}}, {Measure: "changed-lines", Before: Typical{Log: 0.6931471805599453}, After: Typical{Log: 0.6931471805599453}, Verdict: Unchanged{}}, {Measure: "lead-time", Verdict: Unchanged{}}, {Measure: "must-threads", Verdict: Unchanged{}}, {Measure: "shift-right-threads", Verdict: Unchanged{}}, {Measure: "tokens-per-changed-line", Before: Typical{Log: 8.41848935566659}, After: Typical{Log: 3.841578553368075}, Verdict: Improved{}}}}},
+		{name: "when ParseEffect with the direction of a human and no workflow review then returns no effect", earlier: []Statistic{
+			MergedChange{Measures: Measures{ChangedLines: 1}},
+			HumanDirection{Direction: Answer{Answer: "a"}},
+		}, current: Measures{ChangedLines: 1}, want: NoEffect{}},
 		{name: "when ParseEffect with 9 changes with tokens after the workflow review then returns the effect without tokens per changed line", earlier: []Statistic{
 			MergedChange{Measures: Measures{ChangedLines: 1, Tokens: &Tokens{Input: 1000}}},
 			MergedChange{Measures: Measures{ChangedLines: 1, Tokens: &Tokens{Input: 2000}}},

@@ -17,18 +17,25 @@ func TestParseBudget(t *testing.T) {
 	tests := []struct {
 		name     string
 		settings string
+		table    BudgetTable
+		fallback int64
 		want     Budget
 		wantErr  string
 	}{
-		{name: "when ParseBudget with no settings then returns the budget of 3", settings: "", want: 3, wantErr: `<nil>`},
-		{name: "when ParseBudget with a harness-repair without max-failed-attempts then returns the budget of 3", settings: "[state-machine.harness-repair]\n", want: 3, wantErr: `<nil>`},
-		{name: "when ParseBudget with max-failed-attempts beside other keys then returns it ignoring them", settings: "[orchestrator]\nmerge = 1\n\n[state-machine.harness-repair]\nmax-failed-attempts = 1\n", want: 1, wantErr: `<nil>`},
-		{name: "when ParseBudget with an inline max-failed-attempts of zero then returns no budget", settings: "state-machine = { harness-repair = { max-failed-attempts = 0 } }\n", want: 0, wantErr: `<nil>`},
-		{name: "when ParseBudget with settings that are not TOML then returns an error", settings: "[state-machine.harness-repair\n", want: 0, wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table`},
-		{name: "when ParseBudget with a harness-repair that is an integer then returns an error", settings: "state-machine.harness-repair = 3\n", want: 0, wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table`},
-		{name: "when ParseBudget with a max-failed-attempts that is a string then returns an error", settings: "state-machine.harness-repair.max-failed-attempts = \"3\"\n", want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer`},
-		{name: "when ParseBudget with a max-failed-attempts that is a float then returns an error", settings: "state-machine.harness-repair.max-failed-attempts = 1.5\n", want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer`},
-		{name: "when ParseBudget with a negative max-failed-attempts then returns an error naming it", settings: "state-machine.harness-repair.max-failed-attempts = -1\n", want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts -1 of .shampoo/settings.toml is negative`},
+		{name: "when ParseBudget with no settings then returns the fallback", settings: "", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 3, wantErr: `<nil>`},
+		{name: "when ParseBudget with the table without max-failed-attempts then returns the fallback", settings: "[state-machine.harness-repair]\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 3, wantErr: `<nil>`},
+		{name: "when ParseBudget with max-failed-attempts beside other keys then returns it ignoring them", settings: "[orchestrator]\nmerge = 1\n\n[state-machine.harness-repair]\nmax-failed-attempts = 1\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 1, wantErr: `<nil>`},
+		{name: "when ParseBudget with an inline max-failed-attempts of zero then returns no budget", settings: "state-machine = { harness-repair = { max-failed-attempts = 0 } }\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `<nil>`},
+		{name: "when ParseBudget with settings that are not TOML then returns an error", settings: "[state-machine.harness-repair\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table`},
+		{name: "when ParseBudget with the table that is an integer then returns an error", settings: "state-machine.harness-repair = 3\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table`},
+		{name: "when ParseBudget with a max-failed-attempts that is a string then returns an error", settings: "state-machine.harness-repair.max-failed-attempts = \"3\"\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer`},
+		{name: "when ParseBudget with a max-failed-attempts that is a float then returns an error", settings: "state-machine.harness-repair.max-failed-attempts = 1.5\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer`},
+		{name: "when ParseBudget with a negative max-failed-attempts then returns an error naming it", settings: "state-machine.harness-repair.max-failed-attempts = -1\n", table: BudgetTable{name: "harness-repair"}, fallback: 3, want: 0, wantErr: `[state-machine.harness-repair] max-failed-attempts -1 of .shampoo/settings.toml is negative`},
+		{name: "when ParseBudget with max-failed-attempts in another table then returns the fallback", settings: "[state-machine.review]\nmax-failed-attempts = 1\n", table: BudgetTable{name: "workflow-review"}, fallback: 3, want: 3, wantErr: `<nil>`},
+		{name: "when ParseBudget with no settings and another fallback then returns it", settings: "", table: BudgetTable{name: "review"}, fallback: 2, want: 2, wantErr: `<nil>`},
+		{name: "when ParseBudget with a state-machine that is an integer then returns an error naming the table", settings: "state-machine = 3\n", table: BudgetTable{name: "workflow-review"}, fallback: 3, want: 0, wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.workflow-review] a table`},
+		{name: "when ParseBudget with a negative max-failed-attempts of the table then returns an error naming the table", settings: "state-machine.review.max-failed-attempts = -1\n", table: BudgetTable{name: "review"}, fallback: 2, want: 0, wantErr: `[state-machine.review] max-failed-attempts -1 of .shampoo/settings.toml is negative`},
+		{name: "when ParseBudget with a max-failed-attempts of the table that is a string then returns an error naming the table", settings: "state-machine.workflow-review.max-failed-attempts = \"3\"\n", table: BudgetTable{name: "workflow-review"}, fallback: 3, want: 0, wantErr: `[state-machine.workflow-review] max-failed-attempts of .shampoo/settings.toml is not an integer`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -38,7 +45,7 @@ func TestParseBudget(t *testing.T) {
 			if decodeErr == nil {
 				settings = settingsTables{meta: meta, keys: keys}
 			}
-			got, err := ParseBudget(settings)
+			got, err := ParseBudget(settings, tt.table, tt.fallback)
 
 			if got != tt.want || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)
