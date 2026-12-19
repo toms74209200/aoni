@@ -83,6 +83,10 @@ func TestParseMeasures(t *testing.T) {
 				return tt.reviewed
 			}, Review: func(index ReviewIndex) LedgerRead {
 				return tt.reviews[index]
+			}, Resolutions: func(ReviewIndex) Count {
+				return Counted{}
+			}, Dispute: func(ReviewIndex, FindingID) LedgerRead {
+				return Absent{}
 			}, Failures: func(round Round, direction NextDirection) Count {
 				return tt.failures[[2]int{int(round), int(direction)}]
 			}, Stops: func() Count {

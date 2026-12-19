@@ -57,22 +57,16 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 	if err != nil {
 		return Measures{}, nil, err
 	}
-	reviews, err := entries("reviews", facts.Reviews())
+	_, _, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
+		return Unreviewed{}, nil
+	})
 	if err != nil {
 		return Measures{}, nil, err
 	}
-	musts, diverged, latest, shiftedRight := 0, 0, Latest(FirstRound{}), 0
+	musts, diverged, shiftedRight := 0, 0, 0
 	var listed []MustThread
-	for index := range ReviewIndex(reviews) {
-		content, err := present(fmt.Sprintf("review %d", index), facts.Review(index))
-		if err != nil {
-			return Measures{}, nil, err
-		}
-		record, err := ParseRecord(content, latest)
-		if err != nil {
-			return Measures{}, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
-		}
-		latest = record
+	for at, record := range records {
+		index := ReviewIndex(at)
 		musts += len(record.Musts())
 		switch record.Convergence.(type) {
 		case Diverged:
