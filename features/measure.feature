@@ -159,8 +159,9 @@ Feature: Measuring the process of merged changes against its own history
   them gives {"by": "rule"}, as aoni does not look the names up again,
   and an approval recorded before aoni recorded who gave it gives {}, as
   the missing "by" is how an unknown approver reads (summary.feature). A
-  change found Merged with no approval in the ledger records no
-  "approval", nor does a record written before the approval was recorded.
+  change is found Merged only from PR, which holds an approval, so every
+  change records one; a record written before the approval was recorded
+  has no "approval".
   Whether a change skipped HumanReview is telemetry, not history (#667):
   the merge leaves no mark of it in git (next.feature), and the record is
   where the changes that skipped it are counted from. The "approval" is a
