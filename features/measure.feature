@@ -628,3 +628,14 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "update-dependencies" hold the "approval" {}
+
+  @skip
+  Scenario: A record written before the approval was recorded draws the limits with no approval
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines recorded before the approval was recorded
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
