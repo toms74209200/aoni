@@ -110,9 +110,56 @@ Feature: Measuring the process of merged changes against its own history
   spread on both sides, e is 0 and any difference is a change. For
   "tokens-per-changed-line" each side counts only the changes with a
   value, and its entry is left out while either side has fewer than 10 of
-  them, the same fewest as for its limit. The effect only reports:
-  whatever it says, aoni next gives the same "action", and no command
-  refuses and no check fails because of it.
+  them, the same fewest as for its limit. The effect of one workflow
+  review only reports: whatever it says, aoni next gives the same
+  "action", and no command refuses and no check fails because of it. Only
+  workflow reviews that keep failing stop the loop (below).
+
+  A workflow review has failed when its effect did not improve what it was
+  raised for: of the measures the change that signaled was an outlier on,
+  none has the "verdict" "improved", each "unchanged" or "worse". It is
+  judged once, by the effect drawn from the first 10 changes recorded
+  after it, the one aoni next first gives; a workflow review followed by
+  another before 10 changes, or none of whose measures has an entry in
+  that effect, is never judged. Failed workflow reviews are a budget, as
+  shampoo's are, in the manner of SRE's error budget: corrections of the
+  process that keep not working are for a human to decide (docs/design.md).
+  aoni counts the failed workflow reviews in a row, the latest judged ones
+  back to one that did not fail, as shampoo counts the workflow reviews
+  that failed in a row, and the count starts again with the direction of
+  a human (below). The limit is "max-failed-attempts" under
+  [state-machine.workflow-review] of .shampoo/settings.toml, 3 while the
+  file or the key is absent, as in shampoo. aoni reads it from the working
+  tree in Merged when it counts a failed workflow review, as aoni guard
+  task reads [state-machine.harness-repair] when a run fails: the table in
+  any shape of TOML, beside other keys it ignores. A
+  "max-failed-attempts" that is negative or not an integer, a
+  [state-machine.workflow-review] that is not a table, and a file that is
+  not TOML are aoni's own failure: aoni next exits 2, with nothing on
+  stdout and the reason on stderr.
+
+  While the count is over the limit, the budget is spent and the loop
+  stops: every aoni next in Merged gives the "action" "hand-to-human" in
+  place of "merged" and "review-workflow", as aoni next hands a change in
+  Stuck to a human and as shampoo next hands the workflow to a human in
+  place of a review. It records no workflow review, and gives no
+  "outliers", "effect" or "must-threads" but the "reviews": the failed
+  workflow reviews counted, in the order they were recorded, each as
+  {"outliers", "effect"}, the "outliers" aoni next gave when it said to
+  review the workflow and the "effect" that judged it. aoni hands the
+  process over locally and opens no issue, unlike shampoo, since what a
+  review holds stays local (docs/requirements.md). A change already taken
+  goes on until it is Merged, as in shampoo.
+
+  The human then gives a direction, which the agent records with aoni
+  answer on the branch of a change in Merged, in the shape of a direction
+  in Stuck (ask.feature): the "answer", the human's own words. The process
+  has no scope to agree again and no change to abandon, so a "choice",
+  "rescope" and "abandon" among them, is rejected with "choice" named on
+  stderr. aoni records the direction beside the measures, and the failed
+  workflow reviews recorded before it count no more, as a direction in
+  Stuck starts the count of failed runs again and as shampoo counts afresh
+  once its issue is closed.
 
   A must thread is counted, and it is also listed, so that what only a
   human caught is fed back into the checks and the policies (docs/design.md
@@ -654,3 +701,217 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
     And the "effect" on stdout holds no "approval"
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  Scenario Outline: A workflow review that did not improve its measure spends a budget of none and hands the process to a human
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of <after>
+    And the change has come to an open pull request with <lines> changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      tasks = 20
+      max-questions = 10
+      max-repairs = 10
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the "reviews" on stdout hold 1 failed workflow review
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+    And the review 1 on stdout was judged by "changed-lines" from 6.47 to <typical>, <verdict>
+    And stdout is JSON without "effect"
+    And aoni has run no "gh issue"
+
+    Examples:
+      | after                 | lines | typical | verdict   |
+      | 1 to 9 changed lines  | 10    | 4.76    | unchanged |
+      | 30 changed lines each | 30    | 30      | worse     |
+
+  @skip
+  Scenario: A workflow review that improved its measure spends no budget
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 6.47 to 1, improved
+
+  @skip
+  Scenario Outline: The budget of failed workflow reviews is 3 while the settings have no max-failed-attempts
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 6.47 to 4.76, unchanged
+
+    Examples:
+      | line                            |
+      | [orchestrator]                  |
+      | [state-machine.workflow-review] |
+
+  @skip
+  Scenario Outline: The budget of failed workflow reviews is read from the settings in any shape of TOML
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+
+    Examples:
+      | line                                                              |
+      | state-machine.workflow-review.max-failed-attempts = 0             |
+      | state-machine = { workflow-review = { max-failed-attempts = 0 } } |
+
+  @skip
+  Scenario Outline: A budget of failed workflow reviews aoni cannot read is its own failure
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "workflow-review"
+
+    Examples:
+      | line                                                     |
+      | state-machine.workflow-review.max-failed-attempts = -1   |
+      | state-machine.workflow-review.max-failed-attempts = 1.5  |
+      | state-machine.workflow-review.max-failed-attempts = "3"  |
+      | state-machine.workflow-review = 3                        |
+
+  @skip
+  Scenario: Failed workflow reviews in a row beyond the budget hand the process to a human with each of them
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 1000 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 1
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the "reviews" on stdout hold 2 failed workflow reviews
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+    And the review 1 on stdout was judged by "changed-lines" from 6.47 to 4.76, unchanged
+    And the review 2 on stdout was raised for "changed-lines" of the change "merged-22" at 1000 beyond 73.89
+    And the review 2 on stdout was judged by "changed-lines" from 8.36 to 4.76, unchanged
+
+  @skip
+  Scenario: A workflow review that improved its measure ends the row of failed workflow reviews
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 1000 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1 changed line
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  Scenario: A spent budget hands the process to a human at every aoni next in Merged
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    And "aoni next" has handed the process to a human
+    And a merged change of 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+
+  @skip
+  Scenario: The direction of the human lets the loop go on
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    And "aoni next" has handed the process to a human
+    And the direction of the human has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And the "effect" on stdout holds "changed-lines" from 6.47 to 4.76, unchanged
+
+  @skip
+  Scenario Outline: A direction with a choice does not reach the process
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    And "aoni next" has handed the process to a human
+    When the agent runs "aoni answer" with the input {"answer": "Cut the changes smaller", "choice": "<choice>"}
+    Then the exit code is 1
+    And stdout is empty
+    And stderr contains "choice"
+    And "aoni next" still hands the process to a human
+
+    Examples:
+      | choice  |
+      | rescope |
+      | abandon |
