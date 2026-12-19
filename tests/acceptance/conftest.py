@@ -1185,6 +1185,28 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
     }
 
 
+@given(parsers.parse('the pull request of the branch "{branch}" is open'))
+def pull_request_open(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
+def pull_request_merged(fake_gh, workspace, environment, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
+def pull_request_open_before_head(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment, "HEAD~")]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
+
+
+@given(parsers.parse('the branch "{branch}" has no pull request'))
+def no_pull_request(fake_gh, branch):
+    write_fake_gh(fake_gh, [])
+
+
 def tree_of(workspace, environment, revision):
     return subprocess.run(
         ["git", "rev-parse", f"{revision}^{{tree}}"],

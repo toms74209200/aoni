@@ -16,10 +16,7 @@ from conftest import (
     FINDINGS,
     QUESTION,
     REPO_ROOT,
-    commit,
-    pull_request,
     tree_of,
-    write_fake_gh,
 )
 
 scenarios(str(REPO_ROOT / "features" / "screen.feature"))
@@ -577,11 +574,6 @@ def next_run(aoni_binary, workspace, environment):
 def earlier_next_named_screen_url(earlier_next, screen, ordinal):
     url = f"http://localhost:{started(screen)[ORDINALS[ordinal]]['port']}"
     assert re.search(rf"{re.escape(url)}\b", earlier_next.stderr), earlier_next.stderr
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
-def pull_request_merged(fake_gh, workspace, environment, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
 
 
 @then(parsers.parse("stderr names the process of the {ordinal} review screen"))

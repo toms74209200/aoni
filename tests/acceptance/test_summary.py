@@ -10,11 +10,7 @@ from conftest import (
     FINDINGS,
     QUESTION,
     REPO_ROOT,
-    changed_files,
-    commit,
-    pull_request,
     tree_of,
-    write_fake_gh,
 )
 
 scenarios(str(REPO_ROOT / "features" / "summary.feature"))
@@ -119,23 +115,6 @@ def named_notes(parts, tree, rules):
     """The notes named as "X", "X and of Y" or "X, of Y and of Z", in order."""
     names = re.split(r", of | and of ", parts)
     return [named_note(name, tree, rules) for name in names]
-
-
-@given(parsers.parse('the branch "{branch}" has no pull request'))
-def no_pull_request(fake_gh, branch):
-    write_fake_gh(fake_gh, [])
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
-def pull_request_open_before_head(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~")]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
 
 
 @given("the question has been answered")

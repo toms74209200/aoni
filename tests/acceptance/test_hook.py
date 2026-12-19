@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT, changed_files, commit, pull_request, write_fake_gh
+from conftest import REPO_ROOT
 
 scenarios(str(REPO_ROOT / "features" / "hook.feature"))
 
@@ -65,9 +65,3 @@ def stdout_json_field_is_other_field(result, key, other):
 @then(parsers.parse('stdout is JSON whose "{key}" contains "{text}"'))
 def stdout_json_field_contains(result, key, text):
     assert text in json.loads(result.stdout)[key], result.stdout
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])

@@ -4,7 +4,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT, TASK_FAILURE_JUDGE, changed_files, commit, pull_request, write_fake_gh
+from conftest import REPO_ROOT, TASK_FAILURE_JUDGE
 
 scenarios(str(REPO_ROOT / "features" / "guard.feature"))
 
@@ -645,9 +645,3 @@ def edit_checks_moved_to_stuck(aoni_binary, workspace, environment, outcome):
         result.stderr
     )
     assert "Stuck" in result.stderr, result.stderr
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
