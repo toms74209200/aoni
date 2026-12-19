@@ -2671,27 +2671,6 @@ Feature: Telling the agent the state of the change
       | squash |
       | rebase |
 
-  @skip
-  Scenario: A change approved by the rules recorded without "rules" is squashed with no body
-    Given a git repository with "go.sum" committed on the branch "master"
-    And a settings file committed on the branch with
-      """
-      [orchestrator]
-      merge = "squash"
-      """
-    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
-    And the branch "update-dependencies" created from "master"
-    And the scope of the change has been agreed
-    And "go.sum" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found no findings
-    And the ledger holds the approval by the rules without "rules"
-    And the pull request of the branch "update-dependencies" is open
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "Merged"
-    And aoni has run "gh pr merge 1 --squash" once
-
   @sha:499c4eec6b42
   Scenario: A settings file of shampoo without a merge method merges with a merge commit
     Given a git repository on the branch "add-greeting"
