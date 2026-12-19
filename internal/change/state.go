@@ -240,7 +240,11 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(review ReviewIndex, saw Saw) (Verdict, error) {
+	read, err := reviewRecords(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := verdicts(read.Records, func(review ReviewIndex, saw Saw) (Verdict, error) {
 		return ParseThreads(review, saw, facts.Threads(review), func(id ThreadID) LedgerRead {
 			return facts.Thread(review, id)
 		}, func(id ThreadID) Count {
@@ -330,7 +334,7 @@ first:
 	}
 	switch progress.(type) {
 	case Working:
-		halt, err := halts(facts.Stops(), given, facts.Stop, records)
+		halt, err := halts(facts.Stops(), given, facts.Stop, read.Records)
 		if err != nil {
 			return nil, err
 		}
@@ -339,19 +343,19 @@ first:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	case Finished:
 	}
-	halt, err := halts(facts.Stops(), given, facts.Stop, records)
+	halt, err := halts(facts.Stops(), given, facts.Stop, read.Records)
 	if err != nil {
 		return nil, err
 	}
 	switch h := halt.(type) {
 	case Going:
 		counting := Counting{Direction: h.Direction, Reviews: []Review{}}
-		for _, record := range records {
+		for _, record := range read.Records {
 			if record.Direction == h.Direction {
 				counting.Reviews = append(counting.Reviews, record.Review)
 			}
 		}
-		return from.Review(last, next, latest, counting, since)
+		return from.Review(last, next, read.Latest, counting, since)
 	case Stuck:
 		return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
 	case Abandoned:
@@ -360,31 +364,13 @@ first:
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
-func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, disputes func(ReviewIndex, FindingID) LedgerRead, discussed func(ReviewIndex, Saw) (Verdict, error)) ([]Verdict, Latest, []ReviewRecord, error) {
-	count, err := entries("reviews", reviewed)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	seen, latest, records := make([]Verdict, 0, count), Latest(FirstRound{}), make([]ReviewRecord, 0, count)
-	for index := range ReviewIndex(count) {
-		content, err := present(fmt.Sprintf("review %d", index), review(index))
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		parsed, err := ParseRecord(content, latest)
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
-		}
-		recorded, err := parsed.Disputed(func(id FindingID) LedgerRead {
-			return disputes(index, id)
-		})
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
-		}
-		latest, records = recorded, append(records, recorded)
+func verdicts(records []ReviewRecord, discussed func(ReviewIndex, Saw) (Verdict, error)) ([]Verdict, error) {
+	seen := make([]Verdict, 0, len(records))
+	for at, recorded := range records {
+		index := ReviewIndex(at)
 		last, err := discussed(index, recorded.Saw)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, err
 		}
 		for _, finding := range recorded.Review.Findings {
 			switch finding.(type) {
@@ -399,35 +385,17 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			continue
 		case Unreviewed, Unsettled, Clean, Approved, Fixing:
 		}
-		settled, err := entries(fmt.Sprintf("resolutions of the review %d", index), resolved(index))
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		for at := range ResolutionIndex(settled) {
-			record, err := present(fmt.Sprintf("resolution %d of the review %d", at, index), resolutions(index, at))
-			if err != nil {
-				return nil, nil, nil, err
-			}
-			resolution, err := ParseResolution(record)
-			if err != nil {
-				return nil, nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d: %w", at, index, err)
-			}
-			if recorded, err = recorded.Settle(resolution); err != nil {
-				return nil, nil, nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d %w", at, index, err)
-			}
-		}
-		latest = recorded
 		listed := recorded.Listing()
 		for _, l := range listed {
 			switch l.Standing.(type) {
 			case Unresolved:
-				last = Unsettled{Review: index, Next: ResolutionIndex(settled), Listed: listed}
+				last = Unsettled{Review: index, Next: ResolutionIndex(len(recorded.closed)), Listed: listed}
 			case Accepted, Declined:
 			}
 		}
 		seen = append(seen, last)
 	}
-	return seen, latest, records, nil
+	return seen, nil
 }
 
 func directionsOf(directions int, direction func(NextDirection) LedgerRead) ([]Direction, error) {
