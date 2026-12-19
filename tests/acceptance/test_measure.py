@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, mark_for_review, pull_request, write_fake_gh
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, fake_calls, mark_for_review, pull_request, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
 
@@ -369,6 +369,20 @@ def said_to_review_workflow(aoni_binary, workspace, environment):
     assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
 
 
+@given('"aoni next" has handed the process to a human')
+def handed_process_to_human(aoni_binary, workspace, environment):
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["action"] == "hand-to-human", result.stdout
+
+
+@then('"aoni next" still hands the process to a human')
+def still_hands_process_to_human(aoni_binary, workspace, environment):
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["action"] == "hand-to-human", result.stdout
+
+
 def outlier_matches(outlier, measure, branch, value, limit):
     return (
         outlier["change"] == branch
@@ -389,6 +403,34 @@ def outliers_are(result, measure, branch, value, limit):
 def outliers_hold(result, measure, branch, value, limit):
     outliers = json.loads(result.stdout)["outliers"]
     assert any(outlier_matches(outlier, measure, branch, value, limit) for outlier in outliers), outliers
+
+
+@then(parsers.re(r'the "reviews" on stdout hold (?P<count>\d+) failed workflow reviews?'), converters={"count": int})
+def reviews_hold(result, count):
+    reviews = json.loads(result.stdout)["reviews"]
+    assert len(reviews) == count, reviews
+
+
+@then(parsers.parse('the review {index:d} on stdout was raised for "{measure}" of the change "{branch}" at {value} beyond {limit}'))
+def review_raised_for(result, index, measure, branch, value, limit):
+    outliers = json.loads(result.stdout)["reviews"][index - 1]["outliers"]
+    assert len(outliers) == 1, outliers
+    assert outlier_matches(outliers[0], measure, branch, value, limit), outliers
+
+
+@then(parsers.parse('the review {index:d} on stdout was judged by "{measure}" from {before} to {after}, {verdict}'))
+def review_judged_by(result, index, measure, before, after, verdict):
+    effect = json.loads(result.stdout)["reviews"][index - 1]["effect"]
+    entry = next(entry for entry in effect if entry["measure"] == measure)
+    assert math.isclose(entry["before"], float(before), abs_tol=0.005), entry
+    assert math.isclose(entry["after"], float(after), abs_tol=0.005), entry
+    assert entry["verdict"] == verdict, entry
+
+
+@then('aoni has run no "gh issue"')
+def gh_issue_not_run(fake_gh):
+    calls = fake_calls(fake_gh)
+    assert not [call for call in calls if call[:1] == ["issue"]], calls
 
 
 @then(parsers.parse('the measures recorded for the change "{branch}" hold "{measure}" at {value:d}'))
