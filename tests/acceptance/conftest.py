@@ -681,6 +681,52 @@ def check_that_records(workspace, name):
     configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
 
 
+@given(parsers.parse('a check "{name}" that exits {code:d}'))
+def check_that_exits(workspace, name, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d}'))
+def check_that_prints_and_exits(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" that records that it ran, prints "{output}" and exits {code:d}'))
+def check_that_records_prints_and_exits(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho {name} >> .git/checks-ran\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))
+def declaring_done_failed(aoni_binary, workspace, environment, count):
+    for _ in range(int(count)):
+        result = subprocess.run(
+            [str(aoni_binary), "guard", "task"],
+            cwd=workspace,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0, result.stdout
+
+
 @given(parsers.parse('the branch "{branch}" created from "{base}"'))
 def branch_created(workspace, environment, branch, base):
     subprocess.run(
@@ -776,6 +822,12 @@ def branch_head_reset_to_approved_commit(workspace, environment, approved_commit
 @then(parsers.parse('the check "{name}" has run once'))
 def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
+
+
+@then(parsers.parse('the check "{name}" has not run'))
+def check_has_not_run(workspace, name):
+    record = workspace / ".git" / "checks-ran"
+    assert name not in (record.read_text().split() if record.exists() else [])
 
 
 @then(parsers.parse("the exit code is {code:d}"))

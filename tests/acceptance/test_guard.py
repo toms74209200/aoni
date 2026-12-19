@@ -18,28 +18,6 @@ MALFORMED_CONFIGURATIONS = {
 }
 
 
-@given(parsers.parse('a check "{name}" that exits {code:d}'))
-def check_that_exits(workspace, name, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
-
-
-@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d}'))
-def check_that_prints_and_exits(workspace, name, output, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
-
-
 @given(parsers.parse('a check "{name}" whose configuration {malformation}'))
 def check_with_malformed_configuration(workspace, name, malformation):
     script = workspace / "scripts" / f"{name}.sh"
@@ -484,12 +462,6 @@ def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
 
 
-@then(parsers.parse('the check "{name}" has not run'))
-def check_has_not_run(workspace, name):
-    record = workspace / ".git" / "checks-ran"
-    assert name not in (record.read_text().split() if record.exists() else [])
-
-
 @given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d} with size "{size}"'))
 def check_of_size(workspace, name, size, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
@@ -664,30 +636,6 @@ def shampoo_shapes(workspace):
         script.parent.mkdir(exist_ok=True)
         script.write_text(SHAMPOO_SCRIPT_BODIES.get(name, "#!/bin/sh\nexit 0\n"))
         script.chmod(0o755)
-
-
-@given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))
-def declaring_done_failed(aoni_binary, workspace, environment, count):
-    for _ in range(int(count)):
-        result = subprocess.run(
-            [str(aoni_binary), "guard", "task"],
-            cwd=workspace,
-            env=environment,
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode != 0, result.stdout
-
-
-@given(parsers.parse('a check "{name}" that records that it ran, prints "{output}" and exits {code:d}'))
-def check_that_records_prints_and_exits(workspace, name, output, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\necho {name} >> .git/checks-ran\necho '{output}'\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
 
 @given(parsers.re(r"the edit checks have (?P<outcome>passed|failed|misbehaved)"))
