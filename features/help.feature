@@ -44,10 +44,10 @@ Feature: Printing what the commands do
   ask, review and init exit 2 at once with stdin left open and write
   nothing, so aoni agree, ask, answer, review and init do not wait for
   stdin either; the scenario leaves stdin open, so that a command that
-  read it would not end. aoni does so for every command today but aoni
-  review, which exits 1 for its own usage error; 1 is for the agent's
-  work (docs/requirements.md), and a flag aoni does not take is aoni's
-  usage, exit 2, as for every other command. Of stderr the scenario fixes
+  read it would not end. aoni does so for every command, aoni review
+  among them, which once exited 1 for its own usage error; 1 is for the
+  agent's work (docs/requirements.md), and a flag aoni does not take is
+  aoni's usage, exit 2, as for every other command. Of stderr the scenario fixes
   only that it is aoni's usage, as the guards above do.
 
   @sha:30bc072bdb83
