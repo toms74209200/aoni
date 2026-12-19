@@ -671,12 +671,6 @@ def next_lists_two_threads_at_one_place(aoni_binary, workspace, environment):
     ], threads
 
 
-@given("the question has been answered")
-def question_answered(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
-    assert result.returncode == 0, result.stderr
-
-
 @given("the human's comment on the line of the notes has been recorded")
 def notes_comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(NOTES_COMMENT))

@@ -333,6 +333,19 @@ def scope_agreed(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
+def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
+    result = subprocess.run(
+        [str(aoni_binary), "agree"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**AGREED_DECISIONS, "skip_human_review": json.loads(value)}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given("a question has been asked")
 def question_asked(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -340,6 +353,19 @@ def question_asked(aoni_binary, workspace, environment):
         cwd=workspace,
         env=environment,
         input=json.dumps(QUESTION),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given("the question has been answered")
+def question_answered(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(ANSWER),
         capture_output=True,
         text=True,
     )

@@ -117,19 +117,6 @@ def named_notes(parts, tree, rules):
     return [named_note(name, tree, rules) for name in names]
 
 
-@given("the question has been answered")
-def question_answered(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
-def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
-    decisions = {**AGREED_DECISIONS, "skip_human_review": json.loads(value)}
-    result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(decisions))
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the scope of the change has been agreed with a run of {run:d} backticks in its scope"))
 def scope_agreed_with_backticks(aoni_binary, workspace, environment, run):
     result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(backticked_decisions(run)))
