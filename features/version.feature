@@ -4,9 +4,9 @@ Feature: Printing the version
   command shampoo already has keeps shampoo's name and shape in aoni
   (#119: what shampoo has, aoni does the same way; the decisions policy),
   so aoni takes the three spellings shampoo takes: `version`, `-v` and
-  `--version`. Today aoni takes none of them: `aoni version` is an unknown
-  command and `-v` and `--version` are flags it does not define, and each
-  exits 2 with an error on stderr.
+  `--version`. Before this feature aoni took none of them: `aoni version`
+  was an unknown command and `-v` and `--version` were flags it did not
+  define, and each exited 2 with an error on stderr.
 
   The version goes to stdout with exit 0, as shampoo's does: asking for
   the version is not a failure, as asking for help is not
