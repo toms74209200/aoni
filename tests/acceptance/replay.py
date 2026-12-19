@@ -64,7 +64,11 @@ def replayed(*kept):
                     restore(history / "tree", json.loads(record.read_text()), tmp_path, arguments)
                     return
                 step(**{name: arguments[name] for name in parameters})
-                shutil.copytree(tmp_path, history / "tree", symlinks=True)
+                partial = history / "partial"
+                shutil.rmtree(partial, ignore_errors=True)
+                shutil.copytree(tmp_path, partial, symlinks=True)
+                shutil.rmtree(history / "tree", ignore_errors=True)
+                partial.replace(history / "tree")
                 record.write_text(json.dumps({"root": str(tmp_path), "fixtures": {name: arguments[name] for name in kept}}))
 
         given.__signature__ = inspect.Signature(
@@ -96,3 +100,5 @@ def restore(tree, record, tmp_path, fixtures):
                 filled.update(value)
             case list() as filled:
                 filled[:] = value
+            case other:
+                raise TypeError(f"the kept fixture {name} is a {type(other).__name__}, not a list or a dict")
