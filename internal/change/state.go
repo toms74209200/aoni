@@ -350,8 +350,8 @@ first:
 	switch h := halt.(type) {
 	case Going:
 		counting := Counting{Direction: h.Direction, Reviews: []Review{}}
-		for _, record := range read {
-			if record.Direction == h.Direction {
+		for _, reviewed := range read {
+			if record := reviewed.Recorded(); record.Direction == h.Direction {
 				counting.Reviews = append(counting.Reviews, record.Review)
 			}
 		}
@@ -364,33 +364,25 @@ first:
 	return nil, fmt.Errorf("the ledger reaches no halt: %v", halt)
 }
 
-func verdicts(records []ReviewRecord, discussed func(ReviewIndex, Saw) (Verdict, error)) ([]Verdict, error) {
+func verdicts(records ReviewRecords, discussed func(ReviewIndex, Saw) (Verdict, error)) ([]Verdict, error) {
 	seen := make([]Verdict, 0, len(records))
-	for at, recorded := range records {
+	for at, read := range records {
 		index := ReviewIndex(at)
-		last, err := discussed(index, recorded.Saw)
+		last, err := discussed(index, read.Recorded().Saw)
 		if err != nil {
 			return nil, err
 		}
-		for _, finding := range recorded.Review.Findings {
-			switch finding.(type) {
-			case Must:
-				last = SentBack{Review: index, Latest: recorded}
-			case Task, Imo, Nit:
-			}
-		}
-		switch last.(type) {
-		case SentBack:
-			seen = append(seen, last)
-			continue
-		case Unreviewed, Unsettled, Clean, Approved, Fixing:
-		}
-		listed := recorded.Listing()
-		for _, l := range listed {
-			switch l.Standing.(type) {
-			case Unresolved:
-				last = Unsettled{Review: index, Next: ResolutionIndex(len(recorded.closed)), Listed: listed}
-			case Accepted, Declined:
+		switch r := read.(type) {
+		case SentBackRecord:
+			last = SentBack{Review: index, Latest: r.Record}
+		case SettledRecord:
+			listed := r.Record.Listing()
+			for _, l := range listed {
+				switch l.Standing.(type) {
+				case Unresolved:
+					last = Unsettled{Review: index, Next: ResolutionIndex(len(r.Record.closed)), Listed: listed}
+				case Accepted, Declined:
+				}
 			}
 		}
 		seen = append(seen, last)
@@ -468,7 +460,7 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
-func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
+func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead, records ReviewRecords) (Halt, error) {
 	for index, direction := range given {
 		switch direction.Choice.(type) {
 		case Abandon:
@@ -506,9 +498,10 @@ func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead
 	return nil, fmt.Errorf("the ledger is broken: it holds %d stops and %d reviews that did not converge but %d directions", stops, diverged, directions)
 }
 
-func divergences(records []ReviewRecord) []Stuck {
+func divergences(records ReviewRecords) []Stuck {
 	stuck := []Stuck{}
-	for _, record := range records {
+	for _, read := range records {
+		record := read.Recorded()
 		switch c := record.Convergence.(type) {
 		case Diverged:
 			stuck = append(stuck, Stuck{Direction: record.Direction, Cause: c})

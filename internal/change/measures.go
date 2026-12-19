@@ -65,7 +65,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 	var listed []MustThread
 	for at, record := range read {
 		index := ReviewIndex(at)
-		musts += len(record.Musts())
+		musts += len(record.Recorded().Musts())
 		threads, err := recordedThreadsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
 			return facts.Thread(index, id)
 		}, func(id ThreadID) Count {

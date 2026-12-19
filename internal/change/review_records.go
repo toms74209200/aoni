@@ -2,13 +2,33 @@ package change
 
 import "fmt"
 
-type ReviewRecords []ReviewRecord
+//sumtype:decl
+type ReviewRead interface {
+	Recorded() ReviewRecord
+	reviewRead()
+}
+
+type SentBackRecord struct {
+	Record ReviewRecord
+}
+
+type SettledRecord struct {
+	Record ReviewRecord
+}
+
+func (SentBackRecord) reviewRead() {}
+func (SettledRecord) reviewRead()  {}
+
+func (s SentBackRecord) Recorded() ReviewRecord { return s.Record }
+func (s SettledRecord) Recorded() ReviewRecord  { return s.Record }
+
+type ReviewRecords []ReviewRead
 
 func (r ReviewRecords) Latest() Latest {
 	if len(r) == 0 {
 		return FirstRound{}
 	}
-	return r[len(r)-1]
+	return r[len(r)-1].Recorded()
 }
 
 func reviewRecords(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func(ReviewIndex) Count, resolutions func(ReviewIndex, ResolutionIndex) LedgerRead, disputes func(ReviewIndex, FindingID) LedgerRead) (ReviewRecords, error) {
@@ -33,7 +53,7 @@ func reviewRecords(reviewed Count, review func(ReviewIndex) LedgerRead, resolved
 			return nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
 		}
 		if len(recorded.Musts()) > 0 {
-			read = append(read, recorded)
+			read = append(read, SentBackRecord{Record: recorded})
 			continue
 		}
 		settled, err := entries(fmt.Sprintf("resolutions of the review %d", index), resolved(index))
@@ -53,7 +73,7 @@ func reviewRecords(reviewed Count, review func(ReviewIndex) LedgerRead, resolved
 				return nil, fmt.Errorf("the ledger is broken: the resolution %d of the review %d %w", at, index, err)
 			}
 		}
-		read = append(read, recorded)
+		read = append(read, SettledRecord{Record: recorded})
 	}
 	return read, nil
 }
