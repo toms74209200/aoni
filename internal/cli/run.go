@@ -671,7 +671,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Decisions change.Decided `json:"decisions"`
 				}{state, change.Continue{}, decisions}
 			case change.Merged:
-				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				telemetry, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
 				if err != nil {
 					return 2, err
 				}
@@ -690,7 +690,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return nil, 2, fmt.Errorf("%s was not recorded: %v", what, recording)
 				}
-				signal := func(measured change.Measured) (any, int, error) {
+				signal := func(measured change.Measured, history []change.Statistic) (any, int, error) {
 					effect := change.ParseEffect(measured.Earlier, measured.Measures).Comparisons()
 					outliers := change.ParseLimits(measured.Earlier).Outliers(branch, measured.Measures)
 					if len(outliers) == 0 {
@@ -700,7 +700,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							Effect []change.Comparison `json:"effect,omitempty"`
 						}{state, change.MergedPR{}, effect}, 0, nil
 					}
-					return recorded(changeLedger.ReviewWorkflow(measured.Next), "the workflow review", func() (any, int, error) {
+					return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
 						return struct {
 							State       change.State              `json:"state"`
 							Action      change.Action             `json:"action"`
@@ -729,8 +729,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				switch t := telemetry.(type) {
 				case change.Measured:
-					signalled, code, err := handedOver(t.History, func() (any, int, error) {
-						return signal(t)
+					signalled, code, err := handedOver(history, func() (any, int, error) {
+						return signal(t, history)
 					})
 					if err != nil {
 						return code, err
@@ -752,10 +752,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, err
 					}
 					merged := change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, merged), "the measures of the change", func() (any, int, error) {
-						history := append(slices.Clip(t.Earlier), merged)
-						return handedOver(history, func() (any, int, error) {
-							return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier, History: history})
+					signalled, code, err := recorded(changeLedger.Measure(change.StatisticIndex(len(history)), merged), "the measures of the change", func() (any, int, error) {
+						withMerged := append(slices.Clip(history), merged)
+						return handedOver(withMerged, func() (any, int, error) {
+							return signal(change.Measured{Measures: measures, Listed: listed, Earlier: history}, withMerged)
 						})
 					})
 					if err != nil {
@@ -763,7 +763,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					report = signalled
 				case change.Reviewed:
-					handed, code, err := handedOver(t.History, func() (any, int, error) {
+					handed, code, err := handedOver(history, func() (any, int, error) {
 						return report, 0, nil
 					})
 					if err != nil {
@@ -969,18 +969,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.Merged:
-				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				_, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
 				if err != nil {
 					return 2, err
-				}
-				var history []change.Statistic
-				switch t := telemetry.(type) {
-				case change.Unmeasured:
-					history = t.Earlier
-				case change.Measured:
-					history = t.History
-				case change.Reviewed:
-					history = t.History
 				}
 				handOver, err := change.ParseHandOver(history, settled)
 				if err != nil {
