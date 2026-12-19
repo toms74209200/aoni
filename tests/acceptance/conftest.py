@@ -22,12 +22,11 @@ AGREED_DECISIONS = {
     "done_when": ["aoni greets the user by the name given as its first argument"],
     "approach": "Read the name from the first argument and print the greeting",
     "commit_plan": [":sparkles: Add the greeting by name"],
-}
-
-REASONS = {
     "why": "The name given as the first argument is the one the user chose to be greeted by",
     "why_not": "The login name needs no argument, but it is not always the name the user goes by",
 }
+
+DECISIONS_WITHOUT_REASONS = ("scope", "done_when", "approach", "commit_plan")
 
 QUESTION = {
     "decision": "Greet the user in English",
@@ -362,19 +361,6 @@ def scope_agreed(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
-@given("the scope of the change has been agreed with why and why_not")
-def scope_agreed_with_reasons(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "agree"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps({**AGREED_DECISIONS, **REASONS}),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
 def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
     result = subprocess.run(
@@ -564,6 +550,28 @@ def review_without_tree(workspace, environment):
     record = json.loads(review.read_text())
     del record["tree"]
     review.write_text(json.dumps(record) + "\n")
+
+
+@given('the ledger holds the last agreement without "why" and "why_not"')
+def agreement_without_reasons(workspace, environment):
+    """Rewrites the agreement aoni agree recorded last as aoni recorded it before it took "why" and "why_not" (#668).
+
+    The first agreement of a change is decisions.json, and each agreed again after a rescope is rescopes/<n>.json.
+    """
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (decisions,) = (Path(common) / "aoni" / "changes").rglob("decisions.json")
+    agreement = max(decisions.parent.glob("rescopes/*.json"), key=lambda path: int(path.stem), default=decisions)
+    record = json.loads(agreement.read_text())
+    del record["why"]
+    del record["why_not"]
+    agreement.write_text(json.dumps(record) + "\n")
 
 
 def creation(workspace, environment, branch):

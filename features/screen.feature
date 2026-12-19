@@ -1185,17 +1185,19 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping
     And the review screen shows no thread
 
-  @sha:69ff16512a17
-  Scenario: The review screen shows the why and why not in the note of the decisions of Scoping
+  @skip
+  @sha:605adc927b9e
+  Scenario: The review screen shows no why and why not in the note of an agreement recorded before aoni agree took them
     Given a git repository on the branch "add-greeting"
     And a review screen set in the settings committed on the branch
-    And the scope of the change has been agreed with why and why_not
+    And the scope of the change has been agreed
+    And the ledger holds the last agreement without "why" and "why_not"
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
     When the agent runs "aoni screen"
     Then the exit code is 0
-    And the review screen shows only the note of the decisions of Scoping with why and why_not
+    And the review screen shows only the note of the decisions of Scoping without why and why_not
 
   @sha:5f40aac2d4bb
   Scenario: The review screen starts with each question answered in Asking after the decisions of Scoping

@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import parsers, scenarios, when
 
-from conftest import AGREED_DECISIONS, REASONS, REPO_ROOT, WHITE_SPACE
+from conftest import AGREED_DECISIONS, REPO_ROOT, WHITE_SPACE
 
 scenarios(str(REPO_ROOT / "features" / "agree.feature"))
 
@@ -15,21 +15,6 @@ def run_aoni_with_decisions(aoni_binary, workspace, environment, arguments):
         cwd=workspace,
         env=environment,
         input=json.dumps(AGREED_DECISIONS),
-        capture_output=True,
-        text=True,
-    )
-
-
-@when(
-    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions and why and why_not'),
-    target_fixture="result",
-)
-def run_aoni_with_reasons(aoni_binary, workspace, environment, arguments):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps({**AGREED_DECISIONS, **REASONS}),
         capture_output=True,
         text=True,
     )
@@ -56,7 +41,7 @@ def run_aoni_without_decision(aoni_binary, workspace, environment, arguments, ke
     target_fixture="result",
 )
 def run_aoni_with_empty_decision(aoni_binary, workspace, environment, arguments, key):
-    decisions = {**AGREED_DECISIONS, key: type({**AGREED_DECISIONS, **REASONS}[key])()}
+    decisions = {**AGREED_DECISIONS, key: type(AGREED_DECISIONS[key])()}
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,
@@ -99,7 +84,7 @@ def run_aoni_with_json_array(aoni_binary, workspace, environment, arguments):
     target_fixture="result",
 )
 def run_aoni_with_decision_of_wrong_type(aoni_binary, workspace, environment, arguments, key, shape):
-    value = {**AGREED_DECISIONS, **REASONS}[key]
+    value = AGREED_DECISIONS[key]
     decisions = {**AGREED_DECISIONS, key: {"a list": [value], "a string": value[0], "null": None}[shape]}
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],

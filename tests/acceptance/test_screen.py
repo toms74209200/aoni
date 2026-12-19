@@ -14,9 +14,9 @@ from conftest import (
     AGREED_DECISIONS,
     ANSWER,
     COMMENT,
+    DECISIONS_WITHOUT_REASONS,
     FINDINGS,
     QUESTION,
-    REASONS,
     REPLIES,
     REPO_ROOT,
     open_threads,
@@ -141,7 +141,9 @@ def note(heading, fields):
     return "\n".join(lines)
 
 
-SCOPING_NOTE = note("Scoping", [(key, AGREED_DECISIONS[key]) for key in ("scope", "done_when", "approach", "commit_plan")])
+SCOPING_NOTE = note(
+    "Scoping", [(key, AGREED_DECISIONS[key]) for key in ("scope", "done_when", "approach", "commit_plan", "why", "why_not")]
+)
 
 ASKING_NOTE = note(
     "Asking",
@@ -672,11 +674,11 @@ def screen_shows_scoping_note(screen):
     assert notes(screen) == notes_of(SCOPING_NOTE), read_screen(screen)
 
 
-@then("the review screen shows only the note of the decisions of Scoping with why and why_not")
-def screen_shows_scoping_note_with_reasons(screen):
-    decisions = {**AGREED_DECISIONS, **REASONS}
-    keys = ("scope", "done_when", "approach", "commit_plan", "why", "why_not")
-    assert notes(screen) == notes_of(note("Scoping", [(key, decisions[key]) for key in keys])), read_screen(screen)
+@then("the review screen shows only the note of the decisions of Scoping without why and why_not")
+def screen_shows_scoping_note_without_reasons(screen):
+    assert notes(screen) == notes_of(
+        note("Scoping", [(key, AGREED_DECISIONS[key]) for key in DECISIONS_WITHOUT_REASONS])
+    ), read_screen(screen)
 
 
 @then("the review screen shows only the notes of the decisions of Scoping and of the answered question")
