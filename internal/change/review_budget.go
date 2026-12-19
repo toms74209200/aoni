@@ -55,7 +55,7 @@ func ParseReviewBudget(settings SettingsFile) (ReviewBudget, error) {
 	if reviews < 1 {
 		return ReviewBudget{}, fmt.Errorf("[state-machine.review] max-reviews %d of .shampoo/settings.toml is less than one", reviews)
 	}
-	charges, err := ParseBudget(settings, "review", 2)
+	charges, err := ParseBudget(settings, ReviewAttempts, 2)
 	if err != nil {
 		return ReviewBudget{}, err
 	}

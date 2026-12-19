@@ -82,7 +82,7 @@ func ParseHandOver(history []Statistic, settled func() (SettingsFile, error)) (H
 	if err != nil {
 		return nil, err
 	}
-	budget, err := ParseBudget(settings, "workflow-review", 3)
+	budget, err := ParseBudget(settings, WorkflowReviewAttempts, 3)
 	if err != nil {
 		return nil, err
 	}
