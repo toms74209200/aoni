@@ -159,8 +159,9 @@ Feature: Measuring the process of merged changes against its own history
   count of failed runs again and as shampoo counts afresh once its issue
   is closed. The process has no scope to agree again and no change to
   abandon, so a "choice", "rescope" and "abandon" among them, is rejected
-  with "choice" named on stderr. Input that is not JSON, and no input at
-  all, are rejected as they are for a direction in Stuck: aoni answer exits
+  with "choice" named on stderr. Input that is not JSON, JSON that is not
+  an object, an object with no "answer", an "answer" of only white space,
+  and no input at all, are rejected as they are for a direction in Stuck: aoni answer exits
   1 with nothing on stdout and the reason on stderr, records nothing, and
   the process stays with the human. While the budget is not spent there is
   no direction to record, and aoni answer in Merged exits 1 the same way,
@@ -955,6 +956,27 @@ Feature: Measuring the process of merged changes against its own history
       | abandon |
 
   @skip
+  Scenario: Three failed workflow reviews in a row spend no budget with no settings file
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    And the settings file deleted from the working tree
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
   Scenario: A fourth failed workflow review in a row spends the budget with no settings file
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -1080,4 +1102,7 @@ Feature: Measuring the process of merged changes against its own history
       | limit | action        | input                                                |
       | 1     | merged        | with the input {"answer": "Cut the changes smaller"} |
       | 0     | hand-to-human | with the input Cut the changes smaller               |
+      | 0     | hand-to-human | with the input ["Cut the changes smaller"]           |
+      | 0     | hand-to-human | with the input {}                                    |
+      | 0     | hand-to-human | with the input {"answer": "   "}                     |
       | 0     | hand-to-human | with no input                                        |
