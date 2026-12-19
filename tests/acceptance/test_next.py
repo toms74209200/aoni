@@ -15,7 +15,6 @@ from conftest import (
     commit,
     fail_fake_pr_merge,
     fail_fake_run_list,
-    fake_calls,
     fake_merges,
     pull_request,
     write_fake_gh,
@@ -486,14 +485,6 @@ def gh_pr_merge_fails(fake_gh):
 @then(parsers.parse('aoni has run "gh pr merge {arguments}" once'))
 def gh_merge_ran_once(fake_gh, arguments):
     assert fake_merges(fake_gh) == [["pr", "merge", *arguments.split()]]
-
-
-@then(parsers.parse('aoni has run "gh pr merge {arguments}" once with the body "{body}"'))
-def gh_merge_ran_once_with_body(fake_gh, arguments, body):
-    (merge,) = [call for call in fake_calls(fake_gh) if call[:2] == ["pr", "merge"]]
-    assert "--body" in merge
-    at = merge.index("--body")
-    assert (merge[:at] + merge[at + 2 :], merge[at + 1 : at + 2]) == (["pr", "merge", *arguments.split()], [body])
 
 
 @then('aoni has run no "gh pr merge"')
