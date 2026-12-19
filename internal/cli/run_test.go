@@ -44,7 +44,7 @@ func TestRun(t *testing.T) {
 		readPolicies  func(string) ([]change.PolicyFile, error)
 		treeOf        func(change.Hash) (string, error)
 		runs          func(string) ([]byte, error)
-		merge         func(change.PullRequestNumber, change.MergeMethod, change.MergeBody) error
+		merge         func(change.PullRequestNumber, change.MergeMethod) error
 		readSettings  func(string) ([]byte, error)
 		now           time.Time
 		readChecks    func(string) ([]change.CheckFile, error)
@@ -1739,11 +1739,11 @@ func TestRun(t *testing.T) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
 			return map[string][]byte{"/repo": []byte("[orchestrator]\nmerge = \"squash\"\n")}[root], nil
-		}, merge: func(change.PullRequestNumber, change.MergeMethod, change.MergeBody) error {
+		}, merge: func(change.PullRequestNumber, change.MergeMethod) error {
 			return nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}}}, wantMerged: []any{change.PullRequestNumber(1), change.SquashMerge{}, change.NoTrailer{}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}}}, wantMerged: []any{change.PullRequestNumber(1), change.SquashMerge{}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in PR with every expected workflow passed and unreadable settings then returns 2 merging nothing", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1812,9 +1812,9 @@ func TestRun(t *testing.T) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
-		}, merge: func(change.PullRequestNumber, change.MergeMethod, change.MergeBody) error {
+		}, merge: func(change.PullRequestNumber, change.MergeMethod) error {
 			return errors.New("exit status 1")
-		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot merge the pull request 1: exit status 1"), wantLedger: nil, wantMerged: []any{change.PullRequestNumber(1), change.MergeCommit{}, change.NoTrailer{}}},
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot merge the pull request 1: exit status 1"), wantLedger: nil, wantMerged: []any{change.PullRequestNumber(1), change.MergeCommit{}}},
 		{name: "when Run with next in PR with a commit of the pull request after the branch head then returns 0 with the state Editing, the action continue and the decisions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2261,7 +2261,7 @@ func TestRun(t *testing.T) {
 			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
-		}, merge: func(change.PullRequestNumber, change.MergeMethod, change.MergeBody) error {
+		}, merge: func(change.PullRequestNumber, change.MergeMethod) error {
 			return nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni guard task leaves Editing only"), wantLedger: nil},
 		{name: "when Run with guard task in Merged then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
@@ -2951,11 +2951,11 @@ func TestRun(t *testing.T) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
 			return map[string][]byte{"/repo": []byte("[orchestrator]\nmerge = \"squash\"\n")}[root], nil
-		}, merge: func(change.PullRequestNumber, change.MergeMethod, change.MergeBody) error {
+		}, merge: func(change.PullRequestNumber, change.MergeMethod) error {
 			return nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
-		}, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("the change is merged, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: cannot lock ref"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}}}, wantMerged: []any{change.PullRequestNumber(1), change.SquashMerge{}, change.NoTrailer{}}, dropping: change.DropFailed{Err: errors.New("cannot lock ref")}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
+		}, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("the change is merged, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: cannot lock ref"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}}}, wantMerged: []any{change.PullRequestNumber(1), change.SquashMerge{}}, dropping: change.DropFailed{Err: errors.New("cannot lock ref")}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in Merged with no statistic and refs that git cannot delete then returns 2 with the error, keeping the measures recorded", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3503,10 +3503,10 @@ func TestRun(t *testing.T) {
 				return tt.runs(branch)
 			}
 
-			merge := func(number change.PullRequestNumber, method change.MergeMethod, body change.MergeBody) error {
+			merge := func(number change.PullRequestNumber, method change.MergeMethod) error {
 				unheld = unheld || !held
-				merged = append(merged, number, method, body)
-				return tt.merge(number, method, body)
+				merged = append(merged, number, method)
+				return tt.merge(number, method)
 			}
 
 			readSettings := func(root string) ([]byte, error) {
