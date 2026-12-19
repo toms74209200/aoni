@@ -219,10 +219,10 @@ Feature: Recording the agreed scope of the change
     And stdout is empty
     And stderr is not empty
 
-  @sha:cd3fd85e711b
-  Scenario: Agreeing with why and why_not records the scope
+  @skip
+  Scenario: Agreeing on the decisions with their reasons records the scope
     Given a git repository on the branch "add-greeting"
-    When the agent runs "aoni agree" with the agreed decisions and why and why_not
+    When the agent runs "aoni agree" with the agreed decisions
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Editing"

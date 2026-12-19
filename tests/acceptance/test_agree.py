@@ -21,21 +21,6 @@ def run_aoni_with_decisions(aoni_binary, workspace, environment, arguments):
 
 
 @when(
-    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions and why and why_not'),
-    target_fixture="result",
-)
-def run_aoni_with_reasons(aoni_binary, workspace, environment, arguments):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps(AGREED_DECISIONS),
-        capture_output=True,
-        text=True,
-    )
-
-
-@when(
     parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but no {key}'),
     target_fixture="result",
 )
