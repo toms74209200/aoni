@@ -277,15 +277,32 @@ Feature: Telling the agent the state of the change
   answered, in the order they were asked, each with the "decision",
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
-  been answered, as "failures" is [] while none failed. These are the
-  decisions the review screen shows, read as it reads them: the
-  directions of Stuck are left out, as there. The note "Scoping" has a
+  been answered, as "failures" is [] while none failed. The agreed
+  decisions and the "answers" are those the review screen shows, read as
+  it reads them. The note "Scoping" has a
   line "skip_human_review" only when it is true, as a note has a line only
   for what it says, while JSON always gives the boolean, true or false.
   A list of one item per note, in the order of the notes, would leave the
   agent to tell the agreed decisions from an answer by their keys, and a
   field "answers" of its own beside "decisions" would split what the
   agent works from in two.
+
+  Beside them, "directions", named as the ledger names them, lists every
+  direction the human gave in Stuck (ask.feature), in the order the
+  ledger keeps them, each in the shape aoni answer recorded it: the
+  "answer", the human's own words, and the "choice" "rescope" for a
+  direction that rescoped the change; it is [] while the change has not
+  been in Stuck, as "answers" is. A direction is what the agent works from
+  once a human sent the change back to Editing, and after a compaction or
+  in a new session no command gave it to the agent, which would go on as
+  if the human had not spoken. A rescope's direction stays listed beside
+  the decisions agreed after it, as answers asked before a rescope stay
+  listed: the ledger removes nothing on a rescope, and the human's words
+  say why the scope changed. A direction to abandon is never listed,
+  since aoni next gives no "decisions" in Abandoned. The review screen
+  and the "summary" still leave the directions out (screen.feature,
+  summary.feature): they show the human the decisions of the design,
+  while the agent needs every word it works from.
 
   aoni gives the "decisions" in Editing, where the agent works on the
   change, and in HumanReview, where it answers the threads grounded in
@@ -535,7 +552,8 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
-  @sha:2470ba77e51d
+  @skip
+  @sha:e4177c495a67
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -550,11 +568,13 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": false,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
-  @sha:e443ff5c0f2d
+  @skip
+  @sha:80654917a2a3
   Scenario: A change in Editing is given the skip of human review agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with skip_human_review true
@@ -569,11 +589,13 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": true,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
-  @sha:17d711c2b732
+  @skip
+  @sha:8da57aba9fac
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -597,7 +619,83 @@ Feature: Telling the agent the state of the change
             "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
             "answer": "Greet the user in English"
           }
+        ],
+        "directions": []
+      }
+      """
+
+  @skip
+  @sha:a09b408d1770
+  Scenario: A change sent back from Stuck to Editing is given the direction of the human
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the direction "Leave the TODO to a later change" of the human has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [{"answer": "Leave the TODO to a later change"}]
+      }
+      """
+
+  @skip
+  @sha:03664efd740b
+  Scenario: A change sent back from Stuck to Editing twice is given both directions of the human in order
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the direction "Leave the TODO to a later change" of the human has been recorded
+    And the checks of the change have failed beyond the budget
+    And the direction "Remove the TODO from the greeting" of the human has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [
+          {"answer": "Leave the TODO to a later change"},
+          {"answer": "Remove the TODO from the greeting"}
         ]
+      }
+      """
+
+  @skip
+  @sha:470853b2273b
+  Scenario: A change rescoped in Stuck is given the direction to rescope beside the decisions agreed again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to rescope has been recorded
+    And the scope of the change has been agreed
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": [{"answer": "Greet the user in English", "choice": "rescope"}]
       }
       """
 
@@ -670,7 +768,8 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @sha:858fdf230976
+  @skip
+  @sha:c69f077c1c66
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -697,7 +796,8 @@ Feature: Telling the agent the state of the change
             "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
             "answer": "Greet the user in English"
           }
-        ]
+        ],
+        "directions": []
       }
       """
 
@@ -747,7 +847,8 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @sha:92254bcc2b07
+  @skip
+  @sha:64123b6f2fd4
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line screen = { command = "difit" }
@@ -768,7 +869,8 @@ Feature: Telling the agent the state of the change
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
         "skip_human_review": false,
-        "answers": []
+        "answers": [],
+        "directions": []
       }
       """
 
