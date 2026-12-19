@@ -20,11 +20,11 @@ func TestReviewRecords(t *testing.T) {
 		want        ReviewRecords
 		wantErr     error
 	}{
-		{name: "when reviewRecords with no review then returns no record and the first round", reviewed: Counted{}, want: ReviewRecords{Records: []ReviewRecord{}, Latest: FirstRound{}}},
-		{name: "when reviewRecords with a review of a must finding then returns it without reading its resolutions", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}]}`)}}, disputes: map[ReviewIndex]map[FindingID]LedgerRead{0: {1: Absent{}}}, want: ReviewRecords{Records: []ReviewRecord{{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}},
-		{name: "when reviewRecords with a review of a must finding disputed then returns it with the dispute", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}]}`)}}, disputes: map[ReviewIndex]map[FindingID]LedgerRead{0: {1: Present{Content: []byte(`{"reason":"g"}`)}}}, want: ReviewRecords{Records: []ReviewRecord{{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}, disputes: []disputed{{id: 1, dispute: Dispute{Reason: "g"}}}}}, Latest: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}, disputes: []disputed{{id: 1, dispute: Dispute{Reason: "g"}}}}}},
-		{name: "when reviewRecords with a review of no must finding then returns it settled by its resolutions", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`)}}, resolved: map[ReviewIndex]Count{0: Counted{Entries: 1}}, resolutions: map[ReviewIndex][]LedgerRead{0: {Present{Content: []byte(`{"id":2,"resolution":"declined"}`)}}}, want: ReviewRecords{Records: []ReviewRecord{{Review: Review{Findings: []Finding{Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Convergence: Converging{}, closed: []Resolution{{ID: 2, Settlement: Declined{}}}}}, Latest: ReviewRecord{Review: Review{Findings: []Finding{Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Convergence: Converging{}, closed: []Resolution{{ID: 2, Settlement: Declined{}}}}}},
-		{name: "when reviewRecords with two reviews then returns both with the later one latest", reviewed: Counted{Entries: 2}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}, Present{Content: []byte(`{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}}, resolved: map[ReviewIndex]Count{0: Counted{}, 1: Counted{}}, want: ReviewRecords{Records: []ReviewRecord{{Review: Review{Findings: []Finding{}}, Saw: Unkept{}, Convergence: Converging{}}, {Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}}, Latest: ReviewRecord{Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}}},
+		{name: "when reviewRecords with no review then returns no record", reviewed: Counted{}, want: ReviewRecords{}},
+		{name: "when reviewRecords with a review of a must finding then returns it without reading its resolutions", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}]}`)}}, disputes: map[ReviewIndex]map[FindingID]LedgerRead{0: {1: Absent{}}}, want: ReviewRecords{{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}}}},
+		{name: "when reviewRecords with a review of a must finding disputed then returns it with the dispute", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}]}`)}}, disputes: map[ReviewIndex]map[FindingID]LedgerRead{0: {1: Present{Content: []byte(`{"reason":"g"}`)}}}, want: ReviewRecords{{Review: Review{Findings: []Finding{Must{Policy: "p", At: []Place{Commit{Sha: "abcdef0", Part: WholeCommit{}}}, Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Unkept{}, Convergence: Converging{}, disputes: []disputed{{id: 1, dispute: Dispute{Reason: "g"}}}}}},
+		{name: "when reviewRecords with a review of no must finding then returns it settled by its resolutions", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}]}`)}}, resolved: map[ReviewIndex]Count{0: Counted{Entries: 1}}, resolutions: map[ReviewIndex][]LedgerRead{0: {Present{Content: []byte(`{"id":2,"resolution":"declined"}`)}}}, want: ReviewRecords{{Review: Review{Findings: []Finding{Imo{Alternative: "a", Tradeoff: "t"}, Nit{Fix: "f"}}}, Saw: Unkept{}, Convergence: Converging{}, closed: []Resolution{{ID: 2, Settlement: Declined{}}}}}},
+		{name: "when reviewRecords with two reviews then returns both in order", reviewed: Counted{Entries: 2}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}, Present{Content: []byte(`{"findings":[],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}}, resolved: map[ReviewIndex]Count{0: Counted{}, 1: Counted{}}, want: ReviewRecords{{Review: Review{Findings: []Finding{}}, Saw: Unkept{}, Convergence: Converging{}}, {Review: Review{Findings: []Finding{}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}}},
 		{name: "when reviewRecords with reviews that cannot be counted then returns the error", reviewed: Uncountable{Err: errors.New("permission denied")}, wantErr: errors.New("cannot count the reviews in the ledger: permission denied")},
 		{name: "when reviewRecords with a review counted but absent then returns an error", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Absent{}}, wantErr: errors.New("the ledger is broken: it holds no review 0")},
 		{name: "when reviewRecords with a review not in its shape then returns an error", reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{}`)}}, wantErr: errors.New(`the ledger is broken: the review 0: the review lacks "findings"`)},
@@ -48,6 +48,26 @@ func TestReviewRecords(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestReviewRecordsLatest(t *testing.T) {
+	tests := []struct {
+		name    string
+		records ReviewRecords
+		want    Latest
+	}{
+		{name: "when Latest with no record then returns the first round", records: ReviewRecords{}, want: FirstRound{}},
+		{name: "when Latest with records then returns the last", records: ReviewRecords{{Review: Review{Findings: []Finding{}}, Saw: Unkept{}, Convergence: Converging{}}, {Review: Review{Findings: []Finding{Must{Policy: "p", Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}}, want: ReviewRecord{Review: Review{Findings: []Finding{Must{Policy: "p", Evidence: "e", Fix: "f", Repeats: RepeatsNothing{}}}}, Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, Convergence: Converging{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.records.Latest()
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
 			}
 		})
 	}

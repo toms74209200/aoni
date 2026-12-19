@@ -36,7 +36,7 @@ func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func
 	if err != nil {
 		return Noted{}, err
 	}
-	noted.Findings = read.Latest.Listing()
+	noted.Findings = read.Latest().Listing()
 	return noted, nil
 }
 

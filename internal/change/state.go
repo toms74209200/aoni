@@ -244,7 +244,7 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen, err := verdicts(read.Records, func(review ReviewIndex, saw Saw) (Verdict, error) {
+	seen, err := verdicts(read, func(review ReviewIndex, saw Saw) (Verdict, error) {
 		return ParseThreads(review, saw, facts.Threads(review), func(id ThreadID) LedgerRead {
 			return facts.Thread(review, id)
 		}, func(id ThreadID) Count {
@@ -334,7 +334,7 @@ first:
 	}
 	switch progress.(type) {
 	case Working:
-		halt, err := halts(facts.Stops(), given, facts.Stop, read.Records)
+		halt, err := halts(facts.Stops(), given, facts.Stop, read)
 		if err != nil {
 			return nil, err
 		}
@@ -343,19 +343,19 @@ first:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	case Finished:
 	}
-	halt, err := halts(facts.Stops(), given, facts.Stop, read.Records)
+	halt, err := halts(facts.Stops(), given, facts.Stop, read)
 	if err != nil {
 		return nil, err
 	}
 	switch h := halt.(type) {
 	case Going:
 		counting := Counting{Direction: h.Direction, Reviews: []Review{}}
-		for _, record := range read.Records {
+		for _, record := range read {
 			if record.Direction == h.Direction {
 				counting.Reviews = append(counting.Reviews, record.Review)
 			}
 		}
-		return from.Review(last, next, read.Latest, counting, since)
+		return from.Review(last, next, read.Latest(), counting, since)
 	case Stuck:
 		return nil, errors.New("the ledger is broken: it records the work done while the change is stuck")
 	case Abandoned:
