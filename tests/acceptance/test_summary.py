@@ -7,6 +7,7 @@ from pytest_bdd import given, parsers, scenarios, then
 from conftest import (
     AGREED_DECISIONS,
     ANSWER,
+    DECISIONS_WITHOUT_REASONS,
     QUESTION,
     REPO_ROOT,
     tree_of,
@@ -68,7 +69,7 @@ NOTES = {
         AGREED_DECISIONS, AGREED_KEYS, ("skip_human_review", "true")
     ),
     "the decisions of Scoping without why and why_not": lambda tree, rules: scoping_note(
-        AGREED_DECISIONS, ("scope", "done_when", "approach", "commit_plan")
+        AGREED_DECISIONS, DECISIONS_WITHOUT_REASONS
     ),
     "the answered question": lambda tree, rules: note(
         "Asking",

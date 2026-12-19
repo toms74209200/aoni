@@ -14,6 +14,7 @@ from conftest import (
     AGREED_DECISIONS,
     ANSWER,
     COMMENT,
+    DECISIONS_WITHOUT_REASONS,
     FINDINGS,
     QUESTION,
     REPLIES,
@@ -675,8 +676,9 @@ def screen_shows_scoping_note(screen):
 
 @then("the review screen shows only the note of the decisions of Scoping without why and why_not")
 def screen_shows_scoping_note_without_reasons(screen):
-    keys = ("scope", "done_when", "approach", "commit_plan")
-    assert notes(screen) == notes_of(note("Scoping", [(key, AGREED_DECISIONS[key]) for key in keys])), read_screen(screen)
+    assert notes(screen) == notes_of(
+        note("Scoping", [(key, AGREED_DECISIONS[key]) for key in DECISIONS_WITHOUT_REASONS])
+    ), read_screen(screen)
 
 
 @then("the review screen shows only the notes of the decisions of Scoping and of the answered question")
