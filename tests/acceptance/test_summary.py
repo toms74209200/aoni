@@ -8,7 +8,6 @@ from conftest import (
     AGREED_DECISIONS,
     ANSWER,
     QUESTION,
-    REASONS,
     REPO_ROOT,
     tree_of,
 )
@@ -46,8 +45,11 @@ def note(heading, fields):
     return "\n".join(lines)
 
 
-def scoping_note(decisions, *extra):
-    return note("Scoping", [*((key, decisions[key]) for key in ("scope", "done_when", "approach", "commit_plan")), *extra])
+def scoping_note(decisions, keys, *extra):
+    return note("Scoping", [*((key, decisions[key]) for key in keys), *extra])
+
+
+AGREED_KEYS = ("scope", "done_when", "approach", "commit_plan", "why", "why_not")
 
 
 def approval_note(tree, *by, rules=()):
@@ -61,9 +63,13 @@ def rule_names(workspace):
 
 
 NOTES = {
-    "the decisions of Scoping": lambda tree, rules: scoping_note(AGREED_DECISIONS),
-    "the decisions of Scoping with the skip": lambda tree, rules: scoping_note(AGREED_DECISIONS, ("skip_human_review", "true")),
-    "the decisions of Scoping with why and why_not": lambda tree, rules: scoping_note(AGREED_DECISIONS, *REASONS.items()),
+    "the decisions of Scoping": lambda tree, rules: scoping_note(AGREED_DECISIONS, AGREED_KEYS),
+    "the decisions of Scoping with the skip": lambda tree, rules: scoping_note(
+        AGREED_DECISIONS, AGREED_KEYS, ("skip_human_review", "true")
+    ),
+    "the decisions of Scoping without why and why_not": lambda tree, rules: scoping_note(
+        AGREED_DECISIONS, ("scope", "done_when", "approach", "commit_plan")
+    ),
     "the answered question": lambda tree, rules: note(
         "Asking",
         [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
@@ -121,7 +127,7 @@ def summary_is(workspace, environment, result, parts):
 )
 def summary_fenced_by_is(workspace, environment, result, fence, run):
     notes = [
-        scoping_note(backticked_decisions(run)),
+        scoping_note(backticked_decisions(run), AGREED_KEYS),
         approval_note(tree_of(workspace, environment, "HEAD"), "human"),
     ]
     assert json.loads(result.stdout)["summary"] == code_block("`" * fence, notes), result.stdout

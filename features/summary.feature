@@ -177,10 +177,11 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "summary"
 
-  @sha:289a4caa631b
-  Scenario: The summary holds the why and why not of the agreed decisions
+  @skip
+  Scenario: The summary of an agreement recorded before aoni agree took why and why_not holds no line for them
     Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with why and why_not
+    And the scope of the change has been agreed
+    And the ledger holds the last agreement without "why" and "why_not"
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
@@ -189,7 +190,7 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with why and why_not and of the approval by the human
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping without why and why_not and of the approval by the human
 
   @sha:15a19f3def01
   Scenario: The summary holds each question answered in Asking after the decisions of Scoping

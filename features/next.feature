@@ -539,50 +539,10 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
-  @sha:e4177c495a67
+  @skip
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "Editing"
-    And stdout is JSON whose "decisions" is
-      """
-      {
-        "scope": "Greet the user by name",
-        "done_when": ["aoni greets the user by the name given as its first argument"],
-        "approach": "Read the name from the first argument and print the greeting",
-        "commit_plan": [":sparkles: Add the greeting by name"],
-        "skip_human_review": false,
-        "answers": [],
-        "directions": []
-      }
-      """
-
-  @sha:80654917a2a3
-  Scenario: A change in Editing is given the skip of human review agreed in Scoping
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with skip_human_review true
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "Editing"
-    And stdout is JSON whose "decisions" is
-      """
-      {
-        "scope": "Greet the user by name",
-        "done_when": ["aoni greets the user by the name given as its first argument"],
-        "approach": "Read the name from the first argument and print the greeting",
-        "commit_plan": [":sparkles: Add the greeting by name"],
-        "skip_human_review": true,
-        "answers": [],
-        "directions": []
-      }
-      """
-
-  @sha:0ccd57678d46
-  Scenario: A change in Editing is given the why and why not agreed in Scoping
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with why and why_not
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
@@ -601,7 +561,50 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @sha:8da57aba9fac
+  @skip
+  Scenario: A change in Editing is given the skip of human review agreed in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with skip_human_review true
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": true,
+        "answers": [],
+        "directions": []
+      }
+      """
+
+  @skip
+  Scenario: A change in Editing whose agreement was recorded before aoni agree took why and why not is given no key for them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the ledger holds the last agreement without "why" and "why_not"
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "directions": []
+      }
+      """
+
+  @skip
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -617,6 +620,8 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [
           {
@@ -630,7 +635,7 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @sha:a09b408d1770
+  @skip
   Scenario: A change sent back from Stuck to Editing is given the direction of the human
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -646,13 +651,15 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [],
         "directions": [{"answer": "Leave the TODO to a later change"}]
       }
       """
 
-  @sha:03664efd740b
+  @skip
   Scenario: A change sent back from Stuck to Editing twice is given both directions of the human in order
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -670,6 +677,8 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [],
         "directions": [
@@ -679,7 +688,7 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @sha:470853b2273b
+  @skip
   Scenario: A change rescoped in Stuck is given the direction to rescope beside the decisions agreed again
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -696,19 +705,22 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [],
         "directions": [{"answer": "Greet the user in English", "choice": "rescope"}]
       }
       """
 
-  @sha:764a9b9e5e61
-  Scenario: A change rescoped in Stuck and agreed again without why and why not is given no earlier why
+  @skip
+  Scenario: A change rescoped in Stuck and agreed again before aoni agree required why and why not is given no earlier why
     Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with why and why_not
+    And the scope of the change has been agreed
     And the checks of the change have failed beyond the budget
     And the human's choice to rescope has been recorded
     And the scope of the change has been agreed
+    And the ledger holds the last agreement without "why" and "why_not"
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
@@ -794,7 +806,7 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @sha:c69f077c1c66
+  @skip
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -813,6 +825,8 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [
           {
@@ -872,7 +886,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @sha:64123b6f2fd4
+  @skip
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line screen = { command = "difit" }
@@ -892,6 +906,8 @@ Feature: Telling the agent the state of the change
         "done_when": ["aoni greets the user by the name given as its first argument"],
         "approach": "Read the name from the first argument and print the greeting",
         "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
         "skip_human_review": false,
         "answers": [],
         "directions": []
