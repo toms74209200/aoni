@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,22 @@ ANSWER = {"answer": "Greet the user in English"}
 WHITE_SPACE = " \t\n\u00a0\u2003\u3000"
 
 DIRECTION = {"answer": "Leave the TODO to a later change and declare the work done without the check lint"}
+
+COMMENT = {
+    "answer": "Greet with the name the user gave, not the login name",
+    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
+}
+
+REPLIES = {
+    "agree": {"stance": "agree", "grounds": "Read the name from the first argument and greet with it"},
+    "push-back": {
+        "stance": "push-back",
+        "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
+    },
+    "ask": {"stance": "ask", "grounds": "Which name is meant here: the first argument or the login name?"},
+}
+
+RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
 FINDINGS = {
     "must": {
@@ -63,6 +80,8 @@ RULE_CHECK_EXITS = {"applies": 0, "does not apply": 1}
 UPSTREAM = "owner/aoni"
 
 RULE_JUDGE = '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }'
+
+TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -318,6 +337,11 @@ def git_repository_on_detached_head(workspace):
     return environment
 
 
+@given("a directory that is not a git repository", target_fixture="environment")
+def directory_outside_git(workspace):
+    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
+
+
 @given("the scope of the change has been agreed")
 def scope_agreed(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -331,6 +355,19 @@ def scope_agreed(aoni_binary, workspace, environment):
     assert result.returncode == 0, result.stderr
 
 
+@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
+def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
+    result = subprocess.run(
+        [str(aoni_binary), "agree"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**AGREED_DECISIONS, "skip_human_review": json.loads(value)}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @given("a question has been asked")
 def question_asked(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -338,6 +375,19 @@ def question_asked(aoni_binary, workspace, environment):
         cwd=workspace,
         env=environment,
         input=json.dumps(QUESTION),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given("the question has been answered")
+def question_answered(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(ANSWER),
         capture_output=True,
         text=True,
     )
@@ -557,6 +607,45 @@ def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
     )
 
 
+@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
+def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" leaving stdin open'), target_fixture="result")
+def run_leaving_stdin_open(aoni_binary, workspace, environment, arguments):
+    with tempfile.TemporaryFile("w+") as stdout, tempfile.TemporaryFile("w+") as stderr:
+        started = time.monotonic()
+        process = subprocess.Popen(
+            [str(aoni_binary), *arguments.split()],
+            cwd=workspace,
+            env=environment,
+            stdin=subprocess.PIPE,
+            stdout=stdout,
+            stderr=stderr,
+            text=True,
+        )
+        try:
+            process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        elapsed = time.monotonic() - started
+        process.stdin.close()
+        stdout.seek(0)
+        stderr.seek(0)
+        result = subprocess.CompletedProcess(process.args, process.returncode, stdout.read(), stderr.read())
+    result.elapsed = elapsed
+    return result
+
+
 @given(
     parsers.re(r'a git repository with (?P<files>"[^"]+"(?: and "[^"]+")*) committed on the branch "(?P<branch>[^"]+)"'),
     target_fixture="environment",
@@ -681,6 +770,86 @@ def check_that_records(workspace, name):
     configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
 
 
+@given(parsers.parse('a check "{name}" that exits {code:d}'))
+def check_that_exits(workspace, name, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d}'))
+def check_that_prints_and_exits(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(parsers.parse('a check "{name}" that records that it ran, prints "{output}" and exits {code:d}'))
+def check_that_records_prints_and_exits(workspace, name, output, code):
+    script = workspace / "scripts" / f"{name}.sh"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f"#!/bin/sh\necho {name} >> .git/checks-ran\necho '{output}'\nexit {code}\n")
+    script.chmod(0o755)
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task|pr|milestone) with check "(?P<check>[^"]+)"'
+    )
+)
+def rule_guarding_transition(workspace, rule, transition, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r" and (?P<counts>(?:budget|stop|exceptions) = .+)"
+    )
+)
+def rule_with_counts(workspace, rule, transition, check, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+        f"{counts}\n"
+    )
+
+
+@given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))
+def declaring_done_failed(aoni_binary, workspace, environment, count):
+    for _ in range(int(count)):
+        result = subprocess.run(
+            [str(aoni_binary), "guard", "task"],
+            cwd=workspace,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0, result.stdout
+
+
 @given(parsers.parse('the branch "{branch}" created from "{base}"'))
 def branch_created(workspace, environment, branch, base):
     subprocess.run(
@@ -778,6 +947,12 @@ def check_ran_once(workspace, name):
     assert (workspace / ".git" / "checks-ran").read_text().split() == [name]
 
 
+@then(parsers.parse('the check "{name}" has not run'))
+def check_has_not_run(workspace, name):
+    record = workspace / ".git" / "checks-ran"
+    assert name not in (record.read_text().split() if record.exists() else [])
+
+
 @then(parsers.parse("the exit code is {code:d}"))
 def exit_code_is(result, code):
     assert result.returncode == code, result.stderr
@@ -793,9 +968,19 @@ def stdout_is_empty(result):
     assert result.stdout == ""
 
 
+@then(parsers.parse('stdout contains "{text}"'))
+def stdout_contains(result, text):
+    assert text in result.stdout, result.stdout
+
+
 @then("stderr is not empty")
 def stderr_is_not_empty(result):
     assert result.stderr != ""
+
+
+@then("stderr is empty")
+def stderr_is_empty(result):
+    assert result.stderr == "", result.stderr
 
 
 @then(parsers.parse('stderr contains "{text}"'))
@@ -1027,9 +1212,91 @@ def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, sever
     assert findings == [{"id": int(finding_id), **FINDINGS[severity]}], findings
 
 
+def open_threads(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["threads"]
+
+
+def thread_of(comment, thread, *entries):
+    return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *entries]}
+
+
+@given("the human's comment on a line has been recorded")
+def comment_recorded(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(COMMENT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the agent's reply to thread {thread:d} that takes the stance {stance} has been recorded"))
+def reply_recorded(aoni_binary, workspace, environment, thread, stance):
+    result = subprocess.run(
+        [str(aoni_binary), "review", "--reply", str(thread)],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(REPLIES[stance]),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
+def resolution_recorded(aoni_binary, workspace, environment, thread):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**RESOLUTION, "thread": thread}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment alone'))
+def next_lists_comment_alone(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread)], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment and the reply that takes the stance {stance}'
+    )
+)
+def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, stance):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, REPLIES[stance])], threads
+
+
+@then('"aoni next" lists no open thread')
+def next_lists_no_open_thread(aoni_binary, workspace, environment):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [], threads
+
+
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
 def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
+def stdout_json_field_is_number(result, key, value):
+    assert json.loads(result.stdout)[key] == value, result.stdout
 
 
 @then(parsers.parse('stdout is JSON without "{key}"'))
@@ -1085,6 +1352,28 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "mergeable": "MERGEABLE" if state == "OPEN" else "UNKNOWN",
     }
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open'))
+def pull_request_open(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
+def pull_request_merged(fake_gh, workspace, environment, branch):
+    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
+
+
+@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
+def pull_request_open_before_head(fake_gh, workspace, environment, branch):
+    commits = [commit(workspace, environment, "HEAD~")]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
+
+
+@given(parsers.parse('the branch "{branch}" has no pull request'))
+def no_pull_request(fake_gh, branch):
+    write_fake_gh(fake_gh, [])
 
 
 def tree_of(workspace, environment, revision):

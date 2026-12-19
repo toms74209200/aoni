@@ -7,30 +7,21 @@ from pytest_bdd import given, parsers, scenarios, then
 from conftest import (
     AGREED_DECISIONS,
     ANSWER,
+    COMMENT,
     FINDINGS,
     QUESTION,
     REPO_ROOT,
-    changed_files,
-    commit,
-    pull_request,
+    RESOLUTION,
     tree_of,
-    write_fake_gh,
 )
 
 scenarios(str(REPO_ROOT / "features" / "summary.feature"))
-
-COMMENT = {
-    "answer": "Greet with the name the user gave, not the login name",
-    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
-}
 
 IMO_REPLY = {
     "stance": "push-back",
     "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
     "severity": "imo",
 }
-
-RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
 
 def backticked_decisions(run):
@@ -121,57 +112,15 @@ def named_notes(parts, tree, rules):
     return [named_note(name, tree, rules) for name in names]
 
 
-@given(parsers.parse('the branch "{branch}" has no pull request'))
-def no_pull_request(fake_gh, branch):
-    write_fake_gh(fake_gh, [])
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
-def pull_request_open_before_head(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~")]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
-
-
-@given("the question has been answered")
-def question_answered(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(ANSWER))
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
-def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
-    decisions = {**AGREED_DECISIONS, "skip_human_review": json.loads(value)}
-    result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(decisions))
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the scope of the change has been agreed with a run of {run:d} backticks in its scope"))
 def scope_agreed_with_backticks(aoni_binary, workspace, environment, run):
     result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(backticked_decisions(run)))
     assert result.returncode == 0, result.stderr
 
 
-@given("the human's comment on a line has been recorded")
-def comment_recorded(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the agent's reply to thread {thread:d} that reads it as imo has been recorded"))
 def reply_reading_imo_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(IMO_REPLY))
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
-def resolution_recorded(aoni_binary, workspace, environment, thread):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps({**RESOLUTION, "thread": thread}))
     assert result.returncode == 0, result.stderr
 
 

@@ -22,8 +22,3 @@ def aoni_built_as_release(tmp_path, tag):
 @then(parsers.parse('stdout is "{text}"'))
 def stdout_is(result, text):
     assert result.stdout == text + "\n", result.stdout
-
-
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == "", result.stderr

@@ -5,7 +5,6 @@ import subprocess
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import (
-    AGREED_DECISIONS,
     FINDINGS,
     REPO_ROOT,
     RULE_JUDGE,
@@ -75,18 +74,6 @@ def review_with_finding(aoni_binary, workspace, environment, severity):
 def review_with_must_and_nit_findings(aoni_binary, workspace, environment):
     review = {"findings": [FINDINGS["must"], FINDINGS["nit"]]}
     return run_review(aoni_binary, workspace, environment, json.dumps(review))
-
-
-@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
-def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input=given,
-        capture_output=True,
-        text=True,
-    )
 
 
 POLICY_SHAPES = {
@@ -436,19 +423,6 @@ def rule_whose_check_misbehaves_after_first_run_committed(workspace, environment
         ["commit", "-q", "-m", f"Add the rule {rule}"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
-@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
-def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
-    result = subprocess.run(
-        [str(aoni_binary), "agree"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps({**AGREED_DECISIONS, "skip_human_review": json.loads(value)}),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
 
 
 @given("the review has found two must findings")

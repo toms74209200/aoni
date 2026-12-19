@@ -9,8 +9,6 @@ from pathlib import Path
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import (
-    AGREED_DECISIONS,
-    ANSWER,
     REPO_ROOT,
     add_fake_run,
     changed_files,
@@ -124,11 +122,6 @@ def clone_without_remote_head(workspace, environment):
         )
 
 
-@given("a directory that is not a git repository", target_fixture="environment")
-def directory_outside_git(workspace):
-    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
-
-
 @then(parsers.parse('stdout is JSON whose "{key}" is'))
 def stdout_json_field_is_document(result, key, docstring):
     assert json.loads(result.stdout)[key] == json.loads(docstring)
@@ -148,32 +141,6 @@ def reflog_expired(workspace, environment):
         check=True,
         capture_output=True,
     )
-
-
-@given(parsers.parse("the scope of the change has been agreed with skip_human_review {value}"))
-def scope_agreed_with_skip_human_review(aoni_binary, workspace, environment, value):
-    result = subprocess.run(
-        [str(aoni_binary), "agree"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps({**AGREED_DECISIONS, "skip_human_review": json.loads(value)}),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-
-
-@given("the question has been answered")
-def question_answered(aoni_binary, workspace, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "answer"],
-        cwd=workspace,
-        env=environment,
-        input=json.dumps(ANSWER),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
 
 
 @given(parsers.parse('the direction "{answer}" of the human has been recorded'))
@@ -218,17 +185,6 @@ def approval_in_old_layout(workspace, environment):
     (directory / "approvals").rmdir()
 
 
-@given(parsers.parse('the pull request of the branch "{branch}" has been merged'))
-def pull_request_merged(fake_gh, workspace, environment, branch):
-    write_fake_gh(fake_gh, [pull_request(branch, "MERGED", [commit(workspace, environment)])])
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
-
-
 @given(parsers.parse('the pull request of the branch "{branch}" is open with a commit after the branch head'))
 def pull_request_open_after_head(fake_gh, workspace, environment, branch):
     after = subprocess.run(
@@ -262,12 +218,6 @@ def pull_request_open_after_head_changing_tree(fake_gh, workspace, environment, 
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
 
 
-@given(parsers.parse('the pull request of the branch "{branch}" is open with the commit before the branch head as its last'))
-def pull_request_open_before_head(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~")]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
-
-
 @given(parsers.parse('the pull request of the branch "{branch}" is open against "{base}"'))
 def pull_request_open_against(fake_gh, workspace, environment, branch, base):
     commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
@@ -281,11 +231,6 @@ def pull_request_open_against(fake_gh, workspace, environment, branch, base):
 def pull_request_open_changing(fake_gh, workspace, environment, branch, files):
     commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=re.findall(r'"([^"]+)"', files))])
-
-
-@given(parsers.parse('the branch "{branch}" has no pull request'))
-def no_pull_request(fake_gh, branch):
-    write_fake_gh(fake_gh, [])
 
 
 @given(parsers.parse('the branch "{branch}" has an open pull request and a newer one closed without merge'))

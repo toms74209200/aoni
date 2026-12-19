@@ -4,7 +4,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT, changed_files, commit, pull_request, write_fake_gh
+from conftest import REPO_ROOT, TASK_FAILURE_JUDGE
 
 scenarios(str(REPO_ROOT / "features" / "guard.feature"))
 
@@ -16,28 +16,6 @@ MALFORMED_CONFIGURATIONS = {
     "has a size other than small, medium or large": 'command = "{command}"\nsize = "huge"\n',
     "has a size of the wrong type": 'command = "{command}"\nsize = 1\n',
 }
-
-
-@given(parsers.parse('a check "{name}" that exits {code:d}'))
-def check_that_exits(workspace, name, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
-
-
-@given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d}'))
-def check_that_prints_and_exits(workspace, name, output, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
 
 
 @given(parsers.parse('a check "{name}" whose configuration {malformation}'))
@@ -97,25 +75,6 @@ def run_aoni_from_subdirectory(aoni_binary, workspace, environment, arguments):
         env=environment,
         capture_output=True,
         text=True,
-    )
-
-
-TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task|pr|milestone) with check "(?P<check>[^"]+)"'
-    )
-)
-def rule_guarding_transition(workspace, rule, transition, check):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
     )
 
 
@@ -250,24 +209,6 @@ def rule_charging_budget(workspace, rule, check, code):
         f"check = {json.dumps(check)}\n"
         'transitions = ["task"]\n'
         f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
-    )
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
-        r" and (?P<counts>(?:budget|stop|exceptions) = .+)"
-    )
-)
-def rule_with_counts(workspace, rule, transition, check, counts):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
-        f"{counts}\n"
     )
 
 
@@ -484,12 +425,6 @@ def checks_ran_in_order(workspace, names):
     assert (workspace / ".git" / "checks-ran").read_text().split() == re.findall(r'"([^"]+)"', names)
 
 
-@then(parsers.parse('the check "{name}" has not run'))
-def check_has_not_run(workspace, name):
-    record = workspace / ".git" / "checks-ran"
-    assert name not in (record.read_text().split() if record.exists() else [])
-
-
 @given(parsers.parse('a check "{name}" that prints "{output}" and exits {code:d} with size "{size}"'))
 def check_of_size(workspace, name, size, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
@@ -666,30 +601,6 @@ def shampoo_shapes(workspace):
         script.chmod(0o755)
 
 
-@given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))
-def declaring_done_failed(aoni_binary, workspace, environment, count):
-    for _ in range(int(count)):
-        result = subprocess.run(
-            [str(aoni_binary), "guard", "task"],
-            cwd=workspace,
-            env=environment,
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode != 0, result.stdout
-
-
-@given(parsers.parse('a check "{name}" that records that it ran, prints "{output}" and exits {code:d}'))
-def check_that_records_prints_and_exits(workspace, name, output, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\necho {name} >> .git/checks-ran\necho '{output}'\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\n')
-
-
 @given(parsers.re(r"the edit checks have (?P<outcome>passed|failed|misbehaved)"))
 def edit_checks_ran(aoni_binary, workspace, environment, outcome):
     result = subprocess.run(
@@ -734,14 +645,3 @@ def edit_checks_moved_to_stuck(aoni_binary, workspace, environment, outcome):
         result.stderr
     )
     assert "Stuck" in result.stderr, result.stderr
-
-
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == ""
-
-
-@given(parsers.parse('the pull request of the branch "{branch}" is open'))
-def pull_request_open(fake_gh, workspace, environment, branch):
-    commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
