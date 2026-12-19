@@ -82,7 +82,8 @@ Feature: Answering the hooks of the agent
   change as a pass, as aoni guard edit runs no check there, prints
   nothing and exits 0: a message after every tool call would bury the
   human. The policies that shampoo gives at the start of a session are
-  for a later feature.
+  given by aoni policies --json, which answers the SessionStart hook
+  (policies.feature).
 
   aoni hook edit reaches no network, as docs/requirements.md asks of the
   edit hook: it runs no gh, whatever the state of the change, even on a

@@ -4,9 +4,9 @@ Feature: Printing what the commands do
   command shampoo already has keeps shampoo's name and shape in aoni
   (#119: what shampoo has, aoni does the same way; the decisions policy),
   so aoni takes the three spellings shampoo takes: `help`, `-h` and
-  `--help`. Today aoni takes none of them: `aoni help` is an unknown
-  command and `-h` and `--help` are flags it does not define, and each
-  exits 2 with an error on stderr.
+  `--help`. Before this feature aoni took none of them: `aoni help` was
+  an unknown command and `-h` and `--help` were flags it did not define,
+  and each exited 2 with an error on stderr.
 
   The help goes to stdout with exit 0, as shampoo's does: asking for help
   is not a failure, so it is not exit 2, which docs/requirements.md keeps
@@ -44,11 +44,11 @@ Feature: Printing what the commands do
   ask, review and init exit 2 at once with stdin left open and write
   nothing, so aoni agree, ask, answer, review and init do not wait for
   stdin either; the scenario leaves stdin open, so that a command that
-  read it would not end. aoni does so for every command today but aoni
-  review, which exits 1 for its own usage error; 1 is for the agent's
-  work (docs/requirements.md), and a flag aoni does not take is aoni's
-  usage, exit 2, as for every other command. Of stderr the scenario fixes
-  only that it is aoni's usage, as the guards above do.
+  read it would not end. aoni does so for every command, aoni review
+  among them, which once exited 1 for its own usage error; 1 is for the
+  agent's work (docs/requirements.md), and a flag aoni does not take is
+  aoni's usage, exit 2, as for every other command. Of stderr the
+  scenario fixes only that it is aoni's usage, as the guards above do.
 
   @sha:30bc072bdb83
   Scenario Outline: The help names every command for each of its spellings

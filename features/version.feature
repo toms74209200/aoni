@@ -4,9 +4,9 @@ Feature: Printing the version
   command shampoo already has keeps shampoo's name and shape in aoni
   (#119: what shampoo has, aoni does the same way; the decisions policy),
   so aoni takes the three spellings shampoo takes: `version`, `-v` and
-  `--version`. Today aoni takes none of them: `aoni version` is an unknown
-  command and `-v` and `--version` are flags it does not define, and each
-  exits 2 with an error on stderr.
+  `--version`. Before this feature aoni took none of them: `aoni version`
+  was an unknown command and `-v` and `--version` were flags it did not
+  define, and each exited 2 with an error on stderr.
 
   The version goes to stdout with exit 0, as shampoo's does: asking for
   the version is not a failure, as asking for help is not
@@ -24,8 +24,10 @@ Feature: Printing the version
   v, and the scenario's tag 1.2.3 has none either. The scenarios build
   aoni as a release in that same way, with the tag given to the linker,
   and every other scenario runs the binary built with no tag, which is
-  any other build. aoni has no release workflow yet; making one is not
-  this feature, which fixes only the variable a release sets.
+  any other build. aoni's release workflow,
+  .github/workflows/job-release.yml, sets that variable to the tag
+  (github.ref_name) as shampoo's does; making it was not this feature,
+  which fixes only the variable a release sets.
 
   aoni version is the only behaviour this feature adds. Since the help
   names every command aoni has (help.feature), the help names aoni
