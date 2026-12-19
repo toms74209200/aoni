@@ -28,7 +28,7 @@ func TestParseStop(t *testing.T) {
 		{name: "when ParseStop with checks that are not a list then returns an error", stop: Present{Content: []byte(`{"checks":"lint"}`)}, wantErr: `the ledger is broken: checks is not a JSON list: `},
 		{name: "when ParseStop with no check then returns an error", stop: Present{Content: []byte(`{"checks":[]}`)}, wantErr: `the ledger is broken: checks holds no check`},
 		{name: "when ParseStop with an empty check then returns an error naming it", stop: Present{Content: []byte(`{"checks":["lint",""]}`)}, wantErr: `the ledger is broken: checks[1] is empty or null`},
-		{name: "when ParseStop with no stop then returns an error", stop: Absent{}, wantErr: `the ledger is broken: it counts the stop but holds none`},
+		{name: "when ParseStop with no stop then returns an error", stop: Absent{}, wantErr: `the ledger is broken: it holds no stop`},
 		{name: "when ParseStop with a stop that cannot be read then returns the error", stop: Unreadable{Err: errors.New("permission denied")}, wantErr: `cannot read the stop in the ledger: permission denied`},
 		{name: "when ParseStop with no read then returns an error", stop: nil, wantErr: `the stop in the ledger was not read: <nil>`},
 		{name: "when ParseStop with a stop that is not JSON then returns an error", stop: Present{Content: []byte(`policies`)}, wantErr: `the ledger is broken: the stop is neither empty nor one JSON object: `},

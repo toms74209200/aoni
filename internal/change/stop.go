@@ -2,7 +2,6 @@ package change
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -55,16 +54,9 @@ func (o OverBudget) String() string {
 }
 
 func ParseStop(stop LedgerRead) (Cause, error) {
-	var content []byte
-	switch s := stop.(type) {
-	case Present:
-		content = s.Content
-	case Absent:
-		return nil, errors.New("the ledger is broken: it counts the stop but holds none")
-	case Unreadable:
-		return nil, fmt.Errorf("cannot read the stop in the ledger: %w", s.Err)
-	default:
-		return nil, fmt.Errorf("the stop in the ledger was not read: %v", stop)
+	content, err := present("stop", stop)
+	if err != nil {
+		return nil, err
 	}
 	if len(content) == 0 {
 		return FailedRuns{}, nil
