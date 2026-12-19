@@ -104,3 +104,56 @@ func TestApprovalMarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestRecordedApprovalMarshalJSON(t *testing.T) {
+	tests := []struct {
+		name     string
+		approval RecordedApproval
+		want     string
+		wantErr  string
+	}{
+		{name: "when MarshalJSON with an approval by a human then returns it by a human without a tree", approval: RecordedApproval{By: ApprovedByHuman{}}, want: `{"by":"human"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an approval by the rules naming them then returns it by a rule with the rules in their order", approval: RecordedApproval{By: ApprovedByRule{Rules: []string{"dependency-updates", "lock-files"}}}, want: `{"by":"rule","rules":["dependency-updates","lock-files"]}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an approval by the rules naming none then returns it by a rule without the rules", approval: RecordedApproval{By: ApprovedByRule{}}, want: `{"by":"rule"}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an approval by an unknown approver then returns an empty object", approval: RecordedApproval{By: ApprovedByUnknown{}}, want: `{}`, wantErr: `<nil>`},
+		{name: "when MarshalJSON with an approval of no approver then returns an error", approval: RecordedApproval{}, want: ``, wantErr: `the approval has no approver: <nil>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.approval.MarshalJSON()
+
+			if string(got) != tt.want || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %s, %v, want %s, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRecordedApprovalUnmarshalJSON(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    RecordedApproval
+		wantErr string
+	}{
+		{name: "when UnmarshalJSON with an approval by a human then returns it by a human", input: `{"by": "human"}`, want: RecordedApproval{By: ApprovedByHuman{}}, wantErr: `<nil>`},
+		{name: "when UnmarshalJSON with an approval by the rules it names then returns it by the rules naming them in their order", input: `{"by": "rule", "rules": ["dependency-updates", "lock-files"]}`, want: RecordedApproval{By: ApprovedByRule{Rules: []string{"dependency-updates", "lock-files"}}}, wantErr: `<nil>`},
+		{name: "when UnmarshalJSON with an approval by the rules naming none then returns it by the rules naming none", input: `{"by": "rule"}`, want: RecordedApproval{By: ApprovedByRule{}}, wantErr: `<nil>`},
+		{name: "when UnmarshalJSON with an empty object then returns it by an unknown approver", input: `{}`, want: RecordedApproval{By: ApprovedByUnknown{}}, wantErr: `<nil>`},
+		{name: "when UnmarshalJSON with an approval by a human naming rules then returns an error", input: `{"by": "human", "rules": ["dependency-updates"]}`, want: RecordedApproval{}, wantErr: `the approval names the rules ["dependency-updates"] but is not by "rule"`},
+		{name: "when UnmarshalJSON with an approver neither a human nor a rule then returns an error", input: `{"by": "bot"}`, want: RecordedApproval{}, wantErr: `by "bot" is neither "human" nor "rule"`},
+		{name: "when UnmarshalJSON with a tree then returns an error naming it", input: `{"by": "human", "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, want: RecordedApproval{}, wantErr: `tree is not a field of an approval`},
+		{name: "when UnmarshalJSON with input that is not one JSON object then returns an error", input: `"human"`, want: RecordedApproval{}, wantErr: `the approval is not one JSON object: `},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got RecordedApproval
+
+			err := got.UnmarshalJSON([]byte(tt.input))
+
+			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

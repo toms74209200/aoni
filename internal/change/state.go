@@ -90,7 +90,9 @@ type Failing struct {
 	Fault Fault
 }
 
-type Merged struct{}
+type Merged struct {
+	By Approver
+}
 
 type Overtaken struct{}
 
