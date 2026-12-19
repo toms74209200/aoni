@@ -2,7 +2,20 @@ Feature: Recording the agreed scope of the change
   aoni agree reads the decisions agreed with a human in Scoping from stdin,
   and records them in the ledger for the change on the current branch.
 
-  Besides the four decisions, it takes the optional "skip_human_review", a
+  Besides the four decisions, "scope", "done_when" (the Definition of
+  Done), "approach" and "commit_plan", it takes the optional "why" and
+  "why_not" (#668): "why" says why this scope and approach, and "why_not"
+  says what else was considered and why not, as a question of Asking holds
+  its "alternatives" and "tradeoffs". They are the design history the pull
+  request carries (summary.feature). Each is a decision of its own, read
+  as "scope" and "approach" are: a string, rejected when it is empty, made
+  only of white space or of another type, and the change stays in Scoping.
+  Unlike those, either may be left out, and its absence records none, as
+  the absence of "skip_human_review" does: the agreements recorded before
+  aoni took them hold neither, and must still read, and a reader shows a
+  field the ledger holds and nothing for one it does not.
+
+  Besides them, it takes the optional "skip_human_review", a
   boolean that records whether skipping human review was agreed at G1, as
   in docs/design.md 4.7: true records the skip; false, like its absence,
   records none. Any value but true and false, null among them, is rejected
@@ -10,9 +23,9 @@ Feature: Recording the agreed scope of the change
 
   A change that a human rescoped in Stuck is in Scoping again. aoni agree
   then records the new decisions, which take the place of those agreed
-  before, skip_human_review among them, for everything that reads them,
-  and moves the change to Editing, as it does with the first scope. The
-  earlier decisions stay in the ledger.
+  before, why, why_not and skip_human_review among them, for everything
+  that reads them, and moves the change to Editing, as it does with the
+  first scope. The earlier decisions stay in the ledger.
 
   A decision, or an item of a list, made only of white space is rejected
   as an empty one is, as thread.feature states for every word of the human
@@ -59,7 +72,7 @@ Feature: Recording the agreed scope of the change
       | approach    |
       | commit_plan |
 
-  @sha:892878e6b7f9
+  @skip
   Scenario Outline: Agreeing with an empty decision leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but an empty <key>
@@ -74,8 +87,10 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | approach    |
       | commit_plan |
+      | why         |
+      | why_not     |
 
-  @sha:bf26827092de
+  @skip
   Scenario Outline: Agreeing with a decision of only white space leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but <key> of only white space
@@ -88,6 +103,8 @@ Feature: Recording the agreed scope of the change
       | key      |
       | scope    |
       | approach |
+      | why      |
+      | why_not  |
 
   @sha:9ef9652f5f6d
   Scenario: Agreeing with input that is not JSON leaves the change in Scoping
@@ -107,7 +124,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @sha:09ca6657ba5b
+  @skip
   Scenario Outline: Agreeing with a decision of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but <key> of the wrong type
@@ -122,6 +139,8 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | approach    |
       | commit_plan |
+      | why         |
+      | why_not     |
 
   @sha:e50296a02619
   Scenario Outline: Agreeing with an empty item in a list leaves the change in Scoping
@@ -188,6 +207,14 @@ Feature: Recording the agreed scope of the change
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario: Agreeing with why and why_not records the scope
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni agree" with the agreed decisions and why and why_not
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "Editing"
 
   @sha:baca8b0a81aa
   Scenario Outline: Agreeing with skip_human_review records the scope
