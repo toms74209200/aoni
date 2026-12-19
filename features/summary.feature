@@ -99,8 +99,8 @@ Feature: Summarizing the change for its pull request
   - A rule is named by the stem of its file under .shampoo/rules/, as
     "dependency-updates" for .shampoo/rules/dependency-updates.toml: the
     name aoni already reads the rules by, in their order, and names in its
-    errors, the name shampoo gives them, and the one docs/design.md 4.7
-    puts in the trailer "Aoni-Human-Review: skipped (dependency-updates)".
+    errors, the name shampoo gives them, and the one the measures of the
+    merged change record (measure.feature).
     The field "rule" in the file is a sentence that states the rule, not
     a name, and a field of aoni's own would be a second name to keep in
     step with the first, in a configuration aoni shares with shampoo
