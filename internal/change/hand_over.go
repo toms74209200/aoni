@@ -1,10 +1,5 @@
 package change
 
-import (
-	"errors"
-	"fmt"
-)
-
 //sumtype:decl
 type HandOver interface {
 	handOver()
@@ -87,25 +82,11 @@ func ParseHandOver(history []Statistic, settled func() (SettingsFile, error)) (H
 	if err != nil {
 		return nil, err
 	}
-	var fields struct {
-		StateMachine struct {
-			WorkflowReview struct {
-				MaxFailedAttempts any `toml:"max-failed-attempts"`
-			} `toml:"workflow-review"`
-		}
+	budget, err := ParseBudget(settings, "workflow-review", 3)
+	if err != nil {
+		return nil, err
 	}
-	fields.StateMachine.WorkflowReview.MaxFailedAttempts = int64(3)
-	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
-		return nil, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.workflow-review] a table: %w", err)
-	}
-	attempts, integer := fields.StateMachine.WorkflowReview.MaxFailedAttempts.(int64)
-	if !integer {
-		return nil, errors.New("[state-machine.workflow-review] max-failed-attempts of .shampoo/settings.toml is not an integer")
-	}
-	if attempts < 0 {
-		return nil, fmt.Errorf("[state-machine.workflow-review] max-failed-attempts %d of .shampoo/settings.toml is negative", attempts)
-	}
-	if int64(len(failed)) <= attempts {
+	if len(failed) <= int(budget) {
 		return BudgetLeft{}, nil
 	}
 	return HandedOver{Reviews: failed}, nil

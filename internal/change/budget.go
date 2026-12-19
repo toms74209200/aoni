@@ -1,8 +1,8 @@
 package change
 
 import (
-	"errors"
 	"fmt"
+	"reflect"
 )
 
 type Budget int
@@ -23,24 +23,21 @@ type Spent struct{}
 func (Charged) charge() {}
 func (Spent) charge()   {}
 
-func ParseBudget(settings SettingsFile) (Budget, error) {
-	var fields struct {
-		StateMachine struct {
-			HarnessRepair struct {
-				MaxFailedAttempts any `toml:"max-failed-attempts"`
-			} `toml:"harness-repair"`
-		}
+func ParseBudget(settings SettingsFile, table string, fallback int64) (Budget, error) {
+	type failedAttempts struct {
+		MaxFailedAttempts any `toml:"max-failed-attempts"`
 	}
-	fields.StateMachine.HarnessRepair.MaxFailedAttempts = int64(3)
-	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
-		return 0, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table: %w", err)
+	fields := reflect.New(reflect.StructOf([]reflect.StructField{{Name: "Table", Type: reflect.TypeFor[failedAttempts](), Tag: reflect.StructTag(fmt.Sprintf("toml:%q", table))}}))
+	fields.Elem().Field(0).Set(reflect.ValueOf(failedAttempts{MaxFailedAttempts: fallback}))
+	if err := settings.decode("state-machine", fields.Interface()); err != nil {
+		return 0, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.%s] a table: %w", table, err)
 	}
-	attempts, integer := fields.StateMachine.HarnessRepair.MaxFailedAttempts.(int64)
+	attempts, integer := fields.Elem().Field(0).Interface().(failedAttempts).MaxFailedAttempts.(int64)
 	if !integer {
-		return 0, errors.New("[state-machine.harness-repair] max-failed-attempts of .shampoo/settings.toml is not an integer")
+		return 0, fmt.Errorf("[state-machine.%s] max-failed-attempts of .shampoo/settings.toml is not an integer", table)
 	}
 	if attempts < 0 {
-		return 0, fmt.Errorf("[state-machine.harness-repair] max-failed-attempts %d of .shampoo/settings.toml is negative", attempts)
+		return 0, fmt.Errorf("[state-machine.%s] max-failed-attempts %d of .shampoo/settings.toml is negative", table, attempts)
 	}
 	return Budget(attempts), nil
 }

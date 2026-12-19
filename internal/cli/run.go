@@ -1083,7 +1083,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}
-					budget, err := change.ParseBudget(settings)
+					budget, err := change.ParseBudget(settings, "harness-repair", 3)
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}
