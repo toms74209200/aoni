@@ -47,16 +47,13 @@ func Summary(summarized Summarized) (string, error) {
 	}
 	for _, thread := range summarized.Threads {
 		at := thread.Comment.At
-		var side string
-		switch at.Side.(type) {
-		case NewSide:
-			side = "new"
-		case OldSide:
-			side = "old"
+		side, err := at.Side.MarshalText()
+		if err != nil {
+			return "", err
 		}
 		fields := []noteField{
 			{key: "file", items: []string{at.File}},
-			{key: "side", items: []string{side}},
+			{key: "side", items: []string{string(side)}},
 			{key: "start", items: []string{strconv.Itoa(at.Start)}},
 			{key: "end", items: []string{strconv.Itoa(at.End)}},
 			{key: "answer", items: []string{string(thread.Comment.Answer)}},

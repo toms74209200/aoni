@@ -50,3 +50,46 @@ func TestCommitMarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestSideMarshalText(t *testing.T) {
+	tests := []struct {
+		name string
+		side Side
+		want string
+	}{
+		{name: "when MarshalText with the new side then returns new", side: NewSide{}, want: `new`},
+		{name: "when MarshalText with the old side then returns old", side: OldSide{}, want: `old`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.side.MarshalText()
+
+			if string(got) != tt.want || err != nil {
+				t.Errorf("got %s, %v, want %s, <nil>", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseSide(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     string
+		want      Side
+		wantKnown bool
+	}{
+		{name: "when parseSide with new then returns the new side", input: "new", want: NewSide{}, wantKnown: true},
+		{name: "when parseSide with old then returns the old side", input: "old", want: OldSide{}, wantKnown: true},
+		{name: "when parseSide with another name then returns no side", input: "both", want: nil, wantKnown: false},
+		{name: "when parseSide with an upper-case name then returns no side", input: "OLD", want: nil, wantKnown: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, known := parseSide(tt.input)
+
+			if got != tt.want || known != tt.wantKnown {
+				t.Errorf("got %v, %v, want %v, %v", got, known, tt.want, tt.wantKnown)
+			}
+		})
+	}
+}

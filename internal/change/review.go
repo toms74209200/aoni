@@ -370,12 +370,13 @@ func parsePlace(path string, input json.RawMessage) (Place, error) {
 			if err := json.Unmarshal(value, &name); err != nil {
 				return fmt.Errorf("%s is of the wrong type: %w", path, err)
 			}
-			side, known := map[string]Side{"old": OldSide{}}[name]
-			if !known {
-				return fmt.Errorf("%s %q is not \"old\", the side of a removed line", path, name)
+			if side, known := parseSide(name); known {
+				if old, isOld := side.(OldSide); isOld {
+					place.Side = old
+					return nil
+				}
 			}
-			place.Side = side
-			return nil
+			return fmt.Errorf("%s %q is not \"old\", the side of a removed line", path, name)
 		},
 	}, "side"); err != nil {
 		return nil, err

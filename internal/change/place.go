@@ -1,6 +1,7 @@
 package change
 
 import (
+	"encoding"
 	"encoding/json"
 	"fmt"
 )
@@ -12,6 +13,7 @@ type Place interface {
 
 //sumtype:decl
 type Side interface {
+	encoding.TextMarshaler
 	side()
 }
 
@@ -47,6 +49,19 @@ func (Commit) place()   {}
 func (NewSide) side() {}
 func (OldSide) side() {}
 
+func (NewSide) MarshalText() ([]byte, error) {
+	return []byte("new"), nil
+}
+
+func (OldSide) MarshalText() ([]byte, error) {
+	return []byte("old"), nil
+}
+
+func parseSide(name string) (Side, bool) {
+	side, known := map[string]Side{"old": OldSide{}, "new": NewSide{}}[name]
+	return side, known
+}
+
 func (WholeCommit) commitPart() {}
 func (BodyLine) commitPart()    {}
 
@@ -61,8 +76,8 @@ func (f FileLine) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			File string `json:"file"`
 			Line int    `json:"line"`
-			Side string `json:"side"`
-		}{File: f.File, Line: f.Line, Side: "old"})
+			Side Side   `json:"side"`
+		}{File: f.File, Line: f.Line, Side: f.Side})
 	}
 	return nil, fmt.Errorf("the line %d of %q is on no side: %v", f.Line, f.File, f.Side)
 }
