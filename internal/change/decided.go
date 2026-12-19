@@ -4,7 +4,8 @@ import "fmt"
 
 type Decided struct {
 	Decisions
-	Answers []DecidedAnswer `json:"answers"`
+	Answers    []DecidedAnswer `json:"answers"`
+	Directions []Direction     `json:"directions"`
 }
 
 type DecidedAnswer struct {
@@ -25,7 +26,7 @@ func ParseDecided(facts Facts, question func(OpenQuestion) LedgerRead, answer fu
 	if err != nil {
 		return Decided{}, err
 	}
-	decided := Decided{Answers: []DecidedAnswer{}}
+	decided := Decided{Answers: []DecidedAnswer{}, Directions: given}
 	switch s := scope.(type) {
 	case Unscoped:
 		return Decided{}, fmt.Errorf("the ledger is broken: it holds no decisions of Scoping")
