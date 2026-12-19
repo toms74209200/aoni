@@ -64,6 +64,7 @@ Feature: Recording the agreed scope of the change
     And "aoni next" still reports the state "Scoping"
 
   @skip
+  @sha:7336e34a0371
   Scenario Outline: Agreeing without one of the decisions leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but no <key>
@@ -220,6 +221,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
 
   @skip
+  @sha:8a73348bf733
   Scenario: Agreeing on the decisions with their reasons records the scope
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions
@@ -279,6 +281,7 @@ Feature: Recording the agreed scope of the change
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:0c3c728b200b
   Scenario Outline: Agreeing on the new scope after a rescope without one of the reasons leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

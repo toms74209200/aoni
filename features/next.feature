@@ -540,6 +540,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
 
   @skip
+  @sha:ad94a29bf6db
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -562,6 +563,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:6de36c0c571a
   Scenario: A change in Editing is given the skip of human review agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with skip_human_review true
@@ -584,6 +586,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:5d3b48516b27
   Scenario: A change in Editing whose agreement was recorded before aoni agree took why and why not is given no key for them
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -605,6 +608,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:3c20cb76c7b8
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -636,6 +640,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:738ab4afbc45
   Scenario: A change sent back from Stuck to Editing is given the direction of the human
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -660,6 +665,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:f61facf5f3f9
   Scenario: A change sent back from Stuck to Editing twice is given both directions of the human in order
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -689,6 +695,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:35748c1fd0b1
   Scenario: A change rescoped in Stuck is given the direction to rescope beside the decisions agreed again
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -714,6 +721,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:583044b6dc72
   Scenario: A change rescoped in Stuck and agreed again before aoni agree took why and why not is given no earlier why
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -807,6 +815,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
 
   @skip
+  @sha:ddb1648ab0d6
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -887,6 +896,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "findings" is []
 
   @skip
+  @sha:a90b0fcaf9f5
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line screen = { command = "difit" }
