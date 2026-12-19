@@ -11,6 +11,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import Span
 from pytest_bdd.parser import Step
+from xdist.workermanage import WorkerController
 
 _SPAN_REPORT_OPTION = "--span-report"
 
@@ -74,8 +75,8 @@ class ReportTiming(StepTiming):
         self.times: list[tuple[str, str, float]] = []
 
     @pytest.hookimpl(optionalhook=True)
-    def pytest_testnodedown(self, node, error) -> None:
-        self.times.extend(node.workeroutput.get("span_timing", []))
+    def pytest_testnodedown(self, node: WorkerController) -> None:
+        self.times.extend(getattr(node, "workeroutput", {}).get("span_timing", []))
 
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
         self.times.extend(self.finished())
