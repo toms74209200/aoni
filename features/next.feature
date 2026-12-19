@@ -137,35 +137,18 @@ Feature: Telling the agent the state of the change
   comes after the branch head, aoni does not merge, as the change has gone
   back to Editing before the checks are read.
 
-  A change that skipped HumanReview leaves its mark in git, as
-  docs/design.md 4.7 measures it: the commit aoni makes carries the
-  trailer "Aoni-Human-Review: skipped (<rules>)", so that the share of
-  skipped changes counts from "git log" in any clone, and reverts and
-  follow-up fixes trace back to them (#602). docs/design.md puts the
-  trailer on the commits aoni makes in Committing, a state aoni does not
-  have: the agent commits, and the approval binds the tree of the branch
-  head (approve.feature). The one commit aoni makes is the one of
-  "gh pr merge", so the trailer goes there: the merge commit for "merge",
-  the squashed commit for "squash". aoni passes it as the body of that
-  commit, with "gh pr merge <number> --<merge> --body <trailer>".
-  Without a body, GitHub writes the body the repository is set to give;
-  aoni has no body of its own to keep, so the body is the trailer alone,
-  a single line, which git reads as a trailer as the last paragraph of
-  the message. Building the body GitHub would have written would mean
-  reading the settings of the repository and the pull request with more
-  calls of gh, for text the pull request already keeps.
-  <rules> are the rules the approval by the rules names in the ledger,
-  with the names and in the order summary.feature gives them, separated
-  by ", ", as "Aoni-Human-Review: skipped (dependency-updates, lock-files)".
-  An approval by the rules recorded without "rules" gives
-  "Aoni-Human-Review: skipped", as aoni does not look the names up again
-  (summary.feature). With "rebase", git replays the commits of the agent
-  and makes no commit of aoni's, so no trailer is possible and aoni runs
-  "gh pr merge <number> --rebase" as before; the approval in the ledger,
-  and the "summary" in the body of the pull request (summary.feature,
-  #414), still name the rules. A change approved by the human, and one
-  whose approval has no "by" (thread.feature), skipped nothing that the
-  ledger records, and gets no trailer and no body.
+  aoni passes no body of its own: it runs "gh pr merge <number> --<merge>"
+  with no "--body" for every method and every approval, so GitHub writes
+  the body it writes for any pull request. Whether a change skipped
+  HumanReview is telemetry, not history (#667): a commit reads as if the
+  change had been made that way from the start, as aoni's part is the
+  state machine and its telemetry, not the history of the repository.
+  How the change was approved is recorded with its measures once it is
+  Merged (measure.feature), and the approval in the ledger and the
+  "summary" in the body of the pull request (summary.feature, #414) still
+  name the rules that let it skip HumanReview. This takes back the trailer
+  "Aoni-Human-Review: skipped (<rules>)" that aoni gave the merge commit
+  and the squashed commit of such a change (#602, #621).
 
   aoni reads .shampoo/settings.toml from the working tree, as shampoo
   does, not from the branch head: a change to the file that is not
