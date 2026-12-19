@@ -111,16 +111,9 @@ func ParseRuleRuns(count Count, record func(RuleRunIndex) LedgerRead) ([]Transit
 	}
 	runs := make([]TransitionRun, 0, recorded)
 	for index := range RuleRunIndex(recorded) {
-		var content []byte
-		switch r := record(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it counts %d rule runs but holds no rule run %d", recorded, index)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the rule run %d in the ledger: %w", index, r.Err)
-		default:
-			return nil, fmt.Errorf("the rule run %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("rule run %d", index), record(index))
+		if err != nil {
+			return nil, err
 		}
 		var fields struct {
 			Transition Transition        `json:"transition"`

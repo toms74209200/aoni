@@ -5031,7 +5031,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, want: 2, wantErr: errors.New("the ledger is broken: it counts 1 rule runs but holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRuns: []change.LedgerRead{change.Absent{}}},
+		}, want: 2, wantErr: errors.New("the ledger is broken: it holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantDeclared: false, ruleRuns: []change.LedgerRead{change.Absent{}}},
 		{name: "when Run with guard task in Editing with the rules of a run recorded first by another run then returns 1", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -5842,7 +5842,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return map[[2]change.Tree]string{{"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "main.go\x00"}[[2]change.Tree{base, tree}], nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
-		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRuns: []change.LedgerRead{change.Absent{}}, want: 2, wantErr: errors.New("the ledger is broken: it counts 1 rule runs but holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
+		}, passed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, failed: change.Absent{}, misbehaved: change.Absent{}, ruleRuns: []change.LedgerRead{change.Absent{}}, want: 2, wantErr: errors.New("the ledger is broken: it holds no rule run 0"), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing after a rule run at task with the rule run at edit recorded first by another run then returns 1 after recording the failed tree", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
