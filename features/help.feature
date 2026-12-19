@@ -47,8 +47,8 @@ Feature: Printing what the commands do
   read it would not end. aoni does so for every command, aoni review
   among them, which once exited 1 for its own usage error; 1 is for the
   agent's work (docs/requirements.md), and a flag aoni does not take is
-  aoni's usage, exit 2, as for every other command. Of stderr the scenario fixes
-  only that it is aoni's usage, as the guards above do.
+  aoni's usage, exit 2, as for every other command. Of stderr the
+  scenario fixes only that it is aoni's usage, as the guards above do.
 
   @sha:30bc072bdb83
   Scenario Outline: The help names every command for each of its spellings
