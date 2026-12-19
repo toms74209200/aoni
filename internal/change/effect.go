@@ -112,7 +112,7 @@ func ParseEffect(earlier []Statistic, current Measures) ReviewEffect {
 				}
 			}
 			return Effect{Compared: compared}
-		case MergedChange:
+		case MergedChange, HumanDirection:
 		}
 	}
 	return NoEffect{}

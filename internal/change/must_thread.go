@@ -65,6 +65,7 @@ func (m Measured) MustThreads(branch string) []ListedMustThread {
 			changes = append(changes, r)
 		case WorkflowReview:
 			changes = []MergedChange{}
+		case HumanDirection:
 		}
 	}
 	changes = append(changes, MergedChange{Change: branch, Listed: m.Listed})

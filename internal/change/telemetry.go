@@ -53,7 +53,7 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 					telemetry = Measured{Next: index + 1, Measures: s.Measures, Listed: s.Listed, Earlier: t.Earlier}
 					continue
 				}
-			case WorkflowReview:
+			case WorkflowReview, HumanDirection:
 			}
 			t.Earlier = append(t.Earlier, parsed)
 			t.Next = index + 1
@@ -63,7 +63,7 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 			case WorkflowReview:
 				telemetry = Reviewed{}
 				continue
-			case MergedChange:
+			case MergedChange, HumanDirection:
 			}
 			t.Next = index + 1
 			telemetry = t
