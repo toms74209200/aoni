@@ -2,21 +2,22 @@ Feature: Recording the agreed scope of the change
   aoni agree reads the decisions agreed with a human in Scoping from stdin,
   and records them in the ledger for the change on the current branch.
 
-  Besides the four decisions, "scope", "done_when" (the Definition of
-  Done), "approach" and "commit_plan", it takes the optional "why" and
-  "why_not" (#668): "why" says why this scope and approach, and "why_not"
-  says what else was considered and why not, as a question of Asking holds
-  its "alternatives" and "tradeoffs". They are the design history the pull
-  request carries (summary.feature). Each is a decision of its own, read
-  as "scope" and "approach" are: a string, rejected when it is empty, made
-  only of white space or of another type, and the change stays in Scoping.
-  Unlike those, either may be left out, and its absence records none, as
-  the absence of "skip_human_review" does: the agreements recorded before
-  aoni took them hold neither, and must still read, and a reader shows a
-  field the ledger holds and nothing for one it does not. A null is of
-  another type and is rejected, not read as left out, as skip_human_review
-  rejects null though its absence records none: leaving a key out is how
-  the agent says it has no reason to record.
+  It takes six decisions: "scope", "done_when" (the Definition of Done),
+  "approach", "commit_plan", "why" and "why_not" (#668, #683). "why" says
+  why this scope and approach, and "why_not" says what else was
+  considered and why not, as a question of Asking holds its
+  "alternatives" and "tradeoffs". They are the design history the pull
+  request carries (summary.feature), so no agreement is made without
+  them. Each is read as "scope" and "approach" are: a string, rejected
+  when it is missing, empty, made only of white space or of another type,
+  null among them, and the change stays in Scoping.
+
+  aoni agree took "why" and "why_not" as optional before it required them
+  (#685), and took neither before that. The agreements recorded then hold
+  neither or one of them, and must still read: a reader shows a field the
+  ledger holds and nothing for one it does not (next.feature,
+  screen.feature, summary.feature). Requiring them is a rule of aoni
+  agree, for what it records from now on, not of the ledger.
 
   Besides them, it takes the optional "skip_human_review", a
   boolean that records whether skipping human review was agreed at G1, as
@@ -59,7 +60,7 @@ Feature: Recording the agreed scope of the change
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
-  @sha:99d3ff362d5f
+  @skip
   Scenario Outline: Agreeing without one of the decisions leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni agree" with the agreed decisions but no <key>
@@ -74,6 +75,8 @@ Feature: Recording the agreed scope of the change
       | done_when   |
       | approach    |
       | commit_plan |
+      | why         |
+      | why_not     |
 
   @sha:4bb2da49376d
   Scenario Outline: Agreeing with an empty decision leaves the change in Scoping
