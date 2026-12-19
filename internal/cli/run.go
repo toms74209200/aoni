@@ -317,7 +317,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 				}
-				parsed, err := change.ParseFailureWatch(content)
+				parsed, err := change.ParseFailureWatch(change.ParseSettingsFile(content))
 				if err != nil {
 					return nil, nil, 2, err
 				}
@@ -363,7 +363,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			if err != nil {
 				return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 			}
-			keeping, err := change.ParseTimekeeping(content)
+			keeping, err := change.ParseTimekeeping(change.ParseSettingsFile(content))
 			if err != nil {
 				return nil, nil, 2, err
 			}
@@ -525,7 +525,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 				}
-				screening := change.ParseScreening(settings)
+				screening := change.ParseScreening(change.ParseSettingsFile(settings))
 				switch sc := screening.(type) {
 				case change.ScreenSet:
 					return change.StopScreen(func(port change.Port) error {
@@ -562,7 +562,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Findings []change.Listed `json:"findings"`
 					}{state, a.Findings()}
 				case change.Unreviewed:
-					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, readSettings, treeOf, headTree)
+					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, func() (change.SettingsFile, error) {
+						root, err := topLevel()
+						if err != nil {
+							return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+						}
+						content, err := readSettings(root)
+						if err != nil {
+							return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+						}
+						return change.ParseSettingsFile(content), nil
+					}, treeOf, headTree)
 					if err != nil {
 						return 2, err
 					}
@@ -593,7 +603,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Findings  []change.Listed       `json:"findings"`
 					Decisions change.Decided        `json:"decisions"`
 				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
-				switch change.ParseScreening(settings).(type) {
+				switch change.ParseScreening(change.ParseSettingsFile(settings)).(type) {
 				case change.ScreenSet, change.ScreenMisset:
 					report = struct {
 						State     change.State          `json:"state"`
@@ -1029,7 +1039,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, errors.Join(cause, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err))
 					}
-					budget, err := change.ParseBudget(content)
+					budget, err := change.ParseBudget(change.ParseSettingsFile(content))
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}
@@ -1208,7 +1218,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 				}
-				screening := change.ParseScreening(settings)
+				screening := change.ParseScreening(change.ParseSettingsFile(settings))
 				switch sc := screening.(type) {
 				case change.NoScreen:
 					return 1, errors.New("no review screen is set in [screen] of .shampoo/settings.toml; the human comments in the conversation, through aoni answer")
@@ -1697,7 +1707,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 						}
-						limit, err := change.ParseCommentLimit(settings)
+						limit, err := change.ParseCommentLimit(change.ParseSettingsFile(settings))
 						if err != nil {
 							return 2, err
 						}
@@ -1756,7 +1766,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 						}
-						limit, err := change.ParseCommentLimit(settings)
+						limit, err := change.ParseCommentLimit(change.ParseSettingsFile(settings))
 						if err != nil {
 							return 2, err
 						}
@@ -1773,7 +1783,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 						}
-						inUse, err := change.ParseInUse(settings)
+						inUse, err := change.ParseInUse(change.ParseSettingsFile(settings))
 						if err != nil {
 							return 2, err
 						}
@@ -1828,7 +1838,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 						}
-						late, err := change.ParseLateMusts(settings)
+						late, err := change.ParseLateMusts(change.ParseSettingsFile(settings))
 						if err != nil {
 							return 2, err
 						}
@@ -1909,7 +1919,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 						}
-						budget, err := change.ParseReviewBudget(settings)
+						budget, err := change.ParseReviewBudget(change.ParseSettingsFile(settings))
 						if err != nil {
 							return 2, err
 						}
@@ -2041,7 +2051,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							if err != nil {
 								return change.Settings{}, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
 							}
-							return change.ParseSettings(content)
+							return change.ParseSettings(change.ParseSettingsFile(content))
 						}
 						switch d := decision.(type) {
 						case change.Settled:

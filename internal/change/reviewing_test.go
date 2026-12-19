@@ -8,38 +8,52 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestParseReviewing(t *testing.T) {
 	tests := []struct {
-		name         string
-		review       AgentReview
-		branch       string
-		created      Known
-		root         func() (string, error)
-		policies     []PolicyFile
-		policiesErr  error
-		readSettings func(string) ([]byte, error)
-		treeOf       func(Hash) (string, error)
-		headTree     func() (string, error)
-		want         Reviewing
-		wantErr      string
+		name        string
+		review      AgentReview
+		branch      string
+		created     Known
+		root        func() (string, error)
+		policies    []PolicyFile
+		policiesErr error
+		settled     func() (SettingsFile, error)
+		treeOf      func(Hash) (string, error)
+		headTree    func() (string, error)
+		want        Reviewing
+		wantErr     string
 	}{
-		{name: "when ParseReviewing with a later round then returns the policies for review, the requirements and the change since the latest review", review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, branch: "add-greeting", created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policies: []PolicyFile{{Name: "tests", Content: []byte("review = true\ntext = 't'")}, {Name: "naming", Content: []byte("text = 'n'")}}, readSettings: func(string) ([]byte, error) { return []byte("[state-machine.review.requirements]\nmodel = \"m\""), nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return strings.Repeat("b", 40), nil }, want: Reviewing{Review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, Branch: "add-greeting", Policies: []string{"tests"}, Requirements: map[string]any{"model": "m"}, InUse: InUse{severities: []Severity{{Severity: "must", Fields: []string{"policy", "at", "evidence", "fix"}, meaning: "the change breaks a policy. `at` lists where in the change: lines of a file, {\"file\": \"<path>\", \"line\": <n>} (with \"side\": \"old\" for a removed line), or commits, {\"commit\": \"<sha>\"} (with \"body-line\": <n> for a line of its body). What lies outside the change is not a must finding, unless the change causes it: then `caused_by` lists the locations in the change that cause it, like those of `at`"}, {Severity: "task", Fields: []string{"title", "cases"}, meaning: "a case outside what makes the task done"}, {Severity: "imo", Fields: []string{"alternative", "tradeoff"}, meaning: "another design"}, {Severity: "nit", Fields: []string{"fix"}, meaning: "wording or layout"}}}, Change: Span{From: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", To: Tree(strings.Repeat("b", 40))}}, wantErr: `<nil>`},
+		{name: "when ParseReviewing with a later round then returns the policies for review, the requirements and the change since the latest review", review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, branch: "add-greeting", created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policies: []PolicyFile{{Name: "tests", Content: []byte("review = true\ntext = 't'")}, {Name: "naming", Content: []byte("text = 'n'")}}, settled: func() (SettingsFile, error) {
+			keys := map[settingsKey]toml.Primitive{}
+			meta, err := toml.Decode("[state-machine.review.requirements]\nmodel = \"m\"", &keys)
+			return settingsTables{meta: meta, keys: keys}, err
+		}, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return strings.Repeat("b", 40), nil }, want: Reviewing{Review: AgentReview{Latest: ReviewRecord{Saw: Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}}}, Branch: "add-greeting", Policies: []string{"tests"}, Requirements: map[string]any{"model": "m"}, InUse: InUse{severities: []Severity{{Severity: "must", Fields: []string{"policy", "at", "evidence", "fix"}, meaning: "the change breaks a policy. `at` lists where in the change: lines of a file, {\"file\": \"<path>\", \"line\": <n>} (with \"side\": \"old\" for a removed line), or commits, {\"commit\": \"<sha>\"} (with \"body-line\": <n> for a line of its body). What lies outside the change is not a must finding, unless the change causes it: then `caused_by` lists the locations in the change that cause it, like those of `at`"}, {Severity: "task", Fields: []string{"title", "cases"}, meaning: "a case outside what makes the task done"}, {Severity: "imo", Fields: []string{"alternative", "tradeoff"}, meaning: "another design"}, {Severity: "nit", Fields: []string{"fix"}, meaning: "wording or layout"}}}, Change: Span{From: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", To: Tree(strings.Repeat("b", 40))}}, wantErr: `<nil>`},
 		{name: "when ParseReviewing with no root then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "", errors.New("no repository") }, wantErr: `cannot find the root of the repository: no repository`},
 		{name: "when ParseReviewing with unreadable policies then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policiesErr: errors.New("denied"), wantErr: `cannot read the policies: denied`},
 		{name: "when ParseReviewing with a policy that is not TOML then returns an error naming it", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, policies: []PolicyFile{{Name: "tests", Content: []byte("review = ")}}, wantErr: `.shampoo/policies/tests.toml is not TOML`},
-		{name: "when ParseReviewing with unreadable settings then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, errors.New("denied") }, wantErr: `cannot read .shampoo/settings.toml: denied`},
-		{name: "when ParseReviewing with requirements that are not a table then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return []byte("[state-machine.review]\nrequirements = 1"), nil }, wantErr: `[state-machine.review] requirements of .shampoo/settings.toml is not a table`},
-		{name: "when ParseReviewing with severities in use without must then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return []byte("[state-machine.review]\nseverities = [\"nit\"]"), nil }, wantErr: `[state-machine.review] severities of .shampoo/settings.toml does not hold must`},
-		{name: "when ParseReviewing with no tree of the creation then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(Hash) (string, error) { return "", errors.New("bad object") }, wantErr: `cannot read the tree of the commit the branch was created from: bad object`},
-		{name: "when ParseReviewing with a tree of the creation that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(Hash) (string, error) { return "t", nil }, wantErr: `git gave no tree of the commit the branch was created from: "t" is not a hex object id`},
-		{name: "when ParseReviewing with no tree of the head then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "", errors.New("no HEAD") }, wantErr: `cannot read the tree of the branch head: no HEAD`},
-		{name: "when ParseReviewing with a tree of the head that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "t", nil }, wantErr: `git gave no tree of the branch head: "t" is not a hex object id`},
+		{name: "when ParseReviewing with unreadable settings then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) { return nil, errors.New("cannot read .shampoo/settings.toml: denied") }, wantErr: `cannot read .shampoo/settings.toml: denied`},
+		{name: "when ParseReviewing with requirements that are not a table then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) {
+			keys := map[settingsKey]toml.Primitive{}
+			meta, err := toml.Decode("[state-machine.review]\nrequirements = 1", &keys)
+			return settingsTables{meta: meta, keys: keys}, err
+		}, wantErr: `[state-machine.review] requirements of .shampoo/settings.toml is not a table`},
+		{name: "when ParseReviewing with severities in use without must then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) {
+			keys := map[settingsKey]toml.Primitive{}
+			meta, err := toml.Decode("[state-machine.review]\nseverities = [\"nit\"]", &keys)
+			return settingsTables{meta: meta, keys: keys}, err
+		}, wantErr: `[state-machine.review] severities of .shampoo/settings.toml does not hold must`},
+		{name: "when ParseReviewing with no tree of the creation then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) { return settingsTables{}, nil }, treeOf: func(Hash) (string, error) { return "", errors.New("bad object") }, wantErr: `cannot read the tree of the commit the branch was created from: bad object`},
+		{name: "when ParseReviewing with a tree of the creation that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) { return settingsTables{}, nil }, treeOf: func(Hash) (string, error) { return "t", nil }, wantErr: `git gave no tree of the commit the branch was created from: "t" is not a hex object id`},
+		{name: "when ParseReviewing with no tree of the head then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) { return settingsTables{}, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "", errors.New("no HEAD") }, wantErr: `cannot read the tree of the branch head: no HEAD`},
+		{name: "when ParseReviewing with a tree of the head that is no object id then returns an error", review: AgentReview{Latest: FirstRound{}}, created: Known{Start: "a"}, root: func() (string, error) { return "/repo", nil }, settled: func() (SettingsFile, error) { return settingsTables{}, nil }, treeOf: func(start Hash) (string, error) { return strings.Repeat(string(start), 40), nil }, headTree: func() (string, error) { return "t", nil }, wantErr: `git gave no tree of the branch head: "t" is not a hex object id`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseReviewing(tt.review, tt.branch, tt.created, tt.root, func(string) ([]PolicyFile, error) { return tt.policies, tt.policiesErr }, tt.readSettings, tt.treeOf, tt.headTree)
+			got, err := ParseReviewing(tt.review, tt.branch, tt.created, tt.root, func(string) ([]PolicyFile, error) { return tt.policies, tt.policiesErr }, tt.settled, tt.treeOf, tt.headTree)
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %s", got, err, tt.want, tt.wantErr)

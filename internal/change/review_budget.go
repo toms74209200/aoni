@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-
-	"github.com/BurntSushi/toml"
 )
 
 type ReviewBudget struct {
@@ -38,18 +36,18 @@ func (MustFindings) musts() {}
 func (Converging) convergence() {}
 func (Diverged) convergence()   {}
 
-func ParseReviewBudget(settings []byte) (ReviewBudget, error) {
+func ParseReviewBudget(settings SettingsFile) (ReviewBudget, error) {
 	var fields struct {
 		StateMachine struct {
 			Review struct {
 				MaxReviews        any `toml:"max-reviews"`
 				MaxFailedAttempts any `toml:"max-failed-attempts"`
 			} `toml:"review"`
-		} `toml:"state-machine"`
+		}
 	}
 	fields.StateMachine.Review.MaxReviews = int64(5)
 	fields.StateMachine.Review.MaxFailedAttempts = int64(2)
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
+	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
 		return ReviewBudget{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.review] a table: %w", err)
 	}
 	reviews, integer := fields.StateMachine.Review.MaxReviews.(int64)

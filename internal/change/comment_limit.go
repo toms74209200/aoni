@@ -28,7 +28,7 @@ type Worded struct {
 func (Wordless) wording() {}
 func (Worded) wording()   {}
 
-func ParseCommentLimit(settings []byte) (CommentLimit, error) {
+func ParseCommentLimit(settings SettingsFile) (CommentLimit, error) {
 	section, err := parseFindingsSection(settings)
 	if err != nil {
 		return 0, err

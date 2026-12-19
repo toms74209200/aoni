@@ -14,7 +14,7 @@ type AllowLate struct{}
 func (RefuseLate) lateMusts() {}
 func (AllowLate) lateMusts()  {}
 
-func ParseLateMusts(settings []byte) (LateMusts, error) {
+func ParseLateMusts(settings SettingsFile) (LateMusts, error) {
 	section, err := parseFindingsSection(settings)
 	if err != nil {
 		return nil, err
