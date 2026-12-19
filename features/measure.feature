@@ -153,13 +153,18 @@ Feature: Measuring the process of merged changes against its own history
 
   The human then gives a direction, which the agent records with aoni
   answer on the branch of a change in Merged, in the shape of a direction
-  in Stuck (ask.feature): the "answer", the human's own words. The process
-  has no scope to agree again and no change to abandon, so a "choice",
-  "rescope" and "abandon" among them, is rejected with "choice" named on
-  stderr. aoni records the direction beside the measures, and the failed
-  workflow reviews recorded before it count no more, as a direction in
-  Stuck starts the count of failed runs again and as shampoo counts afresh
-  once its issue is closed.
+  in Stuck (ask.feature): the "answer", the human's own words. aoni records
+  the direction beside the measures, and the failed workflow reviews
+  recorded before it count no more, as a direction in Stuck starts the
+  count of failed runs again and as shampoo counts afresh once its issue
+  is closed. The process has no scope to agree again and no change to
+  abandon, so a "choice", "rescope" and "abandon" among them, is rejected
+  with "choice" named on stderr. Input that is not JSON, and no input at
+  all, are rejected as they are for a direction in Stuck: aoni answer exits
+  1 with nothing on stdout and the reason on stderr, records nothing, and
+  the process stays with the human. While the budget is not spent there is
+  no direction to record, and aoni answer in Merged exits 1 the same way,
+  as aoni answer with no open question does in Scoping and Editing.
 
   A must thread is counted, and it is also listed, so that what only a
   human caught is fed back into the checks and the policies (docs/design.md
@@ -1052,3 +1057,27 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "outliers"
     And stdout is JSON without "must-threads"
 
+  @skip
+  Scenario Outline: An answer in Merged that gives no direction records nothing
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = <limit>
+      """
+    And "aoni next" has given the "action" "<action>"
+    When the agent runs "aoni answer" <input>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still gives the "action" "<action>"
+
+    Examples:
+      | limit | action        | input                                                |
+      | 1     | merged        | with the input {"answer": "Cut the changes smaller"} |
+      | 0     | hand-to-human | with the input Cut the changes smaller               |
+      | 0     | hand-to-human | with no input                                        |
