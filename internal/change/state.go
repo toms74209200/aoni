@@ -423,7 +423,7 @@ func scopeOf(decisions LedgerRead, given []Direction, rescoped func(NextDirectio
 	case Unreadable:
 		return nil, fmt.Errorf("cannot read the ledger: %w", r.Err)
 	case Present:
-		parsed, err := ParseDecisions(r.Content)
+		parsed, err := ParseDecisions(r.Content, Legacy{})
 		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: %w", err)
 		}
