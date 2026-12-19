@@ -377,16 +377,9 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 	}
 	seen, latest, records := make([]Verdict, 0, count), Latest(FirstRound{}), make([]ReviewRecord, 0, count)
 	for index := range ReviewIndex(count) {
-		var content []byte
-		switch r := review(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, nil, nil, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", count, index)
-		case Unreadable:
-			return nil, nil, nil, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
-		default:
-			return nil, nil, nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("review %d", index), review(index))
+		if err != nil {
+			return nil, nil, nil, err
 		}
 		parsed, err := ParseRecord(content, latest)
 		if err != nil {
@@ -421,16 +414,9 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 			return nil, nil, nil, err
 		}
 		for at := range ResolutionIndex(settled) {
-			var record []byte
-			switch r := resolutions(index, at).(type) {
-			case Present:
-				record = r.Content
-			case Absent:
-				return nil, nil, nil, fmt.Errorf("the ledger is broken: it counts %d resolutions of the review %d but holds no resolution %d", settled, index, at)
-			case Unreadable:
-				return nil, nil, nil, fmt.Errorf("cannot read the resolution %d of the review %d in the ledger: %w", at, index, r.Err)
-			default:
-				return nil, nil, nil, fmt.Errorf("the resolution %d of the review %d in the ledger was not read: %v", at, index, r)
+			record, err := present(fmt.Sprintf("resolution %d of the review %d", at, index), resolutions(index, at))
+			if err != nil {
+				return nil, nil, nil, err
 			}
 			resolution, err := ParseResolution(record)
 			if err != nil {
@@ -457,16 +443,9 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 func directionsOf(directions int, direction func(NextDirection) LedgerRead) ([]Direction, error) {
 	given := make([]Direction, 0, directions)
 	for index := range NextDirection(directions) {
-		var content []byte
-		switch r := direction(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it counts %d directions but holds no direction %d", directions, index)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the direction %d in the ledger: %w", index, r.Err)
-		default:
-			return nil, fmt.Errorf("the direction %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("direction %d", index), direction(index))
+		if err != nil {
+			return nil, err
 		}
 		parsed, err := ParseDirection(content)
 		if err != nil {

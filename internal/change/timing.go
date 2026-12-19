@@ -65,16 +65,9 @@ func ParseOverruns(count Count, record func(TimingIndex) LedgerRead) ([]Overruns
 	}
 	runs := make([]Overruns, 0, recorded)
 	for index := range TimingIndex(recorded) {
-		var content []byte
-		switch r := record(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it counts %d timed runs but holds no timed run %d", recorded, index)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the timed run %d in the ledger: %w", index, r.Err)
-		default:
-			return nil, fmt.Errorf("the timed run %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("timed run %d", index), record(index))
+		if err != nil {
+			return nil, err
 		}
 		var overruns Overruns
 		if err := json.Unmarshal(content, &overruns); err != nil || overruns == nil {

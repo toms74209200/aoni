@@ -74,16 +74,9 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 	musts, diverged, latest, shiftedRight := 0, 0, Latest(FirstRound{}), 0
 	var listed []MustThread
 	for index := range ReviewIndex(reviews) {
-		var content []byte
-		switch r := facts.Review(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return Measures{}, nil, fmt.Errorf("the ledger is broken: it counts %d reviews but holds no review %d", reviews, index)
-		case Unreadable:
-			return Measures{}, nil, fmt.Errorf("cannot read the review %d in the ledger: %w", index, r.Err)
-		default:
-			return Measures{}, nil, fmt.Errorf("the review %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("review %d", index), facts.Review(index))
+		if err != nil {
+			return Measures{}, nil, err
 		}
 		record, err := ParseRecord(content, latest)
 		if err != nil {

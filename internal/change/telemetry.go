@@ -32,16 +32,9 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 	}
 	telemetry := Telemetry(Unmeasured{Earlier: []Statistic{}})
 	for index := range StatisticIndex(count) {
-		var content []byte
-		switch r := read(index).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it counts %d statistics but holds no statistic %d", count, index)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the statistic %d in the ledger: %w", index, r.Err)
-		default:
-			return nil, fmt.Errorf("the statistic %d in the ledger was not read: %v", index, r)
+		content, err := present(fmt.Sprintf("statistic %d", index), read(index))
+		if err != nil {
+			return nil, err
 		}
 		parsed, err := ParseStatistic(content)
 		if err != nil {

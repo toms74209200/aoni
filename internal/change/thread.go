@@ -431,16 +431,9 @@ func recordedThreadsOf(review ReviewIndex, opened Count, comment func(ThreadID) 
 	threads := make([]RecordedThread, 0, count)
 	for index := range count {
 		id := ThreadID(index + 1)
-		var content []byte
-		switch r := comment(id).(type) {
-		case Present:
-			content = r.Content
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it counts %d threads of the review %d but holds no thread %d", count, review, id)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the thread %d of the review %d in the ledger: %w", id, review, r.Err)
-		default:
-			return nil, fmt.Errorf("the thread %d of the review %d in the ledger was not read: %v", id, review, r)
+		content, err := present(fmt.Sprintf("thread %d of the review %d", id, review), comment(id))
+		if err != nil {
+			return nil, err
 		}
 		opening, err := ParseComment(content)
 		if err != nil {
@@ -452,16 +445,9 @@ func recordedThreadsOf(review ReviewIndex, opened Count, comment func(ThreadID) 
 		}
 		turns := make([]Turn, 0, spoken)
 		for at := range EntryIndex(spoken) {
-			var record []byte
-			switch r := recorded(id, at).(type) {
-			case Present:
-				record = r.Content
-			case Absent:
-				return nil, fmt.Errorf("the ledger is broken: it counts %d entries of the thread %d of the review %d but holds no entry %d", spoken, id, review, at)
-			case Unreadable:
-				return nil, fmt.Errorf("cannot read the entry %d of the thread %d of the review %d in the ledger: %w", at, id, review, r.Err)
-			default:
-				return nil, fmt.Errorf("the entry %d of the thread %d of the review %d in the ledger was not read: %v", at, id, review, r)
+			record, err := present(fmt.Sprintf("entry %d of the thread %d of the review %d", at, id, review), recorded(id, at))
+			if err != nil {
+				return nil, err
 			}
 			turn, err := ParseTurn(record)
 			if err != nil {
