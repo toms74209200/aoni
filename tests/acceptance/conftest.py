@@ -755,6 +755,17 @@ def settings_file(workspace, environment, docstring):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.parse('a settings file committed on the branch "{branch}" with'))
+def settings_file_on_branch(workspace, environment, branch, docstring):
+    """Commits docstring as .shampoo/settings.toml on branch, then switches back to the branch checked out."""
+    current = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
+    settings_file(workspace, environment, docstring)
+    subprocess.run(["git", "switch", "-q", current], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given(parsers.parse("a settings file committed on the branch with the line {line}"))
 def settings_file_with_line(workspace, environment, line):
     """Commits line alone as .shampoo/settings.toml on the current branch."""
@@ -766,6 +777,18 @@ def settings_file_with_line(workspace, environment, line):
         ["commit", "-q", "-m", "Add the settings"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given("the settings file changed in the working tree with")
+def settings_file_changed(workspace, docstring):
+    """Writes docstring as .shampoo/settings.toml in the working tree, leaving it uncommitted."""
+    (workspace / ".shampoo" / "settings.toml").write_text(f"{docstring}\n")
+
+
+@given("the settings file deleted from the working tree")
+def settings_file_deleted(workspace):
+    """Deletes .shampoo/settings.toml from the working tree, leaving the branch head as it is."""
+    (workspace / ".shampoo" / "settings.toml").unlink()
 
 
 @given("the direction of the human has been recorded")
