@@ -95,12 +95,12 @@ def run_aoni_with_json_array(aoni_binary, workspace, environment, arguments):
 
 
 @when(
-    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but {key} of the wrong type'),
+    parsers.parse('the agent runs "aoni {arguments}" with the agreed decisions but {key} as {shape}'),
     target_fixture="result",
 )
-def run_aoni_with_decision_of_wrong_type(aoni_binary, workspace, environment, arguments, key):
+def run_aoni_with_decision_of_wrong_type(aoni_binary, workspace, environment, arguments, key, shape):
     value = {**AGREED_DECISIONS, **REASONS}[key]
-    decisions = {**AGREED_DECISIONS, key: value[0] if isinstance(value, list) else [value]}
+    decisions = {**AGREED_DECISIONS, key: {"a list": [value], "a string": value[0], "null": None}[shape]}
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,

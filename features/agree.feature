@@ -13,7 +13,10 @@ Feature: Recording the agreed scope of the change
   Unlike those, either may be left out, and its absence records none, as
   the absence of "skip_human_review" does: the agreements recorded before
   aoni took them hold neither, and must still read, and a reader shows a
-  field the ledger holds and nothing for one it does not.
+  field the ledger holds and nothing for one it does not. A null is of
+  another type and is rejected, not read as left out, as skip_human_review
+  rejects null though its absence records none: leaving a key out is how
+  the agent says it has no reason to record.
 
   Besides them, it takes the optional "skip_human_review", a
   boolean that records whether skipping human review was agreed at G1, as
@@ -127,20 +130,22 @@ Feature: Recording the agreed scope of the change
   @skip
   Scenario Outline: Agreeing with a decision of the wrong type leaves the change in Scoping
     Given a git repository on the branch "add-greeting"
-    When the agent runs "aoni agree" with the agreed decisions but <key> of the wrong type
+    When the agent runs "aoni agree" with the agreed decisions but <key> as <shape>
     Then the exit code is 1
     And stdout is empty
     And stderr is not empty
     And "aoni next" still reports the state "Scoping"
 
     Examples:
-      | key         |
-      | scope       |
-      | done_when   |
-      | approach    |
-      | commit_plan |
-      | why         |
-      | why_not     |
+      | key         | shape    |
+      | scope       | a list   |
+      | done_when   | a string |
+      | approach    | a list   |
+      | commit_plan | a string |
+      | why         | a list   |
+      | why_not     | a list   |
+      | why         | null     |
+      | why_not     | null     |
 
   @sha:e50296a02619
   Scenario Outline: Agreeing with an empty item in a list leaves the change in Scoping
