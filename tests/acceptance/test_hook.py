@@ -51,11 +51,6 @@ def run_aoni_with_stop_input(aoni_binary, workspace, environment, arguments):
     )
 
 
-@then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
-def stdout_json_field_is_number(result, key, value):
-    assert json.loads(result.stdout)[key] == value, result.stdout
-
-
 @then(parsers.parse('stdout is JSON whose "{key}" is its "{other}"'))
 def stdout_json_field_is_other_field(result, key, other):
     answer = json.loads(result.stdout)

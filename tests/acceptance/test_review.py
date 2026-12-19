@@ -76,18 +76,6 @@ def review_with_must_and_nit_findings(aoni_binary, workspace, environment):
     return run_review(aoni_binary, workspace, environment, json.dumps(review))
 
 
-@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
-def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input=given,
-        capture_output=True,
-        text=True,
-    )
-
-
 POLICY_SHAPES = {
     "": "",
     " for review": "review = true\n",

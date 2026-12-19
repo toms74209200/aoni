@@ -357,41 +357,9 @@ def run_with_terminal(aoni_binary, workspace, environment, arguments):
     return result
 
 
-@when(parsers.parse('the agent runs "aoni {arguments}" leaving stdin open'), target_fixture="result")
-def run_leaving_stdin_open(aoni_binary, workspace, environment, arguments):
-    with tempfile.TemporaryFile("w+") as stdout, tempfile.TemporaryFile("w+") as stderr:
-        started = time.monotonic()
-        process = subprocess.Popen(
-            [str(aoni_binary), *arguments.split()],
-            cwd=workspace,
-            env=environment,
-            stdin=subprocess.PIPE,
-            stdout=stdout,
-            stderr=stderr,
-            text=True,
-        )
-        try:
-            process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-        elapsed = time.monotonic() - started
-        process.stdin.close()
-        stdout.seek(0)
-        stderr.seek(0)
-        result = subprocess.CompletedProcess(process.args, process.returncode, stdout.read(), stderr.read())
-    result.elapsed = elapsed
-    return result
-
-
 @then(parsers.parse("it finishes within {seconds:d} seconds"))
 def finishes_within(result, seconds):
     assert result.elapsed < seconds, f"took {result.elapsed:.1f}s: stdout={result.stdout!r}, stderr={result.stderr!r}"
-
-
-@then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
-def stdout_json_field_is_number(result, key, value):
-    assert json.loads(result.stdout)[key] == value, result.stdout
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" names the transcript'))

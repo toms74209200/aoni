@@ -122,11 +122,6 @@ def clone_without_remote_head(workspace, environment):
         )
 
 
-@given("a directory that is not a git repository", target_fixture="environment")
-def directory_outside_git(workspace):
-    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
-
-
 @then(parsers.parse('stdout is JSON whose "{key}" is'))
 def stdout_json_field_is_document(result, key, docstring):
     assert json.loads(result.stdout)[key] == json.loads(docstring)

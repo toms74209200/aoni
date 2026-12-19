@@ -84,11 +84,6 @@ def aoni_run_with_input(aoni_binary, workspace, environment, arguments, given):
     )
 
 
-@given("a directory that is not a git repository", target_fixture="environment")
-def directory_outside_git(workspace):
-    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
-
-
 @when(parsers.parse('the agent runs "aoni {arguments}" with no input from the directory "{directory}"'), target_fixture="result")
 def run_aoni_from_directory(aoni_binary, workspace, environment, arguments, directory):
     return subprocess.run(
@@ -96,18 +91,6 @@ def run_aoni_from_directory(aoni_binary, workspace, environment, arguments, dire
         cwd=workspace / directory,
         env=environment,
         input="",
-        capture_output=True,
-        text=True,
-    )
-
-
-@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
-def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
-    return subprocess.run(
-        [str(aoni_binary), *arguments.split()],
-        cwd=workspace,
-        env=environment,
-        input=given,
         capture_output=True,
         text=True,
     )

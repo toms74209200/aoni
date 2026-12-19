@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -320,6 +321,11 @@ def git_repository_on_detached_head(workspace):
     return environment
 
 
+@given("a directory that is not a git repository", target_fixture="environment")
+def directory_outside_git(workspace):
+    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace.parent)}
+
+
 @given("the scope of the change has been agreed")
 def scope_agreed(aoni_binary, workspace, environment):
     result = subprocess.run(
@@ -583,6 +589,45 @@ def run_aoni_with_no_input(aoni_binary, workspace, environment, arguments):
         capture_output=True,
         text=True,
     )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with the input {given}'), target_fixture="result")
+def run_aoni_with_input(aoni_binary, workspace, environment, arguments, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" leaving stdin open'), target_fixture="result")
+def run_leaving_stdin_open(aoni_binary, workspace, environment, arguments):
+    with tempfile.TemporaryFile("w+") as stdout, tempfile.TemporaryFile("w+") as stderr:
+        started = time.monotonic()
+        process = subprocess.Popen(
+            [str(aoni_binary), *arguments.split()],
+            cwd=workspace,
+            env=environment,
+            stdin=subprocess.PIPE,
+            stdout=stdout,
+            stderr=stderr,
+            text=True,
+        )
+        try:
+            process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        elapsed = time.monotonic() - started
+        process.stdin.close()
+        stdout.seek(0)
+        stderr.seek(0)
+        result = subprocess.CompletedProcess(process.args, process.returncode, stdout.read(), stderr.read())
+    result.elapsed = elapsed
+    return result
 
 
 @given(
@@ -1154,6 +1199,11 @@ def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, sever
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
 def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
+def stdout_json_field_is_number(result, key, value):
+    assert json.loads(result.stdout)[key] == value, result.stdout
 
 
 @then(parsers.parse('stdout is JSON without "{key}"'))
