@@ -236,19 +236,9 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	if err != nil {
 		return nil, err
 	}
-	rounds, err := entries("rounds declared done", facts.Declarations())
+	rounds, err := declaredRounds(facts.Declarations(), facts.LegacyDone())
 	if err != nil {
 		return nil, err
-	}
-	done := facts.LegacyDone()
-	switch r := done.(type) {
-	case Declared:
-		rounds++
-	case Undeclared:
-	case Unknowable:
-		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
-	default:
-		return nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
 	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(review ReviewIndex, saw Saw) (Verdict, error) {
 		return ParseThreads(review, saw, facts.Threads(review), func(id ThreadID) LedgerRead {

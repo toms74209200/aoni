@@ -53,19 +53,9 @@ func (l *LeadTime) UnmarshalJSON(content []byte) error {
 }
 
 func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tokens, created Known, now time.Time) (Measures, []MustThread, error) {
-	rounds, err := entries("rounds declared done", facts.Declarations())
+	rounds, err := declaredRounds(facts.Declarations(), facts.LegacyDone())
 	if err != nil {
 		return Measures{}, nil, err
-	}
-	done := facts.LegacyDone()
-	switch r := done.(type) {
-	case Declared:
-		rounds++
-	case Undeclared:
-	case Unknowable:
-		return Measures{}, nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
-	default:
-		return Measures{}, nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
 	reviews, err := entries("reviews", facts.Reviews())
 	if err != nil {
