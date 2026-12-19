@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-aoni is a CLI for running a development workflow with coding agents and humans together. Humans set the scope of the work, answer questions that come up during it, and review the code before it is committed. Every other step is carried out by the agent without waiting for a human.
+aoni is a CLI for running a development workflow with coding agents and humans together. Humans set the scope of the work, answer questions that come up during it, and review the code before it is merged. Every other step is carried out by the agent without waiting for a human.
 
 The target is business product development. What needs deciding is agreed with a human before and during the work, so that code review becomes the place to check that the code does what was agreed.
 
@@ -44,7 +44,7 @@ Shift left is the axis of the design. What needs deciding is agreed between huma
 
 - Limit where humans decide to four places: agreeing on scope, questions during the work, decisions when a budget runs out, and code review. Everywhere else, the agent does not wait for a human.
 - The agent never makes a design decision alone that has not been agreed.
-- All committed code has been reviewed and approved by a human.
+- All merged code has been reviewed and approved by a human.
 - In code review, the agent does not simply give in to human comments; it argues with grounds.
 - Findings that only humans caught are tallied and fed back into checks and policies.
 
@@ -215,7 +215,7 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 | Have humans write comments as must / task / imo / nit | No | Too much burden on humans. The agent classifies, and the human can correct it |
 | Have the agent decide which changes skip human review | No | The agent that wrote the change would judge its own risk. The rules and the diff decide instead (4.7) |
 | Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
-| Have humans review on the pull request | No | Decisions drift to after the commit. With approval placed before the commit, merging can be automated |
+| Have humans review on the pull request | No | Decisions drift to after the code is written. With approval placed before the pull request, merging can be automated |
 | Build a shared page (such as an Artifact) for each review | No | Pages keep piling up and are hard to manage. The code would be placed on an outside service |
 
 ## 6. Open Questions
