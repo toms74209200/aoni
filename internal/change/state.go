@@ -236,19 +236,9 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	if err != nil {
 		return nil, err
 	}
-	rounds, err := entries("rounds declared done", facts.Declarations())
+	rounds, err := declaredRounds(facts.Declarations(), facts.LegacyDone())
 	if err != nil {
 		return nil, err
-	}
-	done := facts.LegacyDone()
-	switch r := done.(type) {
-	case Declared:
-		rounds++
-	case Undeclared:
-	case Unknowable:
-		return nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
-	default:
-		return nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
 	}
 	seen, latest, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(review ReviewIndex, saw Saw) (Verdict, error) {
 		return ParseThreads(review, saw, facts.Threads(review), func(id ThreadID) LedgerRead {
@@ -528,16 +518,12 @@ func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead
 	directions := len(given)
 	direction := NextDirection(directions)
 	halt, diverged := Halt(Going{Direction: direction}), 0
-	for _, record := range records {
-		switch c := record.Convergence.(type) {
-		case Diverged:
-			if record.Direction == direction {
-				halt = Stuck{Direction: direction, Cause: c}
-				continue
-			}
-			diverged++
-		case Converging:
+	for _, stuck := range divergences(records) {
+		if stuck.Direction == direction {
+			halt = stuck
+			continue
 		}
+		diverged++
 	}
 	switch stops + diverged - directions {
 	case 0:
@@ -550,6 +536,18 @@ func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead
 		return Stuck{Direction: direction, Cause: cause}, nil
 	}
 	return nil, fmt.Errorf("the ledger is broken: it holds %d stops and %d reviews that did not converge but %d directions", stops, diverged, directions)
+}
+
+func divergences(records []ReviewRecord) []Stuck {
+	stuck := []Stuck{}
+	for _, record := range records {
+		switch c := record.Convergence.(type) {
+		case Diverged:
+			stuck = append(stuck, Stuck{Direction: record.Direction, Cause: c})
+		case Converging:
+		}
+	}
+	return stuck
 }
 
 func entries(what string, count Count) (int, error) {

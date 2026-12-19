@@ -53,42 +53,21 @@ func (l *LeadTime) UnmarshalJSON(content []byte) error {
 }
 
 func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tokens, created Known, now time.Time) (Measures, []MustThread, error) {
-	rounds, err := entries("rounds declared done", facts.Declarations())
+	rounds, err := declaredRounds(facts.Declarations(), facts.LegacyDone())
 	if err != nil {
 		return Measures{}, nil, err
 	}
-	done := facts.LegacyDone()
-	switch r := done.(type) {
-	case Declared:
-		rounds++
-	case Undeclared:
-	case Unknowable:
-		return Measures{}, nil, fmt.Errorf("cannot read the done record in the ledger: %w", r.Err)
-	default:
-		return Measures{}, nil, fmt.Errorf("the done record in the ledger was not read: %v", done)
-	}
-	reviews, err := entries("reviews", facts.Reviews())
+	_, _, records, err := verdicts(facts.Reviews(), facts.Review, facts.Resolutions, facts.Resolution, facts.Dispute, func(ReviewIndex, Saw) (Verdict, error) {
+		return Unreviewed{}, nil
+	})
 	if err != nil {
 		return Measures{}, nil, err
 	}
-	musts, diverged, latest, shiftedRight := 0, 0, Latest(FirstRound{}), 0
+	musts, shiftedRight := 0, 0
 	var listed []MustThread
-	for index := range ReviewIndex(reviews) {
-		content, err := present(fmt.Sprintf("review %d", index), facts.Review(index))
-		if err != nil {
-			return Measures{}, nil, err
-		}
-		record, err := ParseRecord(content, latest)
-		if err != nil {
-			return Measures{}, nil, fmt.Errorf("the ledger is broken: the review %d: %w", index, err)
-		}
-		latest = record
+	for at, record := range records {
+		index := ReviewIndex(at)
 		musts += len(record.Musts())
-		switch record.Convergence.(type) {
-		case Diverged:
-			diverged++
-		case Converging:
-		}
 		threads, err := recordedThreadsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
 			return facts.Thread(index, id)
 		}, func(id ThreadID) Count {
@@ -154,7 +133,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 		Rounds:            Tally(rounds),
 		MustFindings:      Tally(musts),
 		FailedRuns:        Tally(failed),
-		Stuck:             Tally(stops + diverged),
+		Stuck:             Tally(stops + len(divergences(records))),
 		Questions:         Tally(questions),
 		ChangedLines:      lines,
 		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),

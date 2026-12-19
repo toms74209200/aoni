@@ -518,3 +518,24 @@ func TestParseState(t *testing.T) {
 		})
 	}
 }
+
+func TestDivergences(t *testing.T) {
+	tests := []struct {
+		name    string
+		records []ReviewRecord
+		want    []Stuck
+	}{
+		{name: "when divergences with no review then returns none", records: []ReviewRecord{}, want: []Stuck{}},
+		{name: "when divergences with reviews that converge then returns none", records: []ReviewRecord{{Direction: 0, Convergence: Converging{}}, {Direction: 1, Convergence: Converging{}}}, want: []Stuck{}},
+		{name: "when divergences with reviews that did not converge then returns each stuck in its direction", records: []ReviewRecord{{Direction: 0, Convergence: Diverged{Policies: []string{"functions"}}}, {Direction: 1, Convergence: Converging{}}, {Direction: 1, Convergence: Diverged{Policies: []string{"tests", "dead-code"}}}}, want: []Stuck{{Direction: 0, Cause: Diverged{Policies: []string{"functions"}}}, {Direction: 1, Cause: Diverged{Policies: []string{"tests", "dead-code"}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := divergences(tt.records)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
