@@ -24,8 +24,10 @@ Feature: Printing the version
   v, and the scenario's tag 1.2.3 has none either. The scenarios build
   aoni as a release in that same way, with the tag given to the linker,
   and every other scenario runs the binary built with no tag, which is
-  any other build. aoni has no release workflow yet; making one is not
-  this feature, which fixes only the variable a release sets.
+  any other build. aoni's release workflow,
+  .github/workflows/job-release.yml, sets that variable to the tag
+  (github.ref_name) as shampoo's does; making it was not this feature,
+  which fixes only the variable a release sets.
 
   aoni version is the only behaviour this feature adds. Since the help
   names every command aoni has (help.feature), the help names aoni
