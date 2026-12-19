@@ -1029,7 +1029,6 @@ Feature: Checking the work of the change
       | task       |
       | edit       |
 
-  @skip
   @sha:802f585bfc05
   Scenario Outline: A check's size with no [test-sizes] leaves the check to run as any other
     Given a git repository on the branch "add-greeting"
