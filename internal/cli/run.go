@@ -169,12 +169,96 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return 0, nil
 	}
-	o := outside{topLevel: topLevel, readPolicies: readPolicies, writeSetting: writeSetting, stdin: stdin, stdout: stdout, stderr: stderr}
 	if first == "policies" {
-		return o.policies(asked[1:])
+		options := flag.NewFlagSet("aoni policies", flag.ContinueOnError)
+		options.SetOutput(io.Discard)
+		sessionStart := options.Bool("json", false, "answer the SessionStart hook of Claude Code")
+		if err := options.Parse(asked[1:]); err != nil {
+			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
+		}
+		write := map[bool]func(string) error{
+			false: func(text string) error {
+				_, err := io.WriteString(stdout, text)
+				return err
+			},
+			true: func(text string) error {
+				type context struct {
+					HookEventName     string `json:"hookEventName"`
+					AdditionalContext string `json:"additionalContext"`
+				}
+				return json.NewEncoder(stdout).Encode(struct {
+					HookSpecificOutput context `json:"hookSpecificOutput"`
+					AdditionalContext  string  `json:"additional_context"`
+				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}, AdditionalContext: text})
+			},
+		}[*sessionStart]
+		if options.NArg() > 0 {
+			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
+		}
+		root, err := topLevel()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+		}
+		files, err := readPolicies(root)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the policies: %w", err)
+		}
+		policies, err := change.ParsePolicies(files)
+		if err != nil {
+			return 2, err
+		}
+		if err := write(policies.Text()); err != nil {
+			return 2, fmt.Errorf("cannot write the policies: %w", err)
+		}
+		return 0, nil
 	}
 	if strings.Join(asked, " ") == "init" {
-		return o.init()
+		root, err := topLevel()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
+		}
+		input, err := io.ReadAll(stdin)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the input of init: %w", err)
+		}
+		setup, err := change.ParseSetup(input)
+		if err != nil {
+			return 2, err
+		}
+		read, err := readPolicies(root)
+		if err != nil {
+			return 2, fmt.Errorf("cannot read the policies: %w", err)
+		}
+		found, err := change.ParsePolicies(read)
+		if err != nil {
+			return 2, err
+		}
+		files := setup.Settings()
+		report := struct {
+			Written []string `json:"written"`
+			Kept    []string `json:"kept"`
+		}{Written: []string{}, Kept: []string{}}
+		written := change.Policies{}
+		for _, file := range files {
+			switch w := writeSetting(root, file).(type) {
+			case change.SettingWritten:
+				report.Written = append(report.Written, w.Path)
+				if recommended, isPolicy := file.(change.RecommendedPolicy); isPolicy {
+					written = append(written, recommended.Policy())
+				}
+			case change.SettingKept:
+				report.Kept = append(report.Kept, w.Path)
+			case change.SettingUnwritten:
+				return 2, fmt.Errorf("cannot write %s: %w", w.Path, w.Err)
+			}
+		}
+		if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			return 2, fmt.Errorf("cannot write the report of init: %w", err)
+		}
+		if _, err := fmt.Fprint(stderr, append(found, written...).ReviewNotice()); err != nil {
+			return 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
+		}
+		return 0, nil
 	}
 	squashed := func(created change.Known, then func() (int, error)) (int, error) {
 		log, err := subjects(created)
@@ -420,6 +504,21 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return 2, errors.Join(cause, fmt.Errorf("cannot record the stop: %w", r.Err))
 		}
 		return 2, errors.Join(cause, fmt.Errorf("the stop was not recorded: %v", recording))
+	}
+	remarked := func(changeLedger ledger.Ledger, s change.HumanReview, remark change.Remark) (change.Recording, error) {
+		switch r := remark.(type) {
+		case change.Abandoning:
+			return changeLedger.Direct(s.Direction, change.Direction{Answer: r.Answer, Choice: change.Abandon{}}), nil
+		case change.Commenting:
+			return changeLedger.Comment(s.Review, s.Threads.NextThread(), r.Comment), nil
+		case change.Following:
+			next, err := s.Threads.NextEntry(r.Thread)
+			if err != nil {
+				return nil, err
+			}
+			return changeLedger.Add(s.Review, r.Thread, next, r.Turn), nil
+		}
+		return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
@@ -698,9 +797,158 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 0, nil
 		},
-		"agree":  o.agree,
-		"ask":    o.ask,
-		"answer": o.answer,
+		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+			agree := func(record func(change.Decisions) change.Recording) (int, error) {
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the decisions: %w", err)
+				}
+				decisions, err := change.ParseDecisions(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := record(decisions)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni agree recorded the scope of this change first; its decisions stay in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the decisions: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the decisions were not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Scoping:
+				switch a := s.Agreeing.(type) {
+				case change.FirstScope:
+					return agree(changeLedger.Record)
+				case change.Rescoped:
+					return agree(func(decisions change.Decisions) change.Recording {
+						return changeLedger.Rescope(a.Direction, decisions)
+					})
+				}
+				return 2, fmt.Errorf("the scope of this change is agreed in no way: %v", s.Agreeing)
+			case change.Editing:
+				return 1, errors.New("the scope of this change is already agreed; aoni agree leaves Scoping only")
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is open; aoni agree waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
+			case change.HumanReview:
+				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni agree leaves Scoping only")
+			case change.PR, change.Failing, change.Overtaken:
+				return 1, errors.New("the change is approved and in PR; aoni agree leaves Scoping only")
+			case change.Merged:
+				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
+			case change.Stuck:
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni agree leaves Scoping only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni agree leaves Scoping only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
+		"ask": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+			ask := func(next change.NextQuestion) (int, error) {
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the question: %w", err)
+				}
+				question, err := change.ParseQuestion(input)
+				if err != nil {
+					return 1, err
+				}
+				recording := changeLedger.Ask(next, question)
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni ask recorded a question for this change first; its question stays open")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the question: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the question was not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Scoping:
+				return ask(s.Next)
+			case change.Editing:
+				return ask(s.Next)
+			case change.Asking:
+				return 1, fmt.Errorf("a question asked in %s is already open; aoni ask waits for aoni answer", s.From)
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
+			case change.HumanReview:
+				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni ask leaves Scoping and Editing only")
+			case change.PR, change.Failing, change.Overtaken:
+				return 1, errors.New("the change is approved and in PR; aoni ask leaves Scoping and Editing only")
+			case change.Merged:
+				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
+			case change.Stuck:
+				return 1, fmt.Errorf("%s and it is in Stuck; aoni ask leaves Scoping and Editing only", s.Cause)
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; aoni ask leaves Scoping and Editing only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+			answer := func(record func([]byte) (change.Recording, error)) (int, error) {
+				input, err := io.ReadAll(stdin)
+				if err != nil {
+					return 2, fmt.Errorf("cannot read the answer: %w", err)
+				}
+				recording, err := record(input)
+				if err != nil {
+					return 1, err
+				}
+				switch r := recording.(type) {
+				case change.Recorded:
+					return 0, nil
+				case change.Preempted:
+					return 1, errors.New("another aoni answer recorded its answer first; that answer stays in the ledger")
+				case change.RecordFailed:
+					return 2, fmt.Errorf("cannot record the answer: %w", r.Err)
+				}
+				return 2, fmt.Errorf("the answer was not recorded: %v", recording)
+			}
+			switch s := state.(type) {
+			case change.Asking:
+				return answer(func(input []byte) (change.Recording, error) {
+					parsed, err := change.ParseAnswer(input)
+					if err != nil {
+						return nil, err
+					}
+					return changeLedger.Answer(s.Question, parsed), nil
+				})
+			case change.Stuck:
+				return answer(func(input []byte) (change.Recording, error) {
+					parsed, err := change.ParseDirection(input)
+					if err != nil {
+						return nil, err
+					}
+					return changeLedger.Direct(s.Direction, parsed), nil
+				})
+			case change.Scoping, change.Editing:
+				return 1, errors.New("no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			case change.AgentReview:
+				return 1, errors.New("the work of this change is declared done and it is in AgentReview; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			case change.HumanReview:
+				return answer(func(input []byte) (change.Recording, error) {
+					remark, err := change.ParseRemark(input)
+					if err != nil {
+						return nil, err
+					}
+					return remarked(changeLedger, s, remark)
+				})
+			case change.PR, change.Failing, change.Overtaken:
+				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			case change.Merged:
+				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			case change.Abandoned:
+				return 1, errors.New("the change is abandoned and in Abandoned; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+			}
+			return 2, fmt.Errorf("the change is in no state: %v", state)
+		},
 		"approve": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			switch s := state.(type) {
 			case change.HumanReview:
@@ -1162,7 +1410,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								code, err = said(c.Thread, c.Said)
 							case change.ScreenRemoval:
 								code, err = copiedAs(func(human change.HumanReview) (change.Recording, error) {
-									return o.remarked(changeLedger, human, change.Following(c))
+									return remarked(changeLedger, human, change.Following(c))
 								}, fmt.Sprintf("the removal of the thread %d in the review screen", c.Thread), func(change.HumanReview) (int, error) {
 									return 0, nil
 								})
