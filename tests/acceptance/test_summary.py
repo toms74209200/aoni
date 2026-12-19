@@ -7,11 +7,9 @@ from pytest_bdd import given, parsers, scenarios, then
 from conftest import (
     AGREED_DECISIONS,
     ANSWER,
-    COMMENT,
-    FINDINGS,
     QUESTION,
+    REASONS,
     REPO_ROOT,
-    RESOLUTION,
     tree_of,
 )
 
@@ -52,11 +50,6 @@ def scoping_note(decisions, *extra):
     return note("Scoping", [*((key, decisions[key]) for key in ("scope", "done_when", "approach", "commit_plan")), *extra])
 
 
-def finding_note(severity, resolution):
-    fields = [(key, value) for key, value in FINDINGS[severity].items() if key != "severity"]
-    return note(f"AgentReview {severity}, {resolution}", fields)
-
-
 def approval_note(tree, *by, rules=()):
     """The note of the approval: its tree, its "by" when given, and a line "rules" for each rule it names."""
     return note("Approval", [("tree", tree), *(("by", name) for name in by), *(("rules", rule) for rule in rules)])
@@ -70,20 +63,10 @@ def rule_names(workspace):
 NOTES = {
     "the decisions of Scoping": lambda tree, rules: scoping_note(AGREED_DECISIONS),
     "the decisions of Scoping with the skip": lambda tree, rules: scoping_note(AGREED_DECISIONS, ("skip_human_review", "true")),
+    "the decisions of Scoping with why and why_not": lambda tree, rules: scoping_note(AGREED_DECISIONS, *REASONS.items()),
     "the answered question": lambda tree, rules: note(
         "Asking",
         [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
-    ),
-    "the imo finding declined": lambda tree, rules: finding_note("imo", "declined"),
-    "the nit finding accepted": lambda tree, rules: finding_note("nit", "accepted"),
-    "thread 1 read as imo": lambda tree, rules: note(
-        "HumanReview",
-        [
-            *COMMENT["at"].items(),
-            ("answer", COMMENT["answer"]),
-            *IMO_REPLY.items(),
-            *RESOLUTION.items(),
-        ],
     ),
     "the approval by the human": lambda tree, rules: approval_note(tree, "human"),
     "the approval by the rule": lambda tree, rules: approval_note(tree, "rule", rules=rules),

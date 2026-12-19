@@ -332,7 +332,8 @@ Feature: Discussing the change in the review screen in HumanReview
   of those agreed before (agree.feature), and every question of the change
   the human has answered, in the order they were asked. The note of the
   decisions of Scoping opens with "Scoping" and holds "scope",
-  "done_when", "approach" and "commit_plan", and "skip_human_review" only
+  "done_when", "approach" and "commit_plan", then "why" and "why_not" when
+  the ledger holds them (agree.feature), and "skip_human_review" only
   when it is true. The note of an answered question opens with "Asking"
   and holds the "decision", "alternatives" and "tradeoffs" of the question
   and the "answer" of the human. The notes of the decisions come before
@@ -1183,6 +1184,19 @@ Feature: Discussing the change in the review screen in HumanReview
     Then the exit code is 0
     And the review screen shows only the note of the decisions of Scoping
     And the review screen shows no thread
+
+  @skip
+  @sha:69ff16512a17
+  Scenario: The review screen shows the why and why not in the note of the decisions of Scoping
+    Given a git repository on the branch "add-greeting"
+    And a review screen set in the settings committed on the branch
+    And the scope of the change has been agreed with why and why_not
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni screen"
+    Then the exit code is 0
+    And the review screen shows only the note of the decisions of Scoping with why and why_not
 
   @sha:5f40aac2d4bb
   Scenario: The review screen starts with each question answered in Asking after the decisions of Scoping

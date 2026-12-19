@@ -22,6 +22,11 @@ AGREED_DECISIONS = {
     "commit_plan": [":sparkles: Add the greeting by name"],
 }
 
+REASONS = {
+    "why": "The name given as the first argument is the one the user chose to be greeted by",
+    "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+}
+
 QUESTION = {
     "decision": "Greet the user in English",
     "alternatives": "Greet the user in the language of the locale",
@@ -349,6 +354,19 @@ def scope_agreed(aoni_binary, workspace, environment):
         cwd=workspace,
         env=environment,
         input=json.dumps(AGREED_DECISIONS),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given("the scope of the change has been agreed with why and why_not")
+def scope_agreed_with_reasons(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "agree"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**AGREED_DECISIONS, **REASONS}),
         capture_output=True,
         text=True,
     )
