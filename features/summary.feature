@@ -11,8 +11,8 @@ Feature: Summarizing the change for its pull request
   (docs/design.md 3.2, #119).
 
   aoni gives the "summary" with every "open-pr", whoever approved the
-  change. A change a human reviewed loses its decisions and its threads
-  with the clone too, and a summary given on a skip alone would leave the
+  change. A change a human reviewed loses its decisions with the clone
+  too, and a summary given on a skip alone would leave the
   reader of a pull request to infer a skip from an absence; the approver
   in the summary tells the two apart. An "open-pr" given while a pull
   request is already open, as when the branch head is not among its
@@ -45,31 +45,16 @@ Feature: Summarizing the change for its pull request
   ends the block early. The "summary" is the opening fence, a line break,
   the notes, a line break and the closing fence.
 
+  The summary carries the design history of the change: each decision
+  with its why and its why not, not the history of its reviews (#668).
   The notes come in this order:
   - The decisions, as the review screen shows them: the note "Scoping" of
-    the decisions aoni agree recorded last, with "skip_human_review" only
-    when it is true, then a note "Asking" for each question the human has
-    answered, in the order they were asked. The directions of Stuck are
-    left out, as the screen leaves them out.
-  - The findings of the approved round, as the review screen shows them:
-    those of the review whose tree the approval binds, the latest review,
-    each in a note that opens with "AgentReview <severity>, <resolution>",
-    in the order of their ids. The findings of earlier reviews are
-    superseded (review.feature), and concern trees that are not merged.
-  - The threads of the approved round of HumanReview, those of the review
-    the round entered HumanReview from, in the order of their ids. The
-    note of a thread opens with "HumanReview" and holds the "file",
-    "side", "start" and "end" of its "at", then each entry in the order it
-    was recorded, with its fields: the human's words as "answer", followed
-    by "choice" when they resolve the thread, and the agent's replies as
-    "stance" and "grounds"; each entry is followed by its "severity" and
-    its "shift-right" when it gives them. The latest of each is what the
-    thread concluded, as thread.feature reads them. Every thread of the
-    approved round is resolved, since aoni approve is refused while one is
-    open. The threads of earlier rounds are left out, as the findings of
-    earlier reviews are: they concern trees changed since, while the
-    threads of the approved round are what the human said of the tree
-    that is merged.
+    the decisions aoni agree recorded last, with "why" and "why_not" when
+    the ledger holds them and "skip_human_review" only when it is true,
+    then a note "Asking" for each question the human has answered, in the
+    order they were asked, whose "alternatives" and "tradeoffs" are its
+    why not. The directions of Stuck are left out, as the screen leaves
+    them out.
   - The note "Approval", with the "tree" the approval binds, its "by",
     "human" or "rule", and, for an approval by the rules, a line "rules"
     for each rule it names, as the ledger records them. An approval recorded
@@ -77,10 +62,16 @@ Feature: Summarizing the change for its pull request
     note has no line "by", as a note has a line only for a field the ledger
     holds: the missing "by" is how an unknown approver reads.
 
+  The findings of AgentReview and the threads of HumanReview are left out,
+  though the review screen shows the findings: they are the history of
+  the reviews, how the tree came to be approved, and what they settled is
+  in the diff and the approval. A decision a review changed is recorded
+  again where decisions are, in a question answered in Asking or in a new
+  scope agreed after a rescope.
+
   A part with nothing in it shows no note: a change with no question
-  answered has no note "Asking", one whose approved review found nothing
-  has no note "AgentReview", and one that skipped HumanReview, or whose
-  approved round had no thread, has no note "HumanReview". A line saying
+  answered has no note "Asking", and an agreement recorded before aoni
+  agree took "why" and "why_not" has no line for them. A line saying
   that a part is empty would be a wording of aoni's own, in one language,
   for what the absence of the note already says. A change in PR always has
   its decisions of Scoping, as no change leaves Scoping without them, and
@@ -186,6 +177,20 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "summary"
 
+  @skip
+  Scenario: The summary holds the why and why not of the agreed decisions
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed with why and why_not
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with why and why_not and of the approval by the human
+
   @sha:15a19f3def01
   Scenario: The summary holds each question answered in Asking after the decisions of Scoping
     Given a git repository on the branch "add-greeting"
@@ -202,8 +207,8 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "open-pr"
     And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the answered question and of the approval by the human
 
-  @sha:ecfe65fd5292
-  Scenario: The summary holds the findings of the approved review and how each was settled
+  @skip
+  Scenario: The summary leaves out the findings of the approved review
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -216,27 +221,10 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the imo finding declined, of the nit finding accepted and of the approval by the human
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
 
-  @sha:e5774592f7f9
-  Scenario: The summary leaves out the findings of a review before the approved one
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found a must finding
-    And the work of the change has been declared done
-    And the review has found a nit finding
-    And the finding 1 has been settled as accepted
-    And the change has been approved
-    And the branch "add-greeting" has no pull request
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the nit finding accepted and of the approval by the human
-
-  @sha:ed2ffa0213f1
-  Scenario: The summary holds the threads of the approved round of HumanReview with what each concluded
+  @skip
+  Scenario: The summary leaves out the threads of the approved round of HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -250,7 +238,7 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of thread 1 read as imo and of the approval by the human
+    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
 
   # Its "approval by the rule" names the one rule the scenario commits,
   # "dependency-updates", now that the approval names its rules.
