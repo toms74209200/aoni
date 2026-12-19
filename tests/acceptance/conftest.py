@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, then, when
 
-pytest_plugins = ["span_timing"]
+pytest_plugins = ["span_timing", "replay"]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

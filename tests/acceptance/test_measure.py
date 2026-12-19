@@ -11,6 +11,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
 from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, fake_calls, mark_for_review, pull_request, write_fake_gh
+from replay import replayed
 
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
 
@@ -242,6 +243,7 @@ def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event="")
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines"))
+@replayed("merged", "discussed")
 def merged_changes_spread(aoni_binary, workspace, environment, fake_gh, merged, count, most):
     """Merges count changes, the k-th of them of k changed lines, so that most is count."""
     assert count == most
@@ -250,6 +252,7 @@ def merged_changes_spread(aoni_binary, workspace, environment, fake_gh, merged, 
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines recorded before the threads were measured"))
+@replayed("merged", "discussed")
 def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, merged, count, most):
     """Merges count changes as for merged_changes_spread, then removes the measures of threads from their records."""
     assert count == most
@@ -263,6 +266,7 @@ def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, 
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines recorded before the approval was recorded"))
+@replayed("merged", "discussed")
 def merged_changes_before_approval(aoni_binary, workspace, environment, fake_gh, merged, count, most):
     """Merges count changes as for merged_changes_spread, then removes the approval from their records."""
     assert count == most
@@ -276,6 +280,7 @@ def merged_changes_before_approval(aoni_binary, workspace, environment, fake_gh,
 
 
 @given(parsers.parse("a merged change of {lines:d} changed line recorded before must threads were listed, which {event}"))
+@replayed("merged", "discussed")
 def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
     """Merges a change of lines changed lines after it went through event, then keeps in its record only the change and its measures."""
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
@@ -286,6 +291,7 @@ def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, m
 
 
 @given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines that each {event}"))
+@replayed("merged", "discussed")
 def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, merged, discussed, count, most, event):
     """Merges count changes as for merged_changes_spread, each after it went through event."""
     assert count == most
@@ -298,6 +304,7 @@ def merged_changes_spread_after(aoni_binary, workspace, environment, fake_gh, me
     parsers.re(r"(?P<count>\d+) merged changes of (?P<lines>\d+) changed lines? each"),
     converters={"count": int, "lines": int},
 )
+@replayed("merged", "discussed")
 def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, count, lines):
     for _ in range(count):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
@@ -307,6 +314,7 @@ def merged_changes_alike(aoni_binary, workspace, environment, fake_gh, merged, c
     parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?:(?P<event>.+) and )?reviewed the workflow"),
     converters={"lines": int},
 )
+@replayed("merged", "discussed")
 def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
     said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event or "")
     assert said["action"] == "review-workflow", said
@@ -316,17 +324,20 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
     parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?P<event>.+)(?<!reviewed the workflow)"),
     converters={"lines": int},
 )
+@replayed("merged", "discussed")
 def merged_change_after(aoni_binary, workspace, environment, fake_gh, merged, discussed, lines, event):
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
     discussed[merged[-1]] = event
 
 
 @given(parsers.re(r"a merged change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
+@replayed("merged", "discussed")
 def merged_change(aoni_binary, workspace, environment, fake_gh, merged, lines):
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
 
 
 @given(parsers.re(r"an abandoned change of (?P<lines>\d+) changed lines?"), converters={"lines": int})
+@replayed("merged", "discussed")
 def abandoned_change(aoni_binary, workspace, environment, lines):
     """Abandons in Stuck a change of lines changed lines on the branch "abandoned", then returns to the branch."""
     current = subprocess.run(
