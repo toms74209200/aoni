@@ -66,12 +66,12 @@ type Unsaid interface {
 	unsaid()
 }
 
-type Required struct{}
+type ReasonsRequired struct{}
 
-type Legacy struct{}
+type ReasonsOptional struct{}
 
-func (Required) unsaid() {}
-func (Legacy) unsaid()   {}
+func (ReasonsRequired) unsaid() {}
+func (ReasonsOptional) unsaid() {}
 
 func ParseDecisions(input []byte, unsaid Unsaid) (Decisions, error) {
 	var fields map[string]json.RawMessage
@@ -112,9 +112,9 @@ func ParseDecisions(input []byte, unsaid Unsaid) (Decisions, error) {
 		value, given := fields[key]
 		if !given {
 			switch unsaid.(type) {
-			case Required:
+			case ReasonsRequired:
 				return Decisions{}, fmt.Errorf("the decisions lack %q", key)
-			case Legacy:
+			case ReasonsOptional:
 				*reasons[key] = Unreasoned{}
 			}
 			continue
