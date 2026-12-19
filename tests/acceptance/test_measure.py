@@ -369,18 +369,18 @@ def said_to_review_workflow(aoni_binary, workspace, environment):
     assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
 
 
-@given('"aoni next" has handed the process to a human')
-def handed_process_to_human(aoni_binary, workspace, environment):
+@given(parsers.parse('"aoni next" has given the "action" "{action}"'))
+def next_gave_action(aoni_binary, workspace, environment, action):
     result = run(aoni_binary, workspace, environment, ["next"])
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["action"] == "hand-to-human", result.stdout
+    assert json.loads(result.stdout)["action"] == action, result.stdout
 
 
-@then('"aoni next" still hands the process to a human')
-def still_hands_process_to_human(aoni_binary, workspace, environment):
+@then(parsers.parse('"aoni next" still gives the "action" "{action}"'))
+def next_still_gives_action(aoni_binary, workspace, environment, action):
     result = run(aoni_binary, workspace, environment, ["next"])
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["action"] == "hand-to-human", result.stdout
+    assert json.loads(result.stdout)["action"] == action, result.stdout
 
 
 def outlier_matches(outlier, measure, branch, value, limit):

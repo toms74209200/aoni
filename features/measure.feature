@@ -899,7 +899,7 @@ Feature: Measuring the process of merged changes against its own history
       [state-machine.workflow-review]
       max-failed-attempts = 0
       """
-    And "aoni next" has handed the process to a human
+    And "aoni next" has given the "action" "hand-to-human"
     And a merged change of 1 changed line
     When the agent runs "aoni next"
     Then the exit code is 0
@@ -918,7 +918,7 @@ Feature: Measuring the process of merged changes against its own history
       [state-machine.workflow-review]
       max-failed-attempts = 0
       """
-    And "aoni next" has handed the process to a human
+    And "aoni next" has given the "action" "hand-to-human"
     And the direction of the human has been recorded
     When the agent runs "aoni next"
     Then the exit code is 0
@@ -937,12 +937,12 @@ Feature: Measuring the process of merged changes against its own history
       [state-machine.workflow-review]
       max-failed-attempts = 0
       """
-    And "aoni next" has handed the process to a human
+    And "aoni next" has given the "action" "hand-to-human"
     When the agent runs "aoni answer" with the input {"answer": "Cut the changes smaller", "choice": "<choice>"}
     Then the exit code is 1
     And stdout is empty
     And stderr contains "choice"
-    And "aoni next" still hands the process to a human
+    And "aoni next" still gives the "action" "hand-to-human"
 
     Examples:
       | choice  |
