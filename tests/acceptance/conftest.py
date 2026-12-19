@@ -64,6 +64,8 @@ UPSTREAM = "owner/aoni"
 
 RULE_JUDGE = '{ exit = { 0 = "applies", 1 = "not-applies", other = "workflow-failure" } }'
 
+TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(_AONI_BIN_OPTION, action="store", default=None)
@@ -712,6 +714,40 @@ def check_that_records_prints_and_exits(workspace, name, output, code):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(f'command = "scripts/{name}.sh"\n')
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task|pr|milestone) with check "(?P<check>[^"]+)"'
+    )
+)
+def rule_guarding_transition(workspace, rule, transition, check):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+    )
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r" and (?P<counts>(?:budget|stop|exceptions) = .+)"
+    )
+)
+def rule_with_counts(workspace, rule, transition, check, counts):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {TASK_FAILURE_JUDGE}\n"
+        f"{counts}\n"
+    )
 
 
 @given(parsers.re(r"declaring done has failed (?P<count>\d+) times?"))

@@ -7,39 +7,7 @@ from conftest import REPO_ROOT, changed_files, commit, pull_request, write_fake_
 
 scenarios(str(REPO_ROOT / "features" / "hook.feature"))
 
-TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
-
 STOP_FOLLOWING_A_BLOCKED_ONE = {"hook_event_name": "Stop", "stop_hook_active": True}
-
-
-@given(parsers.re(r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'))
-def rule_guarding_transition(workspace, rule, transition, check):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
-    )
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
-        r" and (?P<counts>(?:budget|stop) = .+)"
-    )
-)
-def rule_with_counts(workspace, rule, transition, check, counts):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
-        f"{counts}\n"
-    )
 
 
 @given(parsers.re(r"the stop has been sent back by aoni hook task (?P<count>\d+) times?"))

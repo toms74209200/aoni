@@ -4,7 +4,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT, changed_files, commit, pull_request, write_fake_gh
+from conftest import REPO_ROOT, TASK_FAILURE_JUDGE, changed_files, commit, pull_request, write_fake_gh
 
 scenarios(str(REPO_ROOT / "features" / "guard.feature"))
 
@@ -75,25 +75,6 @@ def run_aoni_from_subdirectory(aoni_binary, workspace, environment, arguments):
         env=environment,
         capture_output=True,
         text=True,
-    )
-
-
-TASK_FAILURE_JUDGE = '{ exit = { 1 = "task-failure", other = "workflow-failure" } }'
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task|pr|milestone) with check "(?P<check>[^"]+)"'
-    )
-)
-def rule_guarding_transition(workspace, rule, transition, check):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
     )
 
 
@@ -228,24 +209,6 @@ def rule_charging_budget(workspace, rule, check, code):
         f"check = {json.dumps(check)}\n"
         'transitions = ["task"]\n'
         f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
-    )
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
-        r" and (?P<counts>(?:budget|stop|exceptions) = .+)"
-    )
-)
-def rule_with_counts(workspace, rule, transition, check, counts):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {TASK_FAILURE_JUDGE}\n"
-        f"{counts}\n"
     )
 
 
