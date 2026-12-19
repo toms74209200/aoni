@@ -571,3 +571,60 @@ Feature: Measuring the process of merged changes against its own history
       | a merged change of 10 changed lines                       |
       | a merged change of 10 changed lines that used 0 tokens    |
       | a merged change of 0 changed lines that used 10000 tokens |
+
+  @skip
+  Scenario: A merged change approved by the human records the approval of the human
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  Scenario: A merged change that skipped HumanReview records the rules that approved it
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
+
+  @skip
+  Scenario: A merged change approved by the rules recorded without "rules" records the approval by the rules with no rule named
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval by the rules without "rules"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule"}
+
+  @skip
+  Scenario: A merged change approved without "by" in the ledger records the approval with no approver
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval without "by"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {}

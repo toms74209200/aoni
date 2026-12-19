@@ -386,6 +386,14 @@ def recorded_measure(workspace, environment, branch, measure, value):
     assert recorded[0].get(measure) == value, recorded[0]
 
 
+@then(parsers.parse('the measures recorded for the change "{branch}" hold the "approval" {approval}'))
+def recorded_approval(workspace, environment, branch, approval):
+    records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
+    recorded = [record for record in records if record.get("change") == branch]
+    assert len(recorded) == 1, records
+    assert recorded[0].get("approval") == json.loads(approval), recorded[0]
+
+
 @then(parsers.parse('the "effect" on stdout holds "{measure}" from {before} to {after}, {verdict}'))
 def effect_holds(result, measure, before, after, verdict):
     effect = json.loads(result.stdout)["effect"]
