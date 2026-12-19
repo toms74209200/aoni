@@ -29,7 +29,10 @@ Feature: Recording the agreed scope of the change
   then records the new decisions, which take the place of those agreed
   before, why, why_not and skip_human_review among them, for everything
   that reads them, and moves the change to Editing, as it does with the
-  first scope. The earlier decisions stay in the ledger.
+  first scope. The new decisions are read as the first are, "why" and
+  "why_not" required among them: a rescope is the moment the design
+  changes, and its why is the one the pull request is to carry. The
+  earlier decisions stay in the ledger.
 
   A decision, or an item of a list, made only of white space is rejected
   as an empty one is, as thread.feature states for every word of the human
@@ -274,3 +277,20 @@ Feature: Recording the agreed scope of the change
     Then the exit code is 0
     And stdout is empty
     And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario Outline: Agreeing on the new scope after a rescope without one of the reasons leaves the change in Scoping
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to rescope has been recorded
+    When the agent runs "aoni agree" with the agreed decisions but no <key>
+    Then the exit code is 1
+    And stdout is empty
+    And stderr is not empty
+    And "aoni next" still reports the state "Scoping"
+
+    Examples:
+      | key     |
+      | why     |
+      | why_not |
