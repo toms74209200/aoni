@@ -750,8 +750,12 @@ Feature: Measuring the process of merged changes against its own history
     And the "effect" on stdout holds "changed-lines" from 6.47 to 1, improved
 
   @skip
-  Scenario Outline: The budget of failed workflow reviews is 3 while the settings have no max-failed-attempts
+  Scenario Outline: Three failed workflow reviews in a row spend no budget while the settings have no max-failed-attempts
     Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
     And 10 merged changes of 1 to 10 changed lines
     And a merged change of 100 changed lines that reviewed the workflow
     And 9 merged changes of 1 to 9 changed lines
@@ -763,7 +767,36 @@ Feature: Measuring the process of merged changes against its own history
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
-    And the "effect" on stdout holds "changed-lines" from 6.47 to 4.76, unchanged
+    And the "effect" on stdout holds "changed-lines" from 7.35 to 4.76, unchanged
+
+    Examples:
+      | line                            |
+      | [orchestrator]                  |
+      | [state-machine.workflow-review] |
+
+  @skip
+  Scenario Outline: A fourth failed workflow review in a row spends the budget while the settings have no max-failed-attempts
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the "reviews" on stdout hold 4 failed workflow reviews
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+    And the review 4 on stdout was raised for "changed-lines" of the change "merged-44" at 100 beyond 73.89
 
     Examples:
       | line                            |
