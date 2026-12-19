@@ -262,6 +262,19 @@ def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, 
         path.write_text(json.dumps({key: value for key, value in record.items() if key not in THREAD_MEASURES}))
 
 
+@given(parsers.parse("{count:d} merged changes of 1 to {most:d} changed lines recorded before the approval was recorded"))
+def merged_changes_before_approval(aoni_binary, workspace, environment, fake_gh, merged, count, most):
+    """Merges count changes as for merged_changes_spread, then removes the approval from their records."""
+    assert count == most
+    for lines in range(1, count + 1):
+        merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+    records = [path for path in statistics(workspace, environment) if "change" in json.loads(path.read_text())]
+    assert len(records) == count, records
+    for path in records:
+        record = json.loads(path.read_text())
+        path.write_text(json.dumps({key: value for key, value in record.items() if key != "approval"}))
+
+
 @given(parsers.parse("a merged change of {lines:d} changed line recorded before must threads were listed, which {event}"))
 def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
     """Merges a change of lines changed lines after it went through event, then keeps in its record only the change and its measures."""
@@ -386,6 +399,14 @@ def recorded_measure(workspace, environment, branch, measure, value):
     assert recorded[0].get(measure) == value, recorded[0]
 
 
+@then(parsers.parse('the measures recorded for the change "{branch}" hold the "approval" {approval}'))
+def recorded_approval(workspace, environment, branch, approval):
+    records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
+    recorded = [record for record in records if record.get("change") == branch]
+    assert len(recorded) == 1, records
+    assert recorded[0].get("approval") == json.loads(approval), recorded[0]
+
+
 @then(parsers.parse('the "effect" on stdout holds "{measure}" from {before} to {after}, {verdict}'))
 def effect_holds(result, measure, before, after, verdict):
     effect = json.loads(result.stdout)["effect"]
@@ -396,6 +417,12 @@ def effect_holds(result, measure, before, after, verdict):
     assert math.isclose(entry["before"], float(before), abs_tol=0.005), entry
     assert math.isclose(entry["after"], float(after), abs_tol=0.005), entry
     assert entry["verdict"] == verdict, entry
+
+
+@then(parsers.parse('the "effect" on stdout holds no "{measure}"'))
+def effect_lacks(result, measure):
+    effect = json.loads(result.stdout)["effect"]
+    assert measure not in [entry["measure"] for entry in effect], effect
 
 
 def must_thread_of(branch, event):

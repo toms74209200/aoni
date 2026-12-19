@@ -148,6 +148,26 @@ Feature: Measuring the process of merged changes against its own history
   was changed: the "effect" of the workflow review on "must-threads" shows
   whether the fix worked.
 
+  With the measures of a change aoni records how it was approved, as
+  "approval": {"by": "human"} for an approval by the human, and
+  {"by": "rule", "rules": [...]} for one by the rules that let the change
+  skip HumanReview, named as summary.feature names them, in the order the
+  ledger records them. It is the latest approval of the ledger of the
+  change, with the "by" and the "rules" the ledger records for it and
+  without its "tree": what the record tells is who approved the change,
+  not which tree. So an approval by the rules recorded before aoni named
+  them gives {"by": "rule"}, as aoni does not look the names up again,
+  and an approval recorded before aoni recorded who gave it gives {}, as
+  the missing "by" is how an unknown approver reads (summary.feature). A
+  change is found Merged only from PR, which holds an approval, so every
+  change records one; a record written before the approval was recorded
+  has no "approval".
+  Whether a change skipped HumanReview is telemetry, not history (#667):
+  the merge leaves no mark of it in git (next.feature), and the record is
+  where the changes that skipped it are counted from. The "approval" is a
+  fact of the change, not a count: it is no measure, so it draws no limit,
+  makes no outlier and has no entry in the "effect".
+
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
@@ -552,3 +572,91 @@ Feature: Measuring the process of merged changes against its own history
       | a merged change of 10 changed lines                       |
       | a merged change of 10 changed lines that used 0 tokens    |
       | a merged change of 0 changed lines that used 10000 tokens |
+
+  @skip
+  @sha:b2789073ff95
+  Scenario: A merged change approved by the human records the approval of the human
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  @sha:8bb9a3dbe0e0
+  Scenario: A merged change that skipped HumanReview records the rules that approved it
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
+
+  @skip
+  @sha:9e3da26bb680
+  Scenario: A merged change approved by the rules recorded without "rules" records the approval by the rules with no rule named
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval by the rules without "rules"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {"by": "rule"}
+
+  @skip
+  @sha:9735f140e656
+  Scenario: A merged change approved without "by" in the ledger records the approval with no approver
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval without "by"
+    And the pull request of the branch "update-dependencies" is open
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "update-dependencies" hold the "approval" {}
+
+  @skip
+  @sha:84caab249779
+  Scenario: A record written before the approval was recorded draws the limits with no approval
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines recorded before the approval was recorded
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  @sha:b09d56a3d965
+  Scenario: The approval of a merged change is no outlier and has no entry in the effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
+    And the "effect" on stdout holds no "approval"
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
