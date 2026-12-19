@@ -2645,6 +2645,7 @@ Feature: Telling the agent the state of the change
       | rebase |
 
   @skip
+  @sha:e41a661002e7
   Scenario Outline: A change that skipped HumanReview is merged with no body as the settings say
     Given a git repository with "go.sum" committed on the branch "master"
     And a settings file committed on the branch with
