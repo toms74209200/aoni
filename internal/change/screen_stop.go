@@ -45,18 +45,15 @@ func ParseLastScreen(before ReviewIndex, screens func(ReviewIndex) Count, opened
 			continue
 		}
 		last := ScreenIndex(started - 1)
-		switch r := opened(earlier, last).(type) {
-		case Present:
-			screen, err := ParseOpened(r.Content)
-			if err != nil {
-				return nil, fmt.Errorf("the ledger is broken: the review screen %d of the round of the review %d: %w", last, earlier, err)
-			}
-			return RecordedScreen{Review: earlier, Index: last, Opened: screen}, nil
-		case Absent:
-			return nil, fmt.Errorf("the ledger is broken: it holds no review screen %d of the round of the review %d", last, earlier)
-		case Unreadable:
-			return nil, fmt.Errorf("cannot read the review screen %d of the round of the review %d in the ledger: %w", last, earlier, r.Err)
+		content, err := present(fmt.Sprintf("review screen %d of the round of the review %d", last, earlier), opened(earlier, last))
+		if err != nil {
+			return nil, err
 		}
+		screen, err := ParseOpened(content)
+		if err != nil {
+			return nil, fmt.Errorf("the ledger is broken: the review screen %d of the round of the review %d: %w", last, earlier, err)
+		}
+		return RecordedScreen{Review: earlier, Index: last, Opened: screen}, nil
 	}
 	return NoLastScreen{}, nil
 }
