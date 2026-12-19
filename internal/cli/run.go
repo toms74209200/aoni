@@ -622,11 +622,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}{state, s.Approval.Tree, s.Action}
 				switch s.Action.(type) {
 				case change.OpenPR:
-					summarized, err := change.ParseSummarized(facts, s.Approval, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
-					if err != nil {
-						return 2, err
-					}
-					summary, err := change.Summary(summarized)
+					decided, err := change.ParseDecided(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
 					if err != nil {
 						return 2, err
 					}
@@ -635,7 +631,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Approval change.Tree   `json:"approval"`
 						Action   change.Action `json:"action"`
 						Summary  string        `json:"summary"`
-					}{state, s.Approval.Tree, s.Action, summary}
+					}{state, s.Approval.Tree, s.Action, change.Summary(decided, s.Approval)}
 				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.ToScreen:
 				}
 			case change.Failing:
