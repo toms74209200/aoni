@@ -232,7 +232,7 @@ func ParseState(facts Facts, headTree func() (string, error)) (State, error) {
 	if err != nil {
 		return nil, err
 	}
-	chosen, err := choicesOf(directions, facts.Direction)
+	given, err := directionsOf(directions, facts.Direction)
 	if err != nil {
 		return nil, err
 	}
@@ -334,13 +334,13 @@ first:
 	case RoundHeld:
 	}
 	next := ReviewIndex(len(seen))
-	from, err := agreed(facts.Decisions(), chosen, facts.Rescope, round, sent)
+	from, err := agreed(facts.Decisions(), given, facts.Rescope, round, sent)
 	if err != nil {
 		return nil, err
 	}
 	switch progress.(type) {
 	case Working:
-		halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
+		halt, err := halts(facts.Stops(), given, facts.Stop, records)
 		if err != nil {
 			return nil, err
 		}
@@ -349,7 +349,7 @@ first:
 		return Asking{From: from, Question: OpenQuestion(answers)}, nil
 	case Finished:
 	}
-	halt, err := halts(facts.Stops(), chosen, facts.Stop, records)
+	halt, err := halts(facts.Stops(), given, facts.Stop, records)
 	if err != nil {
 		return nil, err
 	}
@@ -454,8 +454,8 @@ func verdicts(reviewed Count, review func(ReviewIndex) LedgerRead, resolved func
 	return seen, latest, records, nil
 }
 
-func choicesOf(directions int, direction func(NextDirection) LedgerRead) ([]Choice, error) {
-	chosen := make([]Choice, 0, directions)
+func directionsOf(directions int, direction func(NextDirection) LedgerRead) ([]Direction, error) {
+	given := make([]Direction, 0, directions)
 	for index := range NextDirection(directions) {
 		var content []byte
 		switch r := direction(index).(type) {
@@ -472,15 +472,15 @@ func choicesOf(directions int, direction func(NextDirection) LedgerRead) ([]Choi
 		if err != nil {
 			return nil, fmt.Errorf("the ledger is broken: the direction %d: %w", index, err)
 		}
-		chosen = append(chosen, parsed.Choice)
+		given = append(given, parsed)
 	}
-	return chosen, nil
+	return given, nil
 }
 
-func scopeOf(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead) (Scope, error) {
+func scopeOf(decisions LedgerRead, given []Direction, rescoped func(NextDirection) LedgerRead) (Scope, error) {
 	agreeing, current := Agreeing(FirstScope{}), decisions
-	for index, choice := range chosen {
-		switch choice.(type) {
+	for index, direction := range given {
+		switch direction.Choice.(type) {
 		case Rescope:
 			agreeing, current = Rescoped{Direction: NextDirection(index)}, rescoped(NextDirection(index))
 		case Redirect, Abandon:
@@ -501,8 +501,8 @@ func scopeOf(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection)
 	return nil, fmt.Errorf("the ledger was not read: %v", decisions)
 }
 
-func agreed(decisions LedgerRead, chosen []Choice, rescoped func(NextDirection) LedgerRead, round Round, sent Sent) (AskedFrom, error) {
-	scope, err := scopeOf(decisions, chosen, rescoped)
+func agreed(decisions LedgerRead, given []Direction, rescoped func(NextDirection) LedgerRead, round Round, sent Sent) (AskedFrom, error) {
+	scope, err := scopeOf(decisions, given, rescoped)
 	if err != nil {
 		return nil, err
 	}
@@ -531,12 +531,12 @@ func approvalOf(approval LedgerRead) (ApprovalRead, error) {
 	return nil, fmt.Errorf("the approval in the ledger was not read: %v", approval)
 }
 
-func halts(stopped Count, chosen []Choice, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
-	for index, choice := range chosen {
-		switch choice.(type) {
+func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead, records []ReviewRecord) (Halt, error) {
+	for index, direction := range given {
+		switch direction.Choice.(type) {
 		case Abandon:
-			if index+1 < len(chosen) {
-				return nil, fmt.Errorf("the ledger is broken: it records %d directions after the change was abandoned by the direction %d", len(chosen)-index-1, index)
+			if index+1 < len(given) {
+				return nil, fmt.Errorf("the ledger is broken: it records %d directions after the change was abandoned by the direction %d", len(given)-index-1, index)
 			}
 			return Abandoned{}, nil
 		case Redirect, Rescope:
@@ -546,7 +546,7 @@ func halts(stopped Count, chosen []Choice, stop func(NextDirection) LedgerRead, 
 	if err != nil {
 		return nil, err
 	}
-	directions := len(chosen)
+	directions := len(given)
 	direction := NextDirection(directions)
 	halt, diverged := Halt(Going{Direction: direction}), 0
 	for _, record := range records {

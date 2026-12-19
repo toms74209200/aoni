@@ -552,7 +552,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Editing"
 
-  @skip
   @sha:e4177c495a67
   Scenario: A change in Editing is given the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
@@ -573,7 +572,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:80654917a2a3
   Scenario: A change in Editing is given the skip of human review agreed in Scoping
     Given a git repository on the branch "add-greeting"
@@ -594,7 +592,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:8da57aba9fac
   Scenario: A change in Editing is given each question answered in Asking beside the decisions agreed in Scoping
     Given a git repository on the branch "add-greeting"
@@ -624,7 +621,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:a09b408d1770
   Scenario: A change sent back from Stuck to Editing is given the direction of the human
     Given a git repository on the branch "add-greeting"
@@ -647,7 +643,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:03664efd740b
   Scenario: A change sent back from Stuck to Editing twice is given both directions of the human in order
     Given a git repository on the branch "add-greeting"
@@ -675,7 +670,6 @@ Feature: Telling the agent the state of the change
       }
       """
 
-  @skip
   @sha:470853b2273b
   Scenario: A change rescoped in Stuck is given the direction to rescope beside the decisions agreed again
     Given a git repository on the branch "add-greeting"
@@ -768,7 +762,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
 
-  @skip
   @sha:c69f077c1c66
   Scenario: A change in HumanReview is given the decisions agreed in Scoping and answered in Asking
     Given a git repository on the branch "add-greeting"
@@ -847,7 +840,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @skip
   @sha:64123b6f2fd4
   Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
     Given a git repository on the branch "add-greeting"
