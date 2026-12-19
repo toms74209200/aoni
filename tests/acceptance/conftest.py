@@ -774,6 +774,12 @@ def settings_file_changed(workspace, docstring):
     (workspace / ".shampoo" / "settings.toml").write_text(f"{docstring}\n")
 
 
+@given("the settings file deleted from the working tree")
+def settings_file_deleted(workspace):
+    """Deletes .shampoo/settings.toml from the working tree, leaving the branch head as it is."""
+    (workspace / ".shampoo" / "settings.toml").unlink()
+
+
 @given("the direction of the human has been recorded")
 def direction_recorded(aoni_binary, workspace, environment):
     result = subprocess.run(
