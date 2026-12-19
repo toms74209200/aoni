@@ -22,6 +22,10 @@ type Approval struct {
 	By   Approver
 }
 
+type RecordedApproval struct {
+	By Approver
+}
+
 type ApprovedByHuman struct{}
 
 type ApprovedByRule struct {
@@ -64,6 +68,41 @@ func (a Approval) MarshalJSON() ([]byte, error) {
 		}{Tree: a.Tree})
 	}
 	return nil, fmt.Errorf("the approval has no approver: %v", a.By)
+}
+
+func (r RecordedApproval) MarshalJSON() ([]byte, error) {
+	switch by := r.By.(type) {
+	case ApprovedByHuman:
+		return json.Marshal(struct {
+			By string `json:"by"`
+		}{By: fmt.Sprint(by)})
+	case ApprovedByRule:
+		return json.Marshal(struct {
+			By    string   `json:"by"`
+			Rules []string `json:"rules,omitempty"`
+		}{By: fmt.Sprint(by), Rules: by.Rules})
+	case ApprovedByUnknown:
+		return []byte(`{}`), nil
+	}
+	return nil, fmt.Errorf("the approval has no approver: %v", r.By)
+}
+
+func (r *RecordedApproval) UnmarshalJSON(content []byte) error {
+	fields, err := parseFields("approval", content)
+	if err != nil {
+		return err
+	}
+	by, err := parseApprover(fields)
+	if err != nil {
+		return err
+	}
+	delete(fields, "by")
+	delete(fields, "rules")
+	if err := parseObject("the approval", "", "an approval", fields, map[string]field{}); err != nil {
+		return err
+	}
+	*r = RecordedApproval{By: by}
+	return nil
 }
 
 func ParseApproval(input []byte) (Approval, error) {
