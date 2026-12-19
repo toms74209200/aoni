@@ -2054,7 +2054,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 								break
 							}
-							state = change.Merged{}
+							state = change.Merged{Approval: s.Approval}
 						}
 					}
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:

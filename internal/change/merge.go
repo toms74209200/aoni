@@ -90,7 +90,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		}
 		switch p := parsed.(type) {
 		case MergedPullRequest:
-			return Settled{State: Merged{}}, nil
+			return Settled{State: Merged{Approval: approval}}, nil
 		case OpenPullRequest:
 			if _, open := counted.(OpenPullRequest); !open {
 				counted = p
