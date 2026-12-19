@@ -1185,7 +1185,6 @@ Feature: Discussing the change in the review screen in HumanReview
     And the review screen shows only the note of the decisions of Scoping
     And the review screen shows no thread
 
-  @skip
   @sha:605adc927b9e
   Scenario: The review screen shows no why and why not in the note of an agreement recorded before aoni agree took them
     Given a git repository on the branch "add-greeting"

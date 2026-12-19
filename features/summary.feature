@@ -177,7 +177,6 @@ Feature: Summarizing the change for its pull request
     And stdout is JSON whose "action" is "merged"
     And stdout is JSON without "summary"
 
-  @skip
   @sha:9c850792d472
   Scenario: The summary of an agreement recorded before aoni agree took why and why_not holds no line for them
     Given a git repository on the branch "add-greeting"

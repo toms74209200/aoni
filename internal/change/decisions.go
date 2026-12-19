@@ -61,7 +61,19 @@ func (Unskipped) MarshalJSON() ([]byte, error) {
 
 const skipKey = "skip_human_review"
 
-func ParseDecisions(input []byte) (Decisions, error) {
+//sumtype:decl
+type Unsaid interface {
+	unsaid()
+}
+
+type ReasonsRequired struct{}
+
+type ReasonsOptional struct{}
+
+func (ReasonsRequired) unsaid() {}
+func (ReasonsOptional) unsaid() {}
+
+func ParseDecisions(input []byte, unsaid Unsaid) (Decisions, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(input, &fields); err != nil {
 		return Decisions{}, fmt.Errorf("the decisions are not one JSON object: %w", err)
@@ -99,7 +111,12 @@ func ParseDecisions(input []byte) (Decisions, error) {
 	for _, key := range slices.Sorted(maps.Keys(reasons)) {
 		value, given := fields[key]
 		if !given {
-			*reasons[key] = Unreasoned{}
+			switch unsaid.(type) {
+			case ReasonsRequired:
+				return Decisions{}, fmt.Errorf("the decisions lack %q", key)
+			case ReasonsOptional:
+				*reasons[key] = Unreasoned{}
+			}
 			continue
 		}
 		var said Word

@@ -829,7 +829,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read the decisions: %w", err)
 				}
-				decisions, err := change.ParseDecisions(input)
+				decisions, err := change.ParseDecisions(input, change.ReasonsRequired{})
 				if err != nil {
 					return 1, err
 				}
