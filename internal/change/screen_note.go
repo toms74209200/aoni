@@ -70,6 +70,16 @@ func NoteBodies(noted Noted) ([]string, error) {
 		{key: "approach", items: []string{string(noted.Approach)}},
 		{key: "commit_plan", items: commitPlan},
 	}
+	for _, given := range []struct {
+		key    string
+		reason Reason
+	}{{key: "why", reason: noted.Why}, {key: "why_not", reason: noted.WhyNot}} {
+		switch r := given.reason.(type) {
+		case Reasoned:
+			scoping = append(scoping, noteField{key: given.key, items: []string{string(r)}})
+		case Unreasoned:
+		}
+	}
 	switch noted.Skip.(type) {
 	case Skipped:
 		scoping = append(scoping, noteField{key: skipKey, items: []string{"true"}})
