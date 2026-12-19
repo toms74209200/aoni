@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestParseInUse(t *testing.T) {
@@ -31,7 +33,13 @@ func TestParseInUse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			inUse, err := ParseInUse([]byte(tt.settings))
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(tt.settings, &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			inUse, err := ParseInUse(settings)
 
 			var got []string
 			for _, s := range inUse.severities {

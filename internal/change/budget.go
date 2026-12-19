@@ -3,8 +3,6 @@ package change
 import (
 	"errors"
 	"fmt"
-
-	"github.com/BurntSushi/toml"
 )
 
 type Budget int
@@ -25,16 +23,16 @@ type Spent struct{}
 func (Charged) charge() {}
 func (Spent) charge()   {}
 
-func ParseBudget(settings []byte) (Budget, error) {
+func ParseBudget(settings SettingsFile) (Budget, error) {
 	var fields struct {
 		StateMachine struct {
 			HarnessRepair struct {
 				MaxFailedAttempts any `toml:"max-failed-attempts"`
 			} `toml:"harness-repair"`
-		} `toml:"state-machine"`
+		}
 	}
 	fields.StateMachine.HarnessRepair.MaxFailedAttempts = int64(3)
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
+	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
 		return 0, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.harness-repair] a table: %w", err)
 	}
 	attempts, integer := fields.StateMachine.HarnessRepair.MaxFailedAttempts.(int64)

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
@@ -283,6 +284,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return code, err
 	}
+	settled := sync.OnceValues(func() (change.SettingsFile, error) {
+		root, err := topLevel()
+		if err != nil {
+			return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+		}
+		content, err := readSettings(root)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+		}
+		return change.ParseSettingsFile(content), nil
+	})
 	configured := func(root string) ([]change.Check, []change.Rule, error) {
 		files, err := readChecks(root)
 		if err != nil {
@@ -302,7 +314,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return checks, rules, nil
 	}
-	chargedRules := func(changeLedger ledger.Ledger, root string, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
+	chargedRules := func(changeLedger ledger.Ledger, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
 		case change.Unruled:
@@ -313,11 +325,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.Faultless:
 				watch = change.Unwatched{}
 			case change.Faulted:
-				content, err := readSettings(root)
+				settings, err := settled()
 				if err != nil {
-					return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					return nil, nil, 2, err
 				}
-				parsed, err := change.ParseFailureWatch(content)
+				parsed, err := change.ParseFailureWatch(settings)
 				if err != nil {
 					return nil, nil, 2, err
 				}
@@ -353,17 +365,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return nil, nil, 2, fmt.Errorf("the rules were not judged: %v", judging)
 	}
-	timed := func(changeLedger ledger.Ledger, root string, direction change.NextDirection, elapsed []change.Elapsed, command string) (change.TimeStop, func() (int, error), int, error) {
+	timed := func(changeLedger ledger.Ledger, direction change.NextDirection, elapsed []change.Elapsed, command string) (change.TimeStop, func() (int, error), int, error) {
 		timing := change.ParseTiming(elapsed)
 		switch t := timing.(type) {
 		case change.Untimed:
 			return change.InTime{}, func() (int, error) { return 0, nil }, 0, nil
 		case change.Timed:
-			content, err := readSettings(root)
+			settings, err := settled()
 			if err != nil {
-				return nil, nil, 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+				return nil, nil, 2, err
 			}
-			keeping, err := change.ParseTimekeeping(content)
+			keeping, err := change.ParseTimekeeping(settings)
 			if err != nil {
 				return nil, nil, 2, err
 			}
@@ -404,12 +416,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 		}
 		charged := func(excepting change.Excepting, elapsed []change.Elapsed) (change.Ceiling, func() (int, error), int, error) {
-			timeStop, timeRecord, code, err := timed(changeLedger, root, direction, elapsed, command)
+			timeStop, timeRecord, code, err := timed(changeLedger, direction, elapsed, command)
 			if err != nil {
 				return nil, nil, code, err
 			}
 			transition.exceeded = excepting.Exceeded
-			ruleStop, ruleRecord, code, err := chargedRules(changeLedger, root, transition, direction, excepting.Judged, rules)
+			ruleStop, ruleRecord, code, err := chargedRules(changeLedger, transition, direction, excepting.Judged, rules)
 			if err != nil {
 				return nil, nil, code, err
 			}
@@ -521,9 +533,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return fmt.Errorf("cannot find the root of the repository: %w", err)
 				}
-				settings, err := readSettings(root)
+				settings, err := settled()
 				if err != nil {
-					return fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					return err
 				}
 				screening := change.ParseScreening(settings)
 				switch sc := screening.(type) {
@@ -562,7 +574,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Findings []change.Listed `json:"findings"`
 					}{state, a.Findings()}
 				case change.Unreviewed:
-					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, readSettings, treeOf, headTree)
+					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, settled, treeOf, headTree)
 					if err != nil {
 						return 2, err
 					}
@@ -573,13 +585,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				root, err := topLevel()
+				settings, err := settled()
 				if err != nil {
-					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-				}
-				settings, err := readSettings(root)
-				if err != nil {
-					return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					return 2, err
 				}
 				noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
 				if err != nil {
@@ -1025,11 +1033,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				outcome := change.ParseRuns(excepting.Judged)
 				failed := func(code int, cause error, wrap func(...error) error) (int, error) {
-					content, err := readSettings(root)
+					settings, err := settled()
 					if err != nil {
-						return 2, errors.Join(cause, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err))
+						return 2, errors.Join(cause, err)
 					}
-					budget, err := change.ParseBudget(content)
+					budget, err := change.ParseBudget(settings)
 					if err != nil {
 						return 2, errors.Join(cause, err)
 					}
@@ -1204,9 +1212,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 				}
-				settings, err := readSettings(root)
+				settings, err := settled()
 				if err != nil {
-					return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+					return 2, err
 				}
 				screening := change.ParseScreening(settings)
 				switch sc := screening.(type) {
@@ -1689,13 +1697,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 1, err
 						}
-						root, err := topLevel()
+						settings, err := settled()
 						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-						}
-						settings, err := readSettings(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							return 2, err
 						}
 						limit, err := change.ParseCommentLimit(settings)
 						if err != nil {
@@ -1748,13 +1752,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					switch w := gathering.Words().(type) {
 					case change.Wordless:
 					case change.Worded:
-						root, err := topLevel()
+						settings, err := settled()
 						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-						}
-						settings, err := readSettings(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							return 2, err
 						}
 						limit, err := change.ParseCommentLimit(settings)
 						if err != nil {
@@ -1765,13 +1765,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					switch g := gathering.Grades().(type) {
 					case change.Ungraded:
 					case change.Graded:
-						root, err := topLevel()
+						settings, err := settled()
 						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-						}
-						settings, err := readSettings(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							return 2, err
 						}
 						inUse, err := change.ParseInUse(settings)
 						if err != nil {
@@ -1820,13 +1816,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return 2, err
 						}
 						violations = append(violations, extent.Judge(p)...)
-						root, err := topLevel()
+						settings, err := settled()
 						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-						}
-						settings, err := readSettings(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							return 2, err
 						}
 						late, err := change.ParseLateMusts(settings)
 						if err != nil {
@@ -1901,13 +1893,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						return recordReview(review, change.Converging{}, reviewed)
 					case change.MustFindings:
-						root, err := topLevel()
+						settings, err := settled()
 						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-						}
-						settings, err := readSettings(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+							return 2, err
 						}
 						budget, err := change.ParseReviewBudget(settings)
 						if err != nil {
@@ -2033,15 +2021,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							break
 						}
 						settings := func() (change.Settings, error) {
-							root, err := topLevel()
+							file, err := settled()
 							if err != nil {
-								return change.Settings{}, fmt.Errorf("cannot find the root of the repository: %w", err)
+								return change.Settings{}, err
 							}
-							content, err := readSettings(root)
-							if err != nil {
-								return change.Settings{}, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-							}
-							return change.ParseSettings(content)
+							return change.ParseSettings(file)
 						}
 						switch d := decision.(type) {
 						case change.Settled:

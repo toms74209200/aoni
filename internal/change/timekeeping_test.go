@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestParseTimekeeping(t *testing.T) {
@@ -39,7 +41,13 @@ func TestParseTimekeeping(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseTimekeeping([]byte(tt.settings))
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(tt.settings, &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			got, err := ParseTimekeeping(settings)
 
 			if got != tt.want || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)

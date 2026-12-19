@@ -26,7 +26,13 @@ func TestParseScreening(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseScreening([]byte(tt.settings))
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(tt.settings, &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			got := ParseScreening(settings)
 
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %v, want %v", got, tt.want)
@@ -51,7 +57,13 @@ func TestParseScreeningMisset(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseScreening([]byte(tt.settings))
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(tt.settings, &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			got := ParseScreening(settings)
 
 			misset, isMisset := got.(ScreenMisset)
 			if !isMisset || !strings.HasPrefix(fmt.Sprint(misset.Err), tt.wantErr) {
@@ -72,7 +84,13 @@ func TestParseScreeningProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			got := ParseScreening(content)
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(string(content), &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			got := ParseScreening(settings)
 			return reflect.DeepEqual(got, ScreenSet{Command: Command(command)})
 		}},
 		{name: "when ParseScreening with a command of only white space then returns ScreenMisset", property: func(spaces []uint8) bool {
@@ -84,7 +102,13 @@ func TestParseScreeningProperties(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			misset, isMisset := ParseScreening(content).(ScreenMisset)
+			keys := map[settingsKey]toml.Primitive{}
+			meta, decodeErr := toml.Decode(string(content), &keys)
+			var settings SettingsFile = settingsNotTOML{err: decodeErr}
+			if decodeErr == nil {
+				settings = settingsTables{meta: meta, keys: keys}
+			}
+			misset, isMisset := ParseScreening(settings).(ScreenMisset)
 			return isMisset && strings.HasPrefix(fmt.Sprint(misset.Err), "[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank")
 		}},
 	}

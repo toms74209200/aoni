@@ -1,10 +1,6 @@
 package change
 
-import (
-	"fmt"
-
-	"github.com/BurntSushi/toml"
-)
+import "fmt"
 
 //sumtype:decl
 type FailureWatch interface {
@@ -21,20 +17,17 @@ type Watched struct {
 func (Unwatched) failureWatch() {}
 func (Watched) failureWatch()   {}
 
-func ParseFailureWatch(settings []byte) (FailureWatch, error) {
-	var fields struct {
-		WorkflowFailure any `toml:"workflow-failure"`
-	}
-	meta, err := toml.Decode(string(settings), &fields)
-	if err != nil {
+func ParseFailureWatch(settings SettingsFile) (FailureWatch, error) {
+	var failure any
+	if err := settings.decode("workflow-failure", &failure); err != nil {
 		return nil, fmt.Errorf(".shampoo/settings.toml is not TOML, so [workflow-failure] cannot be read: %w", err)
 	}
-	if !meta.IsDefined("workflow-failure") {
+	if failure == nil {
 		return Unwatched{}, nil
 	}
-	table, isTable := fields.WorkflowFailure.(map[string]any)
+	table, isTable := failure.(map[string]any)
 	if !isTable {
-		return nil, fmt.Errorf("[workflow-failure] of .shampoo/settings.toml is %#v, not a table", fields.WorkflowFailure)
+		return nil, fmt.Errorf("[workflow-failure] of .shampoo/settings.toml is %#v, not a table", failure)
 	}
 	watched := Watched(defaultCounts)
 	counts := []struct {

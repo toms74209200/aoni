@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-
-	"github.com/BurntSushi/toml"
 )
 
 type Settings struct {
@@ -16,19 +14,25 @@ type Settings struct {
 
 type MaxWait time.Duration
 
-func ParseSettings(settings []byte) (Settings, error) {
+func ParseSettings(settings SettingsFile) (Settings, error) {
 	var fields struct {
 		Orchestrator struct {
 			Merge   string `toml:"merge"`
 			MaxWait any    `toml:"max-wait-minutes"`
-		} `toml:"orchestrator"`
-		StateMachine struct{ Review struct{ Requirements any } } `toml:"state-machine"`
+		}
+		StateMachine struct{ Review struct{ Requirements any } }
 	}
 	fields.Orchestrator.Merge = "merge"
 	fields.Orchestrator.MaxWait = int64(60)
 	fields.StateMachine.Review.Requirements = map[string]any(nil)
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
-		return Settings{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [orchestrator] a table and its merge a string, and [state-machine.review] a table: %w", err)
+	keyed := []struct {
+		key  settingsKey
+		into any
+	}{{key: "orchestrator", into: &fields.Orchestrator}, {key: "state-machine", into: &fields.StateMachine}}
+	for _, k := range keyed {
+		if err := settings.decode(k.key, k.into); err != nil {
+			return Settings{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [orchestrator] a table and its merge a string, and [state-machine.review] a table: %w", err)
+		}
 	}
 	method, known := map[string]MergeMethod{"merge": MergeCommit{}, "squash": SquashMerge{}, "rebase": RebaseMerge{}}[fields.Orchestrator.Merge]
 	if !known {

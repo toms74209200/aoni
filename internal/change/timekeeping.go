@@ -6,8 +6,6 @@ import (
 	"maps"
 	"slices"
 	"time"
-
-	"github.com/BurntSushi/toml"
 )
 
 type Timekeeping struct {
@@ -27,15 +25,21 @@ type TimeCount struct {
 	Runs       int
 }
 
-func ParseTimekeeping(settings []byte) (Timekeeping, error) {
+func ParseTimekeeping(settings SettingsFile) (Timekeeping, error) {
 	var fields struct {
-		TestSizes  any `toml:"test-sizes"`
-		TimeBudget any `toml:"time-budget"`
+		TestSizes  any
+		TimeBudget any
 	}
 	fields.TestSizes = map[string]any{}
 	fields.TimeBudget = map[string]any{}
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
-		return Timekeeping{}, fmt.Errorf(".shampoo/settings.toml is not TOML, so neither [test-sizes] nor [time-budget] can be read: %w", err)
+	keyed := []struct {
+		key  settingsKey
+		into *any
+	}{{key: "test-sizes", into: &fields.TestSizes}, {key: "time-budget", into: &fields.TimeBudget}}
+	for _, k := range keyed {
+		if err := settings.decode(k.key, k.into); err != nil {
+			return Timekeeping{}, fmt.Errorf(".shampoo/settings.toml is not TOML, so neither [test-sizes] nor [time-budget] can be read: %w", err)
+		}
 	}
 	keeping := Timekeeping{
 		Sizes:  TestSizes{Small: 60 * time.Second, Medium: 300 * time.Second, Large: 900 * time.Second},

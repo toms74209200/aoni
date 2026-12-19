@@ -21,7 +21,7 @@ type Severity struct {
 	meaning  string
 }
 
-func ParseReviewing(review AgentReview, branch string, created Known, root func() (string, error), readPolicies func(string) ([]PolicyFile, error), readSettings func(string) ([]byte, error), treeOf func(Hash) (string, error), headTree func() (string, error)) (Reviewing, error) {
+func ParseReviewing(review AgentReview, branch string, created Known, root func() (string, error), readPolicies func(string) ([]PolicyFile, error), settled func() (SettingsFile, error), treeOf func(Hash) (string, error), headTree func() (string, error)) (Reviewing, error) {
 	dir, err := root()
 	if err != nil {
 		return Reviewing{}, fmt.Errorf("cannot find the root of the repository: %w", err)
@@ -40,15 +40,15 @@ func ParseReviewing(review AgentReview, branch string, created Known, root func(
 			marked = append(marked, string(policy.ID))
 		}
 	}
-	content, err := readSettings(dir)
-	if err != nil {
-		return Reviewing{}, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
-	}
-	settings, err := ParseSettings(content)
+	file, err := settled()
 	if err != nil {
 		return Reviewing{}, err
 	}
-	inUse, err := ParseInUse(content)
+	settings, err := ParseSettings(file)
+	if err != nil {
+		return Reviewing{}, err
+	}
+	inUse, err := ParseInUse(file)
 	if err != nil {
 		return Reviewing{}, err
 	}

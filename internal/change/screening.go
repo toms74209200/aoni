@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 )
 
 //sumtype:decl
@@ -27,14 +25,12 @@ func (NoScreen) screening()     {}
 func (ScreenSet) screening()    {}
 func (ScreenMisset) screening() {}
 
-func ParseScreening(settings []byte) Screening {
-	var fields struct {
-		Screen any `toml:"screen"`
-	}
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
+func ParseScreening(settings SettingsFile) Screening {
+	var screen any
+	if err := settings.decode("screen", &screen); err != nil {
 		return ScreenMisset{Err: fmt.Errorf(".shampoo/settings.toml is not TOML, so [screen] cannot be read from it: %w", err)}
 	}
-	switch s := fields.Screen.(type) {
+	switch s := screen.(type) {
 	case nil:
 		return NoScreen{}
 	case map[string]any:

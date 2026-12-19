@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-
-	"github.com/BurntSushi/toml"
 )
 
 type InUse struct {
@@ -33,20 +31,20 @@ var severities = []Severity{
 	{Severity: "nit", Fields: []string{"fix"}, meaning: "wording or layout"},
 }
 
-func ParseInUse(settings []byte) (InUse, error) {
+func ParseInUse(settings SettingsFile) (InUse, error) {
 	var fields struct {
 		StateMachine struct {
 			Review struct {
 				Severities any `toml:"severities"`
 			} `toml:"review"`
-		} `toml:"state-machine"`
+		}
 	}
 	every := make([]any, 0, len(severities))
 	for _, severity := range severities {
 		every = append(every, severity.Severity)
 	}
 	fields.StateMachine.Review.Severities = every
-	if _, err := toml.Decode(string(settings), &fields); err != nil {
+	if err := settings.decode("state-machine", &fields.StateMachine); err != nil {
 		return InUse{}, fmt.Errorf(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.review] a table: %w", err)
 	}
 	items, array := fields.StateMachine.Review.Severities.([]any)
