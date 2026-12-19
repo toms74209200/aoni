@@ -709,7 +709,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "effect" on stdout holds no "approval"
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
 
-  @skip
   @sha:73122b0a2dfe
   Scenario Outline: A workflow review that did not improve its measure spends a budget of none and hands the process to a human
     Given a git repository on the branch "add-greeting"
@@ -740,7 +739,6 @@ Feature: Measuring the process of merged changes against its own history
       | 1 to 9 changed lines  | 10    | 4.76    | unchanged |
       | 30 changed lines each | 30    | 30      | worse     |
 
-  @skip
   @sha:0e5a471b76e1
   Scenario: A workflow review that improved its measure spends no budget
     Given a git repository on the branch "add-greeting"
@@ -758,7 +756,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 6.47 to 1, improved
 
-  @skip
   @sha:c6c0d7419944
   Scenario Outline: Three failed workflow reviews in a row spend no budget while the settings have no max-failed-attempts
     Given a git repository on the branch "add-greeting"
@@ -784,7 +781,6 @@ Feature: Measuring the process of merged changes against its own history
       | [orchestrator]                  |
       | [state-machine.workflow-review] |
 
-  @skip
   @sha:3e0d3152ae5b
   Scenario Outline: A fourth failed workflow review in a row spends the budget while the settings have no max-failed-attempts
     Given a git repository on the branch "add-greeting"
@@ -814,7 +810,6 @@ Feature: Measuring the process of merged changes against its own history
       | [orchestrator]                  |
       | [state-machine.workflow-review] |
 
-  @skip
   @sha:57b914621084
   Scenario Outline: The budget of failed workflow reviews is read from the settings in any shape of TOML
     Given a git repository on the branch "add-greeting"
@@ -835,7 +830,6 @@ Feature: Measuring the process of merged changes against its own history
       | state-machine.workflow-review.max-failed-attempts = 0             |
       | state-machine = { workflow-review = { max-failed-attempts = 0 } } |
 
-  @skip
   @sha:03302439bc50
   Scenario Outline: A budget of failed workflow reviews aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
@@ -859,7 +853,6 @@ Feature: Measuring the process of merged changes against its own history
       | state-machine.workflow-review.max-failed-attempts = "3"  |
       | state-machine.workflow-review = 3                        |
 
-  @skip
   @sha:32e38eedd338
   Scenario: Failed workflow reviews in a row beyond the budget hand the process to a human with each of them
     Given a git repository on the branch "add-greeting"
@@ -883,7 +876,6 @@ Feature: Measuring the process of merged changes against its own history
     And the review 2 on stdout was raised for "changed-lines" of the change "merged-22" at 1000 beyond 73.89
     And the review 2 on stdout was judged by "changed-lines" from 8.36 to 4.76, unchanged
 
-  @skip
   @sha:96bbeabf28dc
   Scenario: A workflow review that improved its measure ends the row of failed workflow reviews
     Given a git repository on the branch "add-greeting"
@@ -902,7 +894,6 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
 
-  @skip
   @sha:440e465237cc
   Scenario: A spent budget hands the process to a human at every aoni next in Merged
     Given a git repository on the branch "add-greeting"
@@ -922,7 +913,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "hand-to-human"
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
 
-  @skip
   @sha:4aa69a2b3cc6
   Scenario: The direction of the human lets the loop go on
     Given a git repository on the branch "add-greeting"
@@ -942,7 +932,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
     And the "effect" on stdout holds "changed-lines" from 6.47 to 4.76, unchanged
 
-  @skip
   @sha:2a42e7a7a19e
   Scenario Outline: A direction with a choice does not reach the process
     Given a git repository on the branch "add-greeting"
@@ -967,7 +956,6 @@ Feature: Measuring the process of merged changes against its own history
       | rescope |
       | abandon |
 
-  @skip
   @sha:42658290d886
   Scenario: Three failed workflow reviews in a row spend no budget with no settings file
     Given a git repository on the branch "add-greeting"
@@ -989,7 +977,6 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
 
-  @skip
   @sha:628c52e68205
   Scenario: A fourth failed workflow review in a row spends the budget with no settings file
     Given a git repository on the branch "add-greeting"
@@ -1014,7 +1001,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "hand-to-human"
     And the "reviews" on stdout hold 4 failed workflow reviews
 
-  @skip
   @sha:7cef97c7f0b1
   Scenario: A settings file that is not TOML is aoni's own failure when it counts the failed workflow reviews
     Given a git repository on the branch "add-greeting"
@@ -1033,7 +1019,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is empty
     And stderr is not empty
 
-  @skip
   @sha:c2b9fe048162
   Scenario: A workflow review followed by another before 10 changes is never judged
     Given a git repository on the branch "add-greeting"
@@ -1055,7 +1040,6 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-17" at 100 beyond 93.40
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
 
-  @skip
   @sha:1038c503720d
   Scenario: A workflow review whose effect holds none of the measures it was raised for is never judged
     Given a git repository on the branch "add-greeting"
@@ -1077,7 +1061,6 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-22" at 100 beyond 28.06
     And the review 1 on stdout was judged by "changed-lines" from 5.86 to 4.76, unchanged
 
-  @skip
   @sha:3c4d3943158c
   Scenario: The hand-over gives neither the outliers of the change nor the must threads
     Given a git repository on the branch "add-greeting"
@@ -1097,7 +1080,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "outliers"
     And stdout is JSON without "must-threads"
 
-  @skip
   @sha:e82ac9c00e80
   Scenario Outline: An answer in Merged that gives no direction records nothing
     Given a git repository on the branch "add-greeting"
