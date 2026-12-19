@@ -14,8 +14,8 @@ Feature: Writing the recommended settings of a project with no choices
   and the description of the skill names it as the procedure. install.sh does not run aoni init (#537).
 
   The choices are JSON on stdin, as shampoo's are. An empty stdin gives no
-  choices. This feature is aoni init with no choices; later features give
-  it the choices, each its own spec and implementation:
+  choices. This feature began as aoni init with no choices; the choices
+  came after it, each its own spec and implementation, and it holds them:
   - the check commands of the recommended rules lint, small-tests,
     coverage and commit-message, as shampoo takes them, each written as
     its rule and its check, and a rule that is not recommended or a check
