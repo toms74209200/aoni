@@ -13,21 +13,15 @@ type Position struct {
 }
 
 func (p Position) MarshalJSON() ([]byte, error) {
-	position := func(side string) ([]byte, error) {
-		return json.Marshal(struct {
-			File  string `json:"file"`
-			Side  string `json:"side"`
-			Start int    `json:"start"`
-			End   int    `json:"end"`
-		}{File: p.File, Side: side, Start: p.Start, End: p.End})
+	if p.Side == nil {
+		return nil, fmt.Errorf("the lines %d to %d of %q are on no side: %v", p.Start, p.End, p.File, p.Side)
 	}
-	switch p.Side.(type) {
-	case OldSide:
-		return position("old")
-	case NewSide:
-		return position("new")
-	}
-	return nil, fmt.Errorf("the lines %d to %d of %q are on no side: %v", p.Start, p.End, p.File, p.Side)
+	return json.Marshal(struct {
+		File  string `json:"file"`
+		Side  Side   `json:"side"`
+		Start int    `json:"start"`
+		End   int    `json:"end"`
+	}{File: p.File, Side: p.Side, Start: p.Start, End: p.End})
 }
 
 func parsePosition(path string, input json.RawMessage) (Position, error) {
@@ -50,7 +44,7 @@ func positionOf(path string, fields map[string]json.RawMessage) (Position, error
 			if err := json.Unmarshal(value, &name); err != nil {
 				return fmt.Errorf("%s is of the wrong type: %w", path, err)
 			}
-			side, known := map[string]Side{"old": OldSide{}, "new": NewSide{}}[name]
+			side, known := parseSide(name)
 			if !known {
 				return fmt.Errorf("%s %q is neither \"old\" nor \"new\"", path, name)
 			}
