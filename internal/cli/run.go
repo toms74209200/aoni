@@ -917,7 +917,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
+		"answer": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, created change.Known, branch string) (int, error) {
 			answer := func(record func([]byte) (change.Recording, error)) (int, error) {
 				input, err := io.ReadAll(stdin)
 				if err != nil {
@@ -969,7 +969,36 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.PR, change.Failing, change.Overtaken:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.Merged:
-				return 1, errors.New("the pull request of this change is merged; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
+				telemetry, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
+				if err != nil {
+					return 2, err
+				}
+				var history []change.Statistic
+				switch t := telemetry.(type) {
+				case change.Unmeasured:
+					history = t.Earlier
+				case change.Measured:
+					history = t.History
+				case change.Reviewed:
+					history = t.History
+				}
+				handOver, err := change.ParseHandOver(history, settled)
+				if err != nil {
+					return 2, err
+				}
+				switch handOver.(type) {
+				case change.BudgetLeft:
+					return 1, errors.New("the pull request of this change is merged and the budget of failed workflow reviews is not spent; no direction is open; aoni answer leaves Asking, Stuck, HumanReview and a spent budget in Merged only")
+				case change.HandedOver:
+					return answer(func(input []byte) (change.Recording, error) {
+						parsed, err := change.ParseAnswer(input)
+						if err != nil {
+							return nil, err
+						}
+						return changeLedger.DirectProcess(change.StatisticIndex(len(history)), change.HumanDirection{Direction: parsed}), nil
+					})
+				}
+				return 2, fmt.Errorf("the budget of failed workflow reviews is neither left nor spent: %v", handOver)
 			case change.Abandoned:
 				return 1, errors.New("the change is abandoned and in Abandoned; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			}
