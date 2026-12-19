@@ -147,9 +147,9 @@ Feature: Telling the agent the state of the change
   head (approve.feature). The one commit aoni makes is the one of
   "gh pr merge", so the trailer goes there: the merge commit for "merge",
   the squashed commit for "squash". aoni passes it as the body of that
-  commit, with "gh pr merge <number> --<merge> --body <trailer>". Today
-  aoni gives no body, and GitHub writes the body the repository is set
-  to give; aoni has no body of its own to keep, so the body is the
+  commit, with "gh pr merge <number> --<merge> --body <trailer>". Without
+  a body, GitHub writes the body the repository is set to give; aoni has
+  no body of its own to keep, so the body is the
   trailer alone, a single line, which git reads as a trailer as the last
   paragraph of the message. Building the body GitHub would have written
   would mean reading the settings of the repository and the pull request
