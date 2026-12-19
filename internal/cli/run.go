@@ -710,9 +710,28 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}{state, change.ReviewWorkflow{}, outliers, measured.MustThreads(branch), effect}, 0, nil
 					})
 				}
+				handedOver := func(history []change.Statistic, then func() (any, int, error)) (any, int, error) {
+					handOver, err := change.ParseHandOver(history, settled)
+					if err != nil {
+						return nil, 2, err
+					}
+					switch h := handOver.(type) {
+					case change.BudgetLeft:
+						return then()
+					case change.HandedOver:
+						return struct {
+							State   change.State          `json:"state"`
+							Action  change.Action         `json:"action"`
+							Reviews []change.FailedReview `json:"reviews"`
+						}{state, change.HandToHuman{}, h.Reviews}, 0, nil
+					}
+					return nil, 2, fmt.Errorf("the budget of failed workflow reviews is neither left nor spent: %v", handOver)
+				}
 				switch t := telemetry.(type) {
 				case change.Measured:
-					signalled, code, err := signal(t)
+					signalled, code, err := handedOver(t.History, func() (any, int, error) {
+						return signal(t)
+					})
 					if err != nil {
 						return code, err
 					}
@@ -732,14 +751,25 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}), "the measures of the change", func() (any, int, error) {
-						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
+					merged := change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}
+					signalled, code, err := recorded(changeLedger.Measure(t.Next, merged), "the measures of the change", func() (any, int, error) {
+						history := append(slices.Clip(t.Earlier), merged)
+						return handedOver(history, func() (any, int, error) {
+							return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier, History: history})
+						})
 					})
 					if err != nil {
 						return code, err
 					}
 					report = signalled
 				case change.Reviewed:
+					handed, code, err := handedOver(t.History, func() (any, int, error) {
+						return report, 0, nil
+					})
+					if err != nil {
+						return code, err
+					}
+					report = handed
 				}
 				switch d := drop(branch, changeLedger.Name).(type) {
 				case change.DropFailed:
