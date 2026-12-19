@@ -12,7 +12,30 @@ type Decisions struct {
 	DoneWhen   []Word `json:"done_when"`
 	Approach   Word   `json:"approach"`
 	CommitPlan []Word `json:"commit_plan"`
+	Why        Reason `json:"why,omitzero"`
+	WhyNot     Reason `json:"why_not,omitzero"`
 	Skip       Skip   `json:"skip_human_review"`
+}
+
+//sumtype:decl
+type Reason interface {
+	IsZero() bool
+	reason()
+}
+
+type Reasoned Word
+
+type Unreasoned struct{}
+
+func (Reasoned) reason()   {}
+func (Unreasoned) reason() {}
+
+func (Reasoned) IsZero() bool {
+	return false
+}
+
+func (Unreasoned) IsZero() bool {
+	return true
 }
 
 //sumtype:decl
@@ -53,8 +76,14 @@ func ParseDecisions(input []byte) (Decisions, error) {
 		"approach":    wordOf(&decisions.Approach),
 		"commit_plan": wordsOf(&decisions.CommitPlan),
 	}
+	reasons := map[string]*Reason{
+		"why":     &decisions.Why,
+		"why_not": &decisions.WhyNot,
+	}
 	for _, key := range slices.Sorted(maps.Keys(fields)) {
-		if _, known := targets[key]; !known && key != skipKey {
+		_, target := targets[key]
+		_, reason := reasons[key]
+		if !target && !reason && key != skipKey {
 			return Decisions{}, fmt.Errorf("the decisions hold the unknown key %q", key)
 		}
 	}
@@ -66,6 +95,18 @@ func ParseDecisions(input []byte) (Decisions, error) {
 		if err := targets[key](fmt.Sprintf("the decision %q", key), value); err != nil {
 			return Decisions{}, err
 		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(reasons)) {
+		value, given := fields[key]
+		if !given {
+			*reasons[key] = Unreasoned{}
+			continue
+		}
+		var said Word
+		if err := wordOf(&said)(fmt.Sprintf("the decision %q", key), value); err != nil {
+			return Decisions{}, err
+		}
+		*reasons[key] = Reasoned(said)
 	}
 	skip, err := parseSkip(fields[skipKey])
 	if err != nil {

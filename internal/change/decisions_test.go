@@ -22,6 +22,8 @@ func TestParseDecisionsProperties(t *testing.T) {
 				DoneWhen:   []Word{Word("w" + string(first) + doneWhen)},
 				Approach:   Word("w" + string(first) + approach),
 				CommitPlan: []Word{Word("w" + string(first) + commitPlan), Word("w" + string(first))},
+				Why:        Unreasoned{},
+				WhyNot:     Unreasoned{},
 				Skip:       Unskipped{},
 			}
 			input, err := json.Marshal(map[string]any{"scope": want.Scope, "done_when": want.DoneWhen, "approach": want.Approach, "commit_plan": want.CommitPlan})
@@ -40,8 +42,14 @@ func TestParseDecisionsProperties(t *testing.T) {
 			_, err = ParseDecisions(input)
 			return fmt.Sprint(err) == fmt.Sprintf("the decisions hold the unknown key %q", key)
 		}},
-		{name: "when ParseDecisions with the decisions it returned marshalled then returns them again", property: func(skip bool) bool {
-			input, err := json.Marshal(map[string]any{"scope": "s", "done_when": []string{"d"}, "approach": "a", "commit_plan": []string{"c"}, "skip_human_review": skip})
+		{name: "when ParseDecisions with the decisions it returned marshalled then returns them again", property: func(skip bool, why, whyNot string) bool {
+			given := map[string]any{"scope": "s", "done_when": []string{"d"}, "approach": "a", "commit_plan": []string{"c"}, "skip_human_review": skip}
+			for key, reason := range map[string]string{"why": why, "why_not": whyNot} {
+				if strings.TrimSpace(reason) != "" {
+					given[key] = reason
+				}
+			}
+			input, err := json.Marshal(given)
 			if err != nil {
 				return false
 			}
@@ -75,9 +83,15 @@ func TestParseDecisions(t *testing.T) {
 		want    Decisions
 		wantErr string
 	}{
-		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}},
-		{name: "when ParseDecisions with skip_human_review true then returns the skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": true}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Skipped{}}},
-		{name: "when ParseDecisions with skip_human_review false then returns no skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": false}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with every decision given then returns them", input: `{"scope": "s", "done_when": ["d1", "d2"], "approach": "a", "commit_plan": ["c"]}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d1", "d2"}, Approach: "a", CommitPlan: []Word{"c"}, Why: Unreasoned{}, WhyNot: Unreasoned{}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with why and why_not then returns them", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y", "why_not": "n"}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Why: Reasoned("y"), WhyNot: Reasoned("n"), Skip: Unskipped{}}},
+		{name: "when ParseDecisions with why alone then returns it and no why_not", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y"}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Why: Reasoned("y"), WhyNot: Unreasoned{}, Skip: Unskipped{}}},
+		{name: "when ParseDecisions with an empty why then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": ""}`, wantErr: `the decision "why" is empty, null or only white space`},
+		{name: "when ParseDecisions with a why_not of only white space then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why_not": " \t\n  　"}`, wantErr: `the decision "why_not" is empty, null or only white space`},
+		{name: "when ParseDecisions with a null why then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": null}`, wantErr: `the decision "why" is empty, null or only white space`},
+		{name: "when ParseDecisions with a list for why_not then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why_not": ["n"]}`, wantErr: `the decision "why_not" is of the wrong type: `},
+		{name: "when ParseDecisions with skip_human_review true then returns the skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": true}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Why: Unreasoned{}, WhyNot: Unreasoned{}, Skip: Skipped{}}},
+		{name: "when ParseDecisions with skip_human_review false then returns no skip", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": false}`, wantErr: `<nil>`, want: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Why: Unreasoned{}, WhyNot: Unreasoned{}, Skip: Unskipped{}}},
 		{name: "when ParseDecisions with skip_human_review a string then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": "true"}`, wantErr: `the decision "skip_human_review" is neither true nor false: "true"`},
 		{name: "when ParseDecisions with skip_human_review a number then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": 1}`, wantErr: `the decision "skip_human_review" is neither true nor false: 1`},
 		{name: "when ParseDecisions with skip_human_review null then returns an error naming it", input: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "skip_human_review": null}`, wantErr: `the decision "skip_human_review" is neither true nor false: null`},
