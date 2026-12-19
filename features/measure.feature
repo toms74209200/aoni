@@ -148,6 +148,25 @@ Feature: Measuring the process of merged changes against its own history
   was changed: the "effect" of the workflow review on "must-threads" shows
   whether the fix worked.
 
+  With the measures of a change aoni records how it was approved, as
+  "approval": {"by": "human"} for an approval by the human, and
+  {"by": "rule", "rules": [...]} for one by the rules that let the change
+  skip HumanReview, named as summary.feature names them, in the order the
+  ledger records them. It is the latest approval of the ledger of the
+  change, with the "by" and the "rules" the ledger records for it and
+  without its "tree": what the record tells is who approved the change,
+  not which tree. So an approval by the rules recorded before aoni named
+  them gives {"by": "rule"}, as aoni does not look the names up again,
+  and an approval recorded before aoni recorded who gave it gives {}, as
+  the missing "by" is how an unknown approver reads (summary.feature). A
+  change found Merged with no approval in the ledger records no
+  "approval", nor does a record written before the approval was recorded.
+  Whether a change skipped HumanReview is telemetry, not history (#667):
+  the merge leaves no mark of it in git (next.feature), and the record is
+  where the changes that skipped it are counted from. The "approval" is a
+  fact of the change, not a count: it is no measure, so it draws no limit,
+  makes no outlier and has no entry in the "effect".
+
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
