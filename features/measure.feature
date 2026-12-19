@@ -161,11 +161,12 @@ Feature: Measuring the process of merged changes against its own history
   abandon, so a "choice", "rescope" and "abandon" among them, is rejected
   with "choice" named on stderr. Input that is not JSON, JSON that is not
   an object, an object with no "answer", an "answer" of only white space,
-  and no input at all, are rejected as they are for a direction in Stuck: aoni answer exits
-  1 with nothing on stdout and the reason on stderr, records nothing, and
-  the process stays with the human. While the budget is not spent there is
-  no direction to record, and aoni answer in Merged exits 1 the same way,
-  as aoni answer with no open question does in Scoping and Editing.
+  and no input at all, are rejected as they are for a direction in
+  Stuck: aoni answer exits 1 with nothing on stdout and the reason on
+  stderr, records nothing, and the process stays with the human. While
+  the budget is not spent there is no direction to record, and aoni
+  answer in Merged exits 1 the same way, as aoni answer with no open
+  question does in Scoping and Editing.
 
   A must thread is counted, and it is also listed, so that what only a
   human caught is fed back into the checks and the policies (docs/design.md
