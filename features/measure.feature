@@ -966,12 +966,12 @@ Feature: Measuring the process of merged changes against its own history
     And 10 merged changes of 1 to 10 changed lines
     And a merged change of 100 changed lines that reviewed the workflow
     And 9 merged changes of 1 to 9 changed lines
-    And the change has come to an open pull request with 10 changed lines
-    And the settings file changed in the working tree with
+    And a settings file committed on the branch "master" with
       """
       [state-machine.workflow-review]
       max-failed-attempts = 0
       """
+    And the change has come to an open pull request with 10 changed lines
     And the settings file deleted from the working tree
     When the agent runs "aoni next"
     Then the exit code is 0
@@ -989,12 +989,12 @@ Feature: Measuring the process of merged changes against its own history
     And 10 merged changes of 1 to 10 changed lines
     And a merged change of 100 changed lines that reviewed the workflow
     And 9 merged changes of 1 to 9 changed lines
-    And the change has come to an open pull request with 10 changed lines
-    And the settings file changed in the working tree with
+    And a settings file committed on the branch "master" with
       """
       [state-machine.workflow-review]
       max-failed-attempts = 0
       """
+    And the change has come to an open pull request with 10 changed lines
     And the settings file deleted from the working tree
     When the agent runs "aoni next"
     Then the exit code is 0

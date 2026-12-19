@@ -755,6 +755,17 @@ def settings_file(workspace, environment, docstring):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given(parsers.parse('a settings file committed on the branch "{branch}" with'))
+def settings_file_on_branch(workspace, environment, branch, docstring):
+    """Commits docstring as .shampoo/settings.toml on branch, then switches back to the branch checked out."""
+    current = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(["git", "switch", "-q", branch], cwd=workspace, env=environment, check=True, capture_output=True)
+    settings_file(workspace, environment, docstring)
+    subprocess.run(["git", "switch", "-q", current], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
 @given(parsers.parse("a settings file committed on the branch with the line {line}"))
 def settings_file_with_line(workspace, environment, line):
     """Commits line alone as .shampoo/settings.toml on the current branch."""
