@@ -714,7 +714,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
-  Scenario: A change rescoped in Stuck and agreed again before aoni agree required why and why not is given no earlier why
+  Scenario: A change rescoped in Stuck and agreed again before aoni agree took why and why not is given no earlier why
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the checks of the change have failed beyond the budget
