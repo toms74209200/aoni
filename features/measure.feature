@@ -639,3 +639,17 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  Scenario: The approval of a merged change is no outlier and has no entry in the effect
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 changed line each
+    And the change has come to an open pull request with 1000 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
+    And the "effect" on stdout holds no "approval"
+    And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}

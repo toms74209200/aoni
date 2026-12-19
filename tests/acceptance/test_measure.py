@@ -419,6 +419,12 @@ def effect_holds(result, measure, before, after, verdict):
     assert entry["verdict"] == verdict, entry
 
 
+@then(parsers.parse('the "effect" on stdout holds no "{measure}"'))
+def effect_lacks(result, measure):
+    effect = json.loads(result.stdout)["effect"]
+    assert measure not in [entry["measure"] for entry in effect], effect
+
+
 def must_thread_of(branch, event):
     """The must thread of the change of branch, with the entries discuss recorded in it for event."""
     reply, resolution = THREADS[event]
