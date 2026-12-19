@@ -736,7 +736,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.Approval.By}}), "the measures of the change", func() (any, int, error) {
+					signalled, code, err := recorded(changeLedger.Measure(t.Next, change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}), "the measures of the change", func() (any, int, error) {
 						return signal(change.Measured{Next: t.Next + 1, Measures: measures, Listed: listed, Earlier: t.Earlier})
 					})
 					if err != nil {
@@ -2054,7 +2054,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 								break
 							}
-							state = change.Merged{Approval: s.Approval}
+							state = change.Merged{By: s.Approval.By}
 						}
 					}
 				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
