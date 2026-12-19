@@ -17,11 +17,11 @@ func ParseDecided(facts Facts, question func(OpenQuestion) LedgerRead, answer fu
 	if err != nil {
 		return Decided{}, err
 	}
-	chosen, err := choicesOf(directions, facts.Direction)
+	given, err := directionsOf(directions, facts.Direction)
 	if err != nil {
 		return Decided{}, err
 	}
-	scope, err := scopeOf(facts.Decisions(), chosen, facts.Rescope)
+	scope, err := scopeOf(facts.Decisions(), given, facts.Rescope)
 	if err != nil {
 		return Decided{}, err
 	}
