@@ -9,6 +9,8 @@ import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import Span
+from pytest_bdd.parser import Step
 
 _SPAN_REPORT_OPTION = "--span-report"
 
@@ -22,41 +24,61 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    if config.getoption(_SPAN_REPORT_OPTION):
-        config.pluginmanager.register(SpanTiming(), "span-timing")
+    if not config.getoption(_SPAN_REPORT_OPTION):
+        return
+    if hasattr(config, "workerinput"):
+        config.pluginmanager.register(WorkerTiming(), "span-timing")
+    else:
+        config.pluginmanager.register(ReportTiming(), "span-timing")
 
 
-class SpanTiming:
+class StepTiming:
+    """Times each step of the scenarios run in this process as a span."""
+
     def __init__(self) -> None:
         self.exporter = InMemorySpanExporter()
         provider = TracerProvider()
         provider.add_span_processor(SimpleSpanProcessor(self.exporter))
         self.tracer = provider.get_tracer(__name__)
-        self.times = []
+        self.step: Span | None = None
 
-    def pytest_bdd_before_step(self, request, step):
-        self.step = self.tracer.start_span(
-            step.name, attributes={"scenario": request.node.nodeid, "keyword": step.type}
-        )
+    def pytest_bdd_before_step(self, request: pytest.FixtureRequest, step: Step) -> None:
+        self.step = self.tracer.start_span(step.name, attributes={"scenario": request.node.nodeid, "keyword": step.type})
 
-    def pytest_bdd_after_step(self):
+    def pytest_bdd_after_step(self) -> None:
         self.step.end()
 
-    def pytest_bdd_step_error(self):
+    def pytest_bdd_step_error(self) -> None:
         self.step.end()
 
-    @pytest.hookimpl(optionalhook=True)
-    def pytest_testnodedown(self, node):
-        self.times.extend(node.workeroutput["span_timing"])
-
-    def pytest_sessionfinish(self, session):
-        self.times.extend(
+    def finished(self) -> list[tuple[str, str, float]]:
+        """Gives the scenario, the keyword and the milliseconds of each step that ended."""
+        return [
             (span.attributes["scenario"], span.attributes["keyword"], (span.end_time - span.start_time) / 1e6)
             for span in self.exporter.get_finished_spans()
-        )
-        if hasattr(session.config, "workeroutput"):
-            session.config.workeroutput["span_timing"] = self.times
-            return
+        ]
+
+
+class WorkerTiming(StepTiming):
+    """Hands the times of a pytest-xdist worker to the controller."""
+
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        session.config.workeroutput["span_timing"] = self.finished()
+
+
+class ReportTiming(StepTiming):
+    """Gathers the times of this process and of any worker, and writes the table."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.times: list[tuple[str, str, float]] = []
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_testnodedown(self, node, error) -> None:
+        self.times.extend(node.workeroutput.get("span_timing", []))
+
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        self.times.extend(self.finished())
         scenarios = defaultdict(lambda: dict.fromkeys(KEYWORDS, 0.0))
         for scenario, keyword, milliseconds in self.times:
             scenarios[scenario][keyword] += milliseconds
