@@ -580,6 +580,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:0ccd57678d46
   Scenario: A change in Editing is given the why and why not agreed in Scoping
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with why and why_not
@@ -703,6 +704,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:764a9b9e5e61
   Scenario: A change rescoped in Stuck and agreed again without why and why not is given no earlier why
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed with why and why_not
