@@ -7,26 +7,21 @@ from pytest_bdd import given, parsers, scenarios, then
 from conftest import (
     AGREED_DECISIONS,
     ANSWER,
+    COMMENT,
     FINDINGS,
     QUESTION,
     REPO_ROOT,
+    RESOLUTION,
     tree_of,
 )
 
 scenarios(str(REPO_ROOT / "features" / "summary.feature"))
-
-COMMENT = {
-    "answer": "Greet with the name the user gave, not the login name",
-    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
-}
 
 IMO_REPLY = {
     "stance": "push-back",
     "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
     "severity": "imo",
 }
-
-RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
 
 def backticked_decisions(run):
@@ -123,21 +118,9 @@ def scope_agreed_with_backticks(aoni_binary, workspace, environment, run):
     assert result.returncode == 0, result.stderr
 
 
-@given("the human's comment on a line has been recorded")
-def comment_recorded(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the agent's reply to thread {thread:d} that reads it as imo has been recorded"))
 def reply_reading_imo_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(IMO_REPLY))
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
-def resolution_recorded(aoni_binary, workspace, environment, thread):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps({**RESOLUTION, "thread": thread}))
     assert result.returncode == 0, result.stderr
 
 

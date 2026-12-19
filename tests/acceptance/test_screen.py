@@ -13,20 +13,19 @@ from pytest_bdd import given, parsers, scenarios, then
 from conftest import (
     AGREED_DECISIONS,
     ANSWER,
+    COMMENT,
     FINDINGS,
     QUESTION,
+    REPLIES,
     REPO_ROOT,
+    open_threads,
+    thread_of,
     tree_of,
 )
 
 scenarios(str(REPO_ROOT / "features" / "screen.feature"))
 
 FAKE_SCREEN = REPO_ROOT / "tests" / "acceptance" / "fake_screen.py"
-
-COMMENT = {
-    "answer": "Greet with the name the user gave, not the login name",
-    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
-}
 
 OTHER_COMMENT = {
     "answer": "Say hello before the name",
@@ -37,16 +36,6 @@ RANGE_COMMENT = {
     "answer": "Say why the greeting spans two lines",
     "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 2},
 }
-
-REPLIES = {
-    "agree": {"stance": "agree", "grounds": "Read the name from the first argument and greet with it"},
-    "push-back": {
-        "stance": "push-back",
-        "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
-    },
-}
-
-RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
 
 SCREEN_LINES = {"line 1": 1, "lines 1 to 2": {"start": 1, "end": 2}}
 
@@ -282,14 +271,6 @@ def next_output(aoni_binary, workspace, environment):
     return json.loads(result.stdout)
 
 
-def open_threads(aoni_binary, workspace, environment):
-    return next_output(aoni_binary, workspace, environment)["threads"]
-
-
-def thread_of(comment, thread, *entries):
-    return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *entries]}
-
-
 def commit_settings(workspace, environment, content):
     path = workspace / ".shampoo" / "settings.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -325,12 +306,6 @@ def screen_set_as(workspace, environment, screen, shape):
     commit_settings(workspace, environment, SETTINGS_SHAPES[shape].format(command=json.dumps(screen_command(screen))))
 
 
-@given("the human's comment on a line has been recorded")
-def comment_recorded(aoni_binary, workspace, environment):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(COMMENT))
-    assert result.returncode == 0, result.stderr
-
-
 @given("the human's other comment on the same line has been recorded")
 def other_comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(OTHER_COMMENT))
@@ -340,20 +315,6 @@ def other_comment_recorded(aoni_binary, workspace, environment):
 @given("the human's comment on lines 1 to 2 has been recorded")
 def range_comment_recorded(aoni_binary, workspace, environment):
     result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps(RANGE_COMMENT))
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the agent's reply to thread {thread:d} that takes the stance {stance} has been recorded"))
-def reply_recorded(aoni_binary, workspace, environment, thread, stance):
-    result = run_aoni(
-        aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(REPLIES[stance])
-    )
-    assert result.returncode == 0, result.stderr
-
-
-@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
-def resolution_recorded(aoni_binary, workspace, environment, thread):
-    result = run_aoni(aoni_binary, workspace, environment, ["answer"], json.dumps({**RESOLUTION, "thread": thread}))
     assert result.returncode == 0, result.stderr
 
 
@@ -608,27 +569,11 @@ def stdout_url_of_screen(result, screen):
     assert json.loads(result.stdout) == {"url": f"http://localhost:{read_screen(screen)['port']}"}, result.stdout
 
 
-@then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment alone'))
-def next_lists_comment_alone(aoni_binary, workspace, environment, thread):
-    threads = open_threads(aoni_binary, workspace, environment)
-    assert threads == [thread_of(COMMENT, thread)], threads
-
-
 @then(parsers.parse('"aoni next" lists thread {thread:d} open with the comment on {lines} in the review screen alone'))
 def next_lists_screen_comment_alone(aoni_binary, workspace, environment, thread, lines):
     comment = {"answer": SCREEN_COMMENT, "at": {"file": "greeting.txt", "side": "new", **span(SCREEN_LINES[lines])}}
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(comment, thread)], threads
-
-
-@then(
-    parsers.parse(
-        '"aoni next" lists thread {thread:d} open with the human\'s comment and the reply that takes the stance {stance}'
-    )
-)
-def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, stance):
-    threads = open_threads(aoni_binary, workspace, environment)
-    assert threads == [thread_of(COMMENT, thread, REPLIES[stance])], threads
 
 
 @then(
@@ -651,12 +596,6 @@ def next_lists_comment_reply_and_screen_answer(aoni_binary, workspace, environme
 def next_lists_range_comment_and_screen_answer(aoni_binary, workspace, environment, thread):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(RANGE_COMMENT, thread, {"answer": SCREEN_ANSWER})], threads
-
-
-@then('"aoni next" lists no open thread')
-def next_lists_no_open_thread(aoni_binary, workspace, environment):
-    threads = open_threads(aoni_binary, workspace, environment)
-    assert threads == [], threads
 
 
 @then(

@@ -34,6 +34,22 @@ WHITE_SPACE = " \t\n\u00a0\u2003\u3000"
 
 DIRECTION = {"answer": "Leave the TODO to a later change and declare the work done without the check lint"}
 
+COMMENT = {
+    "answer": "Greet with the name the user gave, not the login name",
+    "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1},
+}
+
+REPLIES = {
+    "agree": {"stance": "agree", "grounds": "Read the name from the first argument and greet with it"},
+    "push-back": {
+        "stance": "push-back",
+        "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
+    },
+    "ask": {"stance": "ask", "grounds": "Which name is meant here: the first argument or the login name?"},
+}
+
+RESOLUTION = {"answer": "Resolved", "choice": "resolve"}
+
 FINDINGS = {
     "must": {
         "severity": "must",
@@ -1194,6 +1210,83 @@ def next_lists_settled_finding(aoni_binary, workspace, environment, severity, fi
 def next_lists_only_unsettled_finding(aoni_binary, workspace, environment, severity, finding_id):
     findings = listed_findings(aoni_binary, workspace, environment)
     assert findings == [{"id": int(finding_id), **FINDINGS[severity]}], findings
+
+
+def open_threads(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "next"],
+        cwd=workspace,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["threads"]
+
+
+def thread_of(comment, thread, *entries):
+    return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *entries]}
+
+
+@given("the human's comment on a line has been recorded")
+def comment_recorded(aoni_binary, workspace, environment):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(COMMENT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the agent's reply to thread {thread:d} that takes the stance {stance} has been recorded"))
+def reply_recorded(aoni_binary, workspace, environment, thread, stance):
+    result = subprocess.run(
+        [str(aoni_binary), "review", "--reply", str(thread)],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps(REPLIES[stance]),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the human's resolution of thread {thread:d} has been recorded"))
+def resolution_recorded(aoni_binary, workspace, environment, thread):
+    result = subprocess.run(
+        [str(aoni_binary), "answer"],
+        cwd=workspace,
+        env=environment,
+        input=json.dumps({**RESOLUTION, "thread": thread}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open with the human\'s comment alone'))
+def next_lists_comment_alone(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread)], threads
+
+
+@then(
+    parsers.parse(
+        '"aoni next" lists thread {thread:d} open with the human\'s comment and the reply that takes the stance {stance}'
+    )
+)
+def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, stance):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [thread_of(COMMENT, thread, REPLIES[stance])], threads
+
+
+@then('"aoni next" lists no open thread')
+def next_lists_no_open_thread(aoni_binary, workspace, environment):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert threads == [], threads
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
