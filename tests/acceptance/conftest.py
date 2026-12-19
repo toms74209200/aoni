@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, then, when
 
+pytest_plugins = ["span_timing"]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _AONI_BIN_OPTION = "--aoni-bin"
