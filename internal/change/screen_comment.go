@@ -36,19 +36,13 @@ func (p ScreenPosition) MarshalJSON() ([]byte, error) {
 	if p.Start == p.End {
 		line = p.Start
 	}
-	position := func(side string) ([]byte, error) {
-		return json.Marshal(struct {
-			Side string `json:"side"`
-			Line any    `json:"line"`
-		}{Side: side, Line: line})
+	if p.Side == nil {
+		return nil, fmt.Errorf("the lines %d to %d are on no side: %v", p.Start, p.End, p.Side)
 	}
-	switch p.Side.(type) {
-	case OldSide:
-		return position("old")
-	case NewSide:
-		return position("new")
-	}
-	return nil, fmt.Errorf("the lines %d to %d are on no side: %v", p.Start, p.End, p.Side)
+	return json.Marshal(struct {
+		Side Side `json:"side"`
+		Line any  `json:"line"`
+	}{Side: p.Side, Line: line})
 }
 
 //sumtype:decl
