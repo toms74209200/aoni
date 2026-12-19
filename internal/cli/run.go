@@ -169,96 +169,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return 0, nil
 	}
+	o := outside{topLevel: topLevel, readPolicies: readPolicies, writeSetting: writeSetting, stdin: stdin, stdout: stdout, stderr: stderr}
 	if first == "policies" {
-		options := flag.NewFlagSet("aoni policies", flag.ContinueOnError)
-		options.SetOutput(io.Discard)
-		sessionStart := options.Bool("json", false, "answer the SessionStart hook of Claude Code")
-		if err := options.Parse(asked[1:]); err != nil {
-			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
-		}
-		write := map[bool]func(string) error{
-			false: func(text string) error {
-				_, err := io.WriteString(stdout, text)
-				return err
-			},
-			true: func(text string) error {
-				type context struct {
-					HookEventName     string `json:"hookEventName"`
-					AdditionalContext string `json:"additionalContext"`
-				}
-				return json.NewEncoder(stdout).Encode(struct {
-					HookSpecificOutput context `json:"hookSpecificOutput"`
-					AdditionalContext  string  `json:"additional_context"`
-				}{HookSpecificOutput: context{HookEventName: "SessionStart", AdditionalContext: text}, AdditionalContext: text})
-			},
-		}[*sessionStart]
-		if options.NArg() > 0 {
-			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
-		}
-		root, err := topLevel()
-		if err != nil {
-			return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-		}
-		files, err := readPolicies(root)
-		if err != nil {
-			return 2, fmt.Errorf("cannot read the policies: %w", err)
-		}
-		policies, err := change.ParsePolicies(files)
-		if err != nil {
-			return 2, err
-		}
-		if err := write(policies.Text()); err != nil {
-			return 2, fmt.Errorf("cannot write the policies: %w", err)
-		}
-		return 0, nil
+		return o.policies(asked[1:])
 	}
 	if strings.Join(asked, " ") == "init" {
-		root, err := topLevel()
-		if err != nil {
-			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
-		}
-		input, err := io.ReadAll(stdin)
-		if err != nil {
-			return 2, fmt.Errorf("cannot read the input of init: %w", err)
-		}
-		setup, err := change.ParseSetup(input)
-		if err != nil {
-			return 2, err
-		}
-		read, err := readPolicies(root)
-		if err != nil {
-			return 2, fmt.Errorf("cannot read the policies: %w", err)
-		}
-		found, err := change.ParsePolicies(read)
-		if err != nil {
-			return 2, err
-		}
-		files := setup.Settings()
-		report := struct {
-			Written []string `json:"written"`
-			Kept    []string `json:"kept"`
-		}{Written: []string{}, Kept: []string{}}
-		written := change.Policies{}
-		for _, file := range files {
-			switch w := writeSetting(root, file).(type) {
-			case change.SettingWritten:
-				report.Written = append(report.Written, w.Path)
-				if recommended, isPolicy := file.(change.RecommendedPolicy); isPolicy {
-					written = append(written, recommended.Policy())
-				}
-			case change.SettingKept:
-				report.Kept = append(report.Kept, w.Path)
-			case change.SettingUnwritten:
-				return 2, fmt.Errorf("cannot write %s: %w", w.Path, w.Err)
-			}
-		}
-		if err := json.NewEncoder(stdout).Encode(report); err != nil {
-			return 2, fmt.Errorf("cannot write the report of init: %w", err)
-		}
-		if _, err := fmt.Fprint(stderr, append(found, written...).ReviewNotice()); err != nil {
-			return 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
-		}
-		return 0, nil
+		return o.init()
 	}
 	squashed := func(created change.Known, then func() (int, error)) (int, error) {
 		log, err := subjects(created)
