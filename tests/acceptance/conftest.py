@@ -768,6 +768,12 @@ def settings_file_with_line(workspace, environment, line):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
+@given("the settings file changed in the working tree with")
+def settings_file_changed(workspace, docstring):
+    """Writes docstring as .shampoo/settings.toml in the working tree, leaving it uncommitted."""
+    (workspace / ".shampoo" / "settings.toml").write_text(f"{docstring}\n")
+
+
 @given("the direction of the human has been recorded")
 def direction_recorded(aoni_binary, workspace, environment):
     result = subprocess.run(
