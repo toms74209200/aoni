@@ -518,16 +518,12 @@ func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead
 	directions := len(given)
 	direction := NextDirection(directions)
 	halt, diverged := Halt(Going{Direction: direction}), 0
-	for _, record := range records {
-		switch c := record.Convergence.(type) {
-		case Diverged:
-			if record.Direction == direction {
-				halt = Stuck{Direction: direction, Cause: c}
-				continue
-			}
-			diverged++
-		case Converging:
+	for _, stuck := range divergences(records) {
+		if stuck.Direction == direction {
+			halt = stuck
+			continue
 		}
+		diverged++
 	}
 	switch stops + diverged - directions {
 	case 0:
@@ -540,6 +536,18 @@ func halts(stopped Count, given []Direction, stop func(NextDirection) LedgerRead
 		return Stuck{Direction: direction, Cause: cause}, nil
 	}
 	return nil, fmt.Errorf("the ledger is broken: it holds %d stops and %d reviews that did not converge but %d directions", stops, diverged, directions)
+}
+
+func divergences(records []ReviewRecord) []Stuck {
+	stuck := []Stuck{}
+	for _, record := range records {
+		switch c := record.Convergence.(type) {
+		case Diverged:
+			stuck = append(stuck, Stuck{Direction: record.Direction, Cause: c})
+		case Converging:
+		}
+	}
+	return stuck
 }
 
 func entries(what string, count Count) (int, error) {

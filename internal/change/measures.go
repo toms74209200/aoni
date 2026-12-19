@@ -63,16 +63,11 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 	if err != nil {
 		return Measures{}, nil, err
 	}
-	musts, diverged, shiftedRight := 0, 0, 0
+	musts, shiftedRight := 0, 0
 	var listed []MustThread
 	for at, record := range records {
 		index := ReviewIndex(at)
 		musts += len(record.Musts())
-		switch record.Convergence.(type) {
-		case Diverged:
-			diverged++
-		case Converging:
-		}
 		threads, err := recordedThreadsOf(index, facts.Threads(index), func(id ThreadID) LedgerRead {
 			return facts.Thread(index, id)
 		}, func(id ThreadID) Count {
@@ -138,7 +133,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 		Rounds:            Tally(rounds),
 		MustFindings:      Tally(musts),
 		FailedRuns:        Tally(failed),
-		Stuck:             Tally(stops + diverged),
+		Stuck:             Tally(stops + len(divergences(records))),
 		Questions:         Tally(questions),
 		ChangedLines:      lines,
 		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
