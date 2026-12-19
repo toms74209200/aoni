@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-aoni is a CLI for running a development workflow with coding agents and humans together. Humans set the scope of the work, answer questions that come up during it, and review the code before it is committed. Every other step is carried out by the agent without waiting for a human.
+aoni is a CLI for running a development workflow with coding agents and humans together. Humans set the scope of the work, answer questions that come up during it, and review the code before it is merged. Every other step is carried out by the agent without waiting for a human.
 
 The target is business product development. What needs deciding is agreed with a human before and during the work, so that code review becomes the place to check that the code does what was agreed.
 
@@ -44,7 +44,7 @@ Shift left is the axis of the design. What needs deciding is agreed between huma
 
 - Limit where humans decide to four places: agreeing on scope, questions during the work, decisions when a budget runs out, and code review. Everywhere else, the agent does not wait for a human.
 - The agent never makes a design decision alone that has not been agreed.
-- All committed code has been reviewed and approved by a human.
+- All merged code has been reviewed and approved by a human.
 - In code review, the agent does not simply give in to human comments; it argues with grounds.
 - Findings that only humans caught are tallied and fed back into checks and policies.
 
@@ -95,16 +95,15 @@ stateDiagram-v2
     Editing --> AgentReview: done / task checks
     AgentReview --> Editing: must findings
     AgentReview --> HumanReview: no must findings, human review required
-    AgentReview --> Committing: no must findings, human review not required
+    AgentReview --> PR: no must findings, human review not required
     Editing --> Stuck: budget exceeded
     AgentReview --> Stuck: must findings do not converge
     Stuck --> Editing: human gives direction
     Stuck --> Scoping: human rescopes
     Stuck --> [*]: abandoned
     HumanReview --> Editing: threads call for changes
-    HumanReview --> Committing: approved
+    HumanReview --> PR: approved
     HumanReview --> [*]: abandoned
-    Committing --> PR: commits pushed
     PR --> Editing: CI fails / conflicts
     PR --> Merged: auto-merge
     Merged --> [*]
@@ -116,11 +115,10 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 | --- | --- | --- | --- |
 | Scoping | Agent → human | The agent investigates and proposes scope, done-when, approach and commit plan, then discusses them with a human until agreed. A small on-the-spot request takes one round trip | Human approval (G1). What was agreed is recorded as decisions |
 | Asking | Human | Answer a design question that was not agreed in Scoping. Work stops until it is answered | An answer, recorded as a decision; return to the previous state |
-| Editing | Agent | Implement. Hooks run checks on every edit, and again together when the agent declares the work done | The agent declares done and the checks pass |
-| AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled. HumanReview if the change requires human review (4.7), otherwise Committing with the approval recorded as in HumanReview |
+| Editing | Agent | Implement, committing as in the commit plan; a fix made during review is a `fixup!` commit, squashed with `git rebase --autosquash` before approval, so the history reads as if the change had been made that way from the start. Hooks run checks on every edit, and again together when the agent declares the work done | The agent declares done and the checks pass |
+| AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled. HumanReview if the change requires human review (4.7), otherwise PR with the approval recorded as in HumanReview |
 | Stuck | Human | A budget ran out, so a human decides: give direction and return to Editing, rescope in Scoping, or abandon | The human's decision |
-| HumanReview | Human ⇄ authoring agent | Discuss the diff line by line (4.5) | The human resolves every thread. Editing if anything is to be fixed, otherwise approval and Committing. Can also be abandoned |
-| Committing | Agent | Commit the approved tree, split as in the commit plan | All commits made |
+| HumanReview | Human ⇄ authoring agent | Discuss the diff line by line (4.5) | The human resolves every thread. Editing if anything is to be fixed, otherwise approval and PR. Can also be abandoned |
 | PR | CI | Push, open a pull request and wait for CI | Auto-merge when it passes. Editing if the code changes to fix a failure or a conflict |
 | Merged | ― | Done | ― |
 
@@ -128,7 +126,7 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 
 1. **The authoring agent does not decide what has not been agreed.** When a design decision not agreed in Scoping comes up during Editing, the agent enters Asking and stops. What counts as a decision is whatever the policies do not settle.
 2. **Decisions are recorded.** What is agreed in Scoping and Asking is kept in the ledger as decisions. The HumanReview screen shows them beside the diff.
-3. **Approval is bound to a tree hash.** On approval, the hash of the working tree's content (including untracked files) is recorded. Approval comes from HumanReview, or from AgentReview when the change does not require human review (4.7). A commit is allowed only while the current tree matches that hash. A PreToolUse hook stops `git commit` to enforce this.
+3. **Approval is bound to a tree hash.** On approval, the hash of the tree of the branch head is recorded. Approval comes from HumanReview, or from AgentReview when the change does not require human review (4.7). Any change to that tree voids the approval (invariant 4); a rewrite of history that keeps the tree, such as an autosquash, keeps it.
 4. **Any change after approval voids the approval.** If the code changes to fix CI or resolve a conflict, the change goes back through AgentReview, where whether it requires human review is decided again from its new diff; in HumanReview only the interdiff from the last approved tree is shown. A rebase that changes nothing does not need another review.
 5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview, which a change enters only when it requires human review (4.7). Everywhere else, the agent goes on without waiting for a human.
 6. **Merging is automatic.** The code has already been reviewed in HumanReview, or needs no human review by the rules (4.7), so the pull request is merged automatically once CI passes.
@@ -155,7 +153,7 @@ In HumanReview, a human and the authoring agent discuss the diff line by line. T
     - Ask: when the comment's intent cannot be read.
 3. The CLI rejects a reply without a stance and grounds. A reply that only says "understood" is not possible.
 4. The human answers and the discussion continues in the thread. Only the human can resolve a thread.
-5. Once every thread is resolved, the change moves on. If any thread concluded that something is to be fixed, the change returns to Editing with all of them together. Otherwise the human approves and it moves to Committing.
+5. Once every thread is resolved, the change moves on. If any thread concluded that something is to be fixed, the change returns to Editing with all of them together. Otherwise the human approves and it moves to PR.
 
 #### Classification and Measurement
 
@@ -206,7 +204,7 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 - **Decided again on every pass.** The requirement is not kept as state. A dependency update that needs no review becomes one that does the moment the agent edits source code to adapt to it, even after approval, since invariant 4 sends the change back through AgentReview.
 - **Agreement at G1.** `aoni agree` may record that human review is skipped. It lowers `agreed` to `never` and never lowers `always`; at the end of AgentReview, the diff decides whatever was agreed.
 - **Rules guard themselves.** Changes to the rules, the checks and CI (`.shampoo/**`, `.github/**`) are `always`, so nothing loosens what is checked without a human.
-- **Measured.** aoni makes the commits in Committing. When a change skipped HumanReview, its commits carry a trailer such as `Aoni-Human-Review: skipped (dependency-updates)`, so the ratio of skipped changes counts from `git log` in any clone, and reverts (`This reverts commit <sha>`) and follow-up fixes trace back to them.
+- **Measured.** When a change is merged, aoni records with its measures how it was approved: by a human, or skipping HumanReview by the rules it names. The ratio of skipped changes, and the reverts and follow-up fixes of them, are read from these records. Whether a change skipped HumanReview is telemetry, not history: its commits carry no mark of it.
 
 ## 5. Alternatives Considered
 
@@ -217,7 +215,7 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 | Have humans write comments as must / task / imo / nit | No | Too much burden on humans. The agent classifies, and the human can correct it |
 | Have the agent decide which changes skip human review | No | The agent that wrote the change would judge its own risk. The rules and the diff decide instead (4.7) |
 | Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
-| Have humans review on the pull request | No | Decisions drift to after the commit. With approval placed before the commit, merging can be automated |
+| Have humans review on the pull request | No | Decisions drift to after the code is written. With approval placed before the pull request, merging can be automated |
 | Build a shared page (such as an Artifact) for each review | No | Pages keep piling up and are hard to manage. The code would be placed on an outside service |
 
 ## 6. Open Questions
