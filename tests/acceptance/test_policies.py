@@ -57,11 +57,6 @@ def stdout_has_lines_in_order(result, lines):
     assert positions == sorted(positions), result.stdout
 
 
-@then(parsers.parse('stdout contains "{text}"'))
-def stdout_contains(result, text):
-    assert text in result.stdout, result.stdout
-
-
 @then(parsers.parse('stdout contains the JSON key "{key}"'))
 def stdout_contains_json_key(result, key):
     assert json.dumps(key) in result.stdout, result.stdout
@@ -70,11 +65,6 @@ def stdout_contains_json_key(result, key):
 @then(parsers.parse('stdout does not contain "{text}"'))
 def stdout_does_not_contain(result, text):
     assert text not in result.stdout, result.stdout
-
-
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == "", result.stderr
 
 
 @then(parsers.re(r'stdout is JSON with the keys (?P<keys>"[^"]+"(?:, "[^"]+")*(?: and "[^"]+")) alone'))

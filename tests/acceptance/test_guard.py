@@ -736,11 +736,6 @@ def edit_checks_moved_to_stuck(aoni_binary, workspace, environment, outcome):
     assert "Stuck" in result.stderr, result.stderr
 
 
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == ""
-
-
 @given(parsers.parse('the pull request of the branch "{branch}" is open'))
 def pull_request_open(fake_gh, workspace, environment, branch):
     commits = [commit(workspace, environment, "HEAD~"), commit(workspace, environment)]

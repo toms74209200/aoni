@@ -142,11 +142,6 @@ def files_under_are(workspace, directory, docstring):
     assert files_under(workspace, directory) == sorted(docstring.split()), files_under(workspace, directory)
 
 
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == "", result.stderr
-
-
 @then(parsers.parse('every policy under "{directory}" holds shampoo\'s recommended text and is marked for review'))
 def every_policy_is_recommended(workspace, directory):
     recommended = tomllib.loads((REPO_ROOT / "tests" / "acceptance" / "recommended_policies.toml").read_text())

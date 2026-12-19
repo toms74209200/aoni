@@ -793,9 +793,19 @@ def stdout_is_empty(result):
     assert result.stdout == ""
 
 
+@then(parsers.parse('stdout contains "{text}"'))
+def stdout_contains(result, text):
+    assert text in result.stdout, result.stdout
+
+
 @then("stderr is not empty")
 def stderr_is_not_empty(result):
     assert result.stderr != ""
+
+
+@then("stderr is empty")
+def stderr_is_empty(result):
+    assert result.stderr == "", result.stderr
 
 
 @then(parsers.parse('stderr contains "{text}"'))

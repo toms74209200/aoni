@@ -1,7 +1,7 @@
 import subprocess
 import tempfile
 
-from pytest_bdd import parsers, scenarios, then, when
+from pytest_bdd import parsers, scenarios, when
 
 from conftest import REPO_ROOT
 
@@ -29,13 +29,3 @@ def run_aoni_leaving_stdin_open(aoni_binary, workspace, environment, arguments):
         stdout.seek(0)
         stderr.seek(0)
         return subprocess.CompletedProcess(process.args, process.returncode, stdout.read(), stderr.read())
-
-
-@then(parsers.parse('stdout contains "{text}"'))
-def stdout_contains(result, text):
-    assert text in result.stdout, result.stdout
-
-
-@then("stderr is empty")
-def stderr_is_empty(result):
-    assert result.stderr == "", result.stderr
