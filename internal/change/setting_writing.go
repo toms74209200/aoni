@@ -8,6 +8,7 @@ type Setting interface {
 func (RecommendedPolicy) setting() {}
 func (RuleFile) setting()          {}
 func (CheckFile) setting()         {}
+func (ViewsSettings) setting()     {}
 
 //sumtype:decl
 type SettingWriting interface {

@@ -3667,6 +3667,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
@@ -3681,6 +3683,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			if path == "p/functions" {
 				return change.SettingKept{Path: path}
@@ -3696,6 +3700,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 0, wantStdout: `{"written":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests","r/lint","c/lint"],"kept":[]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
@@ -3708,6 +3714,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			if path == "r/lint" {
 				return change.SettingKept{Path: path}
@@ -3723,6 +3731,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `the input of init gives a check to "style", which is not a recommended rule: ["commit-message" "coverage" "lint" "small-tests"]`, wantRoots: []string{}, wantStderr: ""},
@@ -3735,9 +3745,11 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
-		}, want: 2, wantStdout: "", wantErr: `the input of init is not one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}}: invalid character 'o' in literal null (expecting 'u')`, wantRoots: []string{}, wantStderr: ""},
+		}, want: 2, wantStdout: "", wantErr: `the input of init is not one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}, "views": [{"show", "in", "paths", "changed-lines", "when"}]}: invalid character 'o' in literal null (expecting 'u')`, wantRoots: []string{}, wantStderr: ""},
 		{name: "when Run with init outside a git repository then returns 2 writing nothing with nothing on stdout", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "", errors.New("not a git repository") }, readPolicies: func(string) ([]change.PolicyFile, error) { return []change.PolicyFile{}, nil }, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
 			var path string
 			switch s := setting.(type) {
@@ -3747,6 +3759,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `cannot find the root of the repository to write .shampoo/ at: not a git repository`, wantRoots: []string{}, wantStderr: ""},
@@ -3759,6 +3773,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingUnwritten{Path: path, Err: errors.New("permission denied")}
 		}, want: 2, wantStdout: "", wantErr: `cannot write p/assertions: permission denied`, wantRoots: []string{"/repo"}, wantStderr: ""},
@@ -3771,6 +3787,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
@@ -3785,6 +3803,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingKept{Path: path}
 		}, want: 0, wantStdout: `{"written":[],"kept":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: "no policy under .shampoo/policies/ is marked for review, so AgentReview has no policy to review the change against; a policy is marked for review with review = true in its file under .shampoo/policies/\n"},
@@ -3799,6 +3819,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingKept{Path: path}
 		}, want: 0, wantStdout: `{"written":[],"kept":["p/assertions","p/comments","p/dead-code","p/errors","p/functions","p/overfitting","p/pull-requests","p/reuse","p/scope","p/tests"]}` + "\n", wantErr: `<nil>`, wantRoots: []string{"/repo"}, wantStderr: ""},
@@ -3813,6 +3835,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `.shampoo/policies/naming.toml is not TOML in the shape of a policy, with its text and its example strings and its review a boolean: toml: line 1 (last key "text"): strings cannot contain newlines`, wantRoots: []string{}, wantStderr: ""},
@@ -3827,6 +3851,8 @@ func TestRunInit(t *testing.T) {
 				path = "r/" + s.Name
 			case change.CheckFile:
 				path = "c/" + s.Name
+			case change.ViewsSettings:
+				path = "settings"
 			}
 			return change.SettingWritten{Path: path}
 		}, want: 2, wantStdout: "", wantErr: `cannot read the policies: permission denied`, wantRoots: []string{}, wantStderr: ""},

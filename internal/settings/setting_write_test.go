@@ -80,6 +80,28 @@ func TestWriteSettingProperties(t *testing.T) {
 			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "checks", "lint.toml"))
 			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/checks/lint.toml"}) && bytes.Equal(written, content)
 		}},
+		{name: "when WriteSetting with views then returns them written in the settings file of .shampoo", property: func(content []byte) bool {
+			root := t.TempDir()
+
+			got := WriteSetting(root, change.ViewsSettings{Content: content})
+
+			written, err := os.ReadFile(filepath.Join(root, ".shampoo", "settings.toml"))
+			return err == nil && reflect.DeepEqual(got, change.SettingWritten{Path: ".shampoo/settings.toml"}) && bytes.Equal(written, content)
+		}},
+		{name: "when WriteSetting with views and the settings file already there then returns it kept with the file as it was", property: func(content, existing []byte) bool {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".shampoo"), os.ModePerm); err != nil {
+				return false
+			}
+			if err := os.WriteFile(filepath.Join(root, ".shampoo", "settings.toml"), existing, os.ModePerm); err != nil {
+				return false
+			}
+
+			got := WriteSetting(root, change.ViewsSettings{Content: content})
+
+			kept, err := os.ReadFile(filepath.Join(root, ".shampoo", "settings.toml"))
+			return err == nil && reflect.DeepEqual(got, change.SettingKept{Path: ".shampoo/settings.toml"}) && bytes.Equal(kept, existing)
+		}},
 		{name: "when WriteSetting with the rule already there then returns it kept with the file as it was", property: func(content, existing []byte) bool {
 			root := t.TempDir()
 			if err := os.MkdirAll(filepath.Join(root, ".shampoo", "rules"), os.ModePerm); err != nil {

@@ -63,6 +63,16 @@ func TestParseSetup(t *testing.T) {
 		{name: "when ParseSetup with input that is not JSON then returns an error", input: `not JSON`, wantErr: true},
 		{name: "when ParseSetup with a JSON object cut short then returns an error", input: `{"checks": {`, wantErr: true},
 		{name: "when ParseSetup with two JSON objects then returns an error", input: `{} {}`, wantErr: true},
+		{name: "when ParseSetup with an empty list of views then returns no views", input: `{"views": []}`, want: Setup{}},
+		{name: "when ParseSetup with views then returns them as tables of the settings in order with the keys given", input: `{"views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diagram", "changed-lines": 1000}, {"show": "diagram", "when": "the flow \"changes\""}, {"show": "diff", "in": "difit"}]}`, want: Setup{Views: &ViewsSettings{Content: []byte("[[state-machine.human-review.views]]\nshow = \"screenshot\"\nin = \"HTML\"\npaths = [\"web/**\"]\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nchanged-lines = 1000\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nwhen = \"the flow \\\"changes\\\"\"\n\n[[state-machine.human-review.views]]\nshow = \"diff\"\nin = \"difit\"\n")}}},
+		{name: "when ParseSetup with views that are not a list then returns an error", input: `{"views": {"show": "diff"}}`, wantErr: true},
+		{name: "when ParseSetup with a view with no show then returns an error", input: `{"views": [{"in": "difit"}]}`, wantErr: true},
+		{name: "when ParseSetup with a show other than the four then returns an error", input: `{"views": [{"show": "video"}]}`, wantErr: true},
+		{name: "when ParseSetup with a key a view does not have then returns an error", input: `{"views": [{"show": "diff", "tool": "difit"}]}`, wantErr: true},
+		{name: "when ParseSetup with a view with paths and when then returns an error", input: `{"views": [{"show": "diagram", "paths": ["web/**"], "when": "the flow changes"}]}`, wantErr: true},
+		{name: "when ParseSetup with changed-lines that are not whole then returns an error", input: `{"views": [{"show": "diagram", "changed-lines": 1.5}]}`, wantErr: true},
+		{name: "when ParseSetup with negative changed-lines then returns an error", input: `{"views": [{"show": "diagram", "changed-lines": -1}]}`, wantErr: true},
+		{name: "when ParseSetup with a path holding a bracket then returns an error", input: `{"views": [{"show": "screenshot", "paths": ["web/[a]"]}]}`, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,10 +179,31 @@ func TestSetupSettings(t *testing.T) {
 					rules[s.Name] = string(s.Content)
 				case CheckFile:
 					checks[s.Name] = string(s.Content)
+				case ViewsSettings:
 				}
 			}
 			if !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) {
 				t.Errorf("Settings() = %q, %q, %q, want %q, %q, %q", policies, rules, checks, tt.wantPolicies, tt.wantRules, tt.wantChecks)
+			}
+		})
+	}
+}
+
+func TestSetupSettingsViews(t *testing.T) {
+	tests := []struct {
+		name    string
+		setup   Setup
+		want    []Setting
+		wantLen int
+	}{
+		{name: "when Settings with views then returns them after the checks", setup: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint"}, Command: "make lint", Size: Small{}}}, Views: &ViewsSettings{Content: []byte("[[state-machine.human-review.views]]\nshow = \"diff\"\n")}}, want: []Setting{ViewsSettings{Content: []byte("[[state-machine.human-review.views]]\nshow = \"diff\"\n")}}, wantLen: 13},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.setup.Settings()
+
+			if len(got) != tt.wantLen || !reflect.DeepEqual(got[tt.wantLen-len(tt.want):], tt.want) {
+				t.Errorf("Settings() = %v, want %d settings ending with %v", got, tt.wantLen, tt.want)
 			}
 		})
 	}
@@ -204,6 +235,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 					_, err = toml.Decode(string(s.Content), &rule)
 				case CheckFile:
 					_, err = toml.Decode(string(s.Content), &check)
+				case ViewsSettings:
 				}
 				if err != nil {
 					return false
