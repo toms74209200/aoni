@@ -242,8 +242,8 @@ Feature: Telling the agent the state of the change
   In Editing, aoni next also gives the "decisions": what aoni agree
   recorded in Scoping and what the human answered in Asking, the
   decisions the agent works from (docs/design.md 4.4, invariants 1 and 2).
-  The review screen and the "summary" show them to the human
-  (screen.feature, summary.feature), but no command gave them to the
+  The form of HumanReview and the "summary" show them to the human
+  (docs/design.md 4.5, summary.feature), but no command gave them to the
   agent, which after a compaction or in a new session could not learn
   what was agreed. aoni next is the agent's one entry point, as shampoo
   next is, so they come with it rather than from a command of their own.
@@ -265,8 +265,8 @@ Feature: Telling the agent the state of the change
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
   been answered, as "failures" is [] while none failed. The agreed
-  decisions and the "answers" are those the review screen shows, read as
-  it reads them. The note "Scoping" has a
+  decisions and the "answers" are those the "summary" shows, read as it
+  reads them. Its note "Scoping" has a
   line "skip_human_review" only when it is true, as a note has a line only
   for what it says, while JSON always gives the boolean, true or false.
   A list of one item per note, in the order of the notes, would leave the
@@ -286,10 +286,10 @@ Feature: Telling the agent the state of the change
   the decisions agreed after it, as answers asked before a rescope stay
   listed: the ledger removes nothing on a rescope, and the human's words
   say why the scope changed. A direction to abandon is never listed,
-  since aoni next gives no "decisions" in Abandoned. The review screen
-  and the "summary" still leave the directions out (screen.feature,
-  summary.feature): they show the human the decisions of the design,
-  while the agent needs every word it works from.
+  since aoni next gives no "decisions" in Abandoned. The "summary" still
+  leaves the directions out (summary.feature): it shows the human the
+  decisions of the design, while the agent needs every word it works
+  from.
 
   aoni gives the "decisions" in Editing, where the agent works on the
   change, and in HumanReview, where it answers the threads grounded in
@@ -300,31 +300,27 @@ Feature: Telling the agent the state of the change
   decisions already, or waits; in Stuck it hands the change to a human;
   and Merged and Abandoned have ended.
 
-  In HumanReview the human reviews the change beside what the review
-  screen shows (docs/design.md 4.5, invariant 2): the findings of
+  In HumanReview the human reviews the change beside the findings of
   AgentReview, with how each was settled, and the decisions of Scoping and
-  Asking (screen.feature). With no screen set the human reviews in the
-  conversation (thread.feature), where the agent alone can show them; and
-  the agent answers the threads grounded in the decisions (thread.feature)
-  in either case. So aoni next in HumanReview also gives, beside the
+  Asking (docs/design.md 4.5, invariant 2), in the form the project
+  chooses, which the agent makes and opens (docs/design.md 4.6). The agent
+  alone can show them there, whatever the form, and it answers the
+  threads grounded in the decisions (thread.feature). So aoni next in HumanReview also gives, beside the
   "threads" and the "change" (thread.feature), the "decisions", in the
   shape given above for Editing, and the "findings": those of the review
   the round entered HumanReview from, the latest review, the findings the
-  screen shows as notes. They are listed as "findings" lists them in
+  human sees beside the change. They are listed as "findings" lists them in
   AgentReview and Editing, each with its "id", the fields of its
   severity, and its "resolution", "accepted" or "declined": every finding
   of that review is settled, or the change would not have left
   AgentReview. That review has no must finding, so none has a "dispute"
   or "kept". "findings" is [] when that review found none, as "answers"
   is [] while no question has been answered. The names are those the
-  ledger keeps and "findings" already uses, and the notes of the screen
-  are read from the same listing; a name of its own, or a shape of the
-  notes such as "AgentReview nit, accepted", would give the agent the
-  same findings in two shapes. aoni gives both whether or not [screen] is
-  set: what aoni next gives depends on the ledger, not on how the human
-  looks at it; with a screen set the agent still answers the threads, and
-  a change that adds and removes no line shows no note on the screen
-  (screen.feature).
+  ledger keeps and "findings" already uses; a name of its own, or a
+  shape such as "AgentReview nit, accepted", would give the agent the
+  same findings in two shapes. aoni gives both whatever the form: what
+  aoni next gives depends on the ledger, not on how the human looks at
+  it.
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
