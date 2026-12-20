@@ -25,6 +25,6 @@ The PR body states each choice made this way with the line it rests on.
 
 Ask only for a choice that none of these settles and that changes what a
 human sees or does with aoni: a command, flag or state a human meets, a
-human gate, or what the review screen shows. Any other open choice is the
+human gate, or what HumanReview shows. Any other open choice is the
 agent's: it takes the simplest alternative the policies allow and states
 it, with the alternatives, in the PR body.'''
