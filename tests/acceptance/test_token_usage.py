@@ -383,7 +383,7 @@ def recorded(workspace, environment, branch):
         text=True,
     ).stdout.strip()
     records = [json.loads(path.read_text()) for path in sorted((Path(common) / "aoni" / "statistics").glob("*.json"))]
-    of_change = [record for record in records if record.get("change") == branch and "review" not in record]
+    of_change = [record for record in records if record.get("change") == branch and "creation" in record]
     assert len(of_change) == 1, records
     return of_change[0]
 
