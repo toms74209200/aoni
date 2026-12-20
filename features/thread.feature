@@ -78,8 +78,9 @@ Feature: Discussing the change in threads in HumanReview
   "threads" the open threads of the round, each with its "id", its "at"
   and its "entries" in order: the human's words as {"answer"} and the
   agent's replies as {"stance", "grounds"}, as each was recorded. An open
-  thread whose last entry is the human's awaits the agent's reply. There
-  is no "action", as in AgentReview while findings await settlement.
+  thread whose last entry is the human's awaits the agent's reply. Once a
+  thread of the round has been opened there is no "action" (next.feature),
+  as in AgentReview while findings await settlement.
 
   aoni approve is refused while a thread of the round is open: it exits 1
   with nothing on stdout, and the change stays in HumanReview. A thread is
