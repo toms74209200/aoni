@@ -582,7 +582,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					report = change.Guiding{Threads: threads, Change: s.Change.Span(ends), Noted: noted, Guide: guide}
+					views, err := change.ParseViews(file)
+					if err != nil {
+						return 2, err
+					}
+					span := s.Change.Span(ends)
+					showing, err := views.Showing(func() (string, error) {
+						return changed(created, span.To)
+					}, func() (string, error) {
+						return changedLines(created)
+					})
+					if err != nil {
+						return 2, err
+					}
+					report = change.Guiding{Threads: threads, Change: span, Noted: noted, Guide: guide, Showing: showing}
 				case change.OpenThreads, change.UnfiledThreads, change.SettledThreads:
 				}
 			case change.PR:
