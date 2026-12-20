@@ -1002,6 +1002,65 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "aoni answer"
 
   @skip
+  Scenario: The guide of the project is read beside other keys of its table
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review]
+      severities = ["must", "nit"]
+
+      [state-machine.human-review]
+      tool = "difit"
+      guide = "Open the change in difit and walk the human through each file"
+      max-open = 3
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
+  Scenario: The guide of the project is read from an inline table beside other keys
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      state-machine = { review = { severities = ["must", "nit"] }, human-review = { tool = "difit", guide = "Open the change in difit and walk the human through each file" } }
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
+  Scenario: The guide of the project is read from a dotted key beside other keys
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      state-machine.review.severities = ["must", "nit"]
+      state-machine.human-review.tool = "difit"
+      state-machine.human-review.guide = "Open the change in difit and walk the human through each file"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
   Scenario: A change in HumanReview with a thread opened is not told to guide the human
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
