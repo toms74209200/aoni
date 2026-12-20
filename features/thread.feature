@@ -1,9 +1,10 @@
 Feature: Discussing the change in threads in HumanReview
   In HumanReview the human and the authoring agent discuss the diff line by
   line in threads (docs/design.md 4.5). The human comments, answers and
-  resolves in the review screen when the project sets one (screen.feature),
-  and otherwise in the conversation, where the agent relays what the human
-  said to aoni, as it relays an approval with aoni approve. aoni cannot
+  resolves in the form of HumanReview the project chooses, which the agent
+  makes and opens (docs/design.md 4.6), or in the conversation; whatever
+  the form, the agent relays what the human said to aoni, as it relays an
+  approval with aoni approve. aoni cannot
   tell who runs a command, so it does as aoni approve does: the command
   says whose words it records, and the agent runs a command of the human
   only once the human has said so in the conversation.
@@ -13,8 +14,8 @@ Feature: Discussing the change in threads in HumanReview
   HumanReview it reads, beside the "answer" that holds the human's words:
   an "at" to open a thread with a comment on lines of the diff; a "thread"
   to answer in an open thread; a "thread" with the "choice" "resolve" to
-  resolve it; or the "choice" "abandon", as before. The "at" is the
-  position the review screen gives (docs/design.md 4.6),
+  resolve it; or the "choice" "abandon", as before. The "at" names lines
+  of the diff, as a diff viewer gives them,
   {"file", "side", "start", "end"}: "side" is "old" or "new", and "start"
   and "end" are the first and last lines of the range, from 1, with "end"
   no smaller than "start"; a comment on one line has "start" equal to
@@ -77,9 +78,8 @@ Feature: Discussing the change in threads in HumanReview
   "threads" the open threads of the round, each with its "id", its "at"
   and its "entries" in order: the human's words as {"answer"} and the
   agent's replies as {"stance", "grounds"}, as each was recorded. An open
-  thread whose last entry is the human's awaits the agent's reply. With no
-  screen set there is no "action", as in AgentReview while findings await
-  settlement; with a screen set the "action" is "screen" (screen.feature).
+  thread whose last entry is the human's awaits the agent's reply. There
+  is no "action", as in AgentReview while findings await settlement.
 
   aoni approve is refused while a thread of the round is open: it exits 1
   with nothing on stdout, and the change stays in HumanReview. A thread is
@@ -108,9 +108,9 @@ Feature: Discussing the change in threads in HumanReview
 
   In HumanReview aoni next also gives the "change", {"from", "to"}, two
   trees for "git diff", as it does in AgentReview (next.feature), for the
-  review screen to show (docs/design.md 4.6). "to" is the tree recorded by
-  the review the round entered HumanReview from, the tree AgentReview
-  reviewed: code that no agent has reviewed is never shown to a human.
+  form of HumanReview to show (docs/design.md 4.5, 4.6). "to" is the tree
+  recorded by the review the round entered HumanReview from, the tree
+  AgentReview reviewed: code that no agent has reviewed is never shown to a human.
   "from" is the tree of the round before it, as the ledger records it: the
   latest earlier review that ended in an approval or in threads. When that
   review was approved, and a later change to the tree voided the approval,
@@ -152,8 +152,8 @@ Feature: Discussing the change in threads in HumanReview
   and a thread records what a human caught that AgentReview missed
   (measure.feature), which a setting for the reviewer does not bound. In
   HumanReview aoni next lists, on each open thread, its "severity" once
-  one is given and its "shift-right" once one is given, as the review
-  screen shows "read as must". Neither is required:
+  one is given and its "shift-right" once one is given, as the human sees
+  "read as must" (docs/design.md 4.5). Neither is required:
   a thread the human resolves before any reply has no one else to classify
   it, and the human is not asked to, so it counts as neither. A thread
   classified "task" becomes an issue as an accepted task finding does: the
