@@ -3,10 +3,10 @@ name: aoni-start
 description: >-
   Runbook for driving a change through `aoni next` in a repository with `.shampoo/`.
   Covers every state (`Scoping`, `Asking`, `Editing`, `AgentReview`, `HumanReview`,
-  `Stuck`, `PR`, `Merged`, `Abandoned`) and every `aoni next` action (`review`, `screen`,
-  `hand-to-human`, `open-pr`, `wait`, `fix-pr`, `continue`, `merged`, `review-workflow`),
+  `Stuck`, `PR`, `Merged`, `Abandoned`) and every `aoni next` action (`review`, `hand-to-human`,
+  `open-pr`, `wait`, `fix-pr`, `continue`, `merged`, `review-workflow`),
   with the commands of each state: `aoni agree`, `aoni ask`/`aoni answer`, `aoni guard task`,
-  `aoni review` (`--resolve`, `--dispute`, `--reply`), `aoni approve` and `aoni screen`.
+  `aoni review` (`--resolve`, `--dispute`, `--reply`) and `aoni approve`.
   Load at session start, when asked to start or continue a change, after context
   compaction, or whenever these instructions are not in context before acting on
   `aoni next` or `aoni` hook output.
@@ -116,7 +116,6 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 
 ### `HumanReview`
 - The human reviews the diff from `change` (`from`, `to`) and comments line by line. `threads` lists the open threads, each with its `id`, `at` and `entries`; `tasks` lists the threads to file.
-- With the `action` `screen`, run `aoni screen` and give the human the `url` it prints. Run it again each time the human says the screen holds new words, before you reply: it copies them into the threads.
 - Relay what the human says in the conversation through `aoni answer`:
   - A comment on lines of the diff opens a thread:
     ```sh
