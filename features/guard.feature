@@ -631,17 +631,25 @@ Feature: Checking the work of the change
     And the check "costly" has not run
 
   @skip
-  Scenario: A cost check aoni cannot read is its own failure when the work is declared done
+  Scenario Outline: A cost check aoni cannot read is its own failure when the work is declared done
     Given a git repository on the branch "add-greeting"
     And a check "costly" that records that it ran
-    And a settings file committed on the branch with the line state-machine.workflow-review.cost-check = 1
+    And a settings file committed on the branch with the line <line>
     And "main.go" changed in the working tree
     And the scope of the change has been agreed
     When the agent runs "aoni guard task"
     Then the exit code is 2
     And stdout is empty
-    And stderr contains "cost-check"
+    And stderr contains "<said>"
     And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                 | said            |
+      | state-machine.workflow-review.cost-check = 1         | cost-check      |
+      | state-machine.workflow-review.cost-check = ""        | cost-check      |
+      | state-machine.workflow-review.cost-check = "missing" | cost-check      |
+      | state-machine.workflow-review = 3                    | workflow-review |
+      | [state-machine.workflow-review                       | settings.toml   |
 
   @sha:33631d2153dd
   Scenario: The check of a rule whose paths miss the change does not run when the work is declared done
