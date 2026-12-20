@@ -193,7 +193,7 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 - **Decided again on every pass.** The requirement is not kept as state. A dependency update that needs no review becomes one that does the moment the agent edits source code to adapt to it, even after approval, since invariant 4 sends the change back through AgentReview.
 - **Agreement at G1.** `aoni agree` may record that human review is skipped. It lowers `agreed` to `never` and never lowers `always`; at the end of AgentReview, the diff decides whatever was agreed.
 - **Rules guard themselves.** Changes to the rules, the checks and CI (`.shampoo/**`, `.github/**`) are `always`, so nothing loosens what is checked without a human.
-- **Measured.** When a change is merged, aoni records with its measures how it was approved: by a human, or skipping HumanReview by the rules it names. The ratio of skipped changes, and the reverts and follow-up fixes of them, are read from these records. Whether a change skipped HumanReview is telemetry, not history: its commits carry no mark of it.
+- **Measured.** When a change is merged, aoni records with its measures how it was approved: by a human, or skipping HumanReview by the rules it names. The ratio of skipped changes, and the reverts and follow-up fixes of them, are read from these records. Whether a change skipped HumanReview is telemetry, not history: its commits carry no mark of it. For a later audit, the pull request's summary keeps the decisions and the approval beside the diff, so a skipped change leaves the same page as any other.
 
 ## 5. Alternatives Considered
 
@@ -208,4 +208,4 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 
 ## 6. Open Questions
 
-- When HumanReview is skipped, where are the decisions and the diff shown for a later audit?
+None at present.
