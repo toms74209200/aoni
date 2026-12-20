@@ -518,16 +518,27 @@ def policy(workspace, policy, shape):
     path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
 
 
-@then(parsers.parse('the "prompt" on stdout contains "{text}"'))
-def prompt_contains(result, text):
-    prompt = json.loads(result.stdout)["prompt"]
-    assert text in prompt, prompt
+@given(parsers.parse("the change of the branch has come to {lines:d} changed lines"))
+def change_come_to_lines(workspace, environment, lines):
+    """Commits "lines.txt" with as many lines as bring the change, from the commit the branch was created from, to lines.
 
-
-@then(parsers.parse('the "prompt" on stdout does not contain "{text}"'))
-def prompt_does_not_contain(result, text):
-    prompt = json.loads(result.stdout)["prompt"]
-    assert text not in prompt, prompt
+    The lines are counted as "git diff --numstat" counts them, over every file the branch changed.
+    """
+    base = subprocess.run(
+        ["git", "merge-base", "master", "HEAD"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    numstat = subprocess.run(
+        ["git", "diff", "--numstat", base, "HEAD"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout
+    changed = sum(int(added) + int(deleted) for added, deleted, _ in (line.split("\t", 2) for line in numstat.splitlines()))
+    missing = lines - changed
+    assert missing > 0, f"the branch has already changed {changed} lines"
+    (workspace / "lines.txt").write_text("".join(f"line {number}\n" for number in range(missing)))
+    for args in (
+        ["add", "--", "lines.txt"],
+        ["commit", "-q", "-m", "Change lines.txt"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
 
 
 @then('the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"')

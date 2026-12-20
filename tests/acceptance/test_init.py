@@ -237,3 +237,22 @@ def file_exists(workspace, path):
 @then(parsers.parse('the file "{path}" does not exist'))
 def file_does_not_exist(workspace, path):
     assert not (workspace / path).exists(), path
+
+
+@then("the settings file is the one committed on the branch")
+def settings_file_is_committed(workspace, environment):
+    committed = subprocess.run(
+        ["git", "show", "HEAD:.shampoo/settings.toml"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert (workspace / ".shampoo" / "settings.toml").read_text() == committed
+
+
+@then(parsers.parse("the settings file holds the views {views} alone"))
+def settings_file_holds_views(workspace, views):
+    settings = tomllib.loads((workspace / ".shampoo" / "settings.toml").read_text())
+    assert settings == {"state-machine": {"human-review": {"views": json.loads(views)}}}, settings
