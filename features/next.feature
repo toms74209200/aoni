@@ -933,7 +933,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @skip
   @sha:08948a4fa3ee
   Scenario: A change in HumanReview is told to guide the human through its change
     Given a git repository on the branch "add-greeting"
@@ -951,7 +950,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "aoni answer"
     And the "prompt" on stdout contains "aoni review --reply"
 
-  @skip
   @sha:ed8b7edbbf84
   Scenario: The prompt of HumanReview refers to the decisions and the findings without restating them
     Given a git repository on the branch "add-greeting"
@@ -966,7 +964,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout does not contain "Greet the user by name"
     And the "prompt" on stdout does not contain "Spell greeting in the help"
 
-  @skip
   @sha:224682975c00
   Scenario: The prompt of HumanReview carries the default guide when the project sets none
     Given a git repository on the branch "add-greeting"
@@ -982,7 +979,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "Point to where the change departs from the decisions and where it carries risk."
     And the "prompt" on stdout contains "Show the change in a form the human can comment on."
 
-  @skip
   @sha:22a7daee944e
   Scenario: The prompt of HumanReview carries the guide of the project in place of the default
     Given a git repository on the branch "add-greeting"
@@ -1006,7 +1002,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
     And the "prompt" on stdout contains "aoni answer"
 
-  @skip
   @sha:b151f41e9ead
   Scenario: The guide of the project is read beside other keys of its table
     Given a git repository on the branch "add-greeting"
@@ -1030,7 +1025,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
     And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
 
-  @skip
   @sha:e2393e0483e8
   Scenario: The guide of the project is read from an inline table beside other keys
     Given a git repository on the branch "add-greeting"
@@ -1048,7 +1042,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
     And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
 
-  @skip
   @sha:fffa17877b8f
   Scenario: The guide of the project is read from a dotted key beside other keys
     Given a git repository on the branch "add-greeting"
@@ -1068,7 +1061,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
     And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
 
-  @skip
   @sha:ca609c73ab97
   Scenario: A change in HumanReview with a thread opened is not told to guide the human
     Given a git repository on the branch "add-greeting"
@@ -1083,7 +1075,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON without "action"
     And stdout is JSON without "prompt"
 
-  @skip
   @sha:3a6533a1532c
   Scenario: A change back in HumanReview after a fix is told to guide the human again
     Given a git repository on the branch "add-greeting"
@@ -1104,7 +1095,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
     And the "prompt" on stdout contains "aoni answer"
 
-  @skip
   @sha:83894fcb03a8
   Scenario Outline: A change in HumanReview whose HumanReview settings are not valid reports its own failure
     Given a git repository on the branch "add-greeting"
