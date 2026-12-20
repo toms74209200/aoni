@@ -6,10 +6,10 @@ import (
 )
 
 type Guiding struct {
-	Review HumanReview
-	Change Span
-	Noted  Noted
-	Guide  Guide
+	Threads UnopenedThreads
+	Change  Span
+	Noted   Noted
+	Guide   Guide
 }
 
 func (g Guiding) MarshalJSON() ([]byte, error) {
@@ -23,5 +23,5 @@ func (g Guiding) MarshalJSON() ([]byte, error) {
 		Findings  []Listed       `json:"findings"`
 		Decisions Decided        `json:"decisions"`
 		Prompt    string         `json:"prompt"`
-	}{State: g.Review, Action: GuideHuman{}, Threads: g.Review.Threads.Listing(), Tasks: g.Review.Threads.Tasks(), Change: g.Change, Findings: g.Noted.Findings, Decisions: g.Noted.Decided, Prompt: prompt})
+	}{State: HumanReview{}, Action: GuideHuman{}, Threads: g.Threads.Listing(), Tasks: g.Threads.Tasks(), Change: g.Change, Findings: g.Noted.Findings, Decisions: g.Noted.Decided, Prompt: prompt})
 }

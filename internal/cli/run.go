@@ -560,7 +560,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Findings  []change.Listed       `json:"findings"`
 					Decisions change.Decided        `json:"decisions"`
 				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
-				switch s.Threads.(type) {
+				switch threads := s.Threads.(type) {
 				case change.UnopenedThreads:
 					file, err := settled()
 					if err != nil {
@@ -570,7 +570,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					report = change.Guiding{Review: s, Change: s.Change.Span(ends), Noted: noted, Guide: guide}
+					report = change.Guiding{Threads: threads, Change: s.Change.Span(ends), Noted: noted, Guide: guide}
 				case change.OpenThreads, change.UnfiledThreads, change.SettledThreads:
 				}
 			case change.PR:

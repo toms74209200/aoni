@@ -14,7 +14,7 @@ func TestGuidingMarshalJSON(t *testing.T) {
 		guiding Guiding
 		want    map[string]any
 	}{
-		{name: "when MarshalJSON with a guide then returns the human-review action with a prompt naming the change, the decisions, the findings, the guide and the commands of the threads", guiding: Guiding{Review: HumanReview{Threads: UnopenedThreads{Discussions: Discussions{}}}, Change: Span{From: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", To: "0000000000000000000000000000000000000001"}, Noted: Noted{Decided: Decided{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Answers: []DecidedAnswer{}, Directions: []Direction{}}, Findings: []Listed{}}, Guide: "Open difit"}, want: map[string]any{
+		{name: "when MarshalJSON with a guide then returns the human-review action with a prompt naming the change, the decisions, the findings, the guide and the commands of the threads", guiding: Guiding{Threads: UnopenedThreads{Discussions: Discussions{}}, Change: Span{From: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", To: "0000000000000000000000000000000000000001"}, Noted: Noted{Decided: Decided{Decisions: Decisions{Scope: "s", DoneWhen: []Word{"d"}, Approach: "a", CommitPlan: []Word{"c"}, Skip: Unskipped{}}, Answers: []DecidedAnswer{}, Directions: []Direction{}}, Findings: []Listed{}}, Guide: "Open difit"}, want: map[string]any{
 			"state":     "HumanReview",
 			"action":    "human-review",
 			"threads":   []any{},
