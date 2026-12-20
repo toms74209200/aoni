@@ -34,13 +34,6 @@ Feature: Printing what the commands do
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
 
-  A command aoni no longer has is an unknown command like any other, and
-  the help no longer names it. aoni once had a command that started a
-  diff viewer for HumanReview from the settings; the form of HumanReview
-  is now the project's choice, and the agent makes and opens it
-  (docs/design.md 4.6), so the command was removed (#705). It is refused
-  as the unknown command below is, with nothing added for it.
-
   A help flag after a command, such as `aoni next -h`, `aoni review
   --help` or `aoni help -h`, is a usage error, as it is in shampoo 0.0.9:
   `shampoo <command> -h` and `shampoo <command> --help` exit 2, print
