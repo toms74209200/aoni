@@ -277,7 +277,7 @@ def merged_changes_before_threads(aoni_binary, workspace, environment, fake_gh, 
     assert count == most
     for lines in range(1, count + 1):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
-    records = [path for path in statistics(workspace, environment) if "change" in json.loads(path.read_text())]
+    records = [path for path in statistics(workspace, environment) if "review" not in json.loads(path.read_text())]
     assert len(records) == count, records
     for path in records:
         record = json.loads(path.read_text())
@@ -291,7 +291,7 @@ def merged_changes_before_approval(aoni_binary, workspace, environment, fake_gh,
     assert count == most
     for lines in range(1, count + 1):
         merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
-    records = [path for path in statistics(workspace, environment) if "change" in json.loads(path.read_text())]
+    records = [path for path in statistics(workspace, environment) if "review" not in json.loads(path.read_text())]
     assert len(records) == count, records
     for path in records:
         record = json.loads(path.read_text())
@@ -303,7 +303,7 @@ def merged_changes_before_approval(aoni_binary, workspace, environment, fake_gh,
 def merged_change_before_listing(aoni_binary, workspace, environment, fake_gh, merged, lines, event):
     """Merges a change of lines changed lines after it went through event, then keeps in its record only the change and its measures."""
     merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event)
-    records = [path for path in statistics(workspace, environment) if json.loads(path.read_text()).get("change") == merged[-1]]
+    records = [path for path in statistics(workspace, environment) if json.loads(path.read_text()).get("change") == merged[-1] and "review" not in json.loads(path.read_text())]
     assert len(records) == 1, records
     record = json.loads(records[0].read_text())
     records[0].write_text(json.dumps({key: value for key, value in record.items() if key in ["change", "creation", *MEASURES]}))
@@ -514,7 +514,7 @@ def gh_issue_not_run(fake_gh):
 @then(parsers.parse('the measures recorded for the change "{branch}" hold "{measure}" at {value:d}'))
 def recorded_measure(workspace, environment, branch, measure, value):
     records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
-    recorded = [record for record in records if record.get("change") == branch]
+    recorded = [record for record in records if record.get("change") == branch and "review" not in record]
     assert len(recorded) == 1, records
     assert recorded[0].get(measure) == value, recorded[0]
 
@@ -522,7 +522,7 @@ def recorded_measure(workspace, environment, branch, measure, value):
 @then(parsers.parse('the measures recorded for the change "{branch}" hold the "approval" {approval}'))
 def recorded_approval(workspace, environment, branch, approval):
     records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
-    recorded = [record for record in records if record.get("change") == branch]
+    recorded = [record for record in records if record.get("change") == branch and "review" not in record]
     assert len(recorded) == 1, records
     assert recorded[0].get("approval") == json.loads(approval), recorded[0]
 
@@ -623,7 +623,7 @@ def costly_is(result, check, branch, output):
 def costly_with_records(workspace, environment, result, check, branch, last):
     given = [json.loads(line) for line in costly(result, check, branch).splitlines() if line.strip()]
     paths = sorted(statistics(workspace, environment), key=lambda path: int(path.stem))
-    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
+    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "review" not in record]
     assert recorded[-1]["change"] == last, recorded
     assert given == recorded, given
 
@@ -636,7 +636,7 @@ def costly_with_records(workspace, environment, result, check, branch, last):
 def costly_with_records_up_to(workspace, environment, result, check, branch, last, later):
     given = [json.loads(line) for line in costly(result, check, branch).splitlines() if line.strip()]
     paths = sorted(statistics(workspace, environment), key=lambda path: int(path.stem))
-    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
+    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "review" not in record]
     changes = [record["change"] for record in recorded]
     assert changes.index(later) > changes.index(last), changes
     assert given == recorded[: changes.index(last) + 1], given
