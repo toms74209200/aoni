@@ -1244,7 +1244,6 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-17" at 100 beyond 93.40
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
 
-  @skip
   @sha:33632ce165b6
   Scenario: A workflow review recorded after the measures of another change is judged on the outliers of its own change
     Given a git repository on the branch "add-greeting"
@@ -1266,7 +1265,6 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
     And the review 1 on stdout was judged by "changed-lines" from 5.69 to 4.76, unchanged
 
-  @skip
   @sha:0939a9489126
   Scenario: A workflow review recorded with no change named is judged on the outliers of the change before it
     Given a git repository on the branch "add-greeting"
