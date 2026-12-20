@@ -158,13 +158,13 @@ func TestOpen(t *testing.T) {
 		}, want: []any{nil, nil, change.Present{Content: []byte(`{"tree":"second","report":"r2"}` + "\n")}, change.Absent{}, change.Absent{}}},
 		{name: "when Open with statistics recorded by the scoped change of another branch then returns them shared by every ledger", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			other := Open(commonDir, "other", change.Known{Entry: "another"})
-			return []any{other.Record(change.Decisions{Scope: "s", Why: change.Unreasoned{}, WhyNot: change.Unreasoned{}, Skip: change.Unskipped{}}), l.Statistics(), other.ReviewWorkflow(0), other.ReviewWorkflow(0), l.Statistics(), l.Statistic(0), l.Statistic(1)}
-		}, want: []any{change.Recorded{}, change.Counted{Entries: 0}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"review":"workflow"}` + "\n")}, change.Absent{}}},
+			return []any{other.Record(change.Decisions{Scope: "s", Why: change.Unreasoned{}, WhyNot: change.Unreasoned{}, Skip: change.Unskipped{}}), l.Statistics(), other.ReviewWorkflow(0, change.WorkflowReview{Of: change.NamedChange{Change: "other"}}), other.ReviewWorkflow(0, change.WorkflowReview{Of: change.NamedChange{Change: "other"}}), l.Statistics(), l.Statistic(0), l.Statistic(1)}
+		}, want: []any{change.Recorded{}, change.Counted{Entries: 0}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Present{Content: []byte(`{"review":"workflow","change":"other"}` + "\n")}, change.Absent{}}},
 		{name: "when Open with statistics recorded before anything of the change then returns recorded", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{l.ReviewWorkflow(0), l.Statistic(0)}
-		}, want: []any{change.Recorded{}, change.Present{Content: []byte(`{"review":"workflow"}` + "\n")}}},
+			return []any{l.ReviewWorkflow(0, change.WorkflowReview{Of: change.NamedChange{Change: "feature"}}), l.Statistic(0)}
+		}, want: []any{change.Recorded{}, change.Present{Content: []byte(`{"review":"workflow","change":"feature"}` + "\n")}}},
 		{name: "when Open with the direction of a human recorded after a workflow review then returns it beside the review", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{l.ReviewWorkflow(0), l.DirectProcess(0, change.HumanDirection{Direction: change.Answer{Answer: "a"}}), l.DirectProcess(1, change.HumanDirection{Direction: change.Answer{Answer: "a"}}), l.Statistic(1)}
+			return []any{l.ReviewWorkflow(0, change.WorkflowReview{Of: change.NamedChange{Change: "feature"}}), l.DirectProcess(0, change.HumanDirection{Direction: change.Answer{Answer: "a"}}), l.DirectProcess(1, change.HumanDirection{Direction: change.Answer{Answer: "a"}}), l.Statistic(1)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Present{Content: []byte(`{"direction":{"answer":"a"}}` + "\n")}}},
 		{name: "when Open with a legacy done file then returns declared", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			if err := os.MkdirAll(filepath.Join(commonDir, "aoni", "changes", "feature", l.Name), 0o755); err != nil {

@@ -20,7 +20,20 @@ type MergedChange struct {
 	Approval *RecordedApproval `json:"approval,omitempty"`
 }
 
-type WorkflowReview struct{}
+type WorkflowReview struct {
+	Of ReviewedChange
+}
+
+//sumtype:decl
+type ReviewedChange interface {
+	reviewedChange()
+}
+
+type NamedChange struct {
+	Change string
+}
+
+type UnnamedChange struct{}
 
 type HumanDirection struct {
 	Direction Answer `json:"direction"`
@@ -30,8 +43,20 @@ func (MergedChange) statistic()   {}
 func (WorkflowReview) statistic() {}
 func (HumanDirection) statistic() {}
 
-func (WorkflowReview) MarshalJSON() ([]byte, error) {
-	return []byte(`{"review":"workflow"}`), nil
+func (NamedChange) reviewedChange()   {}
+func (UnnamedChange) reviewedChange() {}
+
+func (r WorkflowReview) MarshalJSON() ([]byte, error) {
+	switch c := r.Of.(type) {
+	case NamedChange:
+		return json.Marshal(struct {
+			Review string `json:"review"`
+			Change string `json:"change"`
+		}{"workflow", c.Change})
+	case UnnamedChange:
+		return []byte(`{"review":"workflow"}`), nil
+	}
+	return nil, fmt.Errorf("the workflow review names neither a change nor none: %v", r.Of)
 }
 
 func changesOf(records []Statistic) []Measures {
@@ -62,7 +87,18 @@ func ParseStatistic(content []byte) (Statistic, error) {
 		if name != "workflow" {
 			return nil, fmt.Errorf("the statistic records the review %q, which is not of the workflow", name)
 		}
-		return WorkflowReview{}, nil
+		named, given := fields["change"]
+		if !given {
+			return WorkflowReview{Of: UnnamedChange{}}, nil
+		}
+		var change *string
+		if err := json.Unmarshal(named, &change); err != nil {
+			return nil, fmt.Errorf("the change of the workflow review %s is not a string: %w", content, err)
+		}
+		if change == nil {
+			return nil, fmt.Errorf("the change of the workflow review %s is null", content)
+		}
+		return WorkflowReview{Of: NamedChange{Change: *change}}, nil
 	}
 	if direction, given := fields["direction"]; given {
 		answer, err := ParseAnswer(direction)

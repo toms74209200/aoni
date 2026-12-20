@@ -406,7 +406,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And stdout is JSON whose "action" is "merged"
 
-  @skip
   @sha:4d3a9bbbcbf5
   Scenario: A workflow review records the change it reviews
     Given a git repository on the branch "add-greeting"
