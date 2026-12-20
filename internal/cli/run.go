@@ -949,7 +949,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("a thread of this round of HumanReview is open; aoni approve waits until aoni answer resolves every thread")
 				case change.UnfiledThreads:
 					return 1, errors.New("a task to file of this round of HumanReview is not filed; aoni approve waits until aoni review --resolve <thread> accepted files every task that aoni next lists")
-				case change.SettledThreads:
+				case change.SettledThreads, change.UnopenedThreads:
 				}
 				id, err := headTree()
 				if err != nil {
