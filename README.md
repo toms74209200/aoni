@@ -42,14 +42,13 @@ stateDiagram-v2
 - **An agent runner**: aoni starts no sessions and prepares no worktrees. The agent the project already runs calls aoni from its skills and hooks.
 - **A team of agents**: aoni adds no planner, coder or reviewer roles.
 - **A process template**: task size, PR size and the definition of done belong to the people and the organization.
-- **A visual review tool**: aoni centres on code review. A review screen is pluggable; aoni ships with no domain-specific visualizations.
+- **A review tool**: how the change is shown to the human in review is the project's choice. aoni neither builds nor serves it.
 
 ## Prerequisites
 
 - `git` (a GitHub repository with GitHub Actions)
 - GitHub CLI (`gh`), authenticated
 - Linux (`x86_64`, `aarch64`) or macOS (Apple silicon)
-- Node.js, when [difit](https://github.com/yoshiko-pg/difit) is chosen as the review screen
 
 ## Installation
 
