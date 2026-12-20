@@ -560,6 +560,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Findings  []change.Listed       `json:"findings"`
 					Decisions change.Decided        `json:"decisions"`
 				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
+				switch s.Threads.(type) {
+				case change.UnopenedThreads:
+					file, err := settled()
+					if err != nil {
+						return 2, err
+					}
+					guide, err := change.ParseGuide(file)
+					if err != nil {
+						return 2, err
+					}
+					report = change.Guiding{Review: s, Change: s.Change.Span(ends), Noted: noted, Guide: guide}
+				case change.OpenThreads, change.UnfiledThreads, change.SettledThreads:
+				}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -578,7 +591,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Action   change.Action `json:"action"`
 						Summary  string        `json:"summary"`
 					}{state, s.Approval.Tree, s.Action, change.Summary(decided, s.Approval)}
-				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow:
+				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.GuideHuman:
 				}
 			case change.Failing:
 				decisions, err := decided()
