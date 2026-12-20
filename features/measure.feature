@@ -599,6 +599,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "must-threads"
 
   @skip
+  @sha:dc06edb7a03e
   Scenario: A change that used many tokens for its size is no outlier
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
@@ -610,6 +611,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "outliers"
 
   @skip
+  @sha:1923c5b30360
   Scenario: A change the cost check judges costly reviews the workflow
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -629,6 +631,7 @@ Feature: Measuring the process of merged changes against its own history
     And the check "costly" has run once
 
   @skip
+  @sha:d8eec9201788
   Scenario Outline: The cost check is named in the settings in any shape of TOML
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -648,6 +651,7 @@ Feature: Measuring the process of merged changes against its own history
       | state-machine = { workflow-review = { cost-check = "costly" } } |
 
   @skip
+  @sha:41d69986ddd6
   Scenario: The cost check reads the tokens and the changed lines of the change
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 2 changed lines after it used 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
@@ -662,6 +666,7 @@ Feature: Measuring the process of merged changes against its own history
     And the last record the check "costly" printed holds "changed-lines" at 2 and 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
 
   @skip
+  @sha:86a7e3a7045e
   Scenario: The cost check reads the records of the merged changes up to the change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -679,6 +684,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of every merged change, the change "add-greeting" last
 
   @skip
+  @sha:22826e0e6ce6
   Scenario: The cost check reads no record of a change merged after the change
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -698,6 +704,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of the merged changes up to the change "add-greeting", none of the change "merged-1"
 
   @skip
+  @sha:c8c431360b2e
   Scenario: A change beyond a limit that the cost check judges costly gives both the outliers and the costly
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -715,6 +722,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
 
   @skip
+  @sha:c3fd0aee83fb
   Scenario: A costly change signals once
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -732,6 +740,7 @@ Feature: Measuring the process of merged changes against its own history
     And the check "costly" has run once
 
   @skip
+  @sha:1d64347751b1
   Scenario: A costly change stops no other change
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -751,6 +760,7 @@ Feature: Measuring the process of merged changes against its own history
     And the check "costly" has run once
 
   @skip
+  @sha:0821310fc95c
   Scenario Outline: A misbehaving cost check is told to the human
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -773,6 +783,7 @@ Feature: Measuring the process of merged changes against its own history
       | 3    |
 
   @skip
+  @sha:d1c71fb56100
   Scenario: A cost check repaired after it misbehaved is judged again
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -790,6 +801,7 @@ Feature: Measuring the process of merged changes against its own history
     And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
 
   @skip
+  @sha:036962eeb653
   Scenario Outline: A cost check aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -1226,6 +1238,7 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
 
   @skip
+  @sha:b58500ba625e
   Scenario: A workflow review raised by the cost check alone is never judged
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -1247,6 +1260,7 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was judged by "changed-lines" from 5.86 to 4.76, unchanged
 
   @skip
+  @sha:b60d8950c091
   Scenario: A workflow review raised by the cost check alone spends no budget
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -1282,6 +1296,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON without "must-threads"
 
   @skip
+  @sha:d44ac5dca4f1
   Scenario: The cost check does not run while the process is handed to a human
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
