@@ -595,6 +595,7 @@ Feature: Writing the recommended settings of a project with no choices
       | {"checks": {"lint": {"command": "make lint", "exceptions": "out/../../lint.txt"}}}                 |
 
   @skip
+  @sha:e91d22a0afbb
   Scenario: The views given are written to the settings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the input {"views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}]}
@@ -605,6 +606,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "kept" is empty
 
   @skip
+  @sha:5c54a36e7eea
   Scenario: A project set up by init with views is shown its change in them
     Given a git repository on the branch "add-greeting"
     And "aoni init" has been run with the input {"views": [{"show": "overview"}, {"show": "screenshot", "in": "HTML", "changed-lines": 1000}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}]}
@@ -622,6 +624,7 @@ Feature: Writing the recommended settings of a project with no choices
     And the "prompt" on stdout does not contain "- screenshot in HTML"
 
   @skip
+  @sha:969805e37312
   Scenario: An empty list of views writes no settings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the input {"views": []}
@@ -629,6 +632,7 @@ Feature: Writing the recommended settings of a project with no choices
     And the file ".shampoo/settings.toml" does not exist
 
   @skip
+  @sha:9d1d4c630177
   Scenario: Settings that exist are kept and no view is written into them
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with

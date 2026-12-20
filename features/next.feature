@@ -1190,6 +1190,7 @@ Feature: Telling the agent the state of the change
       | state-machine.human-review.guide = " \t\\n\u00a0\u2003\u3000" |
 
   @skip
+  @sha:cabf8cc92d4a
   Scenario: The prompt of HumanReview lists the views of the project that always apply
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1215,6 +1216,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout does not contain "Judge from the change whether each of these views applies"
 
   @skip
+  @sha:fb0d06e8e610
   Scenario Outline: A view of the project whose paths cover a file the change changed is listed
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["<pattern>"] }, { show = "diff", in = "difit" }]
@@ -1236,6 +1238,7 @@ Feature: Telling the agent the state of the change
       | **.html | web/pages/index.html  |
 
   @skip
+  @sha:4b914c38dffb
   Scenario Outline: A view of the project whose paths cover no file the change changed is not listed
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["<pattern>"] }, { show = "diff", in = "difit" }]
@@ -1256,6 +1259,7 @@ Feature: Telling the agent the state of the change
       | *.html  | web/index.html        |
 
   @skip
+  @sha:5a453c2f9b9a
   Scenario Outline: A view of the project is listed when the change has at least its changed lines
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", in = "HTML", changed-lines = 20 }, { show = "diff", in = "difit" }]
@@ -1275,6 +1279,7 @@ Feature: Telling the agent the state of the change
       | 21    |
 
   @skip
+  @sha:761218d24939
   Scenario Outline: A view of the project is not listed when the change has fewer than its changed lines
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", in = "HTML", changed-lines = 20 }, { show = "diff", in = "difit" }]
@@ -1294,6 +1299,7 @@ Feature: Telling the agent the state of the change
       | 19    |
 
   @skip
+  @sha:456346cd4d75
   Scenario: The prompt of HumanReview lists a view of the project with its condition for the agent to judge
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1319,6 +1325,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout does not contain "Show the change to the human in each of these views:"
 
   @skip
+  @sha:d976422c02f5
   Scenario: The prompt of HumanReview carries the guide of the project and the views it sets
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -1357,6 +1364,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "aoni answer"
 
   @skip
+  @sha:4cb66ffd9f43
   Scenario: A later round of HumanReview lists the views that hold over the whole change
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["web/**"] }, { show = "diagram", in = "HTML", changed-lines = 20 }]
@@ -1378,6 +1386,7 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout has "- screenshot in HTML" before "- diagram in HTML"
 
   @skip
+  @sha:9d89181ba078
   Scenario: A change in HumanReview whose views cannot be read as views reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", paths = ["web/**"], when = "the change alters the flow of a process" }]
