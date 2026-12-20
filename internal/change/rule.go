@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -145,24 +144,11 @@ func ParseRules(files []RuleFile) ([]Rule, error) {
 		}
 		var paths []*regexp.Regexp
 		for _, glob := range fields.Paths {
-			if glob == "" || strings.ContainsAny(glob, "[]!+") {
+			pattern, valid := parseGlob(glob)
+			if !valid {
 				return nil, fmt.Errorf("the rule %q has the path %q, which is empty or holds one of [, ], ! and +", file.Name, glob)
 			}
-			var expression strings.Builder
-			for i := 0; i < len(glob); i++ {
-				switch {
-				case strings.HasPrefix(glob[i:], "**"):
-					expression.WriteString(".*")
-					i++
-				case glob[i] == '*':
-					expression.WriteString("[^/]*")
-				case glob[i] == '?':
-					expression.WriteString("[^/]?")
-				default:
-					expression.WriteString(regexp.QuoteMeta(glob[i : i+1]))
-				}
-			}
-			paths = append(paths, regexp.MustCompile("^"+expression.String()+"$"))
+			paths = append(paths, pattern)
 		}
 		if meta.IsDefined("unchecked") {
 			rules = append(rules, Unchecked{Name: file.Name, Paths: paths, HumanReview: humanReview})
