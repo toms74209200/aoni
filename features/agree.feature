@@ -16,7 +16,7 @@ Feature: Recording the agreed scope of the change
   (#685), and took neither before that. The agreements recorded then hold
   neither or one of them, and must still read: a reader shows a field the
   ledger holds and nothing for one it does not (next.feature,
-  screen.feature, summary.feature). Requiring them is a rule of aoni
+  summary.feature). Requiring them is a rule of aoni
   agree, for what it records from now on, not of the ledger.
 
   Besides them, it takes the optional "skip_human_review", a

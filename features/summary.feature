@@ -28,33 +28,32 @@ Feature: Summarizing the change for its pull request
 
   The "summary" is a JSON string, as all of stdout is JSON, and holds
   Markdown, as GitHub reads the body of a pull request: one fenced code
-  block of notes, and nothing else. The notes are those of the review
-  screen (screen.feature), in the same form, so one rendering serves both:
-  a note opens with a line that says what it is, followed by one line
-  "<key>: <value>" for each field the ledger holds and one for each item
-  of a field that is a list, the keys written as aoni reads them (#368).
-  The notes are separated by an empty line. A code block shows its lines
-  as they are written, so Markdown in the words of the human or of the
-  agent is not rendered, and each "<key>: <value>" stays on its own line,
-  where plain lines would run together into one paragraph. Headings and
-  lists of Markdown would be a second rendering beside the notes, and a
-  JSON object of the fields would leave each agent to render it in its own
-  way. The fence is a run of backticks one longer than the longest run of
-  backticks in the notes, and at least three: a fence is closed only by a
-  run at least as long as the one that opened it, so no line of the notes
-  ends the block early. The "summary" is the opening fence, a line break,
-  the notes, a line break and the closing fence.
+  block of notes, and nothing else. A note opens with a line that says
+  what it is, followed by one line "<key>: <value>" for each field the
+  ledger holds and one for each item of a field that is a list, the keys
+  written as aoni reads them (#368). The notes are separated by an empty
+  line. A code block shows its lines as they are written, so Markdown in
+  the words of the human or of the agent is not rendered, and each
+  "<key>: <value>" stays on its own line, where plain lines would run
+  together into one paragraph. Headings and lists of Markdown would be a
+  second rendering beside the notes, and a JSON object of the fields would
+  leave each agent to render it in its own way. The fence is a run of
+  backticks one longer than the longest run of backticks in the notes,
+  and at least three: a fence is closed only by a run at least as long as
+  the one that opened it, so no line of the notes ends the block early.
+  The "summary" is the opening fence, a line break, the notes, a line
+  break and the closing fence.
 
   The summary carries the design history of the change: each decision
   with its why and its why not, not the history of its reviews (#668).
   The notes come in this order:
-  - The decisions, as the review screen shows them: the note "Scoping" of
-    the decisions aoni agree recorded last, with "why" and "why_not" when
-    the ledger holds them and "skip_human_review" only when it is true,
-    then a note "Asking" for each question the human has answered, in the
-    order they were asked, whose "alternatives" and "tradeoffs" are its
-    why not. The directions of Stuck are left out, as the screen leaves
-    them out.
+  - The decisions: the note "Scoping" of the decisions aoni agree
+    recorded last, with "why" and "why_not" when the ledger holds them
+    and "skip_human_review" only when it is true, then a note "Asking"
+    for each question the human has answered, in the order they were
+    asked, whose "alternatives" and "tradeoffs" are its why not. The
+    directions of Stuck are left out: they are what the agent works from,
+    not decisions of the design (next.feature).
   - The note "Approval", with the "tree" the approval binds, its "by",
     "human" or "rule", and, for an approval by the rules, a line "rules"
     for each rule it names, as the ledger records them. An approval recorded
@@ -63,11 +62,11 @@ Feature: Summarizing the change for its pull request
     holds: the missing "by" is how an unknown approver reads.
 
   The findings of AgentReview and the threads of HumanReview are left out,
-  though the review screen shows the findings: they are the history of
-  the reviews, how the tree came to be approved, and what they settled is
-  in the diff and the approval. A decision a review changed is recorded
-  again where decisions are, in a question answered in Asking or in a new
-  scope agreed after a rescope.
+  though the human sees the findings in HumanReview (docs/design.md
+  4.5): they are the history of the reviews, how the tree came to be
+  approved, and what they settled is in the diff and the approval. A
+  decision a review changed is recorded again where decisions are, in a
+  question answered in Asking or in a new scope agreed after a rescope.
 
   A part with nothing in it shows no note: a change with no question
   answered has no note "Asking", and an agreement recorded before aoni
