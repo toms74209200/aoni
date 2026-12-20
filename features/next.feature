@@ -1210,8 +1210,8 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "human-review"
     And the "prompt" on stdout contains "Give the human an overview of the change: what changed, why, and the order to read it in."
     And the "prompt" on stdout contains "Show the change to the human in each of these views:"
-    And the "prompt" on stdout contains "- overview"
-    And the "prompt" on stdout contains "- diff in difit"
+    And the "prompt" on stdout has "Show the change to the human in each of these views:" before "- overview"
+    And the "prompt" on stdout has "- overview" before "- diff in difit"
     And the "prompt" on stdout does not contain "Judge from the change whether each of these views applies"
 
   @skip
@@ -1314,9 +1314,8 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "human-review"
-    And the "prompt" on stdout contains "Judge from the change whether each of these views applies, and show the change in each that does:"
-    And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
-    And the "prompt" on stdout contains "- screenshot in HTML, when the change alters a page"
+    And the "prompt" on stdout has "Judge from the change whether each of these views applies, and show the change in each that does:" before "- diagram, when the change alters the flow of a process"
+    And the "prompt" on stdout has "- diagram, when the change alters the flow of a process" before "- screenshot in HTML, when the change alters a page"
     And the "prompt" on stdout does not contain "Show the change to the human in each of these views:"
 
   @skip
@@ -1349,9 +1348,11 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "human-review"
     And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
     And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
-    And the "prompt" on stdout contains "- screenshot in HTML"
-    And the "prompt" on stdout contains "- diff in difit"
-    And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
+    And the "prompt" on stdout has "Open the change in difit and walk the human through each file" before "Show the change to the human in each of these views:"
+    And the "prompt" on stdout has "Show the change to the human in each of these views:" before "- screenshot in HTML"
+    And the "prompt" on stdout has "- screenshot in HTML" before "- diff in difit"
+    And the "prompt" on stdout has "- diff in difit" before "Judge from the change whether each of these views applies, and show the change in each that does:"
+    And the "prompt" on stdout has "Judge from the change whether each of these views applies, and show the change in each that does:" before "- diagram, when the change alters the flow of a process"
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
     And the "prompt" on stdout contains "aoni answer"
 

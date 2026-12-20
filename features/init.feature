@@ -617,6 +617,7 @@ Feature: Writing the recommended settings of a project with no choices
     And stdout is JSON whose "action" is "human-review"
     And the "prompt" on stdout contains "- overview"
     And the "prompt" on stdout contains "- diff in difit"
+    And the "prompt" on stdout has "- overview" before "- diff in difit"
     And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
     And the "prompt" on stdout does not contain "- screenshot in HTML"
 

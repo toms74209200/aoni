@@ -1497,3 +1497,10 @@ def prompt_contains(result, text):
 def prompt_does_not_contain(result, text):
     prompt = json.loads(result.stdout)["prompt"]
     assert text not in prompt, prompt
+
+
+@then(parsers.parse('the "prompt" on stdout has "{first}" before "{second}"'))
+def prompt_has_before(result, first, second):
+    prompt = json.loads(result.stdout)["prompt"]
+    assert first in prompt and second in prompt, prompt
+    assert prompt.index(first) < prompt.index(second), prompt
