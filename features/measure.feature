@@ -684,6 +684,25 @@ Feature: Measuring the process of merged changes against its own history
     And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of every merged change, the change "add-greeting" last
 
   @skip
+  Scenario: The cost check reads no record of a change merged after the change
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1 changed line
+    And a check "costly" that prints its records and exits 1
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of the merged changes up to the change "add-greeting", none of the change "merged-1"
+
+  @skip
   Scenario: A change beyond a limit that the cost check judges costly gives both the outliers and the costly
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines

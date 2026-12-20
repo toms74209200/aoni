@@ -601,3 +601,17 @@ def costly_with_records(workspace, environment, result, check, branch, last):
     recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
     assert recorded[-1]["change"] == last, recorded
     assert given == recorded, given
+
+@then(
+    parsers.parse(
+        'the "costly" on stdout is the check "{check}" of the change "{branch}" with the records of the merged changes up to the change "{last}", none of the change "{later}"'
+    )
+)
+def costly_with_records_up_to(workspace, environment, result, check, branch, last, later):
+    given = [json.loads(line) for line in costly(result, check, branch).splitlines() if line.strip()]
+    paths = sorted(statistics(workspace, environment), key=lambda path: int(path.stem))
+    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
+    changes = [record["change"] for record in recorded]
+    assert changes.index(later) > changes.index(last), changes
+    assert given == recorded[: changes.index(last) + 1], given
+
