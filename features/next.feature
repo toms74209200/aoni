@@ -369,8 +369,9 @@ Feature: Telling the agent the state of the change
   working tree, in any shape of TOML, beside other keys it ignores, as it
   reads the severities in AgentReview. A [state-machine.human-review]
   that is not a table, and a "guide" that is not a string or is empty or
-  made only of white space, are aoni's own failure: aoni next exits 2
-  with nothing on stdout and the reason on stderr.
+  made only of white space, as Unicode counts it (thread.feature), are
+  aoni's own failure: aoni next exits 2 with nothing on stdout and the
+  reason on stderr.
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
@@ -1108,11 +1109,17 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
     Examples:
-      | line                                         |
-      | state-machine.human-review = "difit"         |
-      | state-machine.human-review.guide = ["difit"] |
-      | state-machine.human-review.guide = ""        |
-      | state-machine.human-review.guide = " "       |
+      | line                                                          |
+      | state-machine.human-review = "difit"                          |
+      | state-machine.human-review.guide = ["difit"]                  |
+      | state-machine.human-review.guide = ""                         |
+      | state-machine.human-review.guide = " "                        |
+      | state-machine.human-review.guide = "\t"                       |
+      | state-machine.human-review.guide = "\\n"                      |
+      | state-machine.human-review.guide = "\u00a0"                   |
+      | state-machine.human-review.guide = "\u2003"                   |
+      | state-machine.human-review.guide = "\u3000"                   |
+      | state-machine.human-review.guide = " \t\\n\u00a0\u2003\u3000" |
 
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
