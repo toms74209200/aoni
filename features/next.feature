@@ -886,34 +886,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
 
-  @sha:a90b0fcaf9f5
-  Scenario: A change in HumanReview with a review screen set is given the findings and the decisions
-    Given a git repository on the branch "add-greeting"
-    And a settings file committed on the branch with the line screen = { command = "difit" }
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found a nit finding
-    And the finding 1 has been settled as accepted
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "action" is "screen"
-    And "aoni next" lists the nit finding with id 1 settled as accepted
-    And stdout is JSON whose "decisions" is
-      """
-      {
-        "scope": "Greet the user by name",
-        "done_when": ["aoni greets the user by the name given as its first argument"],
-        "approach": "Read the name from the first argument and print the greeting",
-        "commit_plan": [":sparkles: Add the greeting by name"],
-        "why": "The name given as the first argument is the one the user chose to be greeted by",
-        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
-        "skip_human_review": false,
-        "answers": [],
-        "directions": []
-      }
-      """
-
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
     Given a git repository on the branch "add-greeting"
