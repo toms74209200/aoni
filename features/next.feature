@@ -324,14 +324,17 @@ Feature: Telling the agent the state of the change
   In HumanReview aoni next also tells the agent to show the change to the
   human and guide the human through it, as it tells the agent to have the
   change reviewed in AgentReview. While no thread of the round has been
-  opened, the "action" is "human-review", named as the state and the
-  table of its settings (below) are, and beside it aoni next gives the
-  "prompt", as with "review". The agent follows this prompt itself: it
-  makes and opens the form the prompt asks for, as aoni does not know the
-  form (docs/design.md 4.6), and guides the human through it. Once a
-  thread of the round has been opened, the human has spoken in the form,
-  and aoni next gives no "action" and no "prompt", as in AgentReview once
-  a review of the round is recorded: the agent answers the "threads"
+  opened, the "action" is "human-review", named as the state and the table
+  of its settings (below) are, and beside it aoni next gives the "prompt",
+  as with "review". So it is in every round: when the change comes back to
+  HumanReview from a new review after a fix the human asked for, a new
+  round starts with no thread (thread.feature), and the human is guided
+  through the change again. The agent follows this prompt itself: it makes
+  and opens the form the prompt asks for, as aoni does not know the form
+  (docs/design.md 4.6), and guides the human through it. Once a thread of
+  the round has been opened, the human has spoken in the form, and aoni
+  next gives no "action" and no "prompt", as in AgentReview once a review
+  of the round is recorded: the agent answers the "threads"
   (thread.feature).
 
   The prompt refers to what aoni next gives beside it rather than
@@ -1011,6 +1014,26 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON without "action"
     And stdout is JSON without "prompt"
+
+  @skip
+  Scenario: A change back in HumanReview after a fix is told to guide the human again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "aoni answer"
 
   @skip
   Scenario Outline: A change in HumanReview whose HumanReview settings are not valid reports its own failure
