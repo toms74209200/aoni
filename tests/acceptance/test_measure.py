@@ -339,6 +339,54 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
     assert said["action"] == "review-workflow", said
 
 
+def recorded_review(workspace, environment):
+    """Gives the file of the workflow review that aoni recorded last."""
+    reviews = [path for path in statistics(workspace, environment) if "review" in json.loads(path.read_text())]
+    assert reviews, statistics(workspace, environment)
+    return max(reviews, key=lambda path: int(path.stem))
+
+
+@given(parsers.re(r"a merged change of (?P<lines>\d+) changed lines? whose workflow review was not recorded"), converters={"lines": int})
+@replayed("merged", "discussed")
+def merged_change_review_lost(aoni_binary, workspace, environment, fake_gh, merged, lines):
+    """Merges a change that reviews the workflow, then removes its workflow review, as an aoni next that failed to record it."""
+    said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+    assert said["action"] == "review-workflow", said
+    recorded_review(workspace, environment).unlink()
+
+
+@given(
+    parsers.re(r"a merged change of (?P<lines>\d+) changed lines? whose workflow review was recorded with no change named"),
+    converters={"lines": int},
+)
+@replayed("merged", "discussed")
+def merged_change_review_unnamed(aoni_binary, workspace, environment, fake_gh, merged, lines):
+    """Merges a change that reviews the workflow, then removes the change from the record of its workflow review."""
+    said = merge(aoni_binary, workspace, environment, fake_gh, merged, lines)
+    assert said["action"] == "review-workflow", said
+    review = recorded_review(workspace, environment)
+    review.write_text(json.dumps({key: value for key, value in json.loads(review.read_text()).items() if key != "change"}))
+
+
+@given(parsers.parse('the change "{branch}" has reviewed the workflow'))
+@replayed("merged", "discussed")
+def change_reviewed_workflow(aoni_binary, workspace, environment, branch):
+    """Runs aoni next on the merged change of branch, which says to review the workflow, then returns to the branch."""
+    current = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    git(workspace, environment, "switch", "-q", branch)
+    result = run(aoni_binary, workspace, environment, ["next"])
+    git(workspace, environment, "switch", "-q", current)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
+
+
+@then(parsers.parse('a workflow review of the change "{branch}" is recorded'))
+def review_recorded(workspace, environment, branch):
+    assert json.loads(recorded_review(workspace, environment).read_text()) == {"review": "workflow", "change": branch}
+
+
 @given(
     parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?P<event>.+)(?<!reviewed the workflow)"),
     converters={"lines": int},
