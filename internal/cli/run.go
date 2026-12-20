@@ -323,6 +323,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return change.ParseCostCheck(settings, checks)
 		}
 	}
+	costedAmong := func(checks []change.Check) func() (change.CostCheck, error) {
+		return costed(func() ([]change.Check, error) { return checks, nil })
+	}
 	chargedRules := func(changeLedger ledger.Ledger, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
 		switch j := judging.(type) {
@@ -1066,7 +1069,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
 				}
-				steps, err := change.ParsePlan(checks, rules, change.OnTask, diff, costed(func() ([]change.Check, error) { return checks, nil }))
+				steps, err := change.ParsePlan(checks, rules, change.OnTask, diff, costedAmong(checks))
 				if err != nil {
 					return 2, err
 				}
@@ -1197,7 +1200,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					steps, err := change.ParsePlan(checks, rules, change.OnEdit, e.Changed, costed(func() ([]change.Check, error) { return checks, nil }))
+					steps, err := change.ParsePlan(checks, rules, change.OnEdit, e.Changed, costedAmong(checks))
 					if err != nil {
 						return 2, err
 					}
