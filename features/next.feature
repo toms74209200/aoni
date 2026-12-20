@@ -945,7 +945,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "action" is "human-review"
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
-    And the "prompt" on stdout contains "decisions"
+    And the "prompt" on stdout contains "why_not"
     And the "prompt" on stdout contains "findings"
     And the "prompt" on stdout contains "aoni answer"
     And the "prompt" on stdout contains "aoni review --reply"
