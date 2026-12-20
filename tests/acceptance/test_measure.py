@@ -26,7 +26,6 @@ MEASURES = [
     "lead-time",
     "must-threads",
     "shift-right-threads",
-    "tokens-per-changed-line",
 ]
 
 USAGE = r"(?P<input>\d+) input, (?P<creation>\d+) cache creation, (?P<read>\d+) cache read and (?P<output>\d+) output tokens"
@@ -222,6 +221,14 @@ def branch_exists(workspace, environment, branch):
     return found.returncode == 0
 
 
+def write_cost_check(workspace, name, command):
+    """Writes in the working tree a check name that runs command, and settings that name it the cost check."""
+    check = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    check.write_text(f'command = {json.dumps(command)}\nsize = "small"\n')
+    (workspace / ".shampoo" / "settings.toml").write_text(f"[state-machine.workflow-review]\ncost-check = {json.dumps(name)}\n")
+
+
 def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event=""):
     """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch.
 
@@ -238,7 +245,12 @@ def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event="")
     github = fake_gh / "github.json"
     earlier = json.loads(github.read_text())["pull_requests"] if github.exists() else []
     open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event)
+    if event == "was costly":
+        write_cost_check(workspace, "costly", "exit 1")
     result = run(aoni_binary, workspace, environment, ["next"])
+    if event == "was costly":
+        (workspace / ".shampoo" / "checks" / "costly.toml").unlink()
+        (workspace / ".shampoo" / "settings.toml").unlink()
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["state"] == "Merged", result.stdout
     state = json.loads(github.read_text())
@@ -528,3 +540,64 @@ def must_threads_of_merged(result, merged, discussed, policy):
 @then('the "must-threads" on stdout are none')
 def no_must_threads(result):
     assert "must-threads" not in json.loads(result.stdout), result.stdout
+
+
+@given(parsers.parse('a check "{name}" that prints its records and exits 1'))
+def check_printing_records(workspace, name):
+    check = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    check.parent.mkdir(parents=True, exist_ok=True)
+    check.write_text('command = "cat <records>; exit 1"\n')
+
+
+@given(parsers.parse('"aoni next" has exited {code:d}'))
+def next_exited(aoni_binary, workspace, environment, code):
+    result = run(aoni_binary, workspace, environment, ["next"])
+    assert result.returncode == code, (result.stdout, result.stderr)
+
+
+def costly(result, check, branch):
+    """Gives the output of the cost check on stdout, which must be check on the change of branch."""
+    verdict = json.loads(result.stdout)["costly"]
+    assert verdict["change"] == branch and verdict["check"] == check, verdict
+    return verdict["output"]
+
+
+@then(parsers.parse('the "costly" on stdout is the check "{check}" of the change "{branch}" with "{output}"'))
+def costly_is(result, check, branch, output):
+    assert output in costly(result, check, branch)
+
+
+@then(
+    parsers.parse(
+        'the "costly" on stdout is the check "{check}" of the change "{branch}" with the records of every merged change, the change "{last}" last'
+    )
+)
+def costly_with_records(workspace, environment, result, check, branch, last):
+    given = [json.loads(line) for line in costly(result, check, branch).splitlines() if line.strip()]
+    paths = sorted(statistics(workspace, environment), key=lambda path: int(path.stem))
+    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
+    assert recorded[-1]["change"] == last, recorded
+    assert given == recorded, given
+
+
+@then(
+    parsers.parse(
+        'the "costly" on stdout is the check "{check}" of the change "{branch}" with the records of the merged changes up to the change "{last}", none of the change "{later}"'
+    )
+)
+def costly_with_records_up_to(workspace, environment, result, check, branch, last, later):
+    given = [json.loads(line) for line in costly(result, check, branch).splitlines() if line.strip()]
+    paths = sorted(statistics(workspace, environment), key=lambda path: int(path.stem))
+    recorded = [record for record in (json.loads(path.read_text()) for path in paths) if "change" in record]
+    changes = [record["change"] for record in recorded]
+    assert changes.index(later) > changes.index(last), changes
+    assert given == recorded[: changes.index(last) + 1], given
+
+
+@then(parsers.re(r'the last record the check "(?P<check>[^"]+)" printed holds "changed-lines" at (?P<lines>\d+) and ' + USAGE))
+def last_record_printed(result, check, lines, input, creation, read, output):
+    verdict = json.loads(result.stdout)["costly"]
+    assert verdict["check"] == check, verdict
+    last = [json.loads(line) for line in verdict["output"].splitlines() if line.strip()][-1]
+    assert last["changed-lines"] == int(lines), last
+    assert last["tokens"] == {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}, last

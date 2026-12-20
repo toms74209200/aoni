@@ -159,7 +159,14 @@ Feature: Checking the work of the change
   moves the change to Stuck once. A check that no rule points to runs,
   and a failure of it counts among the failed runs, as before, though
   shampoo does not run it: it belongs to no rule, so no rule's count
-  holds it. A rule's counts are those of the time budget in their window:
+  holds it. The cost check, the check that "cost-check" under
+  [state-machine.workflow-review] of .shampoo/settings.toml names, does
+  not run: it judges a merged change, and aoni next runs it once the
+  change is merged (measure.feature). aoni guard task reads "cost-check"
+  from the working tree when .shampoo/checks/ holds a check that no rule
+  points to, as aoni next reads it, and a value aoni next cannot read is
+  its own failure, told to the human with exit 2, and the change stays in
+  Editing. A rule's counts are those of the time budget in their window:
   aoni counts them from the ledger of the change, they start again with
   the direction of the human recorded in Stuck, and a run moving the
   change to AgentReview leaves them, as shampoo's do. aoni reads a rule's
@@ -603,6 +610,48 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "AgentReview"
     And the check "lint" has run once
     And the check "commit-message" has not run
+
+  @skip
+  @sha:d39a2d594242
+  Scenario: The cost check does not run when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that records that it ran
+    And a check "costly" that records that it ran
+    And a settings file committed on the branch with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And stdout is empty
+    And "aoni next" reports the state "AgentReview"
+    And the check "lint" has run once
+    And the check "costly" has not run
+
+  @skip
+  @sha:6f7a75206d5c
+  Scenario Outline: A cost check aoni cannot read is its own failure when the work is declared done
+    Given a git repository on the branch "add-greeting"
+    And a check "costly" that records that it ran
+    And a settings file committed on the branch with the line <line>
+    And "main.go" changed in the working tree
+    And the scope of the change has been agreed
+    When the agent runs "aoni guard task"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "<said>"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | line                                                 | said            |
+      | state-machine.workflow-review.cost-check = 1         | cost-check      |
+      | state-machine.workflow-review.cost-check = ""        | cost-check      |
+      | state-machine.workflow-review.cost-check = "missing" | cost-check      |
+      | state-machine.workflow-review = 3                    | workflow-review |
+      | [state-machine.workflow-review                       | settings.toml   |
 
   @sha:33631d2153dd
   Scenario: The check of a rule whose paths miss the change does not run when the work is declared done

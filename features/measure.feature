@@ -34,21 +34,9 @@ Feature: Measuring the process of merged changes against its own history
   - "shift-right-threads": the threads of every round of HumanReview of
     the change marked shift right, the design discussions that Scoping
     left to review
-  - "tokens-per-changed-line": the tokens of the change, the sum of the
-    four kinds of its "tokens" (token-usage.feature), over its
-    "changed-lines": what the change cost the agent for its size, as
-    shampoo's workflow review weighs the tokens of a task, every kind
-    summed, against its changed lines
   A thread is counted by how it was classified and marked when it was
   resolved, after any correction of the human. A record written before
-  the threads were measured reads them as 0. "tokens-per-changed-line" is
-  read from the "tokens" and the "changed-lines" of the record, so every
-  record that holds tokens has it. A change with no "tokens", whose tokens
-  sum to 0, or with 0 changed lines has no value for it, as shampoo's
-  workflow review compares only the tasks with tokens and changed lines
-  both above 0: such a change counts for no limit and no effect of this
-  measure, and is no outlier on it. Its value is a ratio, not a count, so
-  it may have a fraction.
+  the threads were measured reads them as 0.
 
   The limit of a measure comes from the changes recorded before the
   change, the latest 20 of them, as shampoo's workflow review counts the
@@ -62,33 +50,73 @@ Feature: Measuring the process of merged changes against its own history
   10 tasks, no limit is drawn and no change is an outlier. Only the
   samples count, not the time they span. aoni reads no settings for them.
 
-  For "tokens-per-changed-line", of the latest 20 changes recorded before
-  the change, only those with a value count, as shampoo's workflow review
-  takes the latest 20 merged tasks and keeps those with tokens and changed
-  lines; with fewer than 10 of them, as shampoo's "min-cost-tasks"
-  (default 10), no limit is drawn on it. Its limit is drawn as every
-  other's, three deviations above the mean of the logs, and not with
-  shampoo's "cost-deviations" (default 2), which counts deviations of a
-  robust spread around a line that shampoo fits to the log of the tokens
-  over the log of the changed lines: the measure is one of the measures,
-  so its limit, its outliers and its effect are theirs, and aoni reads no
-  settings for it either. A change that is an outlier on it is what
-  shampoo's workflow review lists as "costly": a change cut too large or
-  across what the work needs shows in its tokens before it shows in
-  anything else.
+  When the change of the branch is an outlier on any measure, or the cost
+  check judges it costly (below), and no workflow review is recorded after
+  its measures, aoni next in Merged gives the "action" "review-workflow"
+  in place of "merged", as shampoo next does in place of a new task, with
+  the "outliers", one for each measure the change is an outlier on, in
+  the order above, each as {"change", "measure", "value", "limit"}: the
+  branch, the name of the measure, its value and its limit; and the
+  "costly", as {"change", "check", "output"}: the branch, the name of the
+  cost check and what it printed. "outliers" is left out when the change
+  is an outlier on no measure, and "costly" when the change is not
+  costly. It records the workflow review when it says so, as shampoo
+  does, so that the same change does not signal again. The agent then
+  looks for the special cause in the process, such as how the tasks are
+  cut, the policies or the checks, and takes the fix through the loop as
+  a change like any other. Otherwise the "action" is "merged". A change
+  on another branch goes on whatever the measures and the cost check say.
 
-  When the change of the branch is an outlier on any measure, and no
-  workflow review is recorded after its measures, aoni next in Merged
-  gives the "action" "review-workflow" in place of "merged", as shampoo
-  next does in place of a new task, with the "outliers", one for each
-  measure the change is an outlier on, in the order above, each as
-  {"change", "measure", "value", "limit"}: the branch, the name of the
-  measure, its value and its limit. It records the workflow review when
-  it says so, as shampoo does, so that the same change does not signal
-  again. The agent then looks for the special cause in the process, such
-  as how the tasks are cut, the policies or the checks, and takes the fix
-  through the loop as a change like any other. Otherwise the "action" is
-  "merged". A change on another branch goes on whatever the measures say.
+  What a change cost for its size is the project's to judge: aoni keeps
+  the state machine and the records, and the project weighs the tokens of
+  a change (token-usage.feature) against its changed lines, or whatever
+  else it reads in the records, as shampoo's workflow review lists a task
+  as "costly" by its own weighing. aoni draws no limit on the tokens and
+  reads no settings for them. The project writes the cost check as a
+  check of .shampoo/checks/<check>.toml, in shampoo's shape, and names it
+  with "cost-check" under [state-machine.workflow-review] of
+  .shampoo/settings.toml, beside "max-failed-attempts", as it names the
+  guide of HumanReview under [state-machine.human-review]. No rule names
+  the check: aoni guard task and aoni guard edit do not run it
+  (guard.feature), and shampoo runs no check that no rule names. While
+  the file, the table or the key is absent, no change is costly.
+
+  aoni next in Merged runs the cost check when it reads the outliers of
+  the change of the branch: after it has recorded the measures of the
+  change, while no workflow review is recorded after them and the budget
+  of failed workflow reviews is not spent (below), however few changes
+  are recorded before it. It runs the check once, through a shell from
+  the root of the repository, as aoni guard task runs a check, and runs
+  none of the checks it needs. In its command aoni replaces "<records>"
+  with the path of a file it writes for the run, as shampoo gives a check
+  the commit it checks as "<commit>". The file holds the records of the
+  merged changes as aoni recorded them, one JSON object a line, in the
+  order they were recorded, from the first up to the change of the
+  branch, the last line. The workflow reviews and the directions of the
+  human recorded beside them are not among them, nor are the changes
+  recorded after the change of the branch, so the check judges the change
+  against the history before it, however late aoni next runs it. Which
+  records the check weighs, and how, is the project's: aoni gives them
+  all, as recorded, a record written before a measure or the tokens were
+  recorded included. The check counts no time budget, no rule's budget
+  and no failed run: those are counts of the work of a change, and a
+  merged change has no work left to send back or to stop.
+
+  A cost check that exits 0 lets the change go, and one that exits 1
+  judges it costly. One that exits with any other code, such as a command
+  the shell cannot find or run, tells nothing of the change: it
+  misbehaved, and aoni next exits 2, with nothing on stdout and the check
+  and what it printed on stderr, as aoni guard task tells a misbehaving
+  check to the human. The change stays Merged and its measures stay
+  recorded, as when aoni next cannot delete the refs of the change
+  (review.feature), and no workflow review is recorded, so a later aoni
+  next runs the check again once the human has repaired it. aoni reads
+  "cost-check" from the working tree in Merged when it runs the cost
+  check, as it reads "max-failed-attempts" (below), the table in any shape
+  of TOML, beside other keys it ignores. A "cost-check" that is not a
+  string, is empty, or names no check of .shampoo/checks/, a
+  [state-machine.workflow-review] that is not a table, and a file that is
+  not TOML are aoni's own failure, the same way.
 
   A workflow review changes the process, so the recorded workflow review
   splits the merged changes into those before it and those after it. aoni
@@ -107,49 +135,51 @@ Feature: Measuring the process of merged changes against its own history
   root of the sum of the sample variance of the logs over the count on each
   side (Welch): "worse" when d is above 3e, "improved" when d is below -3e,
   and "unchanged" otherwise, the same three deviations as a limit. With no
-  spread on both sides, e is 0 and any difference is a change. For
-  "tokens-per-changed-line" each side counts only the changes with a
-  value, and its entry is left out while either side has fewer than 10 of
-  them, the same fewest as for its limit. The effect of one workflow
-  review only reports: whatever it says, aoni next gives the same
-  "action", and no command refuses and no check fails because of it. Only
-  workflow reviews that keep failing stop the loop (below).
+  spread on both sides, e is 0 and any difference is a change. The cost
+  check has no entry: aoni does not know what it weighs. The effect of
+  one workflow review only reports: whatever it says, aoni next gives the
+  same "action", and no command refuses and no check fails because of it.
+  Only workflow reviews that keep failing stop the loop (below).
 
   A workflow review has failed when its effect did not improve what it was
   raised for: of the measures the change that signaled was an outlier on,
   none has the "verdict" "improved", each "unchanged" or "worse". It is
   judged once, by the effect drawn from the first 10 changes recorded
   after it, the one aoni next first gives; a workflow review followed by
-  another before 10 changes, or none of whose measures has an entry in
-  that effect, is never judged. Failed workflow reviews are a budget, as
-  shampoo's are, in the manner of SRE's error budget: corrections of the
-  process that keep not working are for a human to decide (docs/design.md).
-  aoni counts the failed workflow reviews in a row, the latest judged ones
-  back to one that did not fail, as shampoo counts the workflow reviews
-  that failed in a row, and the count starts again with the direction of
-  a human (below). The limit is "max-failed-attempts" under
-  [state-machine.workflow-review] of .shampoo/settings.toml, 3 while the
-  file or the key is absent, as in shampoo. aoni reads it from the working
-  tree in Merged when it counts a failed workflow review, as aoni guard
-  task reads [state-machine.harness-repair] when a run fails: the table in
-  any shape of TOML, beside other keys it ignores. A
-  "max-failed-attempts" that is negative or not an integer, a
-  [state-machine.workflow-review] that is not a table, and a file that is
-  not TOML are aoni's own failure: aoni next exits 2, with nothing on
-  stdout and the reason on stderr.
+  another before 10 changes is never judged. A costly verdict is not among
+  what a workflow review was raised for: aoni has no measure of what the
+  cost check weighs, so it cannot tell whether the review improved it, and
+  the cost check goes on judging the changes after the review itself. So a
+  workflow review raised by the cost check alone, for no measure, is never
+  judged, and one raised by the cost check and outliers is judged by its
+  outliers. Failed workflow reviews are a budget, as shampoo's are, in the
+  manner of SRE's error budget: corrections of the process that keep not
+  working are for a human to decide (docs/design.md). aoni counts the
+  failed workflow reviews in a row, the latest judged ones back to one
+  that did not fail, as shampoo counts the workflow reviews that failed in
+  a row, and the count starts again with the direction of a human (below).
+  The limit is "max-failed-attempts" under [state-machine.workflow-review]
+  of .shampoo/settings.toml, 3 while the file or the key is absent, as in
+  shampoo. aoni reads it from the working tree in Merged when it counts a
+  failed workflow review, as aoni guard task reads
+  [state-machine.harness-repair] when a run fails: the table in any shape
+  of TOML, beside other keys it ignores. A "max-failed-attempts" that is
+  negative or not an integer, a [state-machine.workflow-review] that is
+  not a table, and a file that is not TOML are aoni's own failure: aoni
+  next exits 2, with nothing on stdout and the reason on stderr.
 
   While the count is over the limit, the budget is spent and the loop
   stops: every aoni next in Merged gives the "action" "hand-to-human" in
   place of "merged" and "review-workflow", as aoni next hands a change in
   Stuck to a human and as shampoo next hands the workflow to a human in
-  place of a review. It records no workflow review, and gives no
-  "outliers", "effect" or "must-threads" but the "reviews": the failed
-  workflow reviews counted, in the order they were recorded, each as
-  {"outliers", "effect"}, the "outliers" aoni next gave when it said to
-  review the workflow and the "effect" that judged it. aoni hands the
-  process over locally and opens no issue, unlike shampoo, since what a
-  review holds stays local (docs/requirements.md). A change already taken
-  goes on until it is Merged, as in shampoo.
+  place of a review. It records no workflow review, runs no cost check,
+  and gives no "outliers", "costly", "effect" or "must-threads" but the
+  "reviews": the failed workflow reviews counted, in the order they were
+  recorded, each as {"outliers", "effect"}, the "outliers" aoni next gave
+  when it said to review the workflow and the "effect" that judged it.
+  aoni hands the process over locally and opens no issue, unlike shampoo,
+  since what a review holds stays local (docs/requirements.md). A change
+  already taken goes on until it is Merged, as in shampoo.
 
   The human then gives a direction, which the agent records with aoni
   answer on the branch of a change in Merged, in the shape of a direction
@@ -568,64 +598,231 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And stdout is JSON without "must-threads"
 
-  @sha:cb736a4936ce
-  Scenario: A change beyond the limit of tokens per changed line reviews the workflow
+  @skip
+  @sha:dc06edb7a03e
+  Scenario: A change that used many tokens for its size is no outlier
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
     And the change has come to an open pull request with 1 changed line after it used 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
-    And stdout is JSON whose "action" is "review-workflow"
-    And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 20000 beyond 19902.61
+    And stdout is JSON whose "action" is "merged"
+    And stdout is JSON without "outliers"
 
-  @sha:e51d1e0f5737
-  Scenario Outline: A merged change with no tokens or no changed lines counts for no limit of tokens per changed line
+  @skip
+  @sha:1923c5b30360
+  Scenario: A change the cost check judges costly reviews the workflow
     Given a git repository on the branch "add-greeting"
-    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
-    And <change>
-    And the change has come to an open pull request with 1 changed line after it used 100000 tokens
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that records that it ran, prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
+    And stdout is JSON without "outliers"
+    And the check "costly" has run once
+
+  @skip
+  @sha:d8eec9201788
+  Scenario Outline: The cost check is named in the settings in any shape of TOML
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
-    And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 100000 beyond 19902.61
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
 
     Examples:
-      | change                                                    |
-      | a merged change of 10 changed lines                       |
-      | a merged change of 10 changed lines that used 0 tokens    |
-      | a merged change of 0 changed lines that used 10000 tokens |
+      | line                                                            |
+      | state-machine.workflow-review.cost-check = "costly"             |
+      | state-machine = { workflow-review = { cost-check = "costly" } } |
 
-  @sha:1e1b190336bf
-  Scenario: Only the changes with tokens among the latest 20 draw the limit of tokens per changed line
+  @skip
+  @sha:41d69986ddd6
+  Scenario: The cost check reads the tokens and the changed lines of the change
     Given a git repository on the branch "add-greeting"
-    And a merged change of 1 changed line that used 1000000 tokens
-    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
-    And 10 merged changes of 1 changed line each
-    And the change has come to an open pull request with 1 changed line after it used 100000 tokens
+    And the change has come to an open pull request with 2 changed lines after it used 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
+    And a check "costly" that prints its records and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the last record the check "costly" printed holds "changed-lines" at 2 and 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
+
+  @skip
+  @sha:86a7e3a7045e
+  Scenario: The cost check reads the records of the merged changes up to the change
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints its records and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
-    And the "outliers" on stdout are "tokens-per-changed-line" of the change "add-greeting" at 100000 beyond 19902.61
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of every merged change, the change "add-greeting" last
 
-  @sha:11b1e5a830a2
-  Scenario Outline: A merged change gives the effect on tokens per changed line of the changes with tokens
+  @skip
+  @sha:22826e0e6ce6
+  Scenario: The cost check reads no record of a change merged after the change
     Given a git repository on the branch "add-greeting"
-    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
-    And a merged change of 1 changed line that used 100000 tokens and reviewed the workflow
-    And 9 merged changes of 1 to 9 changed lines that each used 1000 tokens
-    And <change>
-    And the change has come to an open pull request with 10 changed lines after it used 1000 tokens
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1 changed line
+    And a check "costly" that prints its records and exits 1
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with the records of the merged changes up to the change "add-greeting", none of the change "merged-1"
+
+  @skip
+  @sha:c8c431360b2e
+  Scenario: A change beyond a limit that the cost check judges costly gives both the outliers and the costly
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And a check "costly" that prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
+
+  @skip
+  @sha:c3fd0aee83fb
+  Scenario: A costly change signals once
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that records that it ran, prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has said to review the workflow
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
-    And the "effect" on stdout holds "tokens-per-changed-line" from 3123.53 to 221.03, improved
+    And stdout is JSON without "costly"
+    And the check "costly" has run once
+
+  @skip
+  @sha:1d64347751b1
+  Scenario: A costly change stops no other change
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that records that it ran, prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has said to review the workflow
+    And the branch "fix-slicing" created from "master"
+    And the scope of the change has been agreed
+    And "slicing.txt" changed and committed on the branch
+    When the agent runs "aoni guard task"
+    Then the exit code is 0
+    And "aoni next" reports the state "AgentReview"
+    And the check "costly" has run once
+
+  @skip
+  @sha:0821310fc95c
+  Scenario Outline: A misbehaving cost check is told to the human
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints "broken" and exits <code>
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "costly"
+    And stderr contains "broken"
+    And the measures recorded for the change "add-greeting" hold "changed-lines" at 1
 
     Examples:
-      | change                                                    |
-      | a merged change of 10 changed lines                       |
-      | a merged change of 10 changed lines that used 0 tokens    |
-      | a merged change of 0 changed lines that used 10000 tokens |
+      | code |
+      | 2    |
+      | 3    |
+
+  @skip
+  @sha:d1c71fb56100
+  Scenario: A cost check repaired after it misbehaved is judged again
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that prints "too costly" and exits 1
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "costly" on stdout is the check "costly" of the change "add-greeting" with "too costly"
+
+  @skip
+  @sha:036962eeb653
+  Scenario Outline: A cost check aoni cannot read is its own failure
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And "aoni next" has given the "action" "merged"
+    And a check "costly" that prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      <line>
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "<said>"
+
+    Examples:
+      | line                                                 | said            |
+      | state-machine.workflow-review.cost-check = 1         | cost-check      |
+      | state-machine.workflow-review.cost-check = ""        | cost-check      |
+      | state-machine.workflow-review.cost-check = "missing" | cost-check      |
+      | state-machine.workflow-review = 3                    | workflow-review |
+      | [state-machine.workflow-review                       | settings.toml   |
 
   @sha:b2789073ff95
   Scenario: A merged change approved by the human records the approval of the human
@@ -1040,11 +1237,12 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-17" at 100 beyond 93.40
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
 
-  @sha:1038c503720d
-  Scenario: A workflow review whose effect holds none of the measures it was raised for is never judged
+  @skip
+  @sha:b58500ba625e
+  Scenario: A workflow review raised by the cost check alone is never judged
     Given a git repository on the branch "add-greeting"
-    And 10 merged changes of 1 to 10 changed lines that each used 10000 tokens
-    And a merged change of 1 changed line that used 100000 tokens and reviewed the workflow
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 1 changed line that was costly and reviewed the workflow
     And 10 merged changes of 1 to 10 changed lines
     And a merged change of 100 changed lines that reviewed the workflow
     And 9 merged changes of 1 to 9 changed lines
@@ -1060,6 +1258,23 @@ Feature: Measuring the process of merged changes against its own history
     And the "reviews" on stdout hold 1 failed workflow review
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-22" at 100 beyond 28.06
     And the review 1 on stdout was judged by "changed-lines" from 5.86 to 4.76, unchanged
+
+  @skip
+  @sha:b60d8950c091
+  Scenario: A workflow review raised by the cost check alone spends no budget
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 1 changed line that was costly and reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
 
   @sha:3c4d3943158c
   Scenario: The hand-over gives neither the outliers of the change nor the must threads
@@ -1079,6 +1294,27 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was judged by "changed-lines" from 6.47 to 6.18, unchanged
     And stdout is JSON without "outliers"
     And stdout is JSON without "must-threads"
+
+  @skip
+  @sha:d44ac5dca4f1
+  Scenario: The cost check does not run while the process is handed to a human
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines that reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And a check "costly" that records that it ran, prints "too costly" and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And stdout is JSON without "costly"
+    And the check "costly" has not run
 
   @sha:e82ac9c00e80
   Scenario Outline: An answer in Merged that gives no direction records nothing
