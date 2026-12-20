@@ -147,30 +147,6 @@ func TestOpen(t *testing.T) {
 		{name: "when Open with timed runs then returns them counted and read back under their direction", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.Time(1, 0, change.Overruns{"lint": true}), l.Time(1, 0, change.Overruns{"lint": false}), l.Time(1, 1, change.Overruns{"lint": false, "test": true}), l.Timings(1), l.Timings(0), l.Timing(1, 0), l.Timing(1, 1), l.Timing(0, 0)}
 		}, want: []any{change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 2}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"lint":true}` + "\n")}, change.Present{Content: []byte(`{"lint":false,"test":true}` + "\n")}, change.Absent{}}},
-		{name: "when Open with a screen started and an entry shown then returns the start, the mark and one screen", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{
-				l.Screen(1, 0, change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}),
-				l.Screen(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
-				l.Screen(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
-				l.Screens(1),
-				l.Screens(2),
-				l.ScreenOpened(1, 0),
-				l.ScreenMarked(1, 0, change.EntryShown{Thread: 3, Entry: 4}),
-				l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}),
-			}
-		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Counted{Entries: 1}, change.Counted{Entries: 0}, change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":42,"notes":[],"threads":[]}` + "\n")}, change.Present{Content: []byte{}}, change.Absent{}}},
-		{name: "when Open with the stop of a screen marked twice then returns preempted the second time apart from the screens", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{
-				l.Screen(1, 0, change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}),
-				l.Screen(1, 0, change.ScreenStop{}),
-				l.Screen(1, 0, change.ScreenStop{}),
-				l.Screen(1, 1, change.ScreenStop{}),
-				l.Screens(1),
-			}
-		}, want: []any{change.Recorded{}, change.Recorded{}, change.Preempted{}, change.Recorded{}, change.Counted{Entries: 1}}},
-		{name: "when Open with an entry classified then returns the classified mark apart from the shown one", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
-			return []any{l.Screen(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryClassified{Thread: 3, Entry: 4}), l.ScreenMarked(1, 0, change.EntryShown{Thread: 3, Entry: 4})}
-		}, want: []any{change.Recorded{}, change.Present{Content: []byte{}}, change.Absent{}}},
 		{name: "when Open with an edit passed twice then returns the last pass", branch: "feature", creation: change.Known{Entry: "entry"}, act: func(l Ledger, commonDir string) any {
 			return []any{l.EditPassed(), l.PassEdit(change.EditPass{Tree: "first"}), l.PassEdit(change.EditPass{Tree: "second"}), l.EditPassed(), l.EditFailed()}
 		}, want: []any{change.Absent{}, nil, nil, change.Present{Content: []byte(`{"tree":"second"}` + "\n")}, change.Absent{}}},

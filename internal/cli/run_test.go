@@ -87,15 +87,8 @@ func TestRun(t *testing.T) {
 		wantLedger    map[[3]string]any
 		wantMerged    []any
 
-		screens         map[change.ReviewIndex]change.Count
-		opened          change.LedgerRead
-		screenRecording change.Recording
-		screenComments  func(string, change.Command, change.Port) ([]byte, error)
-		stopScreen      func(change.Pid) error
-		stderr          io.Writer
-		wantStderr      string
-		wantScreened    []any
-		wantCalls       []any
+		stderr     io.Writer
+		wantStderr string
 	}{
 		{name: "when Run with next on a change branch with no decisions in the ledger then returns 0 with the state Scoping as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
@@ -610,13 +603,13 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: nil, want: 2, wantErr: errors.New("the work done was not recorded: <nil>"), wantLedger: nil},
 		{name: "when Run with guard without task then returns 2 with the usage", args: []string{"guard"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with guard followed by another argument then returns 2 with the usage", args: []string{"guard", "pr"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with guard task followed by more arguments then returns 2 with the usage", args: []string{"guard", "task", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with policies then returns 0 with every policy and asking a human as text", args: []string{"policies"}, topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(root string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "layout", Content: []byte("text = 'The policy layout.'")}, {Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'\nexample = 'fmt.Println(greeting)'")}}, nil
 		}, want: 0, wantStdout: "# Policies of this project (.shampoo/policies/)\n\n## layout\n\nThe policy layout.\n\n## functions\n\nThe policy functions.\n\nfmt.Println(greeting)\n\n# Asking a human (aoni)\n\nWhen the policies and the agreed scope of the change do not settle a decision,\nor a policy tells you to ask, do not decide it: ask a human with aoni ask,\ngiving the question as JSON on stdin:\n\n    echo '{\"decision\": \"...\", \"alternatives\": \"...\", \"tradeoffs\": \"...\"}' | aoni ask\n\n- decision: what is to be decided\n- alternatives: how else it could be built\n- tradeoffs: what each costs, such as ease of use\n\nThe change then waits in Asking, and the work stops until the answer comes.\n"},
@@ -637,7 +630,7 @@ func TestRun(t *testing.T) {
 		{name: "when Run with policies followed by an argument then returns 2 with the usage", args: []string{"policies", "--json", "all"}, want: 2, wantErr: errors.New("usage: aoni policies [--json]: aoni policies takes no argument \"all\"")},
 		{name: "when Run with task alone then returns 2 with the usage", args: []string{"task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with guard task on the default branch then returns 1 naming the default branch", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
 		}, want: 1, wantErr: errors.New("the default branch \"trunk\" holds no change; switch to the branch of a change")},
@@ -681,25 +674,6 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
-		{name: "when Run with next on a change branch in HumanReview with a review screen set then returns 0 with the action screen", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readChecks: func(string) ([]change.CheckFile, error) {
-			return nil, nil
-		}, treeOf: func(change.Hash) (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000002", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"screen\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview whose latest review found settled findings then returns 0 listing each with its resolution", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -719,25 +693,6 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{Entries: 2}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"declined"}`)}, change.Present{Content: []byte(`{"id":2,"resolution":"accepted"}`)}}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[{\"alternative\":\"a\",\"id\":1,\"resolution\":\"declined\",\"severity\":\"imo\",\"tradeoff\":\"t\"},{\"fix\":\"f\",\"id\":2,\"resolution\":\"accepted\",\"severity\":\"nit\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
-		{name: "when Run with next on a change branch in HumanReview with a review screen set and a settled finding then returns 0 listing it with its resolution", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readChecks: func(string) ([]change.CheckFile, error) {
-			return nil, nil
-		}, treeOf: func(change.Hash) (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000002", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{Entries: 1}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"accepted"}`)}}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"screen\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[{\"fix\":\"f\",\"id\":1,\"resolution\":\"accepted\",\"severity\":\"nit\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview whose ledger holds no question asked then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -757,63 +712,6 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, question: change.Absent{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: it holds no question 0"), wantLedger: nil},
-		{name: "when Run with next on a change branch in HumanReview with a review screen not in its shape then returns 0 with the action screen", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readChecks: func(string) ([]change.CheckFile, error) {
-			return nil, nil
-		}, treeOf: func(change.Hash) (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000002", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("screen = \"difit\"\n"), nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"screen\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
-		{name: "when Run with next on a change branch in HumanReview whose settings cannot be read then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readChecks: func(string) ([]change.CheckFile, error) {
-			return nil, nil
-		}, treeOf: func(change.Hash) (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000002", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return nil, errors.New("permission denied")
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("cannot read .shampoo/settings.toml: permission denied"), wantLedger: nil},
-		{name: "when Run with next on a change branch in HumanReview outside a working tree then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "", errors.New("not a git repository")
-		}, readChecks: func(string) ([]change.CheckFile, error) {
-			return nil, nil
-		}, treeOf: func(change.Hash) (string, error) {
-			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, headTree: func() (string, error) {
-			return "0000000000000000000000000000000000000002", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return nil, nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("cannot find the root of the repository: not a git repository"), wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview and no tree of the creation then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2780,176 +2678,6 @@ func TestRun(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a","choice":"rescope"}`)}, rescoped: change.Absent{}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, want: 0, wantStdout: "{\"state\":\"Scoping\"}\n"},
-		{name: "when Run with next out of HumanReview with a screen recorded then returns 0 stopping it once with a line naming its url", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900 is stopped, as the change has left HumanReview, and what the human wrote there since its last sync is not recorded; the human says it in the conversation if it is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}, wantCalls: []any{"/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}},
-		{name: "when Run with next out of HumanReview with a screen recorded that does not answer then returns 0 with a line naming its url signalling nothing", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return nil, errors.New("connection refused")
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900 is stopped, as the change has left HumanReview, and what the human wrote there since its last sync is not recorded; the human says it in the conversation if it is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}, wantCalls: []any{"/repo", change.Command("difit"), change.Port(4900)}},
-		{name: "when Run with next out of HumanReview with a screen whose stop another next marked first then returns 0 with no line signalling nothing", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Preempted{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview with a screen whose stop cannot be marked then returns 2 signalling nothing", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot mark in the ledger that aoni stops the review screen at http://localhost:4900: permission denied"), wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview whose screens cannot be counted then returns 2 marking nothing", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Uncountable{Err: fs.ErrPermission}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New("cannot count the review screens of the round of the review 0 in the ledger: permission denied")},
-		{name: "when Run with next out of HumanReview with a screen and no root of the repository then returns 0 with a line that it cannot be stopped", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "", errors.New("not a git repository")
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900, of the process 41, cannot be stopped (cannot find the root of the repository: not a git repository), so it still takes what the human writes there, which aoni does not record; close it and say in the conversation what is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview with a screen and unreadable settings then returns 0 with a line that it cannot be stopped", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return nil, fs.ErrPermission
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900, of the process 41, cannot be stopped (cannot read .shampoo/settings.toml: permission denied), so it still takes what the human writes there, which aoni does not record; close it and say in the conversation what is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview with a screen and a screen not in its shape then returns 0 with a line that it cannot be stopped", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("screen = { command = 1 }\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900, of the process 41, cannot be stopped ([screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank), so it still takes what the human writes there, which aoni does not record; close it and say in the conversation what is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview with a screen and no screen set then returns 0 with a line that it cannot be stopped", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[orchestrator]\nmerge = \"squash\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"AgentReview\",\"findings\":[{\"fix\":\"f\",\"id\":1,\"severity\":\"nit\"}]}\n", wantStderr: "the review screen at http://localhost:4900, of the process 41, cannot be stopped (no review screen is set in [screen] of .shampoo/settings.toml to ask it), so it still takes what the human writes there, which aoni does not record; close it and say in the conversation what is still meant\n", wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with next out of HumanReview with a screen stopped and an invalid stderr then returns 2 with the write error", args: []string{"next"}, head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
-		}, read: func(string, string, change.Known) change.LedgerRead {
-			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
-		}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Absent{}, screens: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, screenRecording: change.Recorded{}, stderr: (*os.File)(nil), want: 2, wantErr: errors.New("cannot say what became of the review screen: invalid argument"), wantScreened: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}, wantCalls: []any{"/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}},
 		{name: "when Run with agree after a rescope then returns 0 recording the decisions under the rescope", args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3295,19 +3023,19 @@ func TestRun(t *testing.T) {
 		}, stdin: `{"answer": "drop it", "choice": "abandon"}`, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni answer recorded its answer first; that answer stays in the ledger"), wantLedger: nil},
 		{name: "when Run with approve followed by more arguments then returns 2 with the usage", args: []string{"approve", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with no command then returns 2 with the usage", args: []string{}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with an unknown command then returns 2 with the usage", args: []string{"status"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with next followed by more arguments then returns 2 with the usage", args: []string{"next", "now"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with help followed by more arguments then returns 2 with the usage", args: []string{"help", "next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
-		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")},
+		}, want: 2, wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")},
 		{name: "when Run with an undefined flag then returns 2 with the flag's error", args: []string{"-x", "next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, want: 2, wantErr: errors.New("flag provided but not defined: -x")},
@@ -3316,7 +3044,7 @@ func TestRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout bytes.Buffer
 			recorded := map[[3]string]any{}
-			var merged, screened, calls []any
+			var merged []any
 			held, unheld := false, false
 			open := func(dir string, branch string, creation change.Known) ledger.Ledger {
 				return ledger.Ledger{
@@ -3405,19 +3133,6 @@ func TestRun(t *testing.T) {
 					Reviewed: func() change.Count {
 						unheld = unheld || !held
 						return tt.reviewed
-					},
-					Screens: func(index change.ReviewIndex) change.Count {
-						unheld = unheld || !held
-						return cmp.Or(tt.screens[index], change.Count(change.Counted{}))
-					},
-					ScreenOpened: func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead {
-						unheld = unheld || !held
-						return tt.opened
-					},
-					Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
-						unheld = unheld || !held
-						screened = append(screened, review, index, record)
-						return tt.screenRecording
 					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						unheld = unheld || !held
@@ -3658,32 +3373,20 @@ func TestRun(t *testing.T) {
 				return tt.dropping
 			}
 
-			screenComments := func(root string, command change.Command, port change.Port) ([]byte, error) {
-				unheld = unheld || !held
-				calls = append(calls, root, command, port)
-				return tt.screenComments(root, command, port)
-			}
-
-			stopScreen := func(pid change.Pid) error {
-				unheld = unheld || !held
-				calls = append(calls, pid)
-				return tt.stopScreen(pid)
-			}
-
 			var buffer bytes.Buffer
 			stderr := cmp.Or[io.Writer](tt.stderr, &buffer)
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, nil, nil, readWorkflows, tt.readPolicies, nil, tt.treeOf, keep, drop, nil, nil, screenComments, nil, stopScreen, nil, now, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, nil, nil, readWorkflows, tt.readPolicies, nil, tt.treeOf, keep, drop, now, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(screened, tt.wantScreened) || !reflect.DeepEqual(calls, tt.wantCalls) || held || unheld {
-				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, screened %v, calls %v, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, screened %v, calls %v, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, buffer.String(), screened, calls, held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped, tt.wantStderr, tt.wantScreened, tt.wantCalls)
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || held || unheld {
+				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped, tt.wantStderr)
 			}
 		})
 	}
 }
 
 func TestRunHelp(t *testing.T) {
-	commands := []string{"aoni next", "aoni agree", "aoni ask", "aoni answer", "aoni guard task", "aoni guard edit", "aoni hook task", "aoni hook edit", "aoni review", "aoni approve", "aoni screen", "aoni policies", "aoni init", "aoni version", "aoni help"}
+	commands := []string{"aoni next", "aoni agree", "aoni ask", "aoni answer", "aoni guard task", "aoni guard edit", "aoni hook task", "aoni hook edit", "aoni review", "aoni approve", "aoni policies", "aoni init", "aoni version", "aoni help"}
 	tests := []struct {
 		name        string
 		args        []string
@@ -3700,7 +3403,7 @@ func TestRunHelp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			unnamed := []string{}
 			for _, command := range commands {
@@ -3727,15 +3430,15 @@ func TestRunVersion(t *testing.T) {
 		{name: "when Run with version then returns 0 with the version on stdout", args: []string{"version"}, want: 0, wantStdout: "dev\n", wantErr: nil, wantStderr: ""},
 		{name: "when Run with -v then returns 0 with the version on stdout", args: []string{"-v"}, want: 0, wantStdout: "dev\n", wantErr: nil, wantStderr: ""},
 		{name: "when Run with --version then returns 0 with the version on stdout", args: []string{"--version"}, want: 0, wantStdout: "dev\n", wantErr: nil, wantStderr: ""},
-		{name: "when Run with -v before a command then returns 2 with the usage", args: []string{"-v", "policies"}, want: 2, wantStdout: "", wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help"), wantStderr: ""},
-		{name: "when Run with version followed by more arguments then returns 2 with the usage", args: []string{"version", "next"}, want: 2, wantStdout: "", wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help"), wantStderr: ""},
+		{name: "when Run with -v before a command then returns 2 with the usage", args: []string{"-v", "policies"}, want: 2, wantStdout: "", wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help"), wantStderr: ""},
+		{name: "when Run with version followed by more arguments then returns 2 with the usage", args: []string{"version", "next"}, want: 2, wantStdout: "", wantErr: errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help"), wantStderr: ""},
 		{name: "when Run with --version given a value then returns 2 with the flag error", args: []string{"--version=false"}, want: 2, wantStdout: "", wantErr: errors.New("invalid boolean value \"false\" for -version: -version takes no value"), wantStderr: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -3873,7 +3576,7 @@ func TestRunInit(t *testing.T) {
 				path = "c/" + s.Name
 			}
 			return change.SettingWritten{Path: path}
-		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
+		}, want: 2, wantStdout: "", wantErr: `usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help`, wantRoots: []string{}, wantStderr: ""},
 		{name: "when Run with init and every policy kept with none marked for review then returns 0 reporting them kept with the notice of no policy marked on stderr", args: []string{"init"}, stdin: "", topLevel: func() (string, error) { return "/repo", nil }, readPolicies: func(string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "functions", Content: []byte("text = 'f'\n")}, {Name: "tests", Content: []byte("review = false\ntext = 't'\n")}}, nil
 		}, writeSetting: func(root string, setting change.Setting) change.SettingWriting {
@@ -3940,7 +3643,7 @@ func TestRunInit(t *testing.T) {
 				return tt.writeSetting(root, setting)
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(slices.Compact(roots), tt.wantRoots) {
 				t.Errorf("got %d, %q, %v, roots %q, stderr %q, want %d, %q, %s, roots %q", got, stdout.String(), err, roots, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantRoots)
@@ -4049,9 +3752,6 @@ func TestRunWithFailingStdio(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -4070,7 +3770,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -4166,9 +3866,6 @@ func TestRunHoldingTheLedger(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -4178,7 +3875,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -5231,9 +4928,6 @@ func TestRunGuardTaskChecks(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -5309,7 +5003,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, nil, runCheck, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, nil, runCheck, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(ruled) != fmt.Sprint(tt.wantRuled) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) || fmt.Sprint(cleared) != fmt.Sprint(tt.wantCleared) || stderr.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, released, run only while held", got, err, runs, declared, failed, timed, ruled, stopped, cleared, stderr.String(), held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed, tt.wantTimed, tt.wantRuled, tt.wantStopped, tt.wantCleared, tt.wantStderr)
@@ -5606,9 +5300,6 @@ func TestRunGuardTaskTimes(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -5652,7 +5343,7 @@ func TestRunGuardTaskTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || declared != tt.wantDeclared || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, declared %v, timed %v, stopped %v, want %d, %v, stderr %q, declared %v, timed %v, stopped %v", got, err, stderr.String(), declared, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantDeclared, tt.wantTimed, tt.wantStopped)
@@ -6256,9 +5947,6 @@ func TestRunGuardEditChecks(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
 					},
@@ -6345,7 +6033,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 				return []byte(tt.settings), tt.settingsErr
 			}
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, nil, nil, runCheck, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, nil, nil, runCheck, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(ruled, tt.wantRuled) || !reflect.DeepEqual(stopped, tt.wantStopped) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(cleared, tt.wantCleared) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, released, run only while held", got, err, runs, recorded, ruled, stopped, stderr.String(), cleared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded, tt.wantRuled, tt.wantStopped, tt.wantStderr, tt.wantCleared)
@@ -6422,9 +6110,6 @@ func TestRunGuardEditTimes(t *testing.T) {
 						return change.Counted{}
 					},
 					Reviewed: func() change.Count {
-						return change.Counted{}
-					},
-					Screens: func(change.ReviewIndex) change.Count {
 						return change.Counted{}
 					},
 					LegacyApproval: func() change.LedgerRead {
@@ -6513,7 +6198,7 @@ func TestRunGuardEditTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(timed, tt.wantTimed) || !reflect.DeepEqual(stopped, tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v, want %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v", got, err, stderr.String(), recorded, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantRecorded, tt.wantTimed, tt.wantStopped)
@@ -6873,9 +6558,6 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{Entries: len(reviews)}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						return change.Present{Content: reviews[index]}
 					},
@@ -6933,7 +6615,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -7185,9 +6867,6 @@ func TestRunReviewBudget(t *testing.T) {
 					Reviewed: func() change.Count {
 						return change.Counted{Entries: len(tt.reviews)}
 					},
-					Screens: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
 					Findings: func(index change.ReviewIndex) change.LedgerRead {
 						return change.Present{Content: []byte(tt.reviews[index])}
 					},
@@ -7243,1079 +6922,10 @@ func TestRunReviewBudget(t *testing.T) {
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, subjects, diff, interdiff, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
 				return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'")}}, nil
-			}, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
+			}, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(reviewed, tt.wantReviews) || !reflect.DeepEqual(stopped, tt.wantStop) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, released, recorded only while held", got, err, reviewed, stopped, buffer.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantReviews, tt.wantStop, tt.wantStderr, tt.wantKept)
-			}
-		})
-	}
-}
-
-func TestRunScreen(t *testing.T) {
-	tests := []struct {
-		name           string
-		head           func() (change.Branches, error)
-		commonDir      func() (string, error)
-		creation       func(string) (change.Creation, error)
-		headTree       func() (string, error)
-		decisions      change.LedgerRead
-		rounds         int
-		reviews        []string
-		threads        int
-		thread         string
-		said           []string
-		topLevel       func() (string, error)
-		readSettings   func(string) ([]byte, error)
-		screens        change.Count
-		earlier        map[change.ReviewIndex]change.Count
-		opened         change.LedgerRead
-		stopScreen     func(change.Pid) error
-		keptRefs       func(string, string) (change.KeptRefs, error)
-		numstat        string
-		now            time.Time
-		startScreen    func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error)
-		screenComments func(string, change.Command, change.Port) ([]byte, error)
-		recording      change.Recording
-		stdout         io.Writer
-		want           int
-		wantErr        error
-		wantStdout     string
-		wantStderr     string
-		wantCalls      []any
-		wantRecords    []any
-	}{
-		{name: "when Run with screen in Scoping then returns 1 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Absent{}, want: 1, wantErr: errors.New("the change is not in HumanReview; aoni screen opens the review screen of HumanReview only")},
-		{name: "when Run with screen in HumanReview with no screen set then returns 1 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[orchestrator]\nmerge = \"squash\"\n"), nil
-		}, want: 1, wantErr: errors.New("no review screen is set in [screen] of .shampoo/settings.toml; the human comments in the conversation, through aoni answer")},
-		{name: "when Run with screen in HumanReview with a screen not in its shape then returns 2 naming [screen] running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("screen = { command = 1 }\n"), nil
-		}, want: 2, wantErr: errors.New("[screen] of .shampoo/settings.toml is not a table whose command is a string that is not blank")},
-		{name: "when Run with screen in HumanReview whose settings cannot be read then returns 2 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return nil, fs.ErrPermission
-		}, want: 2, wantErr: errors.New("cannot read .shampoo/settings.toml: permission denied")},
-		{name: "when Run with screen in HumanReview outside a working tree then returns 2 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "", errors.New("not a git repository")
-		}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository")},
-		{name: "when Run with screen in HumanReview whose screens cannot be counted then returns 2 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Uncountable{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot count the review screens of the round in the ledger: permission denied")},
-		{name: "when Run with screen in HumanReview whose kept refs cannot be listed then returns 2 running no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "", errors.New("exit status 128")
-		}, want: 2, wantErr: errors.New("cannot list the refs of aoni that keep the trees of the change: exit status 128"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
-		{name: "when Run with screen in HumanReview whose screen fails to start then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"npx difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return nil, errors.New("exit status 127")
-		}, want: 2, wantErr: errors.New(`the review screen "npx difit" cannot start: exit status 127`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("npx difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}}},
-		{name: "when Run with screen in HumanReview whose screen gives no port then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"url": "http://localhost:4966"}`), nil
-		}, want: 2, wantErr: errors.New(`the review screen "difit" started, but what it printed is not in the shape of difit: the review screen gave no port, url and pid in {"url": "http://localhost:4966"}`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}}},
-		{name: "when Run with screen in HumanReview whose screen gives no comments then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return nil, errors.New("exit status 1")
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot give its comments: exit status 1`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview whose screen shows other threads than preloaded then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}]}]}`), nil
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966: the review screen shows 1 threads, but aoni started it with 0 notes and the 0 open threads of the round`), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a thread open then returns 0 with the url recording the screen with the thread preloaded", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}, {"id": "m2", "author": "agent"}]}]}`), nil
-		}, recording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStderr: "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\n", wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
-			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
-			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 1000000)},
-		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
-		}},
-		{name: "when Run with screen in HumanReview with a change that adds lines then returns 0 with the url recording the note of Scoping preloaded before the thread on line 1 of the first file with lines added", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, numstat: "0\t1\te\x002\t0\tg\x00", startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1", "author": "aoni"}]}, {"id": "t2", "messages": [{"id": "m2"}, {"id": "m3", "author": "agent"}]}]}`), nil
-		}, recording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
-			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "g", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "Scoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c", Author: "aoni"}, CreatedAt: time.Unix(1700000000, 0)},
-			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 1000000)},
-			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 2000000)},
-		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{"t1"}, Threads: []change.Preloaded{{Thread: 1, ID: "t2", Messages: []change.ScreenID{"m2", "m3"}}}},
-		}},
-		{name: "when Run with screen in HumanReview with a thread open whose screen cannot be recorded then returns 2 with the error having tried the one record of the screen with the thread preloaded", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 1, "threads": [{"id": "t1", "messages": [{"id": "m1"}, {"id": "m2", "author": "agent"}]}]}`), nil
-		}, recording: change.RecordFailed{Err: fs.ErrPermission}, now: time.Unix(1700000000, 0), want: 2, wantErr: errors.New("the review screen at http://localhost:4966 is open, but it cannot be recorded: permission denied"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
-			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
-			{ScreenComment: change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}, CreatedAt: time.Unix(1700000000, 1000000)},
-		}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1", "m2"}}}},
-		}},
-		{name: "when Run with screen in HumanReview whose screen another aoni screen recorded first then returns 1 recording no more", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.Preempted{}, want: 1, wantErr: errors.New("the review screen at http://localhost:4966 is open, but another aoni screen recorded a screen in its place first; run aoni screen again"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
-		{name: "when Run with screen in HumanReview whose screen cannot be recorded then returns 2 with the error", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("the review screen at http://localhost:4966 is open, but it cannot be recorded: permission denied"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
-		{name: "when Run with screen in HumanReview with the screen of an earlier round answering then returns 0 with the url having stopped the earlier screen by its pid saying so on stderr", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, `{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, earlier: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\nthe notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}, change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with screen in HumanReview with the screen of an earlier round not answering then returns 0 with the url signalling nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, `{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, earlier: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
-			if port == 4900 {
-				return nil, errors.New("exit status 1")
-			}
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the review screen of the earlier round at http://localhost:4900 is stopped, and what the human wrote there since its last sync is not recorded; the human writes it again in the new review screen at http://localhost:4966 if it is still meant\nthe notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}, change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with screen in HumanReview with the screen of an earlier round that cannot be stopped then returns 0 with the url naming the earlier screen by its url and pid", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, `{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, earlier: map[change.ReviewIndex]change.Count{0: change.Counted{Entries: 1}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return os.ErrProcessDone
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantStderr: "the earlier review screen at http://localhost:4900, of the process 41, cannot be stopped (os: process already finished), so it still takes what the human writes there, which aoni does not record; close it and go on in the new review screen at http://localhost:4966\nthe notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\n", wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4900), change.Pid(41)}, wantRecords: []any{change.ReviewIndex(1), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 42}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}, change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStop{}}},
-		{name: "when Run with screen in HumanReview whose earlier screens cannot be counted then returns 2 starting no screen", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, `{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, earlier: map[change.ReviewIndex]change.Count{0: change.Uncountable{Err: fs.ErrPermission}}, opened: change.Present{Content: []byte(`{"port":4900,"url":"http://localhost:4900","pid":41,"threads":[]}`)}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 42}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, stopScreen: func(change.Pid) error {
-			return nil
-		}, want: 2, wantErr: errors.New("cannot count the review screens of the round of the review 0 in the ledger: permission denied")},
-		{name: "when Run with screen in HumanReview and an invalid stdout then returns 2 with the write error", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4966, "url": "http://localhost:4966", "pid": 1}`), nil
-		}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"version": 0, "threads": []}`), nil
-		}, recording: change.Recorded{}, stdout: (*os.File)(nil), want: 2, wantStderr: "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\n", wantErr: errors.New("cannot write the url of the review screen: invalid argument"), wantCalls: []any{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}, "/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{change.ReviewIndex(0), change.ScreenIndex(0), change.ScreenStart{Opened: change.Opened{Port: 4966, URL: "http://localhost:4966", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{}}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var calls, records []any
-			held, unheld := false, false
-			open := func(_ string, _ string, creation change.Known) ledger.Ledger {
-				return ledger.Ledger{
-					Name: creation.Entry,
-					Hold: func() change.Holding {
-						held = true
-						return change.Held{Release: func() error {
-							held = false
-							return nil
-						}}
-					},
-					Read: func() change.LedgerRead {
-						return tt.decisions
-					},
-					LegacyDone: func() change.Declaration {
-						return change.Undeclared{}
-					},
-					Asked: func() change.Count {
-						return change.Counted{}
-					},
-					Answered: func() change.Count {
-						return change.Counted{}
-					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
-					Rounds: func() change.Count {
-						return change.Counted{Entries: tt.rounds}
-					},
-					Reviewed: func() change.Count {
-						return change.Counted{Entries: len(tt.reviews)}
-					},
-					Findings: func(index change.ReviewIndex) change.LedgerRead {
-						return change.Present{Content: []byte(tt.reviews[index])}
-					},
-					Resolved: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
-					Disputed: func(change.ReviewIndex, change.FindingID) change.LedgerRead {
-						return change.Absent{}
-					},
-					Threads: func(change.ReviewIndex) change.Count {
-						return change.Counted{Entries: tt.threads}
-					},
-					Thread: func(change.ReviewIndex, change.ThreadID) change.LedgerRead {
-						return change.Present{Content: []byte(tt.thread)}
-					},
-					Entries: func(change.ReviewIndex, change.ThreadID) change.Count {
-						return change.Counted{Entries: len(tt.said)}
-					},
-					Entry: func(_ change.ReviewIndex, _ change.ThreadID, at change.EntryIndex) change.LedgerRead {
-						return change.Present{Content: []byte(tt.said[at])}
-					},
-					LegacyApproval: func() change.LedgerRead {
-						return change.Absent{}
-					},
-					Approval: func(change.ReviewIndex) change.LedgerRead {
-						return change.Absent{}
-					},
-					Screens: func(review change.ReviewIndex) change.Count {
-						unheld = unheld || !held
-						if counted, earlier := tt.earlier[review]; earlier {
-							return counted
-						}
-						return tt.screens
-					},
-					ScreenOpened: func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead {
-						unheld = unheld || !held
-						return tt.opened
-					},
-					Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, index, record)
-						return tt.recording
-					},
-				}
-			}
-			keptRefs := func(branch string, name string) (change.KeptRefs, error) {
-				unheld = unheld || !held
-				calls = append(calls, branch, name)
-				return tt.keptRefs(branch, name)
-			}
-			startScreen := func(root string, command change.Command, commits change.Commits, comments []change.PacedComment) ([]byte, error) {
-				unheld = unheld || !held
-				calls = append(calls, root, command, commits, comments)
-				return tt.startScreen(root, command, commits, comments)
-			}
-			screenComments := func(root string, command change.Command, port change.Port) ([]byte, error) {
-				unheld = unheld || !held
-				calls = append(calls, root, command, port)
-				return tt.screenComments(root, command, port)
-			}
-			stopScreen := func(pid change.Pid) error {
-				unheld = unheld || !held
-				calls = append(calls, pid)
-				return tt.stopScreen(pid)
-			}
-			lineCounts := func(change.Commits) (string, error) {
-				unheld = unheld || !held
-				return tt.numstat, nil
-			}
-			var buffer, stderr bytes.Buffer
-			stdout := cmp.Or[io.Writer](tt.stdout, &buffer)
-
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, nil, stopScreen, lineCounts, func() time.Time { return tt.now }, nil, nil, nil, nil, bytes.NewReader(nil), stdout, &stderr)
-
-			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || buffer.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
-				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, buffer.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
-			}
-		})
-	}
-}
-
-func TestRunScreenSync(t *testing.T) {
-	tests := []struct {
-		name            string
-		head            func() (change.Branches, error)
-		commonDir       func() (string, error)
-		creation        func(string) (change.Creation, error)
-		headTree        func() (string, error)
-		decisions       change.LedgerRead
-		rounds          int
-		reviews         []string
-		threads         int
-		thread          string
-		said            []string
-		topLevel        func() (string, error)
-		readSettings    func(string) ([]byte, error)
-		screens         change.Count
-		opened          change.LedgerRead
-		shown           map[change.ThreadID]map[change.EntryIndex]change.LedgerRead
-		screenComments  func(string, change.Command, change.Port) ([]byte, error)
-		keptRefs        func(string, string) (change.KeptRefs, error)
-		numstat         string
-		now             time.Time
-		startScreen     func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error)
-		addComment      func(string, change.Command, change.Port, change.ScreenComment) error
-		stopScreen      func(change.Pid) error
-		wantStderr      string
-		remarkRecording change.Recording
-		screenRecording change.Recording
-		copyFailsAt     int
-		want            int
-		wantErr         error
-		wantStdout      string
-		wantCalls       []any
-		wantRecords     []any
-	}{
-		{name: "when Run with screen in HumanReview with a screen started then returns 0 with its url recording the new answer and the new thread of the human", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"b"}]},{"id":"t2","filePath":"f","position":{"side":"new","line":{"start":1,"end":2}},"messages":[{"id":"m3","body":"c"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.CopiedAnswer{Answer: "b", Classification: change.Classification{Severity: change.Unread{}, ShiftRight: change.Unmarked{}}, Copied: change.MessageCopied{Screen: 0, Message: "m2"}},
-			change.ReviewIndex(0), change.ThreadID(2), change.CopiedComment{Comment: change.Comment{Answer: "c", At: change.Position{File: "f", Side: change.NewSide{}, Start: 1, End: 2}}, Copied: change.ThreadCopied{Screen: 0, Thread: "t2", Message: "m3"}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started holding a new thread answered then returns 0 recording the thread and its answer", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 0, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"c"},{"id":"m2","body":"d"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.CopiedComment{Comment: change.Comment{Answer: "c", At: change.Position{File: "f", Side: change.NewSide{}, Start: 1, End: 1}}, Copied: change.ThreadCopied{Screen: 0, Thread: "t1", Message: "m1"}},
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.CopiedAnswer{Answer: "d", Classification: change.Classification{Severity: change.Unread{}, ShiftRight: change.Unmarked{}}, Copied: change.MessageCopied{Screen: 0, Message: "m2"}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started holding a thread and its answer the ledger records with their ids alone then returns 0 recording nothing twice", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 1, thread: `{"answer":"c","at":{"file":"f","side":"new","start":1,"end":1},"screen":{"index":0,"thread":"t1","message":"m1"}}`, said: []string{`{"answer":"d","screen":{"index":0,"message":"m2"}}`}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"c"},{"id":"m2","body":"d"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started holding a message in a resolved thread then returns 1 naming it with the url recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1","m2"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`, `{"answer":"r","choice":"resolve"}`}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"push-back: g","author":"agent"},{"id":"m3","body":"x"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 1, wantErr: errors.New(`the message m3 "x" of the review screen is not recorded: the thread 1 is resolved and takes no more entries; open a new thread instead`), wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started holding a new thread on no side then returns 1 naming it recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 0, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"both","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 1, wantErr: errors.New(`the message m1 "a" of the review screen is not recorded: at.side "both" is neither "old" nor "new"`), wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started holding an empty message in a known thread then returns 1 naming it recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":""}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 1, wantErr: errors.New(`the message m2 "" of the review screen is not recorded: answer is empty, null or only white space`), wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started whose known thread is gone then returns 0 recording its resolution", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.Resolve{Answer: "Resolved in the review screen", Choice: change.Resolving{}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started that has stopped then returns 0 with the url of a screen started again with the threads of the ledger saying so on stderr", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(_ string, _ change.Command, port change.Port) ([]byte, error) {
-			if port == 4966 {
-				return nil, errors.New("exit status 1")
-			}
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
-		}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return []byte(`{"port": 4967, "url": "http://localhost:4967", "pid": 1}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, now: time.Unix(1700000000, 0), want: 0, wantStdout: "{\"url\":\"http://localhost:4967\"}\n", wantStderr: "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:\n\nScoping\nscope: s\ndone_when: d\napproach: a\ncommit_plan: c\nthe review screen \"difit\" at http://localhost:4966 has stopped (exit status 1), so aoni started it again at http://localhost:4967 with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{
-			{ScreenComment: change.ScreenComment{Type: "thread", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "a", Author: "human"}, CreatedAt: time.Unix(1700000000, 0)},
-		}, "/repo", change.Command("difit"), change.Port(4967)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(1), change.ScreenStart{Opened: change.Opened{Port: 4967, URL: "http://localhost:4967", Pid: 1}, Notes: []change.ScreenID{}, Threads: []change.Preloaded{{Thread: 1, ID: "t1", Messages: []change.ScreenID{"m1"}}}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started that has stopped and cannot start again then returns 2 naming the command", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 0, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return nil, errors.New("exit status 1")
-		}, keptRefs: func(string, string) (change.KeptRefs, error) {
-			return "dddddddddddddddddddddddddddddddddddddddd 2222222222222222222222222222222222222222\n", nil
-		}, startScreen: func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error) {
-			return nil, errors.New("exit status 127")
-		}, want: 2, wantErr: errors.New(`the review screen "difit" cannot start: exit status 127`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", "/repo", change.Command("difit"), change.Commits{To: "dddddddddddddddddddddddddddddddddddddddd", From: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, []change.PacedComment{}}},
-		{name: "when Run with screen in HumanReview with a screen started not showing a reply of the agent then returns 0 adding the reply marked shown", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
-		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
-			return nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started whose start preloaded every reply of the agent with no mark of them then returns 0 adding nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1","m2"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"push-back: g","author":"agent"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 0, wantStdout: "{\"url\":\"http://localhost:4966\"}\n", wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started that refuses a reply of the agent then returns 2 naming the command with the reply marked shown first", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
-		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
-			return errors.New("exit status 1")
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show "push-back: g" in the thread 1: exit status 1`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966), "/repo", change.Command("difit"), change.Port(4966), change.ScreenComment{Type: "reply", FilePath: "f", Position: change.ScreenPosition{Side: change.NewSide{}, Start: 1, End: 1}, Body: "push-back: g", Author: "agent"}}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started whose reply cannot be marked shown then returns 2 with the error adding nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, said: []string{`{"stance":"push-back","grounds":"g"}`}, shown: map[change.ThreadID]map[change.EntryIndex]change.LedgerRead{1: {0: change.Absent{}}}, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"}]}]}`), nil
-		}, addComment: func(string, change.Command, change.Port, change.ScreenComment) error {
-			return nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966 cannot show "push-back: g" in the thread 1: cannot record in the ledger that the review screen shows it: permission denied`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ScreenIndex(0), change.EntryShown{Thread: 1, Entry: 0},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started that gives no JSON then returns 2 naming the command recording nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 0, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`threads`), nil
-		}, want: 2, wantErr: errors.New(`the review screen "difit" at http://localhost:4966: the review screen gave no JSON of its threads: invalid character 'h' in literal true (expecting 'r')`), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}},
-		{name: "when Run with screen in HumanReview with a screen started whose record is absent then returns 2 asking the screen nothing", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Absent{}, threads: 0, want: 2, wantErr: errors.New("the ledger is broken: it holds no review screen of the round")},
-		{name: "when Run with screen in HumanReview with a screen started whose answer is recorded as Preempted then returns 1 with the error", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"b"}]}]}`), nil
-		}, remarkRecording: change.Preempted{}, screenRecording: change.Recorded{}, want: 1, wantErr: errors.New("another aoni recorded in the threads first, so the message m2 \"b\" of the review screen is not recorded; run aoni screen again"), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.CopiedAnswer{Answer: "b", Classification: change.Classification{Severity: change.Unread{}, ShiftRight: change.Unmarked{}}, Copied: change.MessageCopied{Screen: 0, Message: "m2"}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started whose answer is recorded as RecordFailed then returns 2 with the error", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[{"thread":1,"id":"t1","messages":["m1"]}]}`)}, threads: 1, thread: `{"answer":"a","at":{"file":"f","side":"new","start":1,"end":1}}`, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"a"},{"id":"m2","body":"b"}]}]}`), nil
-		}, remarkRecording: change.RecordFailed{Err: fs.ErrPermission}, screenRecording: change.Recorded{}, want: 2, wantErr: errors.New("cannot record the message m2 \"b\" of the review screen: permission denied"), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.CopiedAnswer{Answer: "b", Classification: change.Classification{Severity: change.Unread{}, ShiftRight: change.Unmarked{}}, Copied: change.MessageCopied{Screen: 0, Message: "m2"}},
-		}},
-		{name: "when Run with screen in HumanReview with a screen started whose answer in a new thread cannot be recorded then returns 2 with the error", head: func() (change.Branches, error) {
-			return change.Branches{Current: "add-greeting"}, nil
-		}, commonDir: func() (string, error) {
-			return "/repo/.git", nil
-		}, creation: func(string) (change.Creation, error) {
-			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
-		}, headTree: func() (string, error) {
-			return "2222222222222222222222222222222222222222", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, reviews: []string{`{"findings":[],"tree":"2222222222222222222222222222222222222222"}`}, topLevel: func() (string, error) {
-			return "/repo", nil
-		}, readSettings: func(string) ([]byte, error) {
-			return []byte("[screen]\ncommand = \"difit\"\n"), nil
-		}, screens: change.Counted{Entries: 1}, opened: change.Present{Content: []byte(`{"port":4966,"url":"http://localhost:4966","pid":7,"threads":[]}`)}, threads: 0, screenComments: func(string, change.Command, change.Port) ([]byte, error) {
-			return []byte(`{"threads":[{"id":"t1","filePath":"f","position":{"side":"new","line":1},"messages":[{"id":"m1","body":"c"},{"id":"m2","body":"d"}]}]}`), nil
-		}, remarkRecording: change.Recorded{}, screenRecording: change.Recorded{}, copyFailsAt: 2, want: 2, wantErr: errors.New("cannot record the message m2 \"d\" of the review screen: permission denied"), wantCalls: []any{"/repo", change.Command("difit"), change.Port(4966)}, wantRecords: []any{
-			change.ReviewIndex(0), change.ThreadID(1), change.CopiedComment{Comment: change.Comment{Answer: "c", At: change.Position{File: "f", Side: change.NewSide{}, Start: 1, End: 1}}, Copied: change.ThreadCopied{Screen: 0, Thread: "t1", Message: "m1"}},
-			change.ReviewIndex(0), change.ThreadID(1), change.EntryIndex(0), change.CopiedAnswer{Answer: "d", Classification: change.Classification{Severity: change.Unread{}, ShiftRight: change.Unmarked{}}, Copied: change.MessageCopied{Screen: 0, Message: "m2"}},
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var calls, records []any
-			var copiedCount int
-			held, unheld, comments, written, added := false, false, tt.threads, map[change.ThreadID][]byte{}, map[change.ThreadID][][]byte{}
-			open := func(_ string, _ string, creation change.Known) ledger.Ledger {
-				return ledger.Ledger{
-					Name: creation.Entry,
-					Hold: func() change.Holding {
-						held = true
-						return change.Held{Release: func() error {
-							held = false
-							return nil
-						}}
-					},
-					Read: func() change.LedgerRead {
-						return tt.decisions
-					},
-					LegacyDone: func() change.Declaration {
-						return change.Undeclared{}
-					},
-					Asked: func() change.Count {
-						return change.Counted{}
-					},
-					Answered: func() change.Count {
-						return change.Counted{}
-					},
-					Stopped: func() change.Count {
-						return change.Counted{}
-					},
-					Directed: func() change.Count {
-						return change.Counted{}
-					},
-					Rounds: func() change.Count {
-						return change.Counted{Entries: tt.rounds}
-					},
-					Reviewed: func() change.Count {
-						return change.Counted{Entries: len(tt.reviews)}
-					},
-					Findings: func(index change.ReviewIndex) change.LedgerRead {
-						return change.Present{Content: []byte(tt.reviews[index])}
-					},
-					Resolved: func(change.ReviewIndex) change.Count {
-						return change.Counted{}
-					},
-					Disputed: func(change.ReviewIndex, change.FindingID) change.LedgerRead {
-						return change.Absent{}
-					},
-					Threads: func(change.ReviewIndex) change.Count {
-						return change.Counted{Entries: comments}
-					},
-					Thread: func(_ change.ReviewIndex, id change.ThreadID) change.LedgerRead {
-						if content, opened := written[id]; opened {
-							return change.Present{Content: content}
-						}
-						return change.Present{Content: []byte(tt.thread)}
-					},
-					Entries: func(_ change.ReviewIndex, id change.ThreadID) change.Count {
-						spoken := tt.said
-						if int(id) > tt.threads {
-							spoken = nil
-						}
-						return change.Counted{Entries: len(spoken) + len(added[id])}
-					},
-					Entry: func(_ change.ReviewIndex, id change.ThreadID, at change.EntryIndex) change.LedgerRead {
-						spoken := tt.said
-						if int(id) > tt.threads {
-							spoken = nil
-						}
-						if int(at) < len(spoken) {
-							return change.Present{Content: []byte(spoken[at])}
-						}
-						return change.Present{Content: added[id][int(at)-len(spoken)]}
-					},
-					LegacyApproval: func() change.LedgerRead {
-						return change.Absent{}
-					},
-					Approval: func(change.ReviewIndex) change.LedgerRead {
-						return change.Absent{}
-					},
-					Screens: func(change.ReviewIndex) change.Count {
-						unheld = unheld || !held
-						return tt.screens
-					},
-					ScreenOpened: func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead {
-						unheld = unheld || !held
-						return tt.opened
-					},
-					ScreenMarked: func(_ change.ReviewIndex, _ change.ScreenIndex, mark change.ScreenMark) change.LedgerRead {
-						unheld = unheld || !held
-						switch m := mark.(type) {
-						case change.EntryShown:
-							return cmp.Or[change.LedgerRead](tt.shown[m.Thread][m.Entry], change.Present{})
-						case change.EntryClassified:
-						}
-						return change.Present{}
-					},
-					Comment: func(review change.ReviewIndex, id change.ThreadID, comment change.Comment) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, id, comment)
-						content, err := json.Marshal(comment)
-						if err != nil {
-							t.Fatal(err)
-						}
-						written[id] = content
-						comments++
-						return tt.remarkRecording
-					},
-					Add: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, turn change.Turn) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, id, at, turn)
-						content, err := json.Marshal(turn)
-						if err != nil {
-							t.Fatal(err)
-						}
-						added[id] = append(added[id], content)
-						return tt.remarkRecording
-					},
-					CopyComment: func(review change.ReviewIndex, id change.ThreadID, comment change.CopiedComment) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, id, comment)
-						content, err := json.Marshal(comment)
-						if err != nil {
-							t.Fatal(err)
-						}
-						written[id] = content
-						comments++
-						copiedCount++
-						if copiedCount == tt.copyFailsAt {
-							return change.RecordFailed{Err: fs.ErrPermission}
-						}
-						return tt.remarkRecording
-					},
-					CopyAnswer: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, answer change.CopiedAnswer) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, id, at, answer)
-						content, err := json.Marshal(answer)
-						if err != nil {
-							t.Fatal(err)
-						}
-						added[id] = append(added[id], content)
-						copiedCount++
-						if copiedCount == tt.copyFailsAt {
-							return change.RecordFailed{Err: fs.ErrPermission}
-						}
-						return tt.remarkRecording
-					},
-					Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
-						unheld = unheld || !held
-						records = append(records, review, index, record)
-						return tt.screenRecording
-					},
-				}
-			}
-			screenComments := func(root string, command change.Command, port change.Port) ([]byte, error) {
-				unheld = unheld || !held
-				calls = append(calls, root, command, port)
-				return tt.screenComments(root, command, port)
-			}
-			keptRefs := func(branch string, name string) (change.KeptRefs, error) {
-				unheld = unheld || !held
-				calls = append(calls, branch, name)
-				return tt.keptRefs(branch, name)
-			}
-			startScreen := func(root string, command change.Command, commits change.Commits, comments []change.PacedComment) ([]byte, error) {
-				unheld = unheld || !held
-				calls = append(calls, root, command, commits, comments)
-				return tt.startScreen(root, command, commits, comments)
-			}
-			addComment := func(root string, command change.Command, port change.Port, comment change.ScreenComment) error {
-				unheld = unheld || !held
-				calls = append(calls, root, command, port, comment)
-				return tt.addComment(root, command, port, comment)
-			}
-			stopScreen := func(pid change.Pid) error {
-				unheld = unheld || !held
-				calls = append(calls, pid)
-				return tt.stopScreen(pid)
-			}
-			lineCounts := func(change.Commits) (string, error) {
-				unheld = unheld || !held
-				return tt.numstat, nil
-			}
-			var stdout, stderr bytes.Buffer
-
-			got, err := Run([]string{"screen"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, func() time.Time { return tt.now }, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
-
-			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(calls, tt.wantCalls) || !reflect.DeepEqual(records, tt.wantRecords) || held || unheld {
-				t.Errorf("got %d, %v, stdout %q, stderr %q, calls %v, records %v, held after the run %v, touched while not held %v, want %d, %v, stdout %q, stderr %q, calls %v, records %v, released, touched only while held", got, err, stdout.String(), stderr.String(), calls, records, held, unheld, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantCalls, tt.wantRecords)
 			}
 		})
 	}
