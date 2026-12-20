@@ -433,10 +433,19 @@ def abandoned_change(aoni_binary, workspace, environment, lines):
     )
 )
 def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh, discussed, lines, event):
+    """Takes the change of the branch to an open pull request, as for open_pull_request.
+
+    The pull requests of other branches, such as a change merged before, stay as they were.
+    """
     branch = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
+    github = fake_gh / "github.json"
+    earlier = json.loads(github.read_text())["pull_requests"] if github.exists() else []
     open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, int(lines), event or "")
+    state = json.loads(github.read_text())
+    state["pull_requests"] = [p for p in earlier if p["headRefName"] != branch] + state["pull_requests"]
+    github.write_text(json.dumps(state))
     discussed[branch] = event or ""
 
 
