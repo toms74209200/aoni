@@ -648,10 +648,10 @@ Feature: Measuring the process of merged changes against its own history
       | state-machine = { workflow-review = { cost-check = "costly" } } |
 
   @skip
-  Scenario Outline: The cost check weighs the tokens of the change against its changed lines
+  Scenario: The cost check reads the tokens and the changed lines of the change
     Given a git repository on the branch "add-greeting"
-    And the change has come to an open pull request with <lines> changed lines after it used 20000 tokens
-    And a check "costly" that fails above 10000 tokens per changed line
+    And the change has come to an open pull request with 2 changed lines after it used 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
+    And a check "costly" that prints its records and exits 1
     And the settings file changed in the working tree with
       """
       [state-machine.workflow-review]
@@ -659,12 +659,7 @@ Feature: Measuring the process of merged changes against its own history
       """
     When the agent runs "aoni next"
     Then the exit code is 0
-    And stdout is JSON whose "action" is "<action>"
-
-    Examples:
-      | lines | action          |
-      | 1     | review-workflow |
-      | 2     | merged          |
+    And the last record the check "costly" printed holds "changed-lines" at 2 and 2000 input, 4000 cache creation, 6000 cache read and 8000 output tokens
 
   @skip
   Scenario: The cost check reads the records of the merged changes up to the change

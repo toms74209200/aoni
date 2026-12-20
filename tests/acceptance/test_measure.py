@@ -4,7 +4,6 @@ import re
 import secrets
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -550,28 +549,6 @@ def check_printing_records(workspace, name):
     check.write_text('command = "cat <records>; exit 1"\n')
 
 
-COSTLY = """import json
-import sys
-
-change = [json.loads(line) for line in open(sys.argv[1]) if line.strip()][-1]
-tokens = sum(change.get("tokens", {{}}).values())
-lines = change.get("changed-lines", 0)
-if lines and tokens / lines > {limit}:
-    print(f"{{tokens / lines}} tokens per changed line")
-    sys.exit(1)
-"""
-
-
-@given(parsers.parse('a check "{name}" that fails above {limit:d} tokens per changed line'))
-def check_weighing_tokens(workspace, name, limit):
-    """Writes a check that fails when the last of the records, the change of the branch, used more than limit tokens per changed line."""
-    script = workspace.parent / f"{name}.py"
-    script.write_text(COSTLY.format(limit=limit))
-    check = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    check.parent.mkdir(parents=True, exist_ok=True)
-    check.write_text(f"command = {json.dumps(f'{sys.executable} {script} <records>')}\n")
-
-
 @given(parsers.parse('"aoni next" has exited {code:d}'))
 def next_exited(aoni_binary, workspace, environment, code):
     result = run(aoni_binary, workspace, environment, ["next"])
@@ -602,6 +579,7 @@ def costly_with_records(workspace, environment, result, check, branch, last):
     assert recorded[-1]["change"] == last, recorded
     assert given == recorded, given
 
+
 @then(
     parsers.parse(
         'the "costly" on stdout is the check "{check}" of the change "{branch}" with the records of the merged changes up to the change "{last}", none of the change "{later}"'
@@ -615,3 +593,11 @@ def costly_with_records_up_to(workspace, environment, result, check, branch, las
     assert changes.index(later) > changes.index(last), changes
     assert given == recorded[: changes.index(last) + 1], given
 
+
+@then(parsers.re(r'the last record the check "(?P<check>[^"]+)" printed holds "changed-lines" at (?P<lines>\d+) and ' + USAGE))
+def last_record_printed(result, check, lines, input, creation, read, output):
+    verdict = json.loads(result.stdout)["costly"]
+    assert verdict["check"] == check, verdict
+    last = [json.loads(line) for line in verdict["output"].splitlines() if line.strip()][-1]
+    assert last["changed-lines"] == int(lines), last
+    assert last["tokens"] == {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}, last
