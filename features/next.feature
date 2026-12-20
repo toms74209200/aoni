@@ -1357,6 +1357,27 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains "aoni answer"
 
   @skip
+  Scenario: A later round of HumanReview lists the views that hold over the whole change
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["web/**"] }, { show = "diagram", in = "HTML", changed-lines = 20 }]
+    And the scope of the change has been agreed
+    And "web/index.html" changed and committed on the branch
+    And the change of the branch has come to 20 changed lines
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "change" on stdout runs from the tree of the commit "Change lines.txt"
+    And the "prompt" on stdout has "- screenshot in HTML" before "- diagram in HTML"
+
+  @skip
   Scenario: A change in HumanReview whose views cannot be read as views reports its own failure
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", paths = ["web/**"], when = "the change alters the flow of a process" }]
