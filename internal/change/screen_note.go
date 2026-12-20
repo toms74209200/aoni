@@ -2,7 +2,6 @@ package change
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 )
 
@@ -10,21 +9,6 @@ type Noted struct {
 	Decided
 	Findings []Listed
 }
-
-//sumtype:decl
-type NotesPlace interface {
-	notesPlace()
-}
-
-type NotesOn struct {
-	File string
-	Side Side
-}
-
-type NotesUnplaced struct{}
-
-func (NotesOn) notesPlace()       {}
-func (NotesUnplaced) notesPlace() {}
 
 func ParseNoted(facts Facts, question func(OpenQuestion) LedgerRead, answer func(OpenQuestion) LedgerRead) (Noted, error) {
 	decided, err := ParseDecided(facts, question, answer)
@@ -95,111 +79,4 @@ func decisionBodies(decided Decided) []string {
 		))
 	}
 	return bodies
-}
-
-func NoteBodies(noted Noted) ([]string, error) {
-	bodies := decisionBodies(noted.Decided)
-	for _, listed := range noted.Findings {
-		var settled string
-		switch s := listed.Standing.(type) {
-		case Accepted, Declined:
-			settled = s.String()
-		case Unresolved:
-			return nil, fmt.Errorf("the finding %d of the review is not settled, so the change is not in HumanReview", listed.ID)
-		}
-		heading := fmt.Sprintf("AgentReview %s, %s", listed.Finding.Severity(), settled)
-		switch f := listed.Finding.(type) {
-		case Task:
-			cases := []string{}
-			for _, item := range f.Cases {
-				cases = append(cases, string(item))
-			}
-			bodies = append(bodies, noteBody(heading, noteField{key: "title", items: []string{string(f.Title)}}, noteField{key: "cases", items: cases}))
-		case Imo:
-			bodies = append(bodies, noteBody(heading, noteField{key: "alternative", items: []string{string(f.Alternative)}}, noteField{key: "tradeoff", items: []string{string(f.Tradeoff)}}))
-		case Nit:
-			bodies = append(bodies, noteBody(heading, noteField{key: "fix", items: []string{string(f.Fix)}}))
-		case ListedMust:
-			return nil, fmt.Errorf("the finding %d of the review is a must finding, so the change is not in HumanReview", listed.ID)
-		}
-	}
-	return bodies, nil
-}
-
-type numstatCounts struct {
-	path    string
-	added   uint64
-	removed uint64
-}
-
-func ParseNotesPlace(numstat string) (NotesPlace, error) {
-	counts := []numstatCounts{}
-	fields := []string{}
-	if numstat != "" {
-		fields = strings.Split(strings.TrimSuffix(numstat, "\x00"), "\x00")
-	}
-	for len(fields) > 0 {
-		record := fields[0]
-		fields = fields[1:]
-		added, rest, _ := strings.Cut(record, "\t")
-		removed, path, found := strings.Cut(rest, "\t")
-		if !found {
-			return nil, fmt.Errorf("the record %q of git diff --numstat names no file", record)
-		}
-		if path == "" {
-			if len(fields) < 2 || fields[0] == "" || fields[1] == "" {
-				return nil, fmt.Errorf("the rename record %q of git diff --numstat names no old and new path", record)
-			}
-			path = fields[1]
-			fields = fields[2:]
-		}
-		if added == "-" {
-			continue
-		}
-		addedLines, err := strconv.ParseUint(added, 10, 31)
-		if err != nil {
-			return nil, fmt.Errorf("the record %q of git diff --numstat counts no added lines: %w", record, err)
-		}
-		removedLines, err := strconv.ParseUint(removed, 10, 31)
-		if err != nil {
-			return nil, fmt.Errorf("the record %q of git diff --numstat counts no removed lines: %w", record, err)
-		}
-		counts = append(counts, numstatCounts{path: path, added: addedLines, removed: removedLines})
-	}
-	for _, c := range counts {
-		if c.added > 0 {
-			return NotesOn{File: c.path, Side: NewSide{}}, nil
-		}
-	}
-	for _, c := range counts {
-		if c.removed > 0 {
-			return NotesOn{File: c.path, Side: OldSide{}}, nil
-		}
-	}
-	return NotesUnplaced{}, nil
-}
-
-func NoteComments(place NotesPlace, bodies []string) []ScreenComment {
-	notes := []ScreenComment{}
-	switch p := place.(type) {
-	case NotesOn:
-		for _, body := range bodies {
-			notes = append(notes, ScreenComment{Type: "thread", FilePath: p.File, Position: ScreenPosition{Side: p.Side, Start: 1, End: 1}, Body: body, Author: "aoni"})
-		}
-	case NotesUnplaced:
-	}
-	return notes
-}
-
-func NotesAside(place NotesPlace, bodies []string) []string {
-	aside := []string{}
-	switch place.(type) {
-	case NotesOn:
-	case NotesUnplaced:
-		aside = append(aside, "the notes are not in the review screen, because the change adds and removes no line; here they are as the screen would show them, for the human:")
-		for _, body := range bodies {
-			aside = append(aside, "", body)
-		}
-	}
-	return aside
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, keptRefs func(string, string) (change.KeptRefs, error), startScreen func(string, change.Command, change.Commits, []change.PacedComment) ([]byte, error), screenComments func(string, change.Command, change.Port) ([]byte, error), addComment func(string, change.Command, change.Port, change.ScreenComment) error, stopScreen func(change.Pid) error, lineCounts func(change.Commits) (string, error), now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -137,7 +137,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, keptRefs, startScreen, screenComments, addComment, stopScreen, lineCounts, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -522,43 +522,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
-			last, err := change.ParseLeftScreen(state, facts.Reviews(), changeLedger.Screens, changeLedger.ScreenOpened)
-			if err != nil {
-				return 2, err
-			}
-			lines, err := change.LeftScreen(last, func(screen change.RecordedScreen) change.Recording {
-				return changeLedger.Screen(screen.Review, screen.Index, change.ScreenStop{})
-			}, func(screen change.Opened) error {
-				root, err := topLevel()
-				if err != nil {
-					return fmt.Errorf("cannot find the root of the repository: %w", err)
-				}
-				settings, err := settled()
-				if err != nil {
-					return err
-				}
-				screening := change.ParseScreening(settings)
-				switch sc := screening.(type) {
-				case change.ScreenSet:
-					return change.StopScreen(func(port change.Port) error {
-						_, err := screenComments(root, sc.Command, port)
-						return err
-					}, stopScreen)(screen)
-				case change.ScreenMisset:
-					return sc.Err
-				case change.NoScreen:
-					return errors.New("no review screen is set in [screen] of .shampoo/settings.toml to ask it")
-				}
-				return fmt.Errorf("the review screen is set in no known way: %v", screening)
-			})
-			if err != nil {
-				return 2, err
-			}
-			for _, line := range lines {
-				if _, err := fmt.Fprintln(stderr, line); err != nil {
-					return 2, fmt.Errorf("cannot say what became of the review screen: %w", err)
-				}
-			}
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
@@ -585,10 +548,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, err
 				}
-				settings, err := settled()
-				if err != nil {
-					return 2, err
-				}
 				noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
 				if err != nil {
 					return 2, err
@@ -601,19 +560,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Findings  []change.Listed       `json:"findings"`
 					Decisions change.Decided        `json:"decisions"`
 				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
-				switch change.ParseScreening(settings).(type) {
-				case change.ScreenSet, change.ScreenMisset:
-					report = struct {
-						State     change.State          `json:"state"`
-						Action    change.Action         `json:"action"`
-						Threads   []change.ListedThread `json:"threads"`
-						Tasks     []change.ListedTask   `json:"tasks"`
-						Change    change.Span           `json:"change"`
-						Findings  []change.Listed       `json:"findings"`
-						Decisions change.Decided        `json:"decisions"`
-					}{state, change.ToScreen{}, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
-				case change.NoScreen:
-				}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -632,7 +578,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Action   change.Action `json:"action"`
 						Summary  string        `json:"summary"`
 					}{state, s.Approval.Tree, s.Action, change.Summary(decided, s.Approval)}
-				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.ToScreen:
+				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow:
 				}
 			case change.Failing:
 				decisions, err := decided()
@@ -1251,290 +1197,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
 		},
-		"screen": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
-			switch s := state.(type) {
-			case change.HumanReview:
-				root, err := topLevel()
-				if err != nil {
-					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-				}
-				settings, err := settled()
-				if err != nil {
-					return 2, err
-				}
-				screening := change.ParseScreening(settings)
-				switch sc := screening.(type) {
-				case change.NoScreen:
-					return 1, errors.New("no review screen is set in [screen] of .shampoo/settings.toml; the human comments in the conversation, through aoni answer")
-				case change.ScreenMisset:
-					return 2, sc.Err
-				case change.ScreenSet:
-					round, err := change.ParseRoundScreen(changeLedger.Screens(s.Review))
-					if err != nil {
-						return 2, err
-					}
-					printed := func(url string, code int, err error) (int, error) {
-						if writeErr := json.NewEncoder(stdout).Encode(struct {
-							URL string `json:"url"`
-						}{url}); writeErr != nil {
-							return 2, errors.Join(err, fmt.Errorf("cannot write the url of the review screen: %w", writeErr))
-						}
-						return code, err
-					}
-					start := func(index change.ScreenIndex, threads []change.ListedThread, replacing change.Replacing) (change.Opened, int, error) {
-						commits, err := change.ParseCommits(s.Change, created, headCommit, func() (change.KeptRefs, error) {
-							return keptRefs(branch, changeLedger.Name)
-						})
-						if err != nil {
-							return change.Opened{}, 2, err
-						}
-						noted, err := change.ParseNoted(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
-						if err != nil {
-							return change.Opened{}, 2, err
-						}
-						bodies, err := change.NoteBodies(noted)
-						if err != nil {
-							return change.Opened{}, 2, err
-						}
-						numstat, err := lineCounts(commits)
-						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("cannot read from git the lines the change adds and removes in each file: %w", err)
-						}
-						place, err := change.ParseNotesPlace(numstat)
-						if err != nil {
-							return change.Opened{}, 2, err
-						}
-						notes := change.NoteComments(place, bodies)
-						comments, err := change.PreloadComments(threads)
-						if err != nil {
-							return change.Opened{}, 2, err
-						}
-						started, err := startScreen(root, sc.Command, commits, change.Paced(now(), append(notes, comments...)))
-						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("the review screen %q cannot start: %w", sc.Command, err)
-						}
-						opened, err := change.ParseOpened(started)
-						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("the review screen %q started, but what it printed is not in the shape of difit: %w", sc.Command, err)
-						}
-						listing, err := screenComments(root, sc.Command, opened.Port)
-						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s cannot give its comments: %w", sc.Command, opened.URL, err)
-						}
-						record, err := change.ParseScreenStart(opened, listing, notes, threads)
-						if err != nil {
-							return change.Opened{}, 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, opened.URL, err)
-						}
-						recording := changeLedger.Screen(s.Review, index, record)
-						switch w := recording.(type) {
-						case change.Recorded:
-							lines, err := change.Replaced(replacing, func(screen change.RecordedScreen) change.Recording {
-								return changeLedger.Screen(screen.Review, screen.Index, change.ScreenStop{})
-							}, func(port change.Port) error {
-								_, err := screenComments(root, sc.Command, port)
-								return err
-							}, stopScreen, opened)
-							if err != nil {
-								return change.Opened{}, 2, err
-							}
-							for _, line := range lines {
-								if _, err := fmt.Fprintln(stderr, line); err != nil {
-									return change.Opened{}, 2, fmt.Errorf("cannot say what became of the earlier review screen: %w", err)
-								}
-							}
-							for _, line := range change.NotesAside(place, bodies) {
-								if _, err := fmt.Fprintln(stderr, line); err != nil {
-									return change.Opened{}, 2, fmt.Errorf("cannot give the notes that are not in the review screen: %w", err)
-								}
-							}
-							return opened, 0, nil
-						case change.Preempted:
-							return change.Opened{}, 1, fmt.Errorf("the review screen at %s is open, but another aoni screen recorded a screen in its place first; run aoni screen again", opened.URL)
-						case change.RecordFailed:
-							return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it cannot be recorded: %w", opened.URL, w.Err)
-						}
-						return change.Opened{}, 2, fmt.Errorf("the review screen at %s is open, but it was not recorded: %v", opened.URL, recording)
-					}
-					switch r := round.(type) {
-					case change.ScreenUnstarted:
-						replacing, err := change.ParseEarlierRound(s.Review, changeLedger.Screens, changeLedger.ScreenOpened)
-						if err != nil {
-							return 2, err
-						}
-						opened, code, err := start(r.Index, s.Threads.Listing(), replacing)
-						if err != nil {
-							return code, err
-						}
-						return printed(opened.URL, 0, nil)
-					case change.ScreenStarted:
-						copied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
-							return changeLedger.Thread(s.Review, thread)
-						}, func(thread change.ThreadID) change.Count {
-							return changeLedger.Entries(s.Review, thread)
-						}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
-							return changeLedger.Entry(s.Review, thread, at)
-						})
-						if err != nil {
-							return 2, err
-						}
-						listing, err := screenComments(root, sc.Command, copied.Opened.Port)
-						if err != nil {
-							opened, code, startErr := start(r.Index+1, s.Threads.Listing(), change.ReplacingNone{})
-							if startErr != nil {
-								return code, startErr
-							}
-							if _, writeErr := fmt.Fprintf(stderr, "the review screen %q at %s has stopped (%v), so aoni started it again at %s with the threads of the ledger; what the human wrote there since the last sync is lost, to be written again\n", sc.Command, copied.Opened.URL, err, opened.URL); writeErr != nil {
-								return 2, fmt.Errorf("cannot say that the review screen was started again: %w", writeErr)
-							}
-							return printed(opened.URL, 0, nil)
-						}
-						shown, err := change.ParseScreenListing(listing)
-						if err != nil {
-							return 2, fmt.Errorf("the review screen %q at %s: %w", sc.Command, copied.Opened.URL, err)
-						}
-						copies := change.ParseCopies(shown, copied, s.Threads.Listing())
-						refused := []error{}
-						copiedAs := func(record func(change.HumanReview) (change.Recording, error), what string, then func(change.HumanReview) (int, error)) (int, error) {
-							current, err := change.ParseState(facts, headTree)
-							if err != nil {
-								return 2, err
-							}
-							switch human := current.(type) {
-							case change.HumanReview:
-								recording, err := record(human)
-								if err != nil {
-									refused = append(refused, fmt.Errorf("%s is not recorded: %w", what, err))
-									return 0, nil
-								}
-								switch w := recording.(type) {
-								case change.Recorded:
-									return then(human)
-								case change.Preempted:
-									return 1, fmt.Errorf("another aoni recorded in the threads first, so %s is not recorded; run aoni screen again", what)
-								case change.RecordFailed:
-									return 2, fmt.Errorf("cannot record %s: %w", what, w.Err)
-								}
-								return 2, fmt.Errorf("%s was not recorded: %v", what, recording)
-							case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-							}
-							return 2, fmt.Errorf("the change left HumanReview before %s was recorded", what)
-						}
-						said := func(thread change.ThreadID, message change.ScreenSaid) (int, error) {
-							switch m := message.(type) {
-							case change.ScreenAnswer:
-								return copiedAs(func(human change.HumanReview) (change.Recording, error) {
-									next, err := human.Threads.NextEntry(thread)
-									if err != nil {
-										return nil, err
-									}
-									return changeLedger.CopyAnswer(s.Review, thread, next, change.CopiedAnswer{Answer: m.Answer.Answer, Classification: m.Answer.Classification, Copied: change.MessageCopied{Screen: r.Index, Message: m.Message}}), nil
-								}, fmt.Sprintf("the message %s %q of the review screen", m.Message, m.Body), func(change.HumanReview) (int, error) {
-									return 0, nil
-								})
-							case change.ScreenRefusal:
-								refused = append(refused, fmt.Errorf("the message %s %q of the review screen is not recorded: %s", m.Message, m.Body, m.Reason))
-								return 0, nil
-							}
-							return 2, fmt.Errorf("the message of the review screen is of no kind: %v", message)
-						}
-						for _, copying := range copies {
-							code, err := 0, error(nil)
-							switch c := copying.(type) {
-							case change.ScreenOpening:
-								code, err = copiedAs(func(human change.HumanReview) (change.Recording, error) {
-									return changeLedger.CopyComment(s.Review, human.Threads.NextThread(), change.CopiedComment{Comment: c.Comment, Copied: change.ThreadCopied{Screen: r.Index, Thread: c.Thread, Message: c.Message}}), nil
-								}, fmt.Sprintf("the message %s %q of the review screen", c.Message, c.Comment.Answer), func(human change.HumanReview) (int, error) {
-									thread := human.Threads.NextThread()
-									for _, answer := range c.Answers {
-										if code, err := said(thread, answer); err != nil {
-											return code, err
-										}
-									}
-									return 0, nil
-								})
-							case change.ScreenAnswering:
-								code, err = said(c.Thread, c.Said)
-							case change.ScreenRemoval:
-								code, err = copiedAs(func(human change.HumanReview) (change.Recording, error) {
-									return remarked(changeLedger, human, change.Following(c))
-								}, fmt.Sprintf("the removal of the thread %d in the review screen", c.Thread), func(change.HumanReview) (int, error) {
-									return 0, nil
-								})
-							case change.ScreenRefusal:
-								refused = append(refused, fmt.Errorf("the message %s %q of the review screen is not recorded: %s", c.Message, c.Body, c.Reason))
-							}
-							if err != nil {
-								return code, err
-							}
-						}
-						current, err := change.ParseState(facts, headTree)
-						if err != nil {
-							return 2, err
-						}
-						url := copied.Opened.URL
-						switch human := current.(type) {
-						case change.HumanReview:
-							recopied, err := change.ParseScreenCopy(r.Index, changeLedger.ScreenOpened(s.Review, r.Index), changeLedger.Threads(s.Review), func(thread change.ThreadID) change.LedgerRead {
-								return changeLedger.Thread(s.Review, thread)
-							}, func(thread change.ThreadID) change.Count {
-								return changeLedger.Entries(s.Review, thread)
-							}, func(thread change.ThreadID, at change.EntryIndex) change.LedgerRead {
-								return changeLedger.Entry(s.Review, thread, at)
-							})
-							if err != nil {
-								return 2, err
-							}
-							open := human.Threads.Listing()
-							replies, err := change.ParseReplies(recopied, open, func(mark change.ScreenMark) change.LedgerRead {
-								return changeLedger.ScreenMarked(s.Review, r.Index, mark)
-							})
-							if err != nil {
-								return 2, err
-							}
-							switch p := change.ParsePlacing(shown, recopied, open, replies).(type) {
-							case change.RepliesPlaced:
-								show := change.ShownOnce(func(mark change.ScreenMark) change.Recording {
-									return changeLedger.Screen(s.Review, r.Index, mark)
-								}, func(comment change.ScreenComment) error {
-									return addComment(root, sc.Command, copied.Opened.Port, comment)
-								})
-								for _, reply := range p.Replies {
-									if err := show(reply); err != nil {
-										return 2, fmt.Errorf("the review screen %q at %s cannot show %q in the thread %d: %w", sc.Command, copied.Opened.URL, reply.Comment.Body, reply.Mark.MarkedThread(), err)
-									}
-								}
-							case change.ScreenRestart:
-								opened, code, err := start(r.Index+1, open, change.ReplacingRestarted{Earlier: change.RecordedScreen{Review: s.Review, Index: r.Index, Opened: copied.Opened}})
-								if err != nil {
-									return code, err
-								}
-								named := []string{}
-								for _, thread := range p.Threads {
-									named = append(named, fmt.Sprintf("thread %d", thread))
-								}
-								if _, writeErr := fmt.Fprintf(stderr, "the review screen %q at %s cannot show %s in its own place, so aoni started it again at %s with the threads of the ledger, where the human goes on\n", sc.Command, copied.Opened.URL, strings.Join(named, ", "), opened.URL); writeErr != nil {
-									return 2, fmt.Errorf("cannot say that the review screen was started again: %w", writeErr)
-								}
-								url = opened.URL
-								for i, refusal := range refused {
-									refused[i] = fmt.Errorf("%w; it is not in the new review screen at %s, so the human writes it again there if it is still meant", refusal, opened.URL)
-								}
-							}
-						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-						}
-						if rejected := errors.Join(refused...); rejected != nil {
-							return printed(url, 1, rejected)
-						}
-						return printed(url, 0, nil)
-					}
-					return 2, fmt.Errorf("the review screens of the round are in no standing: %v", round)
-				}
-				return 2, fmt.Errorf("the review screen is set in no way: %v", screening)
-			case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-				return 1, errors.New("the change is not in HumanReview; aoni screen opens the review screen of HumanReview only")
-			}
-			return 2, fmt.Errorf("the change is in no state: %v", state)
-		},
 	}
 	parsesItsArguments := map[string]func(change.ReviewArguments) func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
 		"review": func(arguments change.ReviewArguments) func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error) {
@@ -2005,7 +1667,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		name, command, known = first, review(arguments), true
 	}
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|screen|policies|init|version|help")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")
 	}
 	branches, err := head()
 	if err != nil {

@@ -18,7 +18,6 @@ const helpText = `Usage: aoni <command> [args]
   aoni review --dispute <id>
                               Dispute a must finding (reason as JSON stdin)
   aoni approve                Record a human's approval of the tree
-  aoni screen                 Open the review screen in HumanReview
   aoni policies               Print policies (JSON via policies --json)
   aoni init                   Write the recommended settings into .shampoo/ (JSON stdin)
   aoni version                Print the version (also -v, --version)

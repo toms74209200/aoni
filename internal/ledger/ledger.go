@@ -60,14 +60,8 @@ type Ledger struct {
 	Dispute        func(change.ReviewIndex, change.FindingID, change.Dispute) change.Recording
 	Comment        func(change.ReviewIndex, change.ThreadID, change.Comment) change.Recording
 	Add            func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.Turn) change.Recording
-	CopyComment    func(change.ReviewIndex, change.ThreadID, change.CopiedComment) change.Recording
-	CopyAnswer     func(change.ReviewIndex, change.ThreadID, change.EntryIndex, change.CopiedAnswer) change.Recording
 	File           func(change.ReviewIndex, change.ThreadID) change.Recording
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
-	Screens        func(change.ReviewIndex) change.Count
-	Screen         func(change.ReviewIndex, change.ScreenIndex, change.ScreenRecord) change.Recording
-	ScreenOpened   func(change.ReviewIndex, change.ScreenIndex) change.LedgerRead
-	ScreenMarked   func(change.ReviewIndex, change.ScreenIndex, change.ScreenMark) change.LedgerRead
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
 	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
@@ -314,51 +308,11 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Add: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, turn change.Turn) change.Recording {
 			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), turn)
 		},
-		CopyComment: func(review change.ReviewIndex, id change.ThreadID, comment change.CopiedComment) change.Recording {
-			return write(filepath.Join(dir, "threads", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", id)), comment)
-		},
-		CopyAnswer: func(review change.ReviewIndex, id change.ThreadID, at change.EntryIndex, answer change.CopiedAnswer) change.Recording {
-			return write(filepath.Join(dir, "entries", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id), fmt.Sprintf("%d.json", at)), answer)
-		},
 		File: func(review change.ReviewIndex, id change.ThreadID) change.Recording {
 			return link(filepath.Join(dir, "filed", fmt.Sprintf("%d", review), fmt.Sprintf("%d", id)), nil)
 		},
 		Approve: func(review change.ReviewIndex, approval change.Approval) change.Recording {
 			return write(filepath.Join(dir, "approvals", fmt.Sprintf("%d.json", review)), approval)
-		},
-		Screens: func(review change.ReviewIndex) change.Count {
-			started, err := filepath.Glob(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), "*.json"))
-			if err != nil {
-				return change.Uncountable{Err: err}
-			}
-			return change.Counted{Entries: len(started)}
-		},
-		Screen: func(review change.ReviewIndex, index change.ScreenIndex, record change.ScreenRecord) change.Recording {
-			screens := filepath.Join(dir, "screens", fmt.Sprintf("%d", review))
-			switch r := record.(type) {
-			case change.ScreenStart:
-				return write(filepath.Join(screens, fmt.Sprintf("%d.json", index)), r)
-			case change.EntryShown:
-				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "shown", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
-			case change.EntryClassified:
-				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "classified", fmt.Sprintf("%d", r.Thread), fmt.Sprintf("%d", r.Entry)), nil)
-			case change.ScreenStop:
-				return link(filepath.Join(screens, fmt.Sprintf("%d", index), "stop"), nil)
-			}
-			return change.RecordFailed{Err: fmt.Errorf("the record of the review screen is of no kind: %v", record)}
-		},
-		ScreenOpened: func(review change.ReviewIndex, index change.ScreenIndex) change.LedgerRead {
-			return read(filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d.json", index)))
-		},
-		ScreenMarked: func(review change.ReviewIndex, index change.ScreenIndex, mark change.ScreenMark) change.LedgerRead {
-			marks := filepath.Join(dir, "screens", fmt.Sprintf("%d", review), fmt.Sprintf("%d", index))
-			switch m := mark.(type) {
-			case change.EntryShown:
-				return read(filepath.Join(marks, "shown", fmt.Sprintf("%d", m.Thread), fmt.Sprintf("%d", m.Entry)))
-			case change.EntryClassified:
-				return read(filepath.Join(marks, "classified", fmt.Sprintf("%d", m.Thread), fmt.Sprintf("%d", m.Entry)))
-			}
-			return change.Unreadable{Err: fmt.Errorf("the mark of the review screen is of no kind: %v", mark)}
 		},
 		Statistics: count(statistics),
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {
