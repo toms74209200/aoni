@@ -407,6 +407,7 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "merged"
 
   @skip
+  @sha:4d3a9bbbcbf5
   Scenario: A workflow review records the change it reviews
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -1245,6 +1246,7 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
 
   @skip
+  @sha:33632ce165b6
   Scenario: A workflow review recorded after the measures of another change is judged on the outliers of its own change
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
@@ -1266,6 +1268,7 @@ Feature: Measuring the process of merged changes against its own history
     And the review 1 on stdout was judged by "changed-lines" from 5.69 to 4.76, unchanged
 
   @skip
+  @sha:0939a9489126
   Scenario: A workflow review recorded with no change named is judged on the outliers of the change before it
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
