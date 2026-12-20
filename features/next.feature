@@ -376,8 +376,9 @@ Feature: Telling the agent the state of the change
   How the change is shown to the human is the project's choice as well,
   made once when aoni is set up (init.feature) rather than for every
   change: each [[state-machine.human-review.views]] of
-  .shampoo/settings.toml is a view the agent shows the change in. A project often shows a change in
-  several views at once, and which ones depends on the kind of change:
+  .shampoo/settings.toml is a view the agent shows the change in. A
+  project often shows a change in several views at once, and which ones
+  depends on the kind of change:
 
     [[state-machine.human-review.views]]
     show = "screenshot"
