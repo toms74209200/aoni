@@ -4,9 +4,9 @@ Feature: Summarizing the change for its pull request
   aoni next gives the "summary", a text the agent puts in the body of the
   pull request, so that what the change rests on outlives the ledger. The
   ledger is kept under .git and is lost with the clone, while the pull
-  request stays on GitHub with the diff. This answers docs/design.md §6,
-  where the decisions of a change whose HumanReview was skipped are to be
-  shown for a later audit: the pull request is the one page every change
+  request stays on GitHub with the diff. The decisions of a change whose
+  HumanReview was skipped are shown there for a later audit
+  (docs/design.md 4.7): the pull request is the one page every change
   leaves behind anyway, so it needs no page of aoni's own
   (docs/design.md 3.2, #119).
 
