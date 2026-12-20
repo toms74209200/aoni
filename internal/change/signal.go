@@ -7,21 +7,28 @@ type Signal interface {
 
 type Quiet struct{}
 
-type Raised struct {
-	Outliers []Outlier
-	Costly   CostVerdict
+type Outlying struct {
+	Outlier Outlier
+	More    []Outlier
+	Costly  CostVerdict
 }
 
-func (Quiet) signal()  {}
-func (Raised) signal() {}
+type CostlyOnly struct {
+	Costly Costly
+}
+
+func (Quiet) signal()      {}
+func (Outlying) signal()   {}
+func (CostlyOnly) signal() {}
 
 func ParseSignal(outliers []Outlier, verdict CostVerdict) Signal {
-	switch verdict.(type) {
-	case Costly:
-	case Cheap:
-		if len(outliers) == 0 {
-			return Quiet{}
-		}
+	if len(outliers) > 0 {
+		return Outlying{Outlier: outliers[0], More: outliers[1:], Costly: verdict}
 	}
-	return Raised{Outliers: outliers, Costly: verdict}
+	switch v := verdict.(type) {
+	case Costly:
+		return CostlyOnly{Costly: v}
+	case Cheap:
+	}
+	return Quiet{}
 }

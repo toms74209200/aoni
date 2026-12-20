@@ -684,14 +684,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return nil, 2, err
 					}
-					switch s := change.ParseSignal(outliers, verdict).(type) {
-					case change.Quiet:
-						return struct {
-							State  change.State        `json:"state"`
-							Action change.Action       `json:"action"`
-							Effect []change.Comparison `json:"effect,omitempty"`
-						}{state, change.MergedPR{}, effect}, 0, nil
-					case change.Raised:
+					reviewed := func(outliers []change.Outlier, costly change.CostVerdict) (any, int, error) {
 						return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
 							return struct {
 								State       change.State              `json:"state"`
@@ -700,8 +693,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								Costly      change.CostVerdict        `json:"costly,omitzero"`
 								MustThreads []change.ListedMustThread `json:"must-threads,omitempty"`
 								Effect      []change.Comparison       `json:"effect,omitempty"`
-							}{state, change.ReviewWorkflow{}, s.Outliers, s.Costly, measured.MustThreads(branch), effect}, 0, nil
+							}{state, change.ReviewWorkflow{}, outliers, costly, measured.MustThreads(branch), effect}, 0, nil
 						})
+					}
+					switch s := change.ParseSignal(outliers, verdict).(type) {
+					case change.Quiet:
+						return struct {
+							State  change.State        `json:"state"`
+							Action change.Action       `json:"action"`
+							Effect []change.Comparison `json:"effect,omitempty"`
+						}{state, change.MergedPR{}, effect}, 0, nil
+					case change.Outlying:
+						return reviewed(append([]change.Outlier{s.Outlier}, s.More...), s.Costly)
+					case change.CostlyOnly:
+						return reviewed(nil, s.Costly)
 					}
 					return nil, 2, fmt.Errorf("the change neither kept quiet nor signaled: %v", outliers)
 				}
