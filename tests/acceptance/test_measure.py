@@ -1,3 +1,4 @@
+import contextlib
 import json
 import math
 import re
@@ -229,6 +230,17 @@ def write_cost_check(workspace, name, command):
     (workspace / ".shampoo" / "settings.toml").write_text(f"[state-machine.workflow-review]\ncost-check = {json.dumps(name)}\n")
 
 
+@contextlib.contextmanager
+def other_pull_requests_kept(fake_gh, branch):
+    """Keeps the pull requests of branches other than branch in fake_gh as they were before the block."""
+    github = fake_gh / "github.json"
+    earlier = json.loads(github.read_text())["pull_requests"] if github.exists() else []
+    yield
+    state = json.loads(github.read_text())
+    state["pull_requests"] = [p for p in earlier if p["headRefName"] != branch] + state["pull_requests"]
+    github.write_text(json.dumps(state))
+
+
 def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event=""):
     """Merges a change of lines changed lines on a branch of its own through aoni next, then returns to the branch.
 
@@ -242,20 +254,16 @@ def merge(aoni_binary, workspace, environment, fake_gh, merged, lines, event="")
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     branch = f"merged-{len(merged) + 1}"
-    github = fake_gh / "github.json"
-    earlier = json.loads(github.read_text())["pull_requests"] if github.exists() else []
-    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event)
-    if event == "was costly":
-        write_cost_check(workspace, "costly", "exit 1")
-    result = run(aoni_binary, workspace, environment, ["next"])
-    if event == "was costly":
-        (workspace / ".shampoo" / "checks" / "costly.toml").unlink()
-        (workspace / ".shampoo" / "settings.toml").unlink()
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["state"] == "Merged", result.stdout
-    state = json.loads(github.read_text())
-    state["pull_requests"] = [p for p in earlier if p["headRefName"] != branch] + state["pull_requests"]
-    github.write_text(json.dumps(state))
+    with other_pull_requests_kept(fake_gh, branch):
+        open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, lines, event)
+        if event == "was costly":
+            write_cost_check(workspace, "costly", "exit 1")
+        result = run(aoni_binary, workspace, environment, ["next"])
+        if event == "was costly":
+            (workspace / ".shampoo" / "checks" / "costly.toml").unlink()
+            (workspace / ".shampoo" / "settings.toml").unlink()
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["state"] == "Merged", result.stdout
     merged.append(branch)
     git(workspace, environment, "switch", "-q", current)
     return json.loads(result.stdout)
@@ -382,6 +390,14 @@ def change_reviewed_workflow(aoni_binary, workspace, environment, branch):
     assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
 
 
+@given(parsers.parse('the workflow review of the change "{branch}" was recorded with no change named'))
+def review_unnamed(workspace, environment, branch):
+    """Removes the change from the record of the workflow review of the change of branch, as an aoni that named none."""
+    review = recorded_review(workspace, environment)
+    assert json.loads(review.read_text()) == {"review": "workflow", "change": branch}, review.read_text()
+    review.write_text(json.dumps({"review": "workflow"}))
+
+
 @then(parsers.parse('a workflow review of the change "{branch}" is recorded'))
 def review_recorded(workspace, environment, branch):
     assert json.loads(recorded_review(workspace, environment).read_text()) == {"review": "workflow", "change": branch}
@@ -433,10 +449,15 @@ def abandoned_change(aoni_binary, workspace, environment, lines):
     )
 )
 def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh, discussed, lines, event):
+    """Takes the change of the branch to an open pull request, as for open_pull_request.
+
+    The pull requests of other branches, such as a change merged before, stay as they were.
+    """
     branch = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
-    open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, int(lines), event or "")
+    with other_pull_requests_kept(fake_gh, branch):
+        open_pull_request(aoni_binary, workspace, environment, fake_gh, branch, int(lines), event or "")
     discussed[branch] = event or ""
 
 

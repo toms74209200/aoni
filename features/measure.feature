@@ -51,20 +51,23 @@ Feature: Measuring the process of merged changes against its own history
   samples count, not the time they span. aoni reads no settings for them.
 
   When the change of the branch is an outlier on any measure, or the cost
-  check judges it costly (below), and no workflow review is recorded after
-  its measures, aoni next in Merged gives the "action" "review-workflow"
-  in place of "merged", as shampoo next does in place of a new task, with
-  the "outliers", one for each measure the change is an outlier on, in
-  the order above, each as {"change", "measure", "value", "limit"}: the
-  branch, the name of the measure, its value and its limit; and the
-  "costly", as {"change", "check", "output"}: the branch, the name of the
-  cost check and what it printed. "outliers" is left out when the change
-  is an outlier on no measure, and "costly" when the change is not
-  costly. It records the workflow review when it says so, as shampoo does,
-  so that the same change does not signal again, as
+  check judges it costly (below), and no workflow review of the change is
+  recorded after its measures, aoni next in Merged gives the "action"
+  "review-workflow" in place of "merged", as shampoo next does in place of
+  a new task, with the "outliers", one for each measure the change is an
+  outlier on, in the order above, each as
+  {"change", "measure", "value", "limit"}: the branch, the name of the
+  measure, its value and its limit; and the "costly", as
+  {"change", "check", "output"}: the branch, the name of the cost check
+  and what it printed. "outliers" is left out when the change is an
+  outlier on no measure, and "costly" when the change is not costly. It
+  records the workflow review when it says so, as shampoo does, so that
+  the same change does not signal again, as
   {"review": "workflow", "change"}: "change" names the branch, as in the
-  record of the measures of the change. The agent then looks for the
-  special cause in the process, such as how the tasks are cut, the
+  record of the measures of the change. A workflow review recorded with no
+  change named counts as the review of the latest change recorded before
+  it, as when a workflow review is judged (below). The agent then looks
+  for the special cause in the process, such as how the tasks are cut, the
   policies or the checks, and takes the fix through the loop as a change
   like any other. Otherwise the "action" is "merged". A change on another
   branch goes on whatever the measures and the cost check say.
@@ -85,24 +88,24 @@ Feature: Measuring the process of merged changes against its own history
 
   aoni next in Merged runs the cost check when it reads the outliers of
   the change of the branch: after it has recorded the measures of the
-  change, while no workflow review is recorded after them and the budget
-  of failed workflow reviews is not spent (below), however few changes
-  are recorded before it. It runs the check once, through a shell from
-  the root of the repository, as aoni guard task runs a check, and runs
-  none of the checks it needs. In its command aoni replaces "<records>"
-  with the path of a file it writes for the run, as shampoo gives a check
-  the commit it checks as "<commit>". The file holds the records of the
-  merged changes as aoni recorded them, one JSON object a line, in the
-  order they were recorded, from the first up to the change of the
-  branch, the last line. The workflow reviews and the directions of the
-  human recorded beside them are not among them, nor are the changes
-  recorded after the change of the branch, so the check judges the change
-  against the history before it, however late aoni next runs it. Which
-  records the check weighs, and how, is the project's: aoni gives them
-  all, as recorded, a record written before a measure or the tokens were
-  recorded included. The check counts no time budget, no rule's budget
-  and no failed run: those are counts of the work of a change, and a
-  merged change has no work left to send back or to stop.
+  change, while no workflow review of the change is recorded after them
+  and the budget of failed workflow reviews is not spent (below), however
+  few changes are recorded before it. It runs the check once, through a
+  shell from the root of the repository, as aoni guard task runs a check,
+  and runs none of the checks it needs. In its command aoni replaces
+  "<records>" with the path of a file it writes for the run, as shampoo
+  gives a check the commit it checks as "<commit>". The file holds the
+  records of the merged changes as aoni recorded them, one JSON object a
+  line, in the order they were recorded, from the first up to the change
+  of the branch, the last line. The workflow reviews and the directions
+  of the human recorded beside them are not among them, nor are the
+  changes recorded after the change of the branch, so the check judges
+  the change against the history before it, however late aoni next runs
+  it. Which records the check weighs, and how, is the project's: aoni
+  gives them all, as recorded, a record written before a measure or the
+  tokens were recorded included. The check counts no time budget, no
+  rule's budget and no failed run: those are counts of the work of a
+  change, and a merged change has no work left to send back or to stop.
 
   A cost check that exits 0 lets the change go, and one that exits 1
   judges it costly. One that exits with any other code, such as a command
@@ -415,6 +418,102 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
     And a workflow review of the change "add-greeting" is recorded
+
+  @skip
+  @sha:bce03676939a
+  Scenario: A workflow review of another change recorded after the measures of the change does not review it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines whose workflow review was not recorded
+    And the change has come to an open pull request with 1000 changed lines
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And the change "merged-11" has reviewed the workflow
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 154.21
+    And a workflow review of the change "add-greeting" is recorded
+
+  @skip
+  @sha:48e93e4474d6
+  Scenario: A workflow review of a change merged after the change does not review it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1000 changed lines that reviewed the workflow
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And a workflow review of the change "add-greeting" is recorded
+
+  @skip
+  @sha:9943489ddd86
+  Scenario: A workflow review recorded with no change named after a change merged after the change does not review it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1000 changed lines whose workflow review was recorded with no change named
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And a workflow review of the change "add-greeting" is recorded
+
+  @skip
+  @sha:c81b33134142
+  Scenario: A workflow review naming the change recorded after a later change reviews it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1 changed line
+    And the change "add-greeting" has reviewed the workflow
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
+  @sha:bd8552a48f8d
+  Scenario: A workflow review recorded with no change named after the measures of the change reviews it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And "aoni next" has said to review the workflow
+    And the workflow review of the change "add-greeting" was recorded with no change named
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
 
   @sha:1f59cb8070eb
   Scenario: A change beyond a limit stops no other change
