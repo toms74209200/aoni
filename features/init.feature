@@ -599,7 +599,7 @@ Feature: Writing the recommended settings of a project with no choices
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni init" with the input {"views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}]}
     Then the exit code is 0
-    And the file ".shampoo/settings.toml" exists
+    And the settings file holds the views [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}] alone
     And stdout is JSON whose "written" lists the files under ".shampoo/"
     And stdout is JSON whose "written" has ".shampoo/settings.toml"
     And stdout is JSON whose "kept" is empty
