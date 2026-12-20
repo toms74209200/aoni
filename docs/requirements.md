@@ -7,12 +7,11 @@
   - git and GitHub: call the `git` and `gh` commands; use no libraries for them.
   - Configuration files: TOML
   - Command-line arguments: the standard library's `flag` package
-- Make the review screen pluggable. Start by calling [difit](https://github.com/yoshiko-pg/difit) as an external command.
 
 ## Architecture
 
 - Implement state determination as referentially transparent pure functions.
-  - Keep input and output with git, gh, files and the review screen inside explicit boundaries.
+  - Keep input and output with git, gh and files inside explicit boundaries.
 - Represent states and finding kinds as sum types, and detect missing cases with lint.
 - Keep state in text files under `.git` (the ledger). No server and no database.
 
@@ -24,8 +23,8 @@
   - 1: the work is wrong; send it back to the agent
   - Anything else: the check itself misbehaved; tell the human
 - Write results the agent reads to stdout as JSON. Write explanations for humans to stderr.
-- Compute the approval hash by adding the working tree (including untracked files, following `.gitignore`) to a temporary index and running `git write-tree`. Touch neither the developer's index nor the history.
-- Keep each round's working tree as a commit on no branch, under a ref of aoni's own. Produce the interdiff as the diff between those commits.
+- Take the approval hash from the tree of the branch head (`HEAD^{tree}`): the change as committed on the branch. A change in the index or the working tree that is not committed is not in it. Touch neither the developer's index nor the history.
+- Keep the tree of each review and each approval reachable under a ref of aoni's own (`refs/aoni/changes/<branch>/<change>/`), pointing at the commit of the branch head it was taken from, so that it outlives a rebase or an autosquash. Produce the interdiff as the diff between those commits.
 - Never send code or review content off the local machine, except the push after approval.
 
 ## Tests
@@ -44,5 +43,4 @@
 
 ## Concerns
 
-- difit stores comments in the browser. Comments may be lost before the CLI fetches them and writes them to the ledger.
 - Supporting agents other than Claude Code needs a layer that absorbs the differences in hook input and output.
