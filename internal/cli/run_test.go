@@ -3450,9 +3450,13 @@ func TestRun(t *testing.T) {
 					Spent: func() ([][]byte, error) {
 						return tt.spent, tt.spentErr
 					},
-					Measure: func(index change.StatisticIndex, merged change.MergedChange) change.Recording {
+					Measure: func(index change.StatisticIndex, record change.Records) change.Recording {
 						unheld = unheld || !held
 						if _, ok := tt.recording.(change.Recorded); ok {
+							merged, err := change.ParseStatistic(record)
+							if err != nil {
+								t.Fatal(err)
+							}
 							recorded[[3]string{dir, branch, fmt.Sprint(index)}] = merged
 						}
 						return tt.recording

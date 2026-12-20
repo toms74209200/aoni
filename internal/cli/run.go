@@ -751,8 +751,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, fmt.Errorf("cannot write the measures of the change as JSON: %w", err)
 					}
-					records := append(slices.Clip(t.Records), append(line, '\n')...)
-					signalled, code, err := recorded(changeLedger.Measure(change.StatisticIndex(len(history)), merged), "the measures of the change", func() (any, int, error) {
+					record := change.Records(append(line, '\n'))
+					records := append(slices.Clip(t.Records), record...)
+					signalled, code, err := recorded(changeLedger.Measure(change.StatisticIndex(len(history)), record), "the measures of the change", func() (any, int, error) {
 						withMerged := append(slices.Clip(history), merged)
 						return handedOver(withMerged, func() (any, int, error) {
 							return signal(change.Measured{Measures: measures, Listed: listed, Earlier: history, Records: records}, withMerged)
