@@ -67,3 +67,33 @@ func TestRunOnRecordsRemoval(t *testing.T) {
 		})
 	}
 }
+
+func TestRunOnRecordsTemporaryDirectory(t *testing.T) {
+	tests := []struct {
+		name     string
+		variable string
+		dir      string
+		command  change.Command
+		records  change.Records
+		wantCode int
+		want     string
+	}{
+		{name: "when RunOnRecords with a temporary directory holding a space then returns the records read", variable: "TMPDIR", dir: "with space", command: "cat <records>", records: change.Records("{\"change\":\"a\"}\n"), wantCode: 0, want: "{\"change\":\"a\"}\n"},
+		{name: "when RunOnRecords with a temporary directory holding shell metacharacters then returns the records read", variable: "TMPDIR", dir: "it's $(echo x);`echo y`", command: "cat <records>", records: change.Records("{\"change\":\"a\"}\n"), wantCode: 0, want: "{\"change\":\"a\"}\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			temporary := filepath.Join(t.TempDir(), tt.dir)
+			if err := os.Mkdir(temporary, os.ModePerm); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(tt.variable, temporary)
+
+			got, err := RunOnRecords(t.TempDir(), tt.command, tt.records)
+
+			if err != nil || got.Code != tt.wantCode || string(got.Output) != tt.want {
+				t.Errorf("got %d, %q, %v, want %d, %q, <nil>", got.Code, got.Output, err, tt.wantCode, tt.want)
+			}
+		})
+	}
+}

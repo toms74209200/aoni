@@ -18,6 +18,6 @@ func RunOnRecords(root string, command change.Command, records change.Records) (
 	if err != nil {
 		return change.Exited{}, errors.Join(err, os.Remove(file.Name()))
 	}
-	exited, err := Run(root, change.Command(strings.ReplaceAll(string(command), "<records>", file.Name())))
+	exited, err := Run(root, change.Command(strings.ReplaceAll(string(command), "<records>", "'"+strings.ReplaceAll(file.Name(), "'", `'\''`)+"'")))
 	return exited, errors.Join(err, os.Remove(file.Name()))
 }
