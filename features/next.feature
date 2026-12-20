@@ -373,6 +373,73 @@ Feature: Telling the agent the state of the change
   aoni's own failure: aoni next exits 2 with nothing on stdout and the
   reason on stderr.
 
+  How the change is shown to the human is the project's choice as well,
+  made once when aoni is set up (init.feature) rather than for every
+  change: each [[state-machine.human-review.views]] of
+  .shampoo/settings.toml is a view the agent shows the change in. A project often shows a change in
+  several views at once, and which ones depends on the kind of change:
+
+    [[state-machine.human-review.views]]
+    show = "screenshot"
+    in = "HTML"
+    paths = ["web/**"]
+
+    [[state-machine.human-review.views]]
+    show = "diagram"
+    when = "the change alters the flow of a process"
+
+    [[state-machine.human-review.views]]
+    show = "diff"
+    in = "difit"
+
+  "show" is what the view shows: "overview", "diagram", "screenshot" or
+  "diff". "in", which a view may leave out, is where it is shown, a text
+  aoni passes to the agent as written, without reading it. When a view
+  applies is set by at most one of three keys, and a view with none of
+  them always applies:
+  - "paths", a list of patterns, applies when one of them covers a file
+    the change changed, as the paths of a rule cover what changed
+    (guard.feature), where a "*" does not cross "/"
+  - "changed-lines", a whole number, applies when the change has at least
+    that many changed lines
+  - "when", a text, is a condition the agent judges from the change
+  aoni judges "paths" and "changed-lines" over the whole change, from the
+  tree of the commit the branch was created from to the "to" of the
+  "change", in every round of HumanReview: the views follow the kind of
+  the change, which does not shrink with the range a later round shows.
+  Its changed lines are the lines added and deleted between those trees,
+  as "git diff --numstat" counts them, the count the merged change records
+  as its "changed-lines" (measure.feature).
+
+  aoni resolves what it can, and the agent never reads the settings.
+  After the guide, the prompt lists the views that apply, those with none
+  of the three keys and those whose "paths" or "changed-lines" hold, under
+  the line "Show the change to the human in each of these views:", each
+  as a line "- <show>", or "- <show> in <in>" for a view with "in". Then
+  it lists the views with "when", for the agent to judge, under the line
+  "Judge from the change whether each of these views applies, and show
+  the change in each that does:", each as a line "- <show>, when <when>",
+  or "- <show> in <in>, when <when>". Both lists keep the order of the
+  settings, and a list with no view is left out with its line. A view
+  whose "paths" or "changed-lines" do not hold is not listed: aoni has
+  judged it, and nothing is left for the agent to judge. The views follow
+  the guide and leave it as it is: the guide says how the agent guides
+  the human, the views what it shows, and a project sets either without
+  the other.
+
+  While the settings set no views, with the file, the table or the key
+  "views" absent, the prompt carries the guide alone. aoni next only
+  follows the settings: the views are chosen when aoni is set up
+  (init.feature).
+
+  aoni reads the views as it reads the guide: in HumanReview while it
+  gives the prompt, from the working tree, in any shape of TOML. Settings
+  aoni cannot read as this shape, such as a view with two of "paths",
+  "changed-lines" and "when", a "show" other than the four, or a key a
+  view does not name, are aoni's own failure, as the other tables of the
+  settings are: aoni next exits 2 with nothing on stdout and the reason
+  on stderr.
+
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
   and hand the change to a human, as shampoo next does once a task has run
@@ -1120,6 +1187,185 @@ Feature: Telling the agent the state of the change
       | state-machine.human-review.guide = "\u2003"                   |
       | state-machine.human-review.guide = "\u3000"                   |
       | state-machine.human-review.guide = " \t\\n\u00a0\u2003\u3000" |
+
+  @skip
+  Scenario: The prompt of HumanReview lists the views of the project that always apply
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [[state-machine.human-review.views]]
+      show = "overview"
+
+      [[state-machine.human-review.views]]
+      show = "diff"
+      in = "difit"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout contains "Show the change to the human in each of these views:"
+    And the "prompt" on stdout contains "- overview"
+    And the "prompt" on stdout contains "- diff in difit"
+    And the "prompt" on stdout does not contain "Judge from the change whether each of these views applies"
+
+  @skip
+  Scenario Outline: A view of the project whose paths cover a file the change changed is listed
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["<pattern>"] }, { show = "diff", in = "difit" }]
+    And the scope of the change has been agreed
+    And "<file>" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "- screenshot in HTML"
+    And the "prompt" on stdout contains "- diff in difit"
+
+    Examples:
+      | pattern | file                  |
+      | web/**  | web/index.html        |
+      | web/**  | web/pages/index.html  |
+      | web/*   | web/index.html        |
+      | **.html | web/pages/index.html  |
+
+  @skip
+  Scenario Outline: A view of the project whose paths cover no file the change changed is not listed
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "screenshot", in = "HTML", paths = ["<pattern>"] }, { show = "diff", in = "difit" }]
+    And the scope of the change has been agreed
+    And "<file>" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout does not contain "- screenshot in HTML"
+    And the "prompt" on stdout contains "- diff in difit"
+
+    Examples:
+      | pattern | file                  |
+      | web/**  | greeting.txt          |
+      | web/*   | web/pages/index.html  |
+      | *.html  | web/index.html        |
+
+  @skip
+  Scenario Outline: A view of the project is listed when the change has at least its changed lines
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", in = "HTML", changed-lines = 20 }, { show = "diff", in = "difit" }]
+    And the scope of the change has been agreed
+    And the change of the branch has come to <lines> changed lines
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "- diagram in HTML"
+    And the "prompt" on stdout contains "- diff in difit"
+
+    Examples:
+      | lines |
+      | 20    |
+      | 21    |
+
+  @skip
+  Scenario Outline: A view of the project is not listed when the change has fewer than its changed lines
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", in = "HTML", changed-lines = 20 }, { show = "diff", in = "difit" }]
+    And the scope of the change has been agreed
+    And the change of the branch has come to <lines> changed lines
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout does not contain "- diagram in HTML"
+    And the "prompt" on stdout contains "- diff in difit"
+
+    Examples:
+      | lines |
+      | 5     |
+      | 19    |
+
+  @skip
+  Scenario: The prompt of HumanReview lists a view of the project with its condition for the agent to judge
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [[state-machine.human-review.views]]
+      show = "diagram"
+      when = "the change alters the flow of a process"
+
+      [[state-machine.human-review.views]]
+      show = "screenshot"
+      in = "HTML"
+      when = "the change alters a page"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Judge from the change whether each of these views applies, and show the change in each that does:"
+    And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
+    And the "prompt" on stdout contains "- screenshot in HTML, when the change alters a page"
+    And the "prompt" on stdout does not contain "Show the change to the human in each of these views:"
+
+  @skip
+  Scenario: The prompt of HumanReview carries the guide of the project and the views it sets
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.human-review]
+      guide = "Open the change in difit and walk the human through each file"
+
+      [[state-machine.human-review.views]]
+      show = "screenshot"
+      in = "HTML"
+      paths = ["web/**"]
+
+      [[state-machine.human-review.views]]
+      show = "diagram"
+      when = "the change alters the flow of a process"
+
+      [[state-machine.human-review.views]]
+      show = "diff"
+      in = "difit"
+      """
+    And the scope of the change has been agreed
+    And "web/index.html" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout contains "- screenshot in HTML"
+    And the "prompt" on stdout contains "- diff in difit"
+    And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "aoni answer"
+
+  @skip
+  Scenario: A change in HumanReview whose views cannot be read as views reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line state-machine.human-review.views = [{ show = "diagram", paths = ["web/**"], when = "the change alters the flow of a process" }]
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
 
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
