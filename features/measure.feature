@@ -419,7 +419,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "action" is "review-workflow"
     And a workflow review of the change "add-greeting" is recorded
 
-  @skip
   @sha:bce03676939a
   Scenario: A workflow review of another change recorded after the measures of the change does not review it
     Given a git repository on the branch "add-greeting"
@@ -441,7 +440,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 154.21
     And a workflow review of the change "add-greeting" is recorded
 
-  @skip
   @sha:48e93e4474d6
   Scenario: A workflow review of a change merged after the change does not review it
     Given a git repository on the branch "add-greeting"
@@ -462,7 +460,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
     And a workflow review of the change "add-greeting" is recorded
 
-  @skip
   @sha:9943489ddd86
   Scenario: A workflow review recorded with no change named after a change merged after the change does not review it
     Given a git repository on the branch "add-greeting"
@@ -483,7 +480,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
     And a workflow review of the change "add-greeting" is recorded
 
-  @skip
   @sha:c81b33134142
   Scenario: A workflow review naming the change recorded after a later change reviews it
     Given a git repository on the branch "add-greeting"
@@ -503,7 +499,6 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
 
-  @skip
   @sha:bd8552a48f8d
   Scenario: A workflow review recorded with no change named after the measures of the change reviews it
     Given a git repository on the branch "add-greeting"

@@ -21,21 +21,10 @@ func (ReviewImproved) reviewJudgment() {}
 
 func ParseReviewJudgment(earlier []Statistic, review WorkflowReview, later []Statistic) ReviewJudgment {
 	outliers := []Outlier{}
-signaled:
-	for before := len(earlier) - 1; before >= 0; before-- {
-		switch r := earlier[before].(type) {
-		case MergedChange:
-			switch c := review.Of.(type) {
-			case NamedChange:
-				if r.Change != c.Change {
-					continue
-				}
-			case UnnamedChange:
-			}
-			outliers = ParseLimits(earlier[:before]).Outliers(r.Change, r.Measures)
-			break signaled
-		case WorkflowReview, HumanDirection:
-		}
+	switch t := ParseReviewTarget(earlier, review).(type) {
+	case Targeted:
+		outliers = ParseLimits(t.Earlier).Outliers(t.Change.Change, t.Change.Measures)
+	case Untargeted:
 	}
 	effect := []Comparison{}
 	after := 0

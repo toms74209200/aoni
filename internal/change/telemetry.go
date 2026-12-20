@@ -58,9 +58,15 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 			case WorkflowReview, HumanDirection:
 			}
 		case Measured:
-			switch parsed.(type) {
+			switch s := parsed.(type) {
 			case WorkflowReview:
-				telemetry = Reviewed{}
+				switch r := ParseReviewTarget(history, s).(type) {
+				case Targeted:
+					if r.Change.Change == branch && r.Change.Creation == created.Entry {
+						telemetry = Reviewed{}
+					}
+				case Untargeted:
+				}
 			case MergedChange, HumanDirection:
 			}
 		case Reviewed:
