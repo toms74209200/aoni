@@ -148,10 +148,17 @@ Feature: Measuring the process of merged changes against its own history
   none has the "verdict" "improved", each "unchanged" or "worse". It is
   judged once, by the effect drawn from the first 10 changes recorded
   after it, the one aoni next first gives; a workflow review followed by
-  another before 10 changes is never judged. A costly verdict is not among
-  what a workflow review was raised for: aoni has no measure of what the
-  cost check weighs, so it cannot tell whether the review improved it, and
-  the cost check goes on judging the changes after the review itself. So a
+  another before 10 changes is never judged. The change that signaled is
+  the change the review names, the latest recorded under its name before
+  the review, whatever was recorded between them: an aoni next that fails
+  to record the review leaves it to a later aoni next, which records it
+  after whatever changes were merged meanwhile. A review recorded with no
+  change named reads as the review of the latest change recorded before
+  it. The effect that judges a review is drawn around the review where it
+  is recorded, as any effect is. A costly verdict is not among what a
+  workflow review was raised for: aoni has no measure of what the cost
+  check weighs, so it cannot tell whether the review improved it, and the
+  cost check goes on judging the changes after the review itself. So a
   workflow review raised by the cost check alone, for no measure, is never
   judged, and one raised by the cost check and outliers is judged by its
   outliers. Failed workflow reviews are a budget, as shampoo's are, in the
@@ -1236,6 +1243,46 @@ Feature: Measuring the process of merged changes against its own history
     And the "reviews" on stdout hold 1 failed workflow review
     And the review 1 on stdout was raised for "changed-lines" of the change "merged-17" at 100 beyond 93.40
     And the review 1 on stdout was judged by "changed-lines" from 6.10 to 4.76, unchanged
+
+  @skip
+  Scenario: A workflow review recorded after the measures of another change is judged on the outliers of its own change
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines whose workflow review was not recorded
+    And a merged change of 1 changed line
+    And the change "merged-11" has reviewed the workflow
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the "reviews" on stdout hold 1 failed workflow review
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+    And the review 1 on stdout was judged by "changed-lines" from 5.69 to 4.76, unchanged
+
+  @skip
+  Scenario: A workflow review recorded with no change named is judged on the outliers of the change before it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And a merged change of 100 changed lines whose workflow review was recorded with no change named
+    And 9 merged changes of 1 to 9 changed lines
+    And the change has come to an open pull request with 10 changed lines
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      max-failed-attempts = 0
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "hand-to-human"
+    And the "reviews" on stdout hold 1 failed workflow review
+    And the review 1 on stdout was raised for "changed-lines" of the change "merged-11" at 100 beyond 29.38
+    And the review 1 on stdout was judged by "changed-lines" from 6.47 to 4.76, unchanged
 
   @sha:b58500ba625e
   Scenario: A workflow review raised by the cost check alone is never judged
