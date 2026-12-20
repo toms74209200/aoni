@@ -135,3 +135,24 @@ func TestParseRuns(t *testing.T) {
 		})
 	}
 }
+
+func TestMisbehave(t *testing.T) {
+	tests := []struct {
+		name    string
+		outcome interface{ Misbehave(error) Outcome }
+		err     error
+		want    string
+	}{
+		{name: "when Misbehave with a failed outcome then returns misbehaved with both errors", outcome: Failed{Err: errors.New("the check \"lint\" failed")}, err: errors.New("cannot read .shampoo/settings.toml"), want: "the check \"lint\" failed\ncannot read .shampoo/settings.toml"},
+		{name: "when Misbehave with a misbehaved outcome then returns misbehaved with both errors", outcome: Misbehaved{Err: errors.New("the check \"test\" exited 3")}, err: errors.New("cannot read .shampoo/settings.toml"), want: "the check \"test\" exited 3\ncannot read .shampoo/settings.toml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, misbehaved := tt.outcome.Misbehave(tt.err).(Misbehaved)
+
+			if !misbehaved || got.Err.Error() != tt.want {
+				t.Errorf("got %#v, want Misbehaved with %q", got, tt.want)
+			}
+		})
+	}
+}

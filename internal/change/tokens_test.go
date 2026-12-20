@@ -18,6 +18,7 @@ func TestParseOffsets(t *testing.T) {
 		wantErr string
 	}{
 		{name: "when ParseOffsets with no offsets kept then returns none", read: Absent{}, want: Offsets{}, wantErr: `<nil>`},
+		{name: "when ParseOffsets with offsets that were not read then returns an error", read: nil, want: nil, wantErr: `the offsets of the transcripts were not read: <nil>`},
 		{name: "when ParseOffsets with the offsets of two transcripts then returns them", read: Present{Content: []byte(`{"/a.jsonl":10,"/b.jsonl":0}`)}, want: Offsets{"/a.jsonl": 10, "/b.jsonl": 0}, wantErr: `<nil>`},
 		{name: "when ParseOffsets with a negative offset then returns an error", read: Present{Content: []byte(`{"/a.jsonl":-1}`)}, want: nil, wantErr: `the offsets of the transcripts are broken: the offset -1 is negative`},
 		{name: "when ParseOffsets with an offset that is not a whole number then returns an error", read: Present{Content: []byte(`{"/a.jsonl":1.5}`)}, want: nil, wantErr: `the offsets of the transcripts are broken: the offset is not a whole number: json: cannot unmarshal number 1.5 into Go value of type int`},
