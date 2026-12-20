@@ -382,6 +382,14 @@ def change_reviewed_workflow(aoni_binary, workspace, environment, branch):
     assert json.loads(result.stdout)["action"] == "review-workflow", result.stdout
 
 
+@given(parsers.parse('the workflow review of the change "{branch}" was recorded with no change named'))
+def review_unnamed(workspace, environment, branch):
+    """Removes the change from the record of the workflow review of the change of branch, as an aoni that named none."""
+    review = recorded_review(workspace, environment)
+    assert json.loads(review.read_text()) == {"review": "workflow", "change": branch}, review.read_text()
+    review.write_text(json.dumps({"review": "workflow"}))
+
+
 @then(parsers.parse('a workflow review of the change "{branch}" is recorded'))
 def review_recorded(workspace, environment, branch):
     assert json.loads(recorded_review(workspace, environment).read_text()) == {"review": "workflow", "change": branch}
