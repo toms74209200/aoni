@@ -3,7 +3,7 @@ name: aoni-start
 description: >-
   Runbook for driving a change through `aoni next` in a repository with `.shampoo/`.
   Covers every state (`Scoping`, `Asking`, `Editing`, `AgentReview`, `HumanReview`,
-  `Stuck`, `PR`, `Merged`, `Abandoned`) and every `aoni next` action (`review`, `hand-to-human`,
+  `Stuck`, `PR`, `Merged`, `Abandoned`) and every `aoni next` action (`review`, `human-review`, `hand-to-human`,
   `open-pr`, `wait`, `fix-pr`, `continue`, `merged`, `review-workflow`),
   with the commands of each state: `aoni agree`, `aoni ask`/`aoni answer`, `aoni guard task`,
   `aoni review` (`--resolve`, `--dispute`, `--reply`) and `aoni approve`.
@@ -113,6 +113,10 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - `aoni review --resolve` exits 1 and names the commit while a `fixup!` or `squash!` commit is on the branch and the change would move to PR; squash it with `git rebase --autosquash`.
 - Once none is left, the change moves to HumanReview, or to PR when the rules of `.shampoo/rules/` do not require human review of its files. aoni decides this, not you.
 - Then run `aoni next`.
+
+### `human-review` (HumanReview)
+- No thread of the round has been opened yet. Follow `prompt` yourself: make and open the form it asks for, and guide the human through the change in it. It refers to `change`, `decisions` and `findings` beside it.
+- Then relay the human's comments and answer the threads as in `HumanReview` below.
 
 ### `HumanReview`
 - The human reviews the diff from `change` (`from`, `to`) and comments line by line. `threads` lists the open threads, each with its `id`, `at` and `entries`; `tasks` lists the threads to file.

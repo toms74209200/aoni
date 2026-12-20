@@ -655,7 +655,7 @@ func TestRun(t *testing.T) {
 		{name: "when Run with next outside a repository then returns 2 with git's error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{}, errors.New("exit status 128")
 		}, want: 2, wantErr: errors.New("cannot read HEAD from git: exit status 128")},
-		{name: "when Run with next on a change branch whose review found no findings then returns 0 with the state HumanReview as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
+		{name: "when Run with next on a change branch whose review found no findings then returns 0 with the state HumanReview and the action human-review as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
@@ -673,7 +673,64 @@ func TestRun(t *testing.T) {
 			return "0000000000000000000000000000000000000002", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"human-review\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]},\"prompt\":\"Guide the human through the change, `git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904 0000000000000000000000000000000000000002`, given as the \\\"change\\\" beside this prompt. Read the \\\"decisions\\\" beside it, whose \\\"why\\\" and \\\"why_not\\\" say why the change is made so and not otherwise, and the \\\"findings\\\" of the agent review, each with how it was settled.\\n\\nGive the human an overview of the change: what changed, why, and the order to read it in.\\nDraw the structure or the flow the change touches.\\nPoint to where the change departs from the decisions and where it carries risk.\\nShow the change in a form the human can comment on.\\n\\nBring what the human says into the threads with `aoni answer`: a comment on lines of the change opens a thread, and an answer in a thread goes on in it. Reply in every thread whose last entry is the human's with `aoni review --reply \\u003cthread\\u003e`.\\n\"}\n", wantErr: nil, wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview with a guide in the settings then returns 0 with the prompt carrying it", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, treeOf: func(change.Hash) (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000002", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[state-machine.human-review]\nguide = \"Open the change in difit\"\n"), nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"human-review\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]},\"prompt\":\"Guide the human through the change, `git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904 0000000000000000000000000000000000000002`, given as the \\\"change\\\" beside this prompt. Read the \\\"decisions\\\" beside it, whose \\\"why\\\" and \\\"why_not\\\" say why the change is made so and not otherwise, and the \\\"findings\\\" of the agent review, each with how it was settled.\\n\\nOpen the change in difit\\n\\nBring what the human says into the threads with `aoni answer`: a comment on lines of the change opens a thread, and an answer in a thread goes on in it. Reply in every thread whose last entry is the human's with `aoni review --reply \\u003cthread\\u003e`.\\n\"}\n", wantErr: nil, wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview with a guide that is not a string then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, treeOf: func(change.Hash) (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000002", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("state-machine.human-review.guide = 1\n"), nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("[state-machine.human-review] guide of .shampoo/settings.toml is not a string"), wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview whose settings cannot be read then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, treeOf: func(change.Hash) (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000002", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return nil, errors.New("denied")
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("cannot read .shampoo/settings.toml: denied"), wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview whose latest review found settled findings then returns 0 listing each with its resolution", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -692,7 +749,7 @@ func TestRun(t *testing.T) {
 			return "0000000000000000000000000000000000000002", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{Entries: 2}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"declined"}`)}, change.Present{Content: []byte(`{"id":2,"resolution":"accepted"}`)}}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[{\"alternative\":\"a\",\"id\":1,\"resolution\":\"declined\",\"severity\":\"imo\",\"tradeoff\":\"t\"},{\"fix\":\"f\",\"id\":2,\"resolution\":\"accepted\",\"severity\":\"nit\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantErr: nil, wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"imo","alternative":"a","tradeoff":"t"},{"severity":"nit","fix":"f"}],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{Entries: 2}}, settled: [][]change.LedgerRead{{change.Present{Content: []byte(`{"id":1,"resolution":"declined"}`)}, change.Present{Content: []byte(`{"id":2,"resolution":"accepted"}`)}}}, stdin: ``, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"HumanReview\",\"action\":\"human-review\",\"threads\":[],\"tasks\":[],\"change\":{\"from\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"to\":\"0000000000000000000000000000000000000002\"},\"findings\":[{\"alternative\":\"a\",\"id\":1,\"resolution\":\"declined\",\"severity\":\"imo\",\"tradeoff\":\"t\"},{\"fix\":\"f\",\"id\":2,\"resolution\":\"accepted\",\"severity\":\"nit\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]},\"prompt\":\"Guide the human through the change, `git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904 0000000000000000000000000000000000000002`, given as the \\\"change\\\" beside this prompt. Read the \\\"decisions\\\" beside it, whose \\\"why\\\" and \\\"why_not\\\" say why the change is made so and not otherwise, and the \\\"findings\\\" of the agent review, each with how it was settled.\\n\\nGive the human an overview of the change: what changed, why, and the order to read it in.\\nDraw the structure or the flow the change touches.\\nPoint to where the change departs from the decisions and where it carries risk.\\nShow the change in a form the human can comment on.\\n\\nBring what the human says into the threads with `aoni answer`: a comment on lines of the change opens a thread, and an answer in a thread goes on in it. Reply in every thread whose last entry is the human's with `aoni review --reply \\u003cthread\\u003e`.\\n\"}\n", wantErr: nil, wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview whose ledger holds no question asked then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {

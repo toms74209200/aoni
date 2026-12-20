@@ -560,6 +560,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					Findings  []change.Listed       `json:"findings"`
 					Decisions change.Decided        `json:"decisions"`
 				}{state, s.Threads.Listing(), s.Threads.Tasks(), s.Change.Span(ends), noted.Findings, noted.Decided}
+				switch threads := s.Threads.(type) {
+				case change.UnopenedThreads:
+					file, err := settled()
+					if err != nil {
+						return 2, err
+					}
+					guide, err := change.ParseGuide(file)
+					if err != nil {
+						return 2, err
+					}
+					report = change.Guiding{Threads: threads, Change: s.Change.Span(ends), Noted: noted, Guide: guide}
+				case change.OpenThreads, change.UnfiledThreads, change.SettledThreads:
+				}
 			case change.PR:
 				report = struct {
 					State    change.State  `json:"state"`
@@ -578,7 +591,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Action   change.Action `json:"action"`
 						Summary  string        `json:"summary"`
 					}{state, s.Approval.Tree, s.Action, change.Summary(decided, s.Approval)}
-				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow:
+				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.GuideHuman:
 				}
 			case change.Failing:
 				decisions, err := decided()
@@ -949,7 +962,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, errors.New("a thread of this round of HumanReview is open; aoni approve waits until aoni answer resolves every thread")
 				case change.UnfiledThreads:
 					return 1, errors.New("a task to file of this round of HumanReview is not filed; aoni approve waits until aoni review --resolve <thread> accepted files every task that aoni next lists")
-				case change.SettledThreads:
+				case change.SettledThreads, change.UnopenedThreads:
 				}
 				id, err := headTree()
 				if err != nil {

@@ -312,7 +312,7 @@ first:
 				last, reviewed = Approved{Approval: a}, Kept{Tree: a.Tree}
 			case Unapproved:
 				switch v.Threads.(type) {
-				case SettledThreads:
+				case SettledThreads, UnopenedThreads:
 					reviewed = v.Saw
 				case OpenThreads, UnfiledThreads:
 				}

@@ -118,6 +118,10 @@ type SettledThreads struct {
 	Discussions
 }
 
+type UnopenedThreads struct {
+	Discussions
+}
+
 type RecordedThread struct {
 	Comment Comment
 	Turns   []Turn
@@ -161,9 +165,10 @@ func (TaskToFile) discussion()     {}
 func (FiledTask) discussion()      {}
 func (FiledTaskToFix) discussion() {}
 
-func (OpenThreads) threads()    {}
-func (UnfiledThreads) threads() {}
-func (SettledThreads) threads() {}
+func (OpenThreads) threads()     {}
+func (UnfiledThreads) threads()  {}
+func (SettledThreads) threads()  {}
+func (UnopenedThreads) threads() {}
 
 func (Agree) MarshalText() ([]byte, error) {
 	return []byte("agree"), nil
@@ -372,6 +377,8 @@ func ParseThreads(review ReviewIndex, saw Saw, opened Count, comment func(Thread
 		return Clean{Review: review, Saw: saw, Threads: UnfiledThreads{Discussions: discussions}}, nil
 	case fix > 0:
 		return Fixing{Saw: saw}, nil
+	case len(discussions) == 0:
+		return Clean{Review: review, Saw: saw, Threads: UnopenedThreads{Discussions: discussions}}, nil
 	}
 	return Clean{Review: review, Saw: saw, Threads: SettledThreads{Discussions: discussions}}, nil
 }
