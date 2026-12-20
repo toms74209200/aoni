@@ -339,6 +339,18 @@ def merged_change_reviewed_workflow(aoni_binary, workspace, environment, fake_gh
     assert said["action"] == "review-workflow", said
 
 
+def recorded_review(workspace, environment):
+    """Gives the file of the workflow review that aoni recorded last."""
+    reviews = [path for path in statistics(workspace, environment) if "review" in json.loads(path.read_text())]
+    assert reviews, statistics(workspace, environment)
+    return max(reviews, key=lambda path: int(path.stem))
+
+
+@then(parsers.parse('a workflow review of the change "{branch}" is recorded'))
+def review_recorded(workspace, environment, branch):
+    assert json.loads(recorded_review(workspace, environment).read_text()) == {"review": "workflow", "change": branch}
+
+
 @given(
     parsers.re(r"a merged change of (?P<lines>\d+) changed lines? that (?P<event>.+)(?<!reviewed the workflow)"),
     converters={"lines": int},

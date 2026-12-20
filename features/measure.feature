@@ -60,12 +60,14 @@ Feature: Measuring the process of merged changes against its own history
   "costly", as {"change", "check", "output"}: the branch, the name of the
   cost check and what it printed. "outliers" is left out when the change
   is an outlier on no measure, and "costly" when the change is not
-  costly. It records the workflow review when it says so, as shampoo
-  does, so that the same change does not signal again. The agent then
-  looks for the special cause in the process, such as how the tasks are
-  cut, the policies or the checks, and takes the fix through the loop as
-  a change like any other. Otherwise the "action" is "merged". A change
-  on another branch goes on whatever the measures and the cost check say.
+  costly. It records the workflow review when it says so, as shampoo does,
+  so that the same change does not signal again, as
+  {"review": "workflow", "change"}: "change" names the branch, as in the
+  record of the measures of the change. The agent then looks for the
+  special cause in the process, such as how the tasks are cut, the
+  policies or the checks, and takes the fix through the loop as a change
+  like any other. Otherwise the "action" is "merged". A change on another
+  branch goes on whatever the measures and the cost check say.
 
   What a change cost for its size is the project's to judge: aoni keeps
   the state machine and the records, and the project weighs the tokens of
@@ -396,6 +398,16 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
     And stdout is JSON whose "action" is "merged"
+
+  @skip
+  Scenario: A workflow review records the change it reviews
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "review-workflow"
+    And a workflow review of the change "add-greeting" is recorded
 
   @sha:1f59cb8070eb
   Scenario: A change beyond a limit stops no other change
