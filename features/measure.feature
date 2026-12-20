@@ -478,6 +478,7 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "action" is "review-workflow"
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 100 beyond 29.38
+    And a workflow review of the change "add-greeting" is recorded
 
   @skip
   Scenario: A workflow review recorded with no change named after the measures of the change reviews it
