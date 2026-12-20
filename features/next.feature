@@ -304,23 +304,22 @@ Feature: Telling the agent the state of the change
   AgentReview, with how each was settled, and the decisions of Scoping and
   Asking (docs/design.md 4.5, invariant 2), in the form the project
   chooses, which the agent makes and opens (docs/design.md 4.6). The agent
-  alone can show them there, whatever the form, and it answers the
-  threads grounded in the decisions (thread.feature). So aoni next in HumanReview also gives, beside the
-  "threads" and the "change" (thread.feature), the "decisions", in the
-  shape given above for Editing, and the "findings": those of the review
-  the round entered HumanReview from, the latest review, the findings the
-  human sees beside the change. They are listed as "findings" lists them in
-  AgentReview and Editing, each with its "id", the fields of its
-  severity, and its "resolution", "accepted" or "declined": every finding
-  of that review is settled, or the change would not have left
-  AgentReview. That review has no must finding, so none has a "dispute"
-  or "kept". "findings" is [] when that review found none, as "answers"
-  is [] while no question has been answered. The names are those the
-  ledger keeps and "findings" already uses; a name of its own, or a
-  shape such as "AgentReview nit, accepted", would give the agent the
-  same findings in two shapes. aoni gives both whatever the form: what
-  aoni next gives depends on the ledger, not on how the human looks at
-  it.
+  alone can show them there, whatever the form, and it answers the threads
+  grounded in the decisions (thread.feature). So aoni next in HumanReview
+  also gives, beside the "threads" and the "change" (thread.feature), the
+  "decisions", in the shape given above for Editing, and the "findings":
+  those of the review the round entered HumanReview from, the latest
+  review, the findings the human sees beside the change. They are listed
+  as "findings" lists them in AgentReview and Editing, each with its "id",
+  the fields of its severity, and its "resolution", "accepted" or
+  "declined": every finding of that review is settled, or the change would
+  not have left AgentReview. That review has no must finding, so none has
+  a "dispute" or "kept". "findings" is [] when that review found none, as
+  "answers" is [] while no question has been answered. The names are those
+  the ledger keeps and "findings" already uses; a name of its own, or a
+  shape such as "AgentReview nit, accepted", would give the agent the same
+  findings in two shapes. aoni gives both whatever the form: what aoni
+  next gives depends on the ledger, not on how the human looks at it.
 
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop

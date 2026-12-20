@@ -1,13 +1,13 @@
 Feature: Discussing the change in threads in HumanReview
-  In HumanReview the human and the authoring agent discuss the diff line by
-  line in threads (docs/design.md 4.5). The human comments, answers and
+  In HumanReview the human and the authoring agent discuss the diff line
+  by line in threads (docs/design.md 4.5). The human comments, answers and
   resolves in the form of HumanReview the project chooses, which the agent
   makes and opens (docs/design.md 4.6), or in the conversation; whatever
   the form, the agent relays what the human said to aoni, as it relays an
-  approval with aoni approve. aoni cannot
-  tell who runs a command, so it does as aoni approve does: the command
-  says whose words it records, and the agent runs a command of the human
-  only once the human has said so in the conversation.
+  approval with aoni approve. aoni cannot tell who runs a command, so it
+  does as aoni approve does: the command says whose words it records, and
+  the agent runs a command of the human only once the human has said so in
+  the conversation.
 
   The human's words go through aoni answer, which already records them in
   Asking, Stuck and HumanReview; no command is added for them. In
@@ -110,21 +110,21 @@ Feature: Discussing the change in threads in HumanReview
   trees for "git diff", as it does in AgentReview (next.feature), for the
   form of HumanReview to show (docs/design.md 4.5, 4.6). "to" is the tree
   recorded by the review the round entered HumanReview from, the tree
-  AgentReview reviewed: code that no agent has reviewed is never shown to a human.
-  "from" is the tree of the round before it, as the ledger records it: the
-  latest earlier review that ended in an approval or in threads. When that
-  review was approved, and a later change to the tree voided the approval,
-  as a fix of CI or of a conflict does, "from" is the tree of the
-  approval: the last approved tree. An approval that aoni review recorded
-  under a "never" rule is passed over: no human saw that tree, so the human
-  sees what no human has reviewed. Otherwise the threads of that review sent
-  the change back to Editing, and "from" is the tree that review
-  recorded: the tree the human last reviewed. While no earlier review
-  ended so, the round is the first of HumanReview, and "from" is the tree
-  of the commit the branch was created from: the human sees the whole
-  change. A review that sent the change back with a must finding, or that
-  a new review superseded in AgentReview, never reached a human, and is
-  passed over.
+  AgentReview reviewed: code that no agent has reviewed is never shown to
+  a human. "from" is the tree of the round before it, as the ledger
+  records it: the latest earlier review that ended in an approval or in
+  threads. When that review was approved, and a later change to the tree
+  voided the approval, as a fix of CI or of a conflict does, "from" is the
+  tree of the approval: the last approved tree. An approval that aoni
+  review recorded under a "never" rule is passed over: no human saw that
+  tree, so the human sees what no human has reviewed. Otherwise the
+  threads of that review sent the change back to Editing, and "from" is
+  the tree that review recorded: the tree the human last reviewed. While
+  no earlier review ended so, the round is the first of HumanReview, and
+  "from" is the tree of the commit the branch was created from: the human
+  sees the whole change. A review that sent the change back with a must
+  finding, or that a new review superseded in AgentReview, never reached a
+  human, and is passed over.
 
   An approval recorded before aoni recorded who gave it has no "by", and
   nothing else in the ledger tells whether a human gave it or aoni review
