@@ -779,6 +779,7 @@ Feature: Measuring the process of merged changes against its own history
   Scenario Outline: A cost check aoni cannot read is its own failure
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
+    And "aoni next" has given the "action" "merged"
     And a check "costly" that prints "too costly" and exits 1
     And the settings file changed in the working tree with
       """
@@ -787,13 +788,15 @@ Feature: Measuring the process of merged changes against its own history
     When the agent runs "aoni next"
     Then the exit code is 2
     And stdout is empty
-    And stderr contains "cost-check"
+    And stderr contains "<said>"
 
     Examples:
-      | line                                                 |
-      | state-machine.workflow-review.cost-check = 1         |
-      | state-machine.workflow-review.cost-check = ""        |
-      | state-machine.workflow-review.cost-check = "missing" |
+      | line                                                 | said            |
+      | state-machine.workflow-review.cost-check = 1         | cost-check      |
+      | state-machine.workflow-review.cost-check = ""        | cost-check      |
+      | state-machine.workflow-review.cost-check = "missing" | cost-check      |
+      | state-machine.workflow-review = 3                    | workflow-review |
+      | [state-machine.workflow-review                       | settings.toml   |
 
   @sha:b2789073ff95
   Scenario: A merged change approved by the human records the approval of the human
