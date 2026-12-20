@@ -157,3 +157,22 @@ func TestRecordedApprovalUnmarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestApprovalMarshalJSONWithoutApprover(t *testing.T) {
+	tests := []struct {
+		name     string
+		approval Approval
+		wantErr  string
+	}{
+		{name: "when MarshalJSON with an approval naming no approver then returns an error", approval: Approval{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", By: nil}, wantErr: `the approval has no approver: <nil>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.approval.MarshalJSON()
+
+			if got != nil || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %s, %v, want nil, %v", got, err, tt.wantErr)
+			}
+		})
+	}
+}

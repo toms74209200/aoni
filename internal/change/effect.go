@@ -81,8 +81,8 @@ func ParseEffect(earlier []Statistic, current Measures) ReviewEffect {
 			if min(len(before), len(after)) < fewestSamples {
 				return NoEffect{}
 			}
-			side := func(changes []Measures, of func(Measures) Gauge) sampling {
-				history := make([]Gauge, 0, controlWindow)
+			side := func(changes []Measures, of func(Measures) Tally) sample {
+				history := make([]Tally, 0, controlWindow)
 				for _, measures := range changes[len(changes)-min(len(changes), controlWindow):] {
 					history = append(history, of(measures))
 				}
@@ -99,17 +99,10 @@ func ParseEffect(earlier []Statistic, current Measures) ReviewEffect {
 			}
 			compared := []Comparison{}
 			for _, measure := range measureTable {
-				switch then := side(before, measure.of).(type) {
-				case sample:
-					switch since := side(after, measure.of).(type) {
-					case sample:
-						difference := since.mean - then.mean
-						bound := controlSigmas * math.Sqrt(then.variance/float64(then.count)+since.variance/float64(since.count))
-						compared = append(compared, Comparison{Measure: measure.name, Before: Typical{Log: then.mean}, After: Typical{Log: since.mean}, Verdict: judge(difference, bound)})
-					case scant:
-					}
-				case scant:
-				}
+				then, since := side(before, measure.of), side(after, measure.of)
+				difference := since.mean - then.mean
+				bound := controlSigmas * math.Sqrt(then.variance/float64(then.count)+since.variance/float64(since.count))
+				compared = append(compared, Comparison{Measure: measure.name, Before: Typical{Log: then.mean}, After: Typical{Log: since.mean}, Verdict: judge(difference, bound)})
 			}
 			return Effect{Compared: compared}
 		case MergedChange, HumanDirection:

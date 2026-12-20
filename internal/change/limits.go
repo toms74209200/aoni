@@ -19,31 +19,21 @@ type Baseline interface {
 
 type TooFew struct{}
 
-type Limits [len(measureTable)]Fence
-
-//sumtype:decl
-type Fence interface {
-	fence()
-}
+type Limits [len(measureTable)]Limit
 
 type Limit struct {
 	Log float64
 }
 
-type Unfenced struct{}
-
 type Outlier struct {
 	Change  string `json:"change"`
 	Measure string `json:"measure"`
-	Value   Value  `json:"value"`
+	Value   Tally  `json:"value"`
 	Limit   Limit  `json:"limit"`
 }
 
 func (TooFew) baseline() {}
 func (Limits) baseline() {}
-
-func (Limit) fence()    {}
-func (Unfenced) fence() {}
 
 func (l Limit) MarshalJSON() ([]byte, error) {
 	return strconv.AppendFloat(nil, math.Expm1(l.Log), 'g', -1, 64), nil
@@ -55,18 +45,17 @@ func ParseLimits(records []Statistic) Baseline {
 		return TooFew{}
 	}
 	latest := earlier[len(earlier)-min(len(earlier), controlWindow):]
+	column := func(of func(Measures) Tally) Limit {
+		history := make([]Tally, 0, len(latest))
+		for _, measures := range latest {
+			history = append(history, of(measures))
+		}
+		logs := sampleOf(history)
+		return Limit{Log: logs.mean + controlSigmas*math.Sqrt(logs.variance)}
+	}
 	var limits Limits
 	for i, measure := range measureTable {
-		history := make([]Gauge, 0, len(latest))
-		for _, measures := range latest {
-			history = append(history, measure.of(measures))
-		}
-		switch logs := sampleOf(history).(type) {
-		case sample:
-			limits[i] = Limit{Log: logs.mean + controlSigmas*math.Sqrt(logs.variance)}
-		case scant:
-			limits[i] = Unfenced{}
-		}
+		limits[i] = column(measure.of)
 	}
 	return limits
 }
@@ -78,16 +67,9 @@ func (TooFew) Outliers(string, Measures) []Outlier {
 func (l Limits) Outliers(branch string, measures Measures) []Outlier {
 	outliers := []Outlier{}
 	for i, measure := range measureTable {
-		switch limit := l[i].(type) {
-		case Limit:
-			switch value := measure.of(measures).(type) {
-			case Value:
-				if math.Log1p(float64(value)) > limit.Log {
-					outliers = append(outliers, Outlier{Change: branch, Measure: measure.name, Value: value, Limit: limit})
-				}
-			case NoValue:
-			}
-		case Unfenced:
+		value := measure.of(measures)
+		if math.Log1p(float64(value)) > l[i].Log {
+			outliers = append(outliers, Outlier{Change: branch, Measure: measure.name, Value: value, Limit: l[i]})
 		}
 	}
 	return outliers

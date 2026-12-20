@@ -1,6 +1,7 @@
 package change
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 )
@@ -10,13 +11,18 @@ type Telemetry interface {
 	telemetry()
 }
 
-type Unmeasured struct{}
+type Unmeasured struct {
+	Records Records
+}
 
 type Measured struct {
 	Measures Measures
 	Listed   []MustThread
 	Earlier  []Statistic
+	Records  Records
 }
+
+type Records []byte
 
 type Reviewed struct{}
 
@@ -29,7 +35,7 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 	if err != nil {
 		return nil, nil, err
 	}
-	telemetry := Telemetry(Unmeasured{})
+	telemetry := Telemetry(Unmeasured{Records: Records{}})
 	history := []Statistic{}
 	for index := range StatisticIndex(count) {
 		content, err := present(fmt.Sprintf("statistic %d", index), read(index))
@@ -40,12 +46,14 @@ func ParseTelemetry(recorded Count, read func(StatisticIndex) LedgerRead, branch
 		if err != nil {
 			return nil, nil, fmt.Errorf("the ledger is broken: the statistic %d: %w", index, err)
 		}
-		switch telemetry.(type) {
+		switch t := telemetry.(type) {
 		case Unmeasured:
 			switch s := parsed.(type) {
 			case MergedChange:
+				records := append(append(t.Records, bytes.TrimSpace(content)...), '\n')
+				telemetry = Unmeasured{Records: records}
 				if s.Change == branch && s.Creation == created.Entry {
-					telemetry = Measured{Measures: s.Measures, Listed: s.Listed, Earlier: slices.Clip(history)}
+					telemetry = Measured{Measures: s.Measures, Listed: s.Listed, Earlier: slices.Clip(history), Records: slices.Clip(records)}
 				}
 			case WorkflowReview, HumanDirection:
 			}

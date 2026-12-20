@@ -4,6 +4,7 @@ package change
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -49,6 +50,28 @@ func TestListedMustThreadMarshalJSON(t *testing.T) {
 
 			if string(got) != tt.want || err != nil {
 				t.Errorf("got %s, %v, want %s", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestMustThreadUnmarshalJSONOfNoObject(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		wantErr string
+	}{
+		{name: "when UnmarshalJSON with content that is not JSON then returns an error", content: `[`, wantErr: `the must thread is not one JSON object: unexpected end of JSON input`},
+		{name: "when UnmarshalJSON with null then returns an error", content: `null`, wantErr: `the must thread is not one JSON object: null`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got MustThread
+
+			err := got.UnmarshalJSON([]byte(tt.content))
+
+			if fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %v, want %v", err, tt.wantErr)
 			}
 		})
 	}

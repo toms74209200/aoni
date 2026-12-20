@@ -64,7 +64,7 @@ type Ledger struct {
 	Approve        func(change.ReviewIndex, change.Approval) change.Recording
 	Statistics     func() change.Count
 	Statistic      func(change.StatisticIndex) change.LedgerRead
-	Measure        func(change.StatisticIndex, change.MergedChange) change.Recording
+	Measure        func(change.StatisticIndex, change.Records) change.Recording
 	ReviewWorkflow func(change.StatisticIndex) change.Recording
 	DirectProcess  func(change.StatisticIndex, change.HumanDirection) change.Recording
 	EditPassed     func() change.LedgerRead
@@ -318,8 +318,8 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		Statistic: func(index change.StatisticIndex) change.LedgerRead {
 			return read(filepath.Join(statistics, fmt.Sprintf("%d.json", index)))
 		},
-		Measure: func(index change.StatisticIndex, merged change.MergedChange) change.Recording {
-			return write(filepath.Join(statistics, fmt.Sprintf("%d.json", index)), merged)
+		Measure: func(index change.StatisticIndex, record change.Records) change.Recording {
+			return link(filepath.Join(statistics, fmt.Sprintf("%d.json", index)), record)
 		},
 		ReviewWorkflow: func(index change.StatisticIndex) change.Recording {
 			return write(filepath.Join(statistics, fmt.Sprintf("%d.json", index)), change.WorkflowReview{})

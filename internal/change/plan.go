@@ -18,7 +18,7 @@ type RuleExceptions struct {
 	Exceptions ExceptionsFile
 }
 
-func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string) ([]Step, error) {
+func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string, costed func() (CostCheck, error)) ([]Step, error) {
 	changed := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
 	judges := map[string][]Judge{}
 	excepted := map[string][]RuleExceptions{}
@@ -42,8 +42,20 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string)
 		}
 	}
 	unruled := map[Transition][]Judge{OnTask: {ByDefault{}}}[transition]
-	for _, check := range checks {
-		if !pointed[check.Name] {
+	unpointed := slices.DeleteFunc(slices.Clone(checks), func(check Check) bool { return pointed[check.Name] })
+	if len(unruled) > 0 && len(unpointed) > 0 {
+		cost, err := costed()
+		if err != nil {
+			return nil, err
+		}
+		for _, check := range unpointed {
+			switch c := cost.(type) {
+			case CostedBy:
+				if c.Check.Name == check.Name {
+					continue
+				}
+			case Uncosted:
+			}
 			judges[check.Name] = unruled
 		}
 	}
