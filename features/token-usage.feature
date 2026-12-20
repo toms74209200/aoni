@@ -83,8 +83,8 @@ Feature: Tokens a change used
   the record of the merged change is the smallest place both have. The
   tokens themselves are recorded, not measured: no limit is drawn on
   them, and they make no outlier and no effect of their own. What a change
-  cost for its size is measured over them as "tokens-per-changed-line"
-  (measure.feature).
+  cost for its size is the project's to judge from them, by the cost
+  check that reads the records (measure.feature).
 
   @sha:270604ce8b63
   Scenario: A merged change has the tokens of its transcript by kind
