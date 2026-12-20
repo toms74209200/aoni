@@ -1485,3 +1485,15 @@ def ref_of_change_keeps_tree(workspace, environment, record, subject):
     ref = f"refs/aoni/changes/{branch}/{change}/{record}"
     assert git("for-each-ref", "--format=%(objecttype)", ref) == "commit", ref
     assert git("rev-parse", f"{ref}^{{tree}}") == tree_of(workspace, environment, commit_titled(workspace, environment, subject))
+
+
+@then(parsers.parse('the "prompt" on stdout contains "{text}"'))
+def prompt_contains(result, text):
+    prompt = json.loads(result.stdout)["prompt"]
+    assert text in prompt, prompt
+
+
+@then(parsers.parse('the "prompt" on stdout does not contain "{text}"'))
+def prompt_does_not_contain(result, text):
+    prompt = json.loads(result.stdout)["prompt"]
+    assert text not in prompt, prompt

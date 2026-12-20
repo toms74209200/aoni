@@ -518,18 +518,6 @@ def policy(workspace, policy, shape):
     path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
 
 
-@then(parsers.parse('the "prompt" on stdout contains "{text}"'))
-def prompt_contains(result, text):
-    prompt = json.loads(result.stdout)["prompt"]
-    assert text in prompt, prompt
-
-
-@then(parsers.parse('the "prompt" on stdout does not contain "{text}"'))
-def prompt_does_not_contain(result, text):
-    prompt = json.loads(result.stdout)["prompt"]
-    assert text not in prompt, prompt
-
-
 @then('the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"')
 def prompt_contains_change(result):
     report = json.loads(result.stdout)
