@@ -21,6 +21,7 @@ Feature: Writing the recommended settings of a project with no choices
     its rule and its check, and a rule that is not recommended or a check
     without a command refused with exit 2 and nothing written
   - the file of the exceptions of the lint rule
+  - the views of HumanReview, how the change is shown to the human
   - the aoni-init skill, with its description
   Its choices hold no task source: shampoo's init takes "tasks" and writes
   it as "tasks" under [orchestrator], but aoni has no task source and
@@ -146,6 +147,31 @@ Feature: Writing the recommended settings of a project with no choices
   input into what the rule holds refuses it where it enters, before
   anything is written (the parse-dont-validate policy).
 
+  The views of HumanReview are chosen when aoni is set up, as the checks
+  are: aoni next only follows them (next.feature). aoni init takes them
+  as "views", a list of views beside "checks", each in the shape
+  next.feature reads under [[state-machine.human-review.views]], with
+  the same names: "show", one of "overview", "diagram", "screenshot" and
+  "diff"; "in", which a view may leave out; and at most one of "paths",
+  a list of patterns, "changed-lines", a whole number, and "when", a
+  text:
+  {"views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]},
+  {"show": "diff", "in": "difit"}]}. aoni init writes them into
+  .shampoo/settings.toml, each as a table
+  [[state-machine.human-review.views]] in the order given, with the keys
+  the view was given and no other. The file holds the views alone, as
+  aoni init writes no other setting. The aoni-init skill asks the human
+  for them and explains the settings to the agent; aoni init only writes
+  what it is given.
+
+  "views" absent or given as an empty list gives no view, so aoni init
+  writes no .shampoo/settings.toml, as with no choices, and HumanReview
+  carries the guide alone. A .shampoo/settings.toml that exists is kept,
+  whoever wrote it, as every file of .shampoo/ is: aoni init writes no
+  view into it, and the report lists it in "kept". What init writes is
+  what aoni next reads: a project set up by init with views is shown its
+  change in them (next.feature).
+
   When no policy under .shampoo/policies/ is marked for review once init
   has run, aoni init says so on stderr, as shampoo's init does (#541): no
   policy is marked for review, so AgentReview has no policy to review the
@@ -192,6 +218,7 @@ Feature: Writing the recommended settings of a project with no choices
     malformed check as well (guard.feature), unless it is empty or null
   - "exceptions" on a rule other than lint, unless it is empty or null, and
     "exceptions" that is not a string, as above
+  - "views" that aoni next cannot read as views (next.feature)
   and, where shampoo's init writes it, an exceptions file outside the
   repository, as above. A refusal exits 2, prints nothing to stdout and
   says why on stderr, without aoni's usage line, as aoni init is a
@@ -566,3 +593,49 @@ Feature: Writing the recommended settings of a project with no choices
       | {"checks": {"lint": {"command": "make lint", "exceptions": "/tmp/lint.txt"}}}                      |
       | {"checks": {"lint": {"command": "make lint", "exceptions": "../lint.txt"}}}                        |
       | {"checks": {"lint": {"command": "make lint", "exceptions": "out/../../lint.txt"}}}                 |
+
+  @skip
+  Scenario: The views given are written to the settings
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input {"views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}]}
+    Then the exit code is 0
+    And the file ".shampoo/settings.toml" exists
+    And stdout is JSON whose "written" lists the files under ".shampoo/"
+    And stdout is JSON whose "written" has ".shampoo/settings.toml"
+    And stdout is JSON whose "kept" is empty
+
+  @skip
+  Scenario: A project set up by init with views is shown its change in them
+    Given a git repository on the branch "add-greeting"
+    And "aoni init" has been run with the input {"views": [{"show": "overview"}, {"show": "screenshot", "in": "HTML", "changed-lines": 1000}, {"show": "diagram", "when": "the change alters the flow of a process"}, {"show": "diff", "in": "difit"}]}
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "- overview"
+    And the "prompt" on stdout contains "- diff in difit"
+    And the "prompt" on stdout contains "- diagram, when the change alters the flow of a process"
+    And the "prompt" on stdout does not contain "- screenshot in HTML"
+
+  @skip
+  Scenario: An empty list of views writes no settings
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni init" with the input {"views": []}
+    Then the exit code is 0
+    And the file ".shampoo/settings.toml" does not exist
+
+  @skip
+  Scenario: Settings that exist are kept and no view is written into them
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.human-review]
+      guide = "Open the change in difit and walk the human through each file"
+      """
+    When the agent runs "aoni init" with the input {"views": [{"show": "diff", "in": "difit"}]}
+    Then the exit code is 0
+    And the settings file is the one committed on the branch
+    And stdout is JSON whose "kept" is ".shampoo/settings.toml" alone
