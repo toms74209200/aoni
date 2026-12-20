@@ -51,6 +51,7 @@ Feature: Printing what the commands do
   scenario fixes only that it is aoni's usage, as the guards above do.
 
   @skip
+  @sha:5b31114f64bd
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <argument>"
@@ -94,6 +95,7 @@ Feature: Printing what the commands do
     And stderr contains "-greet"
 
   @skip
+  @sha:2ee590334039
   Scenario Outline: A help flag after a command is a usage error
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <command> <flag>" leaving stdin open
