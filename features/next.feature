@@ -321,6 +321,58 @@ Feature: Telling the agent the state of the change
   findings in two shapes. aoni gives both whatever the form: what aoni
   next gives depends on the ledger, not on how the human looks at it.
 
+  In HumanReview aoni next also tells the agent to show the change to the
+  human and guide the human through it, as it tells the agent to have the
+  change reviewed in AgentReview. While no thread of the round has been
+  opened, the "action" is "human-review", named as the state and the table
+  of its settings (below) are, and beside it aoni next gives the "prompt",
+  as with "review". So it is in every round: when the change comes back to
+  HumanReview from a new review after a fix the human asked for, a new
+  round starts with no thread (thread.feature), and the human is guided
+  through the change again. The agent follows this prompt itself: it makes
+  and opens the form the prompt asks for, as aoni does not know the form
+  (docs/design.md 4.6), and guides the human through it. Once a thread of
+  the round has been opened, the human has spoken in the form, and aoni
+  next gives no "action" and no "prompt", as in AgentReview once a review
+  of the round is recorded: the agent answers the "threads"
+  (thread.feature).
+
+  The prompt refers to what aoni next gives beside it rather than
+  restating it. It names the "change", with the command
+  "git diff <from> <to>" of the range to show; the "decisions", whose
+  "why" and "why_not" say why the change is made so and not otherwise;
+  and the "findings", each with how it was settled. The agent reads them
+  from the same JSON, and the prompt carrying them as well would give the
+  agent the same data in two shapes. The prompt of "review" restates the
+  findings because the agent hands it unchanged to a reviewing agent that
+  does not see the JSON. Whatever the form, the prompt also tells the
+  agent to bring what the human says into the threads with "aoni answer"
+  and to reply with "aoni review --reply", as the human's words reach the
+  ledger only so.
+
+  How the agent guides the human is the project's choice: "guide" under
+  [state-machine.human-review] of .shampoo/settings.toml, beside
+  [state-machine.review] of AgentReview, is a text the project writes.
+  It takes the place of the default guide in the prompt; what the prompt
+  says of the change, the decisions, the findings and the threads stays
+  whatever the guide says. A guide that only added to the default could
+  not leave out a part the project does not want, while a project that
+  wants the default and more writes both. While the file, the table or
+  the key is absent, the prompt carries the default guide, which reads:
+
+    Give the human an overview of the change: what changed, why, and the order to read it in.
+    Draw the structure or the flow the change touches.
+    Point to where the change departs from the decisions and where it carries risk.
+    Show the change in a form the human can comment on.
+
+  aoni reads the guide in HumanReview while it gives the prompt, from the
+  working tree, in any shape of TOML, beside other keys it ignores, as it
+  reads the severities in AgentReview. A [state-machine.human-review]
+  that is not a table, and a "guide" that is not a string or is empty or
+  made only of white space, as Unicode counts it (thread.feature), are
+  aoni's own failure: aoni next exits 2 with nothing on stdout and the
+  reason on stderr.
+
   In Stuck, the failed runs of aoni guard task or the reviews of the
   change have run over their budget, and aoni next tells the agent to stop
   and hand the change to a human, as shampoo next does once a task has run
@@ -880,6 +932,204 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "HumanReview"
     And stdout is JSON whose "findings" is []
+
+  @skip
+  @sha:08948a4fa3ee
+  Scenario: A change in HumanReview is told to guide the human through its change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "why_not"
+    And the "prompt" on stdout contains "findings"
+    And the "prompt" on stdout contains "aoni answer"
+    And the "prompt" on stdout contains "aoni review --reply"
+
+  @skip
+  @sha:ed8b7edbbf84
+  Scenario: The prompt of HumanReview refers to the decisions and the findings without restating them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout does not contain "Greet the user by name"
+    And the "prompt" on stdout does not contain "Spell greeting in the help"
+
+  @skip
+  @sha:224682975c00
+  Scenario: The prompt of HumanReview carries the default guide when the project sets none
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout contains "Draw the structure or the flow the change touches."
+    And the "prompt" on stdout contains "Point to where the change departs from the decisions and where it carries risk."
+    And the "prompt" on stdout contains "Show the change in a form the human can comment on."
+
+  @skip
+  @sha:22a7daee944e
+  Scenario: The prompt of HumanReview carries the guide of the project in place of the default
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.human-review]
+      guide = "Open the change in difit and walk the human through each file"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout does not contain "Draw the structure or the flow the change touches."
+    And the "prompt" on stdout does not contain "Point to where the change departs from the decisions and where it carries risk."
+    And the "prompt" on stdout does not contain "Show the change in a form the human can comment on."
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "aoni answer"
+
+  @skip
+  @sha:b151f41e9ead
+  Scenario: The guide of the project is read beside other keys of its table
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review]
+      severities = ["must", "nit"]
+
+      [state-machine.human-review]
+      tool = "difit"
+      guide = "Open the change in difit and walk the human through each file"
+      max-open = 3
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
+  @sha:e2393e0483e8
+  Scenario: The guide of the project is read from an inline table beside other keys
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      state-machine = { review = { severities = ["must", "nit"] }, human-review = { tool = "difit", guide = "Open the change in difit and walk the human through each file" } }
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
+  @sha:fffa17877b8f
+  Scenario: The guide of the project is read from a dotted key beside other keys
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      state-machine.review.severities = ["must", "nit"]
+      state-machine.human-review.tool = "difit"
+      state-machine.human-review.guide = "Open the change in difit and walk the human through each file"
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+
+  @skip
+  @sha:ca609c73ab97
+  Scenario: A change in HumanReview with a thread opened is not told to guide the human
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON without "action"
+    And stdout is JSON without "prompt"
+
+  @skip
+  @sha:3a6533a1532c
+  Scenario: A change back in HumanReview after a fix is told to guide the human again
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "HumanReview"
+    And stdout is JSON whose "action" is "human-review"
+    And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
+    And the "prompt" on stdout contains "aoni answer"
+
+  @skip
+  @sha:83894fcb03a8
+  Scenario Outline: A change in HumanReview whose HumanReview settings are not valid reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line <line>
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+
+    Examples:
+      | line                                                          |
+      | state-machine.human-review = "difit"                          |
+      | state-machine.human-review.guide = ["difit"]                  |
+      | state-machine.human-review.guide = ""                         |
+      | state-machine.human-review.guide = " "                        |
+      | state-machine.human-review.guide = "\t"                       |
+      | state-machine.human-review.guide = "\\n"                      |
+      | state-machine.human-review.guide = "\u00a0"                   |
+      | state-machine.human-review.guide = "\u2003"                   |
+      | state-machine.human-review.guide = "\u3000"                   |
+      | state-machine.human-review.guide = " \t\\n\u00a0\u2003\u3000" |
 
   @sha:379c79c7b393
   Scenario: A change declared done in the old layout of the ledger is in AgentReview
