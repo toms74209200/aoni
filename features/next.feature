@@ -355,11 +355,12 @@ Feature: Telling the agent the state of the change
   whatever the guide says. A guide that only added to the default could
   not leave out a part the project does not want, while a project that
   wants the default and more writes both. While the file, the table or
-  the key is absent, the default guide tells the agent to give the human
-  an overview of the change: what changed, why, and the order to read it
-  in; to draw the structure or the flow the change touches; to point to
-  where the change departs from the decisions and where it carries risk;
-  and to show it in a form the human can comment on.
+  the key is absent, the prompt carries the default guide, which reads:
+
+    Give the human an overview of the change: what changed, why, and the order to read it in.
+    Draw the structure or the flow the change touches.
+    Point to where the change departs from the decisions and where it carries risk.
+    Show the change in a form the human can comment on.
 
   aoni reads the guide in HumanReview while it gives the prompt, from the
   working tree, in any shape of TOML, beside other keys it ignores, as it
@@ -969,13 +970,10 @@ Feature: Telling the agent the state of the change
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "human-review"
-    And the "prompt" on stdout contains "overview"
-    And the "prompt" on stdout contains "order"
-    And the "prompt" on stdout contains "structure"
-    And the "prompt" on stdout contains "flow"
-    And the "prompt" on stdout contains "departs"
-    And the "prompt" on stdout contains "risk"
-    And the "prompt" on stdout contains "comment"
+    And the "prompt" on stdout contains "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout contains "Draw the structure or the flow the change touches."
+    And the "prompt" on stdout contains "Point to where the change departs from the decisions and where it carries risk."
+    And the "prompt" on stdout contains "Show the change in a form the human can comment on."
 
   @skip
   Scenario: The prompt of HumanReview carries the guide of the project in place of the default
@@ -993,8 +991,10 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "action" is "human-review"
     And the "prompt" on stdout contains "Open the change in difit and walk the human through each file"
-    And the "prompt" on stdout does not contain "overview"
-    And the "prompt" on stdout does not contain "risk"
+    And the "prompt" on stdout does not contain "Give the human an overview of the change: what changed, why, and the order to read it in."
+    And the "prompt" on stdout does not contain "Draw the structure or the flow the change touches."
+    And the "prompt" on stdout does not contain "Point to where the change departs from the decisions and where it carries risk."
+    And the "prompt" on stdout does not contain "Show the change in a form the human can comment on."
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
     And the "prompt" on stdout contains "aoni answer"
 
