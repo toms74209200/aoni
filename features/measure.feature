@@ -481,6 +481,25 @@ Feature: Measuring the process of merged changes against its own history
     And a workflow review of the change "add-greeting" is recorded
 
   @skip
+  Scenario: A workflow review naming the change recorded after a later change reviews it
+    Given a git repository on the branch "add-greeting"
+    And 10 merged changes of 1 to 10 changed lines
+    And the change has come to an open pull request with 100 changed lines
+    And a check "costly" that prints "broken" and exits 2
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    And "aoni next" has exited 2
+    And a check "costly" that exits 0
+    And a merged change of 1 changed line
+    And the change "add-greeting" has reviewed the workflow
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+
+  @skip
   Scenario: A workflow review recorded with no change named after the measures of the change reviews it
     Given a git repository on the branch "add-greeting"
     And 10 merged changes of 1 to 10 changed lines
