@@ -611,7 +611,6 @@ Feature: Checking the work of the change
     And the check "lint" has run once
     And the check "commit-message" has not run
 
-  @skip
   @sha:d39a2d594242
   Scenario: The cost check does not run when the work is declared done
     Given a git repository on the branch "add-greeting"
@@ -631,7 +630,6 @@ Feature: Checking the work of the change
     And the check "lint" has run once
     And the check "costly" has not run
 
-  @skip
   @sha:6f7a75206d5c
   Scenario Outline: A cost check aoni cannot read is its own failure when the work is declared done
     Given a git repository on the branch "add-greeting"

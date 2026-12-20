@@ -3,6 +3,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -27,7 +28,7 @@ func TestParsePlanProperties(t *testing.T) {
 			for range unchecked {
 				rules = append(rules, Unchecked{})
 			}
-			got, err := ParsePlan(checks, rules, "task", diff)
+			got, err := ParsePlan(checks, rules, "task", diff, func() (CostCheck, error) { return Uncosted{}, nil })
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 		{name: "when ParsePlan with a rule guarding the transition without paths then returns its check judged by the rule exactly when something changed", property: func(check string, rule string, names []string) bool {
@@ -40,7 +41,7 @@ func TestParsePlanProperties(t *testing.T) {
 			if len(names) > 0 {
 				want = []Step{{Check: Check{Name: check}, Judges: []Judge{judge}}}
 			}
-			got, err := ParsePlan([]Check{{Name: check}}, []Rule{Checked{Check: check, Transitions: []Transition{"task"}, Judge: judge}}, "task", diff)
+			got, err := ParsePlan([]Check{{Name: check}}, []Rule{Checked{Check: check, Transitions: []Transition{"task"}, Judge: judge}}, "task", diff, func() (CostCheck, error) { return Uncosted{}, nil })
 			return err == nil && reflect.DeepEqual(got, want)
 		}},
 	}
@@ -85,7 +86,35 @@ func TestParsePlan(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParsePlan(tt.checks, tt.rules, tt.transition, tt.diff)
+			got, err := ParsePlan(tt.checks, tt.rules, tt.transition, tt.diff, func() (CostCheck, error) { return Uncosted{}, nil })
+
+			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParsePlanOfCostCheck(t *testing.T) {
+	tests := []struct {
+		name       string
+		checks     []Check
+		rules      []Rule
+		transition Transition
+		diff       string
+		cost       CostCheck
+		costErr    error
+		want       []Step
+		wantErr    string
+	}{
+		{name: "when ParsePlan with the cost check no rule points to beside another then returns only the other judged by default", checks: []Check{{Name: "lint"}, {Name: "costly"}}, rules: nil, transition: "task", diff: "main.go\x00", cost: CostedBy{Check: Check{Name: "costly"}}, costErr: nil, want: []Step{{Check: Check{Name: "lint"}, Judges: []Judge{ByDefault{}}}}, wantErr: "<nil>"},
+		{name: "when ParsePlan with a cost check that cannot be read and a check no rule points to then returns the error", checks: []Check{{Name: "lint"}}, rules: nil, transition: "task", diff: "main.go\x00", cost: nil, costErr: errors.New("[state-machine.workflow-review] cost-check of .shampoo/settings.toml is empty"), want: nil, wantErr: "[state-machine.workflow-review] cost-check of .shampoo/settings.toml is empty"},
+		{name: "when ParsePlan with a cost check that cannot be read and every check ruled then returns the steps without reading it", checks: []Check{{Name: "lint"}}, rules: []Rule{Checked{Check: "lint", Transitions: []Transition{"task"}, Judge: ByExit{Rule: "lint", Exit: Exit{Other: WorkflowFailure{}}}}}, transition: "task", diff: "main.go\x00", cost: nil, costErr: errors.New("unread"), want: []Step{{Check: Check{Name: "lint"}, Judges: []Judge{ByExit{Rule: "lint", Exit: Exit{Other: WorkflowFailure{}}}}}}, wantErr: "<nil>"},
+		{name: "when ParsePlan on edit with a cost check that cannot be read and a check no rule points to then returns no step without reading it", checks: []Check{{Name: "lint"}}, rules: nil, transition: "edit", diff: "main.go\x00", cost: nil, costErr: errors.New("unread"), want: []Step{}, wantErr: "<nil>"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParsePlan(tt.checks, tt.rules, tt.transition, tt.diff, func() (CostCheck, error) { return tt.cost, tt.costErr })
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)

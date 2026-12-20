@@ -16,7 +16,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -137,7 +137,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -313,6 +313,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			return nil, nil, err
 		}
 		return checks, rules, nil
+	}
+	costed := func(checks func() ([]change.Check, error)) func() (change.CostCheck, error) {
+		return func() (change.CostCheck, error) {
+			settings, err := settled()
+			if err != nil {
+				return nil, err
+			}
+			return change.ParseCostCheck(settings, checks)
+		}
 	}
 	chargedRules := func(changeLedger ledger.Ledger, transition ruleTransition, direction change.NextDirection, judged []change.Judged, rules []change.Rule) (change.RuleStop, func() (int, error), int, error) {
 		judging := change.ParseJudgedRules(judged)
@@ -652,22 +661,46 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				signal := func(measured change.Measured, history []change.Statistic) (any, int, error) {
 					effect := change.ParseEffect(measured.Earlier, measured.Measures).Comparisons()
 					outliers := change.ParseLimits(measured.Earlier).Outliers(branch, measured.Measures)
-					if len(outliers) == 0 {
+					root, err := topLevel()
+					if err != nil {
+						return nil, 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+					}
+					cost, err := costed(func() ([]change.Check, error) {
+						files, err := readChecks(root)
+						if err != nil {
+							return nil, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+						}
+						return change.ParseChecks(files)
+					})()
+					if err != nil {
+						return nil, 2, err
+					}
+					verdict, err := change.ParseCostVerdict(cost, branch, func(command change.Command) (change.Exited, error) {
+						return runCostCheck(root, command, measured.Records)
+					})
+					if err != nil {
+						return nil, 2, err
+					}
+					switch s := change.ParseSignal(outliers, verdict).(type) {
+					case change.Quiet:
 						return struct {
 							State  change.State        `json:"state"`
 							Action change.Action       `json:"action"`
 							Effect []change.Comparison `json:"effect,omitempty"`
 						}{state, change.MergedPR{}, effect}, 0, nil
+					case change.Raised:
+						return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
+							return struct {
+								State       change.State              `json:"state"`
+								Action      change.Action             `json:"action"`
+								Outliers    []change.Outlier          `json:"outliers,omitempty"`
+								Costly      change.CostVerdict        `json:"costly,omitzero"`
+								MustThreads []change.ListedMustThread `json:"must-threads,omitempty"`
+								Effect      []change.Comparison       `json:"effect,omitempty"`
+							}{state, change.ReviewWorkflow{}, s.Outliers, s.Costly, measured.MustThreads(branch), effect}, 0, nil
+						})
 					}
-					return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
-						return struct {
-							State       change.State              `json:"state"`
-							Action      change.Action             `json:"action"`
-							Outliers    []change.Outlier          `json:"outliers"`
-							MustThreads []change.ListedMustThread `json:"must-threads,omitempty"`
-							Effect      []change.Comparison       `json:"effect,omitempty"`
-						}{state, change.ReviewWorkflow{}, outliers, measured.MustThreads(branch), effect}, 0, nil
-					})
+					return nil, 2, fmt.Errorf("the change neither kept quiet nor signaled: %v", outliers)
 				}
 				handedOver := func(history []change.Statistic, then func() (any, int, error)) (any, int, error) {
 					handOver, err := change.ParseHandOver(history, settled)
@@ -711,10 +744,15 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, err
 					}
 					merged := change.MergedChange{Change: branch, Creation: created.Entry, Measures: measures, Listed: listed, Approval: &change.RecordedApproval{By: s.By}}
+					line, err := json.Marshal(merged)
+					if err != nil {
+						return 2, fmt.Errorf("cannot write the measures of the change as JSON: %w", err)
+					}
+					records := append(slices.Clip(t.Records), append(line, '\n')...)
 					signalled, code, err := recorded(changeLedger.Measure(change.StatisticIndex(len(history)), merged), "the measures of the change", func() (any, int, error) {
 						withMerged := append(slices.Clip(history), merged)
 						return handedOver(withMerged, func() (any, int, error) {
-							return signal(change.Measured{Measures: measures, Listed: listed, Earlier: history}, withMerged)
+							return signal(change.Measured{Measures: measures, Listed: listed, Earlier: history, Records: records}, withMerged)
 						})
 					})
 					if err != nil {
@@ -1028,7 +1066,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
 				}
-				steps, err := change.ParsePlan(checks, rules, change.OnTask, diff)
+				steps, err := change.ParsePlan(checks, rules, change.OnTask, diff, costed(func() ([]change.Check, error) { return checks, nil }))
 				if err != nil {
 					return 2, err
 				}
@@ -1159,7 +1197,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, err
 					}
-					steps, err := change.ParsePlan(checks, rules, change.OnEdit, e.Changed)
+					steps, err := change.ParsePlan(checks, rules, change.OnEdit, e.Changed, costed(func() ([]change.Check, error) { return checks, nil }))
 					if err != nil {
 						return 2, err
 					}
