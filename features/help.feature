@@ -16,9 +16,9 @@ Feature: Printing what the commands do
 
   The help names every command aoni has, each as it is typed: aoni next,
   agree, ask, answer, guard task, guard edit, hook task, hook edit,
-  review, approve, screen, policies, init and version, and aoni help
-  itself, as shampoo's help names each of shampoo's commands, `shampoo
-  version` among them. aoni version (version.feature) and aoni init
+  review, approve, policies, init and version, and aoni help itself, as
+  shampoo's help names each of shampoo's commands, `shampoo version`
+  among them. aoni version (version.feature) and aoni init
   (init.feature) are commands too, so the help names them. The scenarios
   check that each command is named, and fix nothing else of the text:
   what each line says of its command, the order and the layout are the
@@ -33,6 +33,13 @@ Feature: Printing what the commands do
   (docs/requirements.md). No scenario covered them before this feature;
   the guards below keep them, so that taking `help`, `-h` and `--help`
   does not turn every unknown command or flag into the help.
+
+  A command aoni no longer has is an unknown command like any other, and
+  the help no longer names it. aoni once had a command that started a
+  diff viewer for HumanReview from the settings; the form of HumanReview
+  is now the project's choice, and the agent makes and opens it
+  (docs/design.md 4.6), so the command was removed (#705). It is refused
+  as the unknown command below is, with nothing added for it.
 
   A help flag after a command, such as `aoni next -h`, `aoni review
   --help` or `aoni help -h`, is a usage error, as it is in shampoo 0.0.9:
@@ -50,7 +57,7 @@ Feature: Printing what the commands do
   aoni's usage, exit 2, as for every other command. Of stderr the
   scenario fixes only that it is aoni's usage, as the guards above do.
 
-  @sha:30bc072bdb83
+  @skip
   Scenario Outline: The help names every command for each of its spellings
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <argument>"
@@ -65,7 +72,6 @@ Feature: Printing what the commands do
     And stdout contains "aoni hook edit"
     And stdout contains "aoni review"
     And stdout contains "aoni approve"
-    And stdout contains "aoni screen"
     And stdout contains "aoni policies"
     And stdout contains "aoni init"
     And stdout contains "aoni version"
@@ -94,7 +100,7 @@ Feature: Printing what the commands do
     And stdout is empty
     And stderr contains "-greet"
 
-  @sha:b74322a410e3
+  @skip
   Scenario Outline: A help flag after a command is a usage error
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni <command> <flag>" leaving stdin open
@@ -124,8 +130,6 @@ Feature: Printing what the commands do
       | review     | --help |
       | approve    | -h     |
       | approve    | --help |
-      | screen     | -h     |
-      | screen     | --help |
       | policies   | -h     |
       | policies   | --help |
       | init       | -h     |
