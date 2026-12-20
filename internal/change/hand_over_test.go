@@ -49,7 +49,7 @@ func TestParseHandOver(t *testing.T) {
 			for i, lines := range tt.lines {
 				for _, review := range tt.reviews {
 					if review == i {
-						history = append(history, WorkflowReview{})
+						history = append(history, WorkflowReview{Of: UnnamedChange{}})
 					}
 				}
 				for _, direction := range tt.directions {

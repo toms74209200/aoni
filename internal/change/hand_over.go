@@ -22,11 +22,11 @@ func (HandedOver) handOver() {}
 func ParseHandOver(history []Statistic, settled func() (SettingsFile, error)) (HandOver, error) {
 	failed := []FailedReview{}
 	for at, record := range history {
-		switch record.(type) {
+		switch r := record.(type) {
 		case HumanDirection:
 			failed = []FailedReview{}
 		case WorkflowReview:
-			switch j := ParseReviewJudgment(history, at).(type) {
+			switch j := ParseReviewJudgment(history[:at], r, history[at+1:]).(type) {
 			case ReviewImproved:
 				failed = []FailedReview{}
 			case ReviewFailed:

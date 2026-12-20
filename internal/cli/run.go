@@ -685,7 +685,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return nil, 2, err
 					}
 					reviewed := func(outliers []change.Outlier, costly change.CostVerdict) (any, int, error) {
-						return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history))), "the workflow review", func() (any, int, error) {
+						return recorded(changeLedger.ReviewWorkflow(change.StatisticIndex(len(history)), change.WorkflowReview{Of: change.NamedChange{Change: branch}}), "the workflow review", func() (any, int, error) {
 							return struct {
 								State       change.State              `json:"state"`
 								Action      change.Action             `json:"action"`
