@@ -167,7 +167,7 @@ func TestSetupSettings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.setup.Settings()
+			got := tt.setup.Settings()
 
 			policies := []string{}
 			rules := map[string]string{}
@@ -183,8 +183,8 @@ func TestSetupSettings(t *testing.T) {
 				case ViewsSettings:
 				}
 			}
-			if !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) || err != nil {
-				t.Errorf("Settings() = %q, %q, %q, %v, want %q, %q, %q", policies, rules, checks, err, tt.wantPolicies, tt.wantRules, tt.wantChecks)
+			if !reflect.DeepEqual(policies, tt.wantPolicies) || !reflect.DeepEqual(rules, tt.wantRules) || !reflect.DeepEqual(checks, tt.wantChecks) {
+				t.Errorf("Settings() = %q, %q, %q, want %q, %q, %q", policies, rules, checks, tt.wantPolicies, tt.wantRules, tt.wantChecks)
 			}
 		})
 	}
@@ -197,15 +197,15 @@ func TestSetupSettingsViews(t *testing.T) {
 		want    []Setting
 		wantLen int
 	}{
-		{name: "when Settings with views then returns them after the checks as tables of the settings in order with the keys given", setup: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint"}, Command: "make lint", Size: Small{}}}, Views: Views{{Show: "screenshot", In: new("HTML"), Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}, {Show: "diagram", Occasion: Reaching{Lines: 1000}}, {Show: "diagram", Occasion: Conditioned{Condition: "the flow \"changes\""}}, {Show: "diff", In: new("difit"), Occasion: Whenever{}}}}, want: []Setting{ViewsSettings{Content: []byte("[state-machine]\n[state-machine.human-review]\n\n[[state-machine.human-review.views]]\nshow = \"screenshot\"\nin = \"HTML\"\npaths = [\"web/**\"]\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nchanged-lines = 1000\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nwhen = \"the flow \\\"changes\\\"\"\n\n[[state-machine.human-review.views]]\nshow = \"diff\"\nin = \"difit\"\n")}}, wantLen: 13},
+		{name: "when Settings with views then returns them after the checks as tables of the settings in order with the keys given", setup: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint"}, Command: "make lint", Size: Small{}}}, Views: Views{{Show: "screenshot", In: new("HTML"), Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}, {Show: "diagram", Occasion: Reaching{Lines: 1000}}, {Show: "diagram", Occasion: Conditioned{Condition: "the flow \"changes\""}}, {Show: "diff", In: new("difit"), Occasion: Whenever{}}}}, want: []Setting{ViewsSettings{Content: []byte("[[state-machine.human-review.views]]\nshow = \"screenshot\"\nin = \"HTML\"\npaths = [\"web/**\"]\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nchanged-lines = 1000\n\n[[state-machine.human-review.views]]\nshow = \"diagram\"\nwhen = \"the flow \\\"changes\\\"\"\n\n[[state-machine.human-review.views]]\nshow = \"diff\"\nin = \"difit\"\n")}}, wantLen: 13},
 		{name: "when Settings with no views then returns no settings for them", setup: Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: "lint"}, Command: "make lint", Size: Small{}}}}, want: []Setting{CheckFile{Name: "lint", Content: []byte("command = \"make lint\"\nsize = \"small\"\n")}}, wantLen: 12},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.setup.Settings()
+			got := tt.setup.Settings()
 
-			if len(got) != tt.wantLen || !reflect.DeepEqual(got[tt.wantLen-len(tt.want):], tt.want) || err != nil {
-				t.Errorf("Settings() = %q, %v, want %d settings ending with %q", got, err, tt.wantLen, tt.want)
+			if len(got) != tt.wantLen || !reflect.DeepEqual(got[tt.wantLen-len(tt.want):], tt.want) {
+				t.Errorf("Settings() = %q, want %d settings ending with %q", got, tt.wantLen, tt.want)
 			}
 		})
 	}
@@ -219,10 +219,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 		{name: "when Settings with a check of any command and paths then returns the check and the rule holding them as TOML", property: func(id, command string, paths []string) bool {
 			setup := Setup{Checks: []SetupCheck{RecommendedCheck{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Large{}, Paths: paths}}}
 
-			got, err := setup.Settings()
-			if err != nil {
-				return false
-			}
+			got := setup.Settings()
 
 			var check struct {
 				Command string `toml:"command"`
@@ -251,14 +248,11 @@ func TestSetupSettingsProperties(t *testing.T) {
 		{name: "when Settings with views of any in, when and changed-lines then returns them as TOML holding each key given as written", property: func(in, when string, lines uint32) bool {
 			setup := Setup{Views: Views{{Show: "overview", Occasion: Whenever{}}, {Show: "screenshot", In: &in, Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}, {Show: "diagram", Occasion: Reaching{Lines: Tally(lines)}}, {Show: "diff", In: &in, Occasion: Conditioned{Condition: when}}}}
 
-			got, err := setup.Settings()
-			if err != nil {
-				return false
-			}
+			got := setup.Settings()
 
 			written, isViews := got[len(got)-1].(ViewsSettings)
 			var read map[string]any
-			_, err = toml.Decode(string(written.Content), &read)
+			_, err := toml.Decode(string(written.Content), &read)
 			return isViews && err == nil && reflect.DeepEqual(read, map[string]any{"state-machine": map[string]any{"human-review": map[string]any{"views": []map[string]any{
 				{"show": "overview"},
 				{"show": "screenshot", "in": in, "paths": []any{"web/**"}},
@@ -269,10 +263,7 @@ func TestSetupSettingsProperties(t *testing.T) {
 		{name: "when Settings with a lint check excepting into any file then returns the rule holding the file as TOML", property: func(id, command, file string) bool {
 			setup := Setup{Checks: []SetupCheck{LintExceptingCheck{Check: RecommendedCheck{Rule: RecommendedRule{ID: id}, Command: Command(command), Size: Small{}}, Exceptions: LocalFile(file)}}}
 
-			got, err := setup.Settings()
-			if err != nil {
-				return false
-			}
+			got := setup.Settings()
 
 			var rule struct {
 				Exceptions struct {
