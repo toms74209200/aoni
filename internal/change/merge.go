@@ -193,7 +193,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
 	}
-	checks, err := ParseWorkflowRuns(expected, commits, head, runList)
+	checks, err := ParseWorkflowRuns(expected, commits, runList)
 	if err != nil {
 		return nil, err
 	}

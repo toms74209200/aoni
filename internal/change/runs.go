@@ -77,7 +77,7 @@ func parseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	return RunFailed{URL: url}
 }
 
-func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, head CommitID, list []byte) (Checks, error) {
+func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte) (Checks, error) {
 	var runs []struct {
 		WorkflowName string    `json:"workflowName"`
 		HeadSha      string    `json:"headSha"`
@@ -95,22 +95,16 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, head CommitI
 		outcome countedOutcome
 	}
 	latest := map[WorkflowName]latestRun{}
-	var ci *Waited
-	var started, ended time.Time
+	head := commits[max(len(commits)-1, 0):]
+	var created, updated []time.Time
 	for _, run := range runs {
 		commit, err := ParseCommitID(run.HeadSha)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no commit of a run: %w", err)
 		}
-		if commit == head {
-			if ci == nil || run.CreatedAt.Before(started) {
-				started = run.CreatedAt
-			}
-			if ci == nil || run.UpdatedAt.After(ended) {
-				ended = run.UpdatedAt
-			}
-			waited := Waited(max(ended.Sub(started), 0))
-			ci = &waited
+		if slices.Contains(head, commit) {
+			created = append(created, run.CreatedAt)
+			updated = append(updated, run.UpdatedAt)
 		}
 		outcome, counts := parseRunOutcome(run.Status, run.Conclusion, run.URL).(countedOutcome)
 		if !counts {
@@ -143,5 +137,9 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, head CommitI
 	case len(pending) > 0:
 		return ChecksPending{First: pending[0], Rest: pending[1:]}, nil
 	}
-	return ChecksPassed{CI: ci}, nil
+	if len(created) == 0 {
+		return ChecksPassed{}, nil
+	}
+	waited := Waited(max(slices.MaxFunc(updated, time.Time.Compare).Sub(slices.MinFunc(created, time.Time.Compare)), 0))
+	return ChecksPassed{CI: &waited}, nil
 }
