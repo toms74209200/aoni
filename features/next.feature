@@ -133,7 +133,11 @@ Feature: Telling the agent the state of the change
   GitHub takes a request back once the reviewer reviews, so the reviewers
   are those of the "reviewRequests", a "User" by its "login" and a "Team"
   by its "slug", and the authors of the reviews, by the "login" of their
-  "user", each named once. aoni does not read
+  "user", each named once. A bot is not a reviewer, whether its review is
+  requested or it left one: the reviewers are the people requested, and a
+  bot such as Copilot, which a project may request on every pull request,
+  only comments. gh lists no bot in "reviewRequests", and a review whose
+  "user" has the "type" "Bot" does not count. aoni does not read
   "reviewDecision", which GitHub gives as the protection of the base
   asks, whoever is requested. A review counts only for the commit it was
   given on, its "commit_id" (invariant 3): a reviewer has approved the
@@ -3662,6 +3666,24 @@ Feature: Telling the agent the state of the change
       ["alice"]
       """
     And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose only requested reviewer is a bot that commented is merged once its checks passed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the bot "copilot-pull-request-reviewer"
+    And the bot "copilot-pull-request-reviewer" has commented on the branch head on the pull request with "Looks fine"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
 
   @skip
   Scenario: A change in PR whose reviews cannot be read reports its own failure

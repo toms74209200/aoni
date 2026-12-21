@@ -271,28 +271,37 @@ def review_requested(fake_gh, kind, name):
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
+@given(parsers.parse('a review is requested on the pull request of the bot "{login}"'))
+def review_requested_of_bot(fake_gh, login):
+    """Leaves the requests gh gives as they were: gh lists no bot in "reviewRequests", as GitHub's Copilot shows."""
+
+
 @given(
     parsers.re(
-        r'"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
+        r'(?P<bot>the bot )?"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
         r"(?P<revision>the branch head|the commit before the branch head) on the pull request"
         r'(?: with "(?P<body>[^"]*)")?'
     )
 )
-def reviewed(fake_gh, workspace, environment, reviewer, review, revision, body):
-    """Makes gh give the review after the others of the pull request, given on the commit, as the REST API gives it."""
+def reviewed(fake_gh, workspace, environment, bot, reviewer, review, revision, body):
+    """Makes gh give the review after the others of the pull request, given on the commit, as the REST API gives it.
+
+    A bot's login ends in "[bot]" there, and its "type" is "Bot".
+    """
     state = {"approved": "APPROVED", "requested changes on": "CHANGES_REQUESTED", "commented on": "COMMENTED"}[review]
     oid = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
+    user = {"login": f"{reviewer}[bot]", "type": "Bot"} if bot else {"login": reviewer, "type": "User"}
     github = json.loads((fake_gh / "github.json").read_text())
     (pull_request,) = github["pull_requests"]
     pull_request["reviews"].append(
         {
             "id": len(pull_request["reviews"]) + 1,
-            "user": {"login": reviewer, "type": "User"},
+            "user": user,
             "body": body or "",
             "state": state,
             "submitted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "commit_id": oid,
-            "author_association": "MEMBER",
+            "author_association": "NONE" if bot else "MEMBER",
         }
     )
     (fake_gh / "github.json").write_text(json.dumps(github))
