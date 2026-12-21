@@ -41,15 +41,16 @@ Feature: Giving the decisions of the change for its pull request
   and in one shape wherever aoni gives them; a name of its own here would
   give the agent the same decisions in two shapes.
   - In place of the "directions" of Editing and HumanReview, they hold the
-    "approval": who approved the change, in the shape the measures of the
-    merged change record it (measure.feature): {"by": "human"} for an
-    approval by the human, and {"by": "rule", "rules": [...]} for one by
-    the rules that let the change skip HumanReview. Its tree is not among
-    them, as it tells which tree was approved, not who approved it, and aoni
-    next in PR gives it already as the "approval" beside the "decisions"
-    (approve.feature). An approval recorded before aoni recorded who gave
-    it has no "by" (thread.feature) and is {}: the missing "by" is how an
-    unknown approver reads.
+    "approval", "decisions"."approval": who approved the change, in the
+    shape the measures of the merged change record it (measure.feature):
+    {"by": "human"} for an approval by the human, and
+    {"by": "rule", "rules": [...]} for one by the rules that let the
+    change skip HumanReview. Its tree is not among them, as it tells which
+    tree was approved, not who approved it, and aoni next in PR gives it
+    already as the "approval" beside the "decisions" (approve.feature). An
+    approval recorded before aoni recorded who gave it has no "by"
+    (thread.feature) and is {}: the missing "by" is how an unknown
+    approver reads.
   - The directions of Stuck are left out: they are the human's own words,
     which the agent works from, not decisions of the design (next.feature).
     A rescope's new scope is in the decisions agreed after it.
@@ -68,14 +69,16 @@ Feature: Giving the decisions of the change for its pull request
   the session, what was decided, why, and why not the alternatives: the
   agreed decisions with their "why" and "why_not", and each of "answers"
   with its "alternatives" and "tradeoffs". It tells the agent to state
-  who approved the change as the "approval" tells it, and, for an
-  approval by the rules, the rules it names. It tells the agent to quote
-  no words of the human, the "answer" of a question among them, but to
-  state what was decided, and to include nothing only the session should
-  see. As the prompt of HumanReview does, it refers to the "decisions"
-  and the "approval" beside it rather than restating them: the agent reads
-  them from the same JSON, and the prompt carrying them as well would give
-  the agent the same data in two shapes.
+  who approved the change as "decisions"."approval" tells it by its "by",
+  and, for an approval by the rules, the rules its "rules" names. It
+  names that "approval" as "decisions"."approval", as the "approval"
+  beside the "decisions" is the approved tree, which tells no approver.
+  It tells the agent to quote no words of the human, the "answer" of a
+  question among them, but to state what was decided, and to include
+  nothing only the session should see. As the prompt of HumanReview does,
+  it refers to the "decisions" rather than restating them: the agent
+  reads them from the same JSON, and the prompt carrying them as well
+  would give the agent the same data in two shapes.
 
   The "decisions" and the "prompt" are read from the ledger alone: they
   hold no time, no count and nothing read from GitHub, so two aoni next in
@@ -556,7 +559,7 @@ Feature: Giving the decisions of the change for its pull request
     And the "prompt" on stdout contains "decisions"
     And the "prompt" on stdout contains "why_not"
     And the "prompt" on stdout contains "answers"
-    And the "prompt" on stdout contains "approval"
+    And the "prompt" on stdout contains ""decisions"."approval""
 
   @skip
   Scenario: The prompt of open-pr refers to the decisions without restating them
