@@ -20,12 +20,12 @@
 - aoni is called from the edit hook, so keep startup fast. Make no network calls inside the edit hook.
 - Use exit codes as follows.
   - 0: pass
-  - 1: the work is wrong; send it back to the agent
-  - Anything else: the check itself misbehaved; tell the human
+  - 1: task failure (the work is wrong; send it back to the agent)
+  - Anything else: workflow failure (the check itself misbehaved; tell the human)
 - Write results the agent reads to stdout as JSON. Write explanations for humans to stderr.
 - Take the approval hash from the tree of the branch head (`HEAD^{tree}`): the change as committed on the branch. A change in the index or the working tree that is not committed is not in it. Touch neither the developer's index nor the history.
-- Keep the tree of each review and each approval reachable under a ref of aoni's own (`refs/aoni/changes/<branch>/<change>/`), pointing at the commit of the branch head it was taken from, so that it outlives a rebase or an autosquash. Produce the interdiff as the diff between those commits.
-- Never send code or review content off the local machine, except the push after approval.
+- Keep the tree of each review and each approval reachable under a ref of aoni's own (`refs/aoni/changes/<branch>/<change>/`) that points to the commit of the branch head it was taken from, so that it outlives a rebase or an autosquash. Produce the interdiff as the diff between those commits.
+- Never send code or review content off the local machine, except in the push after approval.
 
 ## Tests
 
