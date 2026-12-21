@@ -304,6 +304,26 @@ Feature: Answering the hooks of the agent
       | task       |
       | edit       |
 
+  @skip
+  Scenario Outline: The warning that no rule is set for a failed check is in the reason that sends the agent back
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook <transition>"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 1
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "reason" contains "warning: no rule is set for the check "build""
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:b6b5306231c3
   Scenario: A stop sent back by aoni hook task counts among the failed runs of aoni guard task
     Given a git repository on the branch "add-greeting"
