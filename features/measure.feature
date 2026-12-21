@@ -1027,7 +1027,6 @@ Feature: Measuring the process of merged changes against its own history
     And the "effect" on stdout holds no "approval"
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
 
-  @skip
   @sha:3a7348476d1e
   Scenario: A merged change records the time of CI from the earliest creation to the latest update of the runs of its head
     Given a git repository on the branch "add-greeting"
@@ -1040,7 +1039,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold "ci-time" at 24
 
-  @skip
   @sha:b75430e35bb4
   Scenario: A merged change with no run on its head records no time of CI
     Given a git repository on the branch "add-greeting"
@@ -1051,7 +1049,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold no "ci-time"
 
-  @skip
   @sha:e783f60e341a
   Scenario: A merged change records the time of the reviewers from the opening of its pull request to the last approval of its head
     Given a git repository on the branch "add-greeting"
@@ -1064,7 +1061,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold "review-time" at 39
 
-  @skip
   @sha:90a5d97d7f07
   Scenario: A comment after the approval of the head leaves the time of the reviewers at the approval
     Given a git repository on the branch "add-greeting"
@@ -1077,7 +1073,6 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold "review-time" at 20
 
-  @skip
   @sha:a0b48371474f
   Scenario: A merged change with no reviewer records no time of the reviewers
     Given a git repository on the branch "add-greeting"
@@ -1089,7 +1084,6 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "ci-time" at 10
     And the measures recorded for the change "add-greeting" hold no "review-time"
 
-  @skip
   @sha:deeffc45d1df
   Scenario: A change found merged records neither the time of CI nor the time of the reviewers
     Given a git repository on the branch "add-greeting"
@@ -1104,7 +1098,6 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold no "ci-time"
     And the measures recorded for the change "add-greeting" hold no "review-time"
 
-  @skip
   @sha:ea4fa0f942e6
   Scenario: The cost check reads the time of CI and the time of the reviewers of the change
     Given a git repository on the branch "add-greeting"
