@@ -348,17 +348,6 @@ def rule_without_check(workspace, rule):
     )
 
 
-@given(parsers.parse('a check "{name}" that needs "{need}", prints "{output}" and exits {code:d}'))
-def check_that_needs_prints_and_exits(workspace, name, need, output, code):
-    script = workspace / "scripts" / f"{name}.sh"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f"#!/bin/sh\necho '{output}'\nexit {code}\n")
-    script.chmod(0o755)
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f'command = "scripts/{name}.sh"\nneeds = [{json.dumps(need)}]\n')
-
-
 STOPS = {
     "[workflow-failure]": {
         "settings": "[workflow-failure]\nstop = { violations = 1, runs = 1 }\n",
