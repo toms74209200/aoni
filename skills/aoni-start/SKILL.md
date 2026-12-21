@@ -164,7 +164,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 ### `wait` (PR)
 - Run `aoni next --wait` in the background (optionally with `--timeout <duration>`) and wait for it to finish instead of polling, then follow the JSON it prints.
 - If `aoni next --wait` fails because waiting for the checks exceeded `max-wait-minutes`, report it to the human.
-- If `reviewers` is present, the checks have passed and the pull request is waiting for each listed reviewer to approve its head. This wait has no time limit; run `aoni next --wait` again.
+- `aoni next --wait` keeps waiting while reviewers are awaited, so it returns with `reviewers` only when `--timeout` ran out: the checks have passed and the pull request is still waiting for each listed reviewer to approve its head. This wait has no time limit; run `aoni next --wait` again.
 
 ### `merged` (Merged)
 - aoni merged the pull request or found it already merged. Switch back to the default branch and `git pull`.
