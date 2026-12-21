@@ -368,10 +368,11 @@ Feature: Telling the agent the state of the change
   human has answered, in the order they were asked, each with the "decision",
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
-  been answered, as "failures" is [] while none failed. A list of one item per note, in the order of the notes, would leave the
-  agent to tell the agreed decisions from an answer by their keys, and a
-  field "answers" of its own beside "decisions" would split what the
-  agent works from in two.
+  been answered, as "failures" is [] while none failed. A list of one
+  item per note, in the order of the notes, would leave the agent to
+  tell the agreed decisions from an answer by their keys, and a field
+  "answers" of its own beside "decisions" would split what the agent
+  works from in two.
 
   Beside them, "directions", named as the ledger names them, lists every
   direction the human gave in Stuck (ask.feature), in the order the
