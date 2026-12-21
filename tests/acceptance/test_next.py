@@ -123,11 +123,6 @@ def clone_without_remote_head(workspace, environment):
         )
 
 
-@then(parsers.parse('stdout is JSON whose "{key}" is'))
-def stdout_json_field_is_document(result, key, docstring):
-    assert json.loads(result.stdout)[key] == json.loads(docstring)
-
-
 @then(parsers.parse('stdout is JSON whose "{key}" is []'))
 def stdout_json_field_is_empty_list(result, key):
     assert json.loads(result.stdout)[key] == [], result.stdout

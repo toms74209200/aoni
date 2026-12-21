@@ -1381,6 +1381,11 @@ def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
 
 
+@then(parsers.parse('stdout is JSON whose "{key}" is'))
+def stdout_json_field_is_document(result, key, docstring):
+    assert json.loads(result.stdout)[key] == json.loads(docstring)
+
+
 @then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
 def stdout_json_field_is_number(result, key, value):
     assert json.loads(result.stdout)[key] == value, result.stdout
