@@ -32,12 +32,6 @@ type RequestedChange struct {
 	Body     string `json:"body"`
 }
 
-type ReviewRequest struct {
-	Typename string `json:"__typename"`
-	Login    string `json:"login"`
-	Slug     string `json:"slug"`
-}
-
 //sumtype:decl
 type reviewVerdict interface {
 	reviewVerdict()
@@ -60,16 +54,8 @@ func (ReviewersApproved) reviewers() {}
 func (approvedOn) reviewVerdict() {}
 func (changesOn) reviewVerdict()  {}
 
-func ParseReviewers(requests []ReviewRequest, head CommitID, list []byte) (Reviewers, error) {
-	names := []string{}
-	for _, request := range requests {
-		switch request.Typename {
-		case "User":
-			names = append(names, request.Login)
-		case "Team":
-			names = append(names, request.Slug)
-		}
-	}
+func ParseReviewers(requested []string, head CommitID, list []byte) (Reviewers, error) {
+	names := slices.Clone(requested)
 	verdicts := map[string]reviewVerdict{}
 	decoder := json.NewDecoder(bytes.NewReader(list))
 	for at := 0; ; {
