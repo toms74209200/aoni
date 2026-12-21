@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -121,9 +121,59 @@ Feature: Telling the agent the state of the change
   commit that changes the tree, and the change stays in Editing until the
   work is declared done again and goes through AgentReview.
 
+  Once it is pushed, aoni also reads the reviewers of the pull request
+  that counts (docs/design.md invariant 6). Who is requested, and when,
+  is GitHub's (CODEOWNERS, automatic assignment), not aoni's. aoni reads
+  the requests from its "reviewRequests", and its reviews, oldest first,
+  with "gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews",
+  where gh fills in {owner} and {repo} with the repository it lists the
+  pull request from. A failing "gh api" is aoni's own failure, as a
+  failing "gh run list" is. The "latestReviews" of gh give no commit of a
+  review, and no field of gh's pull request tells a bot from a person.
+  GitHub takes a request back once the reviewer reviews, so the reviewers
+  are those of the "reviewRequests", a "User" by its "login" and a "Team"
+  by its "slug", and the authors of the reviews, by the "login" of their
+  "user", each named once. A bot is not a reviewer, whether its review is
+  requested or it left one: the reviewers are the people requested, and a
+  bot such as Copilot, which a project may request on every pull request,
+  only comments. gh lists no bot in "reviewRequests", and a review whose
+  "user" has the "type" "Bot" does not count. aoni does not read
+  "reviewDecision", which GitHub gives as the protection of the base
+  asks, whoever is requested. As on GitHub, a reviewer's verdict is the
+  latest of their reviews that does not only comment: a COMMENTED review,
+  which even a reply in a review thread is, leaves the verdict as it was,
+  and a reviewer who only commented has none. A review GitHub dismissed
+  is DISMISSED, and it clears the verdict: its reviewer has none. A
+  review counts only for the commit it was given on, its "commit_id"
+  (invariant 3): a reviewer has approved the head when their verdict is
+  APPROVED on the last of the "commits" of the pull request, which is the
+  branch head. An approval of an earlier commit does not count.
+
+  While a reviewer's verdict is CHANGES_REQUESTED on the head, the change
+  goes back to Editing as for failed checks, and it counts as they do:
+  after a branch head not pushed and a commit after the branch head, and
+  before a wait. The "action" is "fix-pr", and beside the "failures" and
+  the "conflict", the "reviews" give the "reviewer" and the "body" of each
+  such verdict, in the order of the reviews, [] in a "fix-pr" for which
+  none is. The agent reads the rest of a review on the pull request. A
+  request for changes on an earlier commit does not send the change back
+  again: its reviewer has yet to review the head.
+
+  When every expected workflow has passed and the pull request is
+  MERGEABLE, while a reviewer has not approved the head, the "action" is
+  "wait", and the "reviewers" give the name of each such reviewer, those
+  of the "reviewRequests" first and then those of the reviews, in the
+  order gh gives them. Only this wait gives the "reviewers". It is not
+  a human stop (invariant 5): aoni waits for the reviewers as it waits for
+  CI. "max-wait-minutes" does not limit it, as it limits the checks: a
+  human reviews in hours, and aoni's own failure would stop the agent
+  until a human steps in. A pull request with no reviewer waits for CI
+  alone.
+
   When every expected workflow has passed, as it has when none is
-  expected, and the pull request is MERGEABLE, aoni merges the pull
-  request that counts as shampoo does, with
+  expected, the pull request is MERGEABLE, and every reviewer has
+  approved the head, as every one has when there is none, aoni merges the
+  pull request that counts as shampoo does, with
   "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
   is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
   .shampoo/settings.toml gives it, "merge" while the file or the key is
@@ -3511,6 +3561,462 @@ Feature: Telling the agent the state of the change
     Then the exit code is 2
     And stdout is empty
     And stderr names the date of the last commit of the pull request
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:b00cad67e29e
+  Scenario: A change in PR whose checks passed waits for the reviewers requested on its pull request
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the user "alice"
+    And a review is requested on the pull request of the team "octo/reviewers"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice", "octo/reviewers"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:5d8930166abd
+  Scenario: A change in PR whose requested reviewer approved its head is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:8eb138c8b8ca
+  Scenario: A change in PR waits for the requested reviewers who have not approved its head
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the user "bob"
+    And "alice" has approved the branch head on the pull request
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["bob"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:b9be91df4482
+  Scenario: A change in PR whose reviewer approved an earlier commit waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the commit before the branch head on the pull request
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:c483ec062444
+  Scenario: A change in PR whose reviewer only commented on its head waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has commented on the branch head on the pull request with "Why a file?"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:7a30b8cebb9c
+  Scenario: A change in PR whose only requested reviewer is a bot that commented is merged once its checks passed
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the bot "copilot-pull-request-reviewer"
+    And the bot "copilot-pull-request-reviewer" has commented on the branch head on the pull request with "Looks fine"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:eec88237287e
+  Scenario: A change in PR whose reviews cannot be read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the "gh api" command fails for the reviews
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:d6a9da4c3e62
+  Scenario: A change in PR waits for its reviewers longer than the maximum wait
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the user "alice"
+    And the last commit of the pull request was committed 61 minutes ago
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:4690771d29f5
+  Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is []
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:06c72dc012f2
+  Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing though its checks are running
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the workflow "build" is running in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+
+  @skip
+  @sha:db24f87f7d43
+  Scenario: A change in PR reports its failed workflows and the changes requested on its head together
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is
+      """
+      [
+        {"workflow": "build", "url": "https://github.com/octo/greeting/actions/runs/1"}
+      ]
+      """
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+
+  @skip
+  @sha:7137fcded7d0
+  Scenario: A change in PR whose reviewer requested changes on an earlier commit waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the commit before the branch head on the pull request with "Greet by name"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:d056e0018b8d
+  Scenario: A change in PR whose reviewer approved its head goes back to Editing for its failed checks
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is []
+
+  @skip
+  @sha:10635db19d13
+  Scenario: A change in PR whose reviewer commented after approving its head is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And "alice" has commented on the branch head on the pull request with "Thanks"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:c11074fbcbbd
+  Scenario: A change in PR whose reviewer commented after requesting changes on its head goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And "alice" has commented on the branch head on the pull request with "See the issue"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:4d2046eb0c8a
+  Scenario: A change in PR whose request for changes on its head was dismissed waits for its reviewer
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the latest review of "alice" on the pull request has been dismissed
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:400693aa894e
+  Scenario: A change in PR whose reviewer approved its head after requesting changes on an earlier commit is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the commit before the branch head on the pull request with "Greet by name"
+    And "alice" has approved the branch head on the pull request
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  @sha:edb4c0ebd137
+  Scenario: A change in PR whose reviewer requested changes on its head after approving it goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:57ac19de6e72
+  Scenario: A change in PR names once a reviewer requested again after a review
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the commit before the branch head on the pull request with "Greet by name"
+    And a review is requested on the pull request of the user "alice"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  @sha:ac20fdf2a6d5
+  Scenario: A change in PR reports the changes its reviewers requested on its head in the order of the reviews
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "bob" has requested changes on the branch head on the pull request with "Say hello"
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "bob", "body": "Say hello"},
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
     And aoni has run no "gh pr merge"
 
   @sha:5e5c42d19989

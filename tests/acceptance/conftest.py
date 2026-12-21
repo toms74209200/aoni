@@ -121,6 +121,7 @@ def coverage_directory(tmp_path_factory):
 
 FAKE_GH = """#!{python}
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -146,9 +147,19 @@ if arguments[:2] == ["pr", "merge"] and len(merging) == 1 and merging[0] in ("--
     GITHUB["merges"].append(arguments)
     (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
     sys.exit(0)
+paths = [a for a in arguments[1:] if a != "--paginate"]
+reviews_path = re.fullmatch(r"repos/\\{{owner\\}}/\\{{repo\\}}/pulls/(\\d+)/reviews", paths[0]) if len(paths) == 1 else None
+if arguments[:1] == ["api"] and len(arguments) == 3 and reviews_path:
+    if GITHUB["reviews_failure"]:
+        sys.exit(GITHUB["reviews_failure"])
+    found = [p for p in GITHUB["pull_requests"] if str(p["number"]) == reviews_path[1]]
+    if not found:
+        sys.exit("gh: Not Found (HTTP 404)")
+    print(json.dumps(found[0]["reviews"]))
+    sys.exit(0)
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
-    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable"}}
+    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable", "reviewRequests"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"]:
@@ -186,9 +197,11 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
     add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
     `--body <body>`, of an open pull request by marking it merged and recording the call, which fake_merges
-    gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It fails with
-    failure on stderr when failure is given, and on any other call. It records the arguments of every call,
-    which fake_calls gives, from the latest write_fake_gh on.
+    gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It answers
+    `gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews` with the "reviews" of the pull request,
+    oldest first, as the REST API gives them, and fails with a 404 as GitHub does for a number it does not
+    know. It fails with failure on stderr when failure is given, and on any other call. It records the
+    arguments of every call, which fake_calls gives, from the latest write_fake_gh on.
     """
     (directory / "gh-calls").unlink(missing_ok=True)
     gh = directory / "gh"
@@ -201,6 +214,7 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
         "run_failure": "",
         "merges": [],
         "merge_failure": "",
+        "reviews_failure": "",
     }
     (directory / "github.json").write_text(json.dumps(github))
 
@@ -217,6 +231,13 @@ def fail_fake_run_list(directory, failure):
     """Makes `gh run list` of the fake gh fail with failure, keeping what it answered before."""
     github = json.loads((directory / "github.json").read_text())
     github["run_failure"] = failure
+    (directory / "github.json").write_text(json.dumps(github))
+
+
+def fail_fake_reviews(directory, failure):
+    """Makes `gh api` of the reviews of a pull request fail with failure, keeping what it answered before."""
+    github = json.loads((directory / "github.json").read_text())
+    github["reviews_failure"] = failure
     (directory / "github.json").write_text(json.dumps(github))
 
 
@@ -1386,7 +1407,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
 
     head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
     paths it changes, as gh gives them. An open one can be merged, "mergeable": "MERGEABLE"; GitHub gives
-    "UNKNOWN" for any other.
+    "UNKNOWN" for any other. No review is requested on it and none given.
     """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
@@ -1402,6 +1423,8 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "headRepository": {"id": f"R_{owner}_{name}", "name": name},
         "createdAt": created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "mergeable": "MERGEABLE" if state == "OPEN" else "UNKNOWN",
+        "reviewRequests": [],
+        "reviews": [],
     }
 
 
