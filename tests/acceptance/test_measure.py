@@ -681,8 +681,8 @@ def minutes_ago(minutes):
 def update_pull_request(fake_gh, change):
     """Applies change to the one pull request the fake gh knows, as GitHub would give it from then on."""
     github = json.loads((fake_gh / "github.json").read_text())
-    (pull_request,) = github["pull_requests"]
-    change(pull_request)
+    (pr,) = github["pull_requests"]
+    change(pr)
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
@@ -719,8 +719,8 @@ def run_created_and_updated(fake_gh, workspace, environment, revision, created, 
 def pull_request_opened_ago(fake_gh, minutes):
     """Makes gh give the "createdAt" of the pull request minutes ago."""
 
-    def opened(pull_request):
-        pull_request["createdAt"] = minutes_ago(minutes)
+    def opened(pr):
+        pr["createdAt"] = minutes_ago(minutes)
 
     update_pull_request(fake_gh, opened)
 
@@ -735,10 +735,10 @@ def reviewed_ago(fake_gh, workspace, environment, reviewer, review, minutes):
     """Makes gh give the review of the user on the branch head after the others, submitted minutes ago, as the REST API gives it."""
     oid = commit(workspace, environment)["oid"]
 
-    def reviewed(pull_request):
-        pull_request["reviews"].append(
+    def reviewed(pr):
+        pr["reviews"].append(
             {
-                "id": len(pull_request["reviews"]) + 1,
+                "id": len(pr["reviews"]) + 1,
                 "user": {"login": reviewer, "type": "User"},
                 "body": "",
                 "state": {"approved": "APPROVED", "commented on": "COMMENTED"}[review],
@@ -755,9 +755,9 @@ def reviewed_ago(fake_gh, workspace, environment, reviewer, review, minutes):
 def pull_request_merged_on_github(fake_gh):
     """Makes gh give the pull request merged, as when a human merged it before aoni next."""
 
-    def merged(pull_request):
-        pull_request["state"] = "MERGED"
-        pull_request["mergeable"] = "UNKNOWN"
+    def merged(pr):
+        pr["state"] = "MERGED"
+        pr["mergeable"] = "UNKNOWN"
 
     update_pull_request(fake_gh, merged)
 
