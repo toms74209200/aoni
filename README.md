@@ -9,7 +9,7 @@ A software factory that sits between humans out of the loop (HOOTL) and humans i
 ```mermaid
 stateDiagram-v2
     [*] --> Scoping: change started
-    Scoping --> Editing: scope agreed (G1)
+    Scoping --> Editing: scope agreed (human)
     Scoping --> Asking: question
     Editing --> Asking: undecided design choice
     Asking --> Scoping: answered
@@ -33,7 +33,7 @@ stateDiagram-v2
 ```
 
 - **Agreement before editing**: A gap easily opens between what a human asks for and what an agent builds, so scope, approach and what counts as done are agreed before editing starts. When an undecided design choice comes up, the agent stops and asks instead of deciding alone and pushing the debate into review.
-- **Human code review before the pull request**: Agent review always comes first. Then a human reviews the diff line by line, and the authoring agent answers every comment with a stance (agree, push back, or ask) and its grounds. Only the human resolves a thread.
+- **Human code review before the pull request**: Agent review always comes first. Then, when the diff and the project's rules call for it, a human reviews the diff line by line, and the authoring agent answers every comment with a stance (agree, push back, or ask) and its grounds. Only the human resolves a thread.
 - **Approval bound to the tree**: Approval is recorded against the tree of the branch head. Any later change voids it and is reviewed again as an interdiff. After approval, aoni does not stop for a human again: the PR merges once CI passes and every reviewer requested on it has approved.
 - **Bounded retries**: As in [shampoo](https://github.com/toms74209200/shampoo), check failures and non-converging reviews are counted against budgets; exceeding a budget stops the work and hands it to a human.
 
