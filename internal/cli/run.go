@@ -778,7 +778,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					measures, listed, err := change.ParseMeasures(facts, func() (string, error) {
 						return changedLines(created)
-					}, tokens, created, now())
+					}, tokens, s.Waits, created, now())
 					if err != nil {
 						return 2, err
 					}
@@ -1841,7 +1841,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 									err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
 									break
 								}
-								state = change.Merged{By: s.Approval.By}
+								state = change.Merged{By: s.Approval.By, Waits: d.Waits}
 							}
 						}
 					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:

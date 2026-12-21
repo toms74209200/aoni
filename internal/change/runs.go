@@ -43,7 +43,9 @@ type ChecksPending struct {
 	Rest  []WorkflowName
 }
 
-type ChecksPassed struct{}
+type ChecksPassed struct {
+	CI *Waited
+}
 
 type Failure struct {
 	Workflow WorkflowName `json:"workflow"`
@@ -75,7 +77,7 @@ func parseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	return RunFailed{URL: url}
 }
 
-func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte) (Checks, error) {
+func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, head CommitID, list []byte) (Checks, error) {
 	var runs []struct {
 		WorkflowName string    `json:"workflowName"`
 		HeadSha      string    `json:"headSha"`
@@ -83,6 +85,7 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 		Conclusion   string    `json:"conclusion"`
 		URL          string    `json:"url"`
 		CreatedAt    time.Time `json:"createdAt"`
+		UpdatedAt    time.Time `json:"updatedAt"`
 	}
 	if err := json.Unmarshal(list, &runs); err != nil {
 		return nil, fmt.Errorf("gh gave no list of runs: %w", err)
@@ -92,10 +95,22 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 		outcome countedOutcome
 	}
 	latest := map[WorkflowName]latestRun{}
+	var ci *Waited
+	var started, ended time.Time
 	for _, run := range runs {
 		commit, err := ParseCommitID(run.HeadSha)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no commit of a run: %w", err)
+		}
+		if commit == head {
+			if ci == nil || run.CreatedAt.Before(started) {
+				started = run.CreatedAt
+			}
+			if ci == nil || run.UpdatedAt.After(ended) {
+				ended = run.UpdatedAt
+			}
+			waited := Waited(max(ended.Sub(started), 0))
+			ci = &waited
 		}
 		outcome, counts := parseRunOutcome(run.Status, run.Conclusion, run.URL).(countedOutcome)
 		if !counts {
@@ -128,5 +143,5 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 	case len(pending) > 0:
 		return ChecksPending{First: pending[0], Rest: pending[1:]}, nil
 	}
-	return ChecksPassed{}, nil
+	return ChecksPassed{CI: ci}, nil
 }

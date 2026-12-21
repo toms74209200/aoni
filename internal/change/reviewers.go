@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 )
 
 //sumtype:decl
@@ -25,7 +26,9 @@ type AwaitingReviewers struct {
 	Rest  []string
 }
 
-type ReviewersApproved struct{}
+type ReviewersApproved struct {
+	Review *Waited
+}
 
 type RequestedChange struct {
 	Reviewer string `json:"reviewer"`
@@ -39,6 +42,7 @@ type reviewVerdict interface {
 
 type approvedOn struct {
 	On CommitID
+	At time.Time
 }
 
 type changesOn struct {
@@ -54,7 +58,7 @@ func (ReviewersApproved) reviewers() {}
 func (approvedOn) reviewVerdict() {}
 func (changesOn) reviewVerdict()  {}
 
-func ParseReviewers(author string, requested []string, head CommitID, list []byte) (Reviewers, error) {
+func ParseReviewers(author string, requested []string, head CommitID, opened time.Time, list []byte) (Reviewers, error) {
 	names := slices.Clone(requested)
 	verdicts := map[string]reviewVerdict{}
 	decoder := json.NewDecoder(bytes.NewReader(list))
@@ -64,9 +68,10 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 				Login string `json:"login"`
 				Type  string `json:"type"`
 			} `json:"user"`
-			Body     string  `json:"body"`
-			State    string  `json:"state"`
-			CommitID *string `json:"commit_id"`
+			Body        string    `json:"body"`
+			State       string    `json:"state"`
+			CommitID    *string   `json:"commit_id"`
+			SubmittedAt time.Time `json:"submitted_at"`
 		}
 		err := decoder.Decode(&page)
 		if errors.Is(err, io.EOF) {
@@ -94,7 +99,7 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 				if err != nil {
 					return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
 				}
-				verdicts[login] = approvedOn{On: on}
+				verdicts[login] = approvedOn{On: on, At: review.SubmittedAt}
 				if review.State == "CHANGES_REQUESTED" {
 					verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
 				}
@@ -108,12 +113,15 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 	}
 	var changes []changesOn
 	var waiting []string
+	var approved []time.Time
 	for _, name := range names {
 		switch v := verdicts[name].(type) {
 		case approvedOn:
 			if v.On != head {
 				waiting = append(waiting, name)
+				continue
 			}
+			approved = append(approved, v.At)
 		case changesOn:
 			if v.On != head {
 				waiting = append(waiting, name)
@@ -135,5 +143,9 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 	if len(waiting) > 0 {
 		return AwaitingReviewers{First: waiting[0], Rest: waiting[1:]}, nil
 	}
-	return ReviewersApproved{}, nil
+	if len(approved) == 0 {
+		return ReviewersApproved{}, nil
+	}
+	waited := Waited(max(slices.MaxFunc(approved, time.Time.Compare).Sub(opened), 0))
+	return ReviewersApproved{Review: &waited}, nil
 }

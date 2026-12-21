@@ -23,6 +23,7 @@ type OpenPullRequest struct {
 	Mergeability Mergeability
 	Requested    []string
 	Author       string
+	Opened       time.Time
 }
 
 type ClosedPullRequest struct {
@@ -32,6 +33,7 @@ type ClosedPullRequest struct {
 	Changed   Changed
 	Requested []string
 	Author    string
+	Opened    time.Time
 }
 
 type Changed struct {
@@ -53,12 +55,12 @@ func (NoPullRequest) countedPullRequest()     {}
 func (OpenPullRequest) countedPullRequest()   {}
 func (ClosedPullRequest) countedPullRequest() {}
 
-func ParsePullRequest(state string, number PullRequestNumber, commits []CommitID, latest time.Time, changed Changed, mergeability Mergeability, requested []string, author string) (PullRequest, error) {
+func ParsePullRequest(state string, number PullRequestNumber, commits []CommitID, latest time.Time, changed Changed, mergeability Mergeability, requested []string, author string, opened time.Time) (PullRequest, error) {
 	switch state {
 	case "OPEN":
-		return OpenPullRequest{Number: number, Commits: commits, Latest: latest, Changed: changed, Mergeability: mergeability, Requested: requested, Author: author}, nil
+		return OpenPullRequest{Number: number, Commits: commits, Latest: latest, Changed: changed, Mergeability: mergeability, Requested: requested, Author: author, Opened: opened}, nil
 	case "CLOSED":
-		return ClosedPullRequest{Number: number, Commits: commits, Latest: latest, Changed: changed, Requested: requested, Author: author}, nil
+		return ClosedPullRequest{Number: number, Commits: commits, Latest: latest, Changed: changed, Requested: requested, Author: author, Opened: opened}, nil
 	case "MERGED":
 		return MergedPullRequest{}, nil
 	}

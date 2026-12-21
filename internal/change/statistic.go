@@ -132,6 +132,8 @@ func ParseStatistic(content []byte) (Statistic, error) {
 		{key: "shift-right-threads", target: &merged.ShiftRightThreads, absent: measuredLater},
 		{key: "listed-must-threads", target: &merged.Listed, absent: measuredLater},
 		{key: "tokens", target: &merged.Tokens, absent: measuredLater},
+		{key: "ci-time", target: &merged.CI, absent: measuredLater},
+		{key: "review-time", target: &merged.Review, absent: measuredLater},
 		{key: "approval", target: &merged.Approval, absent: measuredLater},
 	} {
 		value, given := fields[field.key]

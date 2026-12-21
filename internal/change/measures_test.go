@@ -30,6 +30,7 @@ func TestParseMeasures(t *testing.T) {
 		numstat      string
 		numstatErr   error
 		tokens       *Tokens
+		waits        Waits
 		created      Known
 		now          time.Time
 		want         Measures
@@ -38,6 +39,7 @@ func TestParseMeasures(t *testing.T) {
 	}{
 		{name: "when ParseMeasures with a change done in one round then returns its measures", legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, reviewed: Counted{Entries: 1}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[]}`)}}, failures: map[[2]int]Count{{0, 0}: Counted{}}, stopped: Counted{}, directed: Counted{}, asked: Counted{}, numstat: "100\t0\tadd-greeting.txt\n", created: Known{At: 1700000000}, now: time.Unix(1700000030, 0), want: Measures{Rounds: 1, ChangedLines: 100, LeadTime: LeadTime(30 * time.Second)}, wantErr: `<nil>`},
 		{name: "when ParseMeasures with the tokens spent on the change then returns them", legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, reviewed: Counted{}, reviews: []LedgerRead{}, failures: map[[2]int]Count{{0, 0}: Counted{}}, stopped: Counted{}, directed: Counted{}, asked: Counted{}, numstat: "", tokens: &Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}, created: Known{At: 1700000000}, now: time.Unix(1700000000, 0), want: Measures{Rounds: 1, Tokens: &Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantErr: `<nil>`},
+		{name: "when ParseMeasures with the times of CI and of the reviewers then returns them", legacyDone: Undeclared{}, declarations: Counted{Entries: 1}, reviewed: Counted{}, reviews: []LedgerRead{}, failures: map[[2]int]Count{{0, 0}: Counted{}}, stopped: Counted{}, directed: Counted{}, asked: Counted{}, numstat: "", waits: Waits{CI: new(Waited(10 * time.Minute)), Review: new(Waited(20 * time.Minute))}, created: Known{At: 1700000000}, now: time.Unix(1700000000, 0), want: Measures{Rounds: 1, Waits: Waits{CI: new(Waited(10 * time.Minute)), Review: new(Waited(20 * time.Minute))}}, wantErr: `<nil>`},
 		{name: "when ParseMeasures with the work declared done in the legacy record then returns it as a round", legacyDone: Declared{}, declarations: Counted{}, reviewed: Counted{}, reviews: []LedgerRead{}, failures: map[[2]int]Count{{0, 0}: Counted{}}, stopped: Counted{}, directed: Counted{}, asked: Counted{}, numstat: "", created: Known{At: 1700000000}, now: time.Unix(1700000000, 0), want: Measures{Rounds: 1}, wantErr: `<nil>`},
 		{name: "when ParseMeasures with a must finding sending the work back then returns two rounds and the must finding", legacyDone: Undeclared{}, declarations: Counted{Entries: 2}, reviewed: Counted{Entries: 2}, reviews: []LedgerRead{Present{Content: []byte(`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"greeting.go","line":1}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}, Present{Content: []byte(`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"greeting.go","line":2}],"evidence":"e","fix":"f","repeats":1},{"severity":"must","policy":"tests","at":[{"file":"greeting.go","line":3}],"evidence":"e","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}}, failures: map[[2]int]Count{{0, 0}: Counted{}, {1, 0}: Counted{}}, stopped: Counted{}, directed: Counted{}, asked: Counted{}, numstat: "", created: Known{At: 1700000000}, now: time.Unix(1700000000, 0), want: Measures{Rounds: 2, MustFindings: 3}, wantErr: `<nil>`},
 		{name: "when ParseMeasures with failed runs over rounds and directions then returns their sum with the stops", legacyDone: Undeclared{}, declarations: Counted{Entries: 2}, reviewed: Counted{}, reviews: []LedgerRead{}, failures: map[[2]int]Count{{0, 0}: Counted{Entries: 2}, {0, 1}: Counted{Entries: 1}, {1, 0}: Counted{}, {1, 1}: Counted{Entries: 3}}, stopped: Counted{Entries: 1}, directed: Counted{Entries: 1}, asked: Counted{}, numstat: "", created: Known{At: 1700000000}, now: time.Unix(1700000000, 0), want: Measures{Rounds: 2, FailedRuns: 6, Stuck: 1}, wantErr: `<nil>`},
@@ -107,7 +109,7 @@ func TestParseMeasures(t *testing.T) {
 				return Present{Content: []byte{}}
 			}}, func() (string, error) {
 				return tt.numstat, tt.numstatErr
-			}, tt.tokens, tt.created, tt.now)
+			}, tt.tokens, tt.waits, tt.created, tt.now)
 
 			if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(listed, tt.wantListed) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %#v, %#v, %v, want %#v, %#v, %v", got, listed, err, tt.want, tt.wantListed, tt.wantErr)

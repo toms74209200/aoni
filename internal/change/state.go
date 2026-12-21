@@ -91,7 +91,8 @@ type Failing struct {
 }
 
 type Merged struct {
-	By Approver
+	By    Approver
+	Waits Waits
 }
 
 type Overtaken struct{}
