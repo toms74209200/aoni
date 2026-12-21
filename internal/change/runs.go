@@ -38,7 +38,10 @@ type ChecksFailed struct {
 	Rest  []Failure
 }
 
-type ChecksPending struct{}
+type ChecksPending struct {
+	First WorkflowName
+	Rest  []WorkflowName
+}
 
 type ChecksPassed struct{}
 
@@ -104,23 +107,26 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 		}
 	}
 	failures := []Failure{}
-	var checks Checks = ChecksPassed{}
+	pending := []WorkflowName{}
 	for _, name := range expected {
 		counted, seen := latest[name]
 		if !seen {
-			checks = ChecksPending{}
+			pending = append(pending, name)
 			continue
 		}
 		switch o := counted.outcome.(type) {
 		case RunFailed:
 			failures = append(failures, Failure{Workflow: name, URL: o.URL})
 		case RunPending:
-			checks = ChecksPending{}
+			pending = append(pending, name)
 		case RunPassed:
 		}
 	}
-	if len(failures) > 0 {
+	switch {
+	case len(failures) > 0:
 		return ChecksFailed{First: failures[0], Rest: failures[1:]}, nil
+	case len(pending) > 0:
+		return ChecksPending{First: pending[0], Rest: pending[1:]}, nil
 	}
-	return checks, nil
+	return ChecksPassed{}, nil
 }

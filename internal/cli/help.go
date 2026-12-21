@@ -3,6 +3,8 @@ package cli
 const helpText = `Usage: aoni <command> [args]
 
   aoni next                   Print what to do next from state as JSON
+  aoni next --wait [--timeout <duration>]
+                              Check again while the action is wait
   aoni agree                  Record the agreed scope of the change (JSON stdin)
   aoni ask                    Ask a human a question (JSON stdin)
   aoni answer                 Record a human's answer (JSON stdin)

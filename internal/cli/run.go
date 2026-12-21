@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -16,7 +17,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), reviews func(change.PullRequestNumber) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), reviews func(change.PullRequestNumber) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (change.NextCheck, int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -35,14 +36,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		asked, err = []string{"help"}, nil
 	}
 	if err != nil {
-		return 2, err
+		return change.CheckAnswered{}, 2, err
 	}
 	printed := map[string]string{"help": helpText, "version": Version + "\n"}
 	if text, printing := printed[strings.Join(asked, " ")]; printing {
 		if _, err := io.WriteString(stdout, text); err != nil {
-			return 2, fmt.Errorf("cannot write the %s: %w", asked[0], err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot write the %s: %w", asked[0], err)
 		}
-		return 0, nil
+		return change.CheckAnswered{}, 0, nil
 	}
 	first := strings.Join(asked[:min(len(asked), 1)], "")
 	spend := func() (int, error) {
@@ -137,7 +138,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			_, code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -165,16 +166,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			output.SystemMessage = a.message
 		}
 		if err := json.NewEncoder(stdout).Encode(output); err != nil {
-			return 2, fmt.Errorf("cannot write the answer of the hook: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot write the answer of the hook: %w", err)
 		}
-		return 0, nil
+		return change.CheckAnswered{}, 0, nil
 	}
 	if first == "policies" {
 		options := flag.NewFlagSet("aoni policies", flag.ContinueOnError)
 		options.SetOutput(io.Discard)
 		sessionStart := options.Bool("json", false, "answer the SessionStart hook of Claude Code")
 		if err := options.Parse(asked[1:]); err != nil {
-			return 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("usage: aoni policies [--json]: %w", err)
 		}
 		write := map[bool]func(string) error{
 			false: func(text string) error {
@@ -193,45 +194,45 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			},
 		}[*sessionStart]
 		if options.NArg() > 0 {
-			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
+			return change.CheckAnswered{}, 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
 		}
 		root, err := topLevel()
 		if err != nil {
-			return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 		}
 		files, err := readPolicies(root)
 		if err != nil {
-			return 2, fmt.Errorf("cannot read the policies: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot read the policies: %w", err)
 		}
 		policies, err := change.ParsePolicies(files)
 		if err != nil {
-			return 2, err
+			return change.CheckAnswered{}, 2, err
 		}
 		if err := write(policies.Text()); err != nil {
-			return 2, fmt.Errorf("cannot write the policies: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot write the policies: %w", err)
 		}
-		return 0, nil
+		return change.CheckAnswered{}, 0, nil
 	}
 	if strings.Join(asked, " ") == "init" {
 		root, err := topLevel()
 		if err != nil {
-			return 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot find the root of the repository to write .shampoo/ at: %w", err)
 		}
 		input, err := io.ReadAll(stdin)
 		if err != nil {
-			return 2, fmt.Errorf("cannot read the input of init: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot read the input of init: %w", err)
 		}
 		setup, err := change.ParseSetup(input)
 		if err != nil {
-			return 2, err
+			return change.CheckAnswered{}, 2, err
 		}
 		read, err := readPolicies(root)
 		if err != nil {
-			return 2, fmt.Errorf("cannot read the policies: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot read the policies: %w", err)
 		}
 		found, err := change.ParsePolicies(read)
 		if err != nil {
-			return 2, err
+			return change.CheckAnswered{}, 2, err
 		}
 		files := setup.Settings()
 		report := struct {
@@ -249,16 +250,16 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 			case change.SettingKept:
 				report.Kept = append(report.Kept, w.Path)
 			case change.SettingUnwritten:
-				return 2, fmt.Errorf("cannot write %s: %w", w.Path, w.Err)
+				return change.CheckAnswered{}, 2, fmt.Errorf("cannot write %s: %w", w.Path, w.Err)
 			}
 		}
 		if err := json.NewEncoder(stdout).Encode(report); err != nil {
-			return 2, fmt.Errorf("cannot write the report of init: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot write the report of init: %w", err)
 		}
 		if _, err := fmt.Fprint(stderr, append(found, written...).ReviewNotice()); err != nil {
-			return 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot write the notice of no policy marked for review: %w", err)
 		}
-		return 0, nil
+		return change.CheckAnswered{}, 0, nil
 	}
 	squashed := func(created change.Known, then func() (int, error)) (int, error) {
 		log, err := subjects(created)
@@ -1750,29 +1751,65 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		switch err.(type) {
 		case nil:
 		case change.UsageError:
-			return 2, err
+			return change.CheckAnswered{}, 2, err
 		default:
-			return 1, err
+			return change.CheckAnswered{}, 1, err
 		}
 		name, command, known = first, review(arguments), true
 	}
+	if first == "next" {
+		arguments, err := change.ParseNextArguments(asked[1:])
+		if err != nil {
+			return change.CheckAnswered{}, 2, err
+		}
+		switch a := arguments.(type) {
+		case change.CheckOnce:
+			name, command, known = first, commands[first], true
+		case change.CheckUntilSettled:
+			value, set := lookupEnv("AONI_WAIT_SCALE")
+			scale, err := change.ParseWaitScale(value, set)
+			if err != nil {
+				return change.CheckAnswered{}, 2, err
+			}
+			schedule := change.Schedule{Scale: scale, Limit: a.Limit, Start: now()}
+			for round := 1; ; round++ {
+				var checked bytes.Buffer
+				awaits, code, err := Run([]string{"next"}, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, stdin, &checked, stderr)
+				if err != nil {
+					return awaits, code, err
+				}
+				switch s := awaits.Step(schedule, round, random(), now()).(type) {
+				case change.Stop:
+					if _, err := checked.WriteTo(stdout); err != nil {
+						return awaits, 2, fmt.Errorf("cannot write the state: %w", err)
+					}
+					return awaits, code, nil
+				case change.Sleep:
+					if _, err := fmt.Fprintln(stderr, s); err != nil {
+						return awaits, 2, fmt.Errorf("cannot write what aoni waits for: %w", err)
+					}
+					sleep(s.For)
+				}
+			}
+		}
+	}
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")
+		return change.CheckAnswered{}, 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")
 	}
 	branches, err := head()
 	if err != nil {
-		return 2, fmt.Errorf("cannot read HEAD from git: %w", err)
+		return change.CheckAnswered{}, 2, fmt.Errorf("cannot read HEAD from git: %w", err)
 	}
 	var where string
 	switch h := change.ParseHead(branches).(type) {
 	case change.ChangeBranch:
 		dir, err := commonDir()
 		if err != nil {
-			return 2, fmt.Errorf("cannot find the git directory: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot find the git directory: %w", err)
 		}
 		created, err := creation(h.Name)
 		if err != nil {
-			return 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
+			return change.CheckAnswered{}, 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
 		}
 		switch c := created.(type) {
 		case change.Known:
@@ -1796,9 +1833,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					case change.NoRepository:
 						noRepository := fmt.Errorf("the push URL %q of the remote %q names no repository: its path gives no owner or no name", p.URL, p.Remote)
 						if releaseErr := held.Release(); releaseErr != nil {
-							return 2, errors.Join(noRepository, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+							return change.CheckAnswered{}, 2, errors.Join(noRepository, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 						}
-						return 1, noRepository
+						return change.CheckAnswered{}, 1, noRepository
 					case change.Pushable:
 						list, readErr := pullRequests(h.Name)
 						if readErr != nil {
@@ -1829,7 +1866,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						case change.Settled:
 							state = d.State
 						case change.Waiting:
-							state = change.PR{Approval: d.Approval, Action: change.Wait{}}
+							state = change.PR{Approval: d.Approval, Action: change.Wait{For: d.For}}
 							if !settlesItsPullRequest[name] {
 								break
 							}
@@ -1859,30 +1896,30 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 				if err != nil {
 					if releaseErr := held.Release(); releaseErr != nil {
-						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+						return change.CheckAnswered{}, 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 					}
-					return 2, err
+					return change.CheckAnswered{}, 2, err
 				}
 				code, err := command(state, changeLedger, facts, c, h.Name)
 				if releaseErr := held.Release(); releaseErr != nil {
-					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+					return change.CheckAnswered{}, 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
 				}
-				return code, err
+				return change.Awaits(state), code, err
 			case change.Unheld:
-				return 2, fmt.Errorf("cannot hold the ledger: %w", held.Err)
+				return change.CheckAnswered{}, 2, fmt.Errorf("cannot hold the ledger: %w", held.Err)
 			}
-			return 2, fmt.Errorf("the ledger was not held: %v", holding)
+			return change.CheckAnswered{}, 2, fmt.Errorf("the ledger was not held: %v", holding)
 		case change.Lost:
-			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
+			return change.CheckAnswered{}, 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
 		}
-		return 2, fmt.Errorf("the creation of the branch %q was not read: %v", h.Name, created)
+		return change.CheckAnswered{}, 2, fmt.Errorf("the creation of the branch %q was not read: %v", h.Name, created)
 	case change.DefaultBranch:
 		where = fmt.Sprintf("the default branch %q", h.Name)
 	case change.Detached:
 		where = "a detached HEAD"
 	}
 	if actsInEditingOnly[name] {
-		return 0, nil
+		return change.CheckAnswered{}, 0, nil
 	}
-	return 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
+	return change.CheckAnswered{}, 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
 }

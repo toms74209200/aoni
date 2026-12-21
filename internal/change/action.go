@@ -10,7 +10,9 @@ type Action interface {
 
 type OpenPR struct{}
 
-type Wait struct{}
+type Wait struct {
+	For Awaited
+}
 
 type FixPR struct{}
 
