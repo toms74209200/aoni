@@ -219,6 +219,54 @@ Feature: Telling the agent the state of the change
   again when the tree of the branch head is the approved one, and it stays
   in Editing, its approval void, when it is not.
 
+  With --wait, aoni next keeps checking while the "action" is "wait", so
+  that the agent does not run aoni next again and again itself (#737).
+  Each check is an aoni next as above: what it reads, decides and
+  records, its exit code and its failures are those of aoni next. Once a
+  check gives an "action" other than "wait", or no "action", aoni prints
+  the JSON of that check on stdout, the one object aoni next prints, and
+  exits as aoni next does. So a first check that does not wait ends at
+  once, as aoni next without --wait does. A check that fails ends the wait
+  with that failure, nothing on stdout: "max-wait-minutes" still limits
+  the wait for the checks under --wait, as it bounds how long CI may take
+  before the change needs more than waiting, while the wait for the
+  reviewers stays unlimited. Without --wait, aoni next is as above.
+
+  Between two checks aoni sleeps for an interval that grows by
+  exponential backoff with jitter. The nominal interval of the n-th round
+  is 30s doubled n - 1 times and capped at 10m: 30s, 1m, 2m, 4m, 8m, and
+  10m from the sixth round on. The interval aoni sleeps is drawn at random
+  between half the nominal one and the whole of it, so it never exceeds
+  10m. Before each sleep aoni writes one line of plain text to stderr,
+  naming what it waits for, which is the expected workflows that have not
+  completed, the reviewers who have not approved the head, or GitHub to
+  find whether the pull request conflicts, and the interval until the
+  next check as Go writes a duration, such as "1m30s" or "2.5ms", with no
+  other duration on the line. The scenarios fix no more of the line;
+  stdout stays the one JSON object for the agent (docs/requirements.md).
+
+  --timeout <duration> bounds the wait, the duration as Go reads it, such
+  as "30m" or "1h30m", counted from the start of aoni next. When the next
+  check would come after the timeout, aoni sleeps only until the timeout,
+  checks once more, and prints the JSON of that check as above; while it
+  still waits, that is the last "wait", with exit 0, so that the agent can
+  run aoni next --wait again: running out of time is not a failure. With
+  no --timeout, aoni waits with no limit. A duration Go does not read, a
+  duration that is zero or negative, a --timeout with no value and a
+  --timeout without --wait are usage errors, as a malformed argument of
+  aoni review is: aoni exits 2 with nothing on stdout and the reason on
+  stderr.
+
+  The intervals are scaled by AONI_WAIT_SCALE in the environment, a
+  positive number, 1 while it is unset, so that a scenario makes the
+  rounds pass without sleeping for minutes, as it makes a commit old by
+  dating it: aoni multiplies every interval by it, the bounds and the cap
+  alike, sleeps for the product and names it on stderr. --timeout is not
+  scaled. aoni next --wait reads AONI_WAIT_SCALE before its first check,
+  and one that is not a positive number is aoni's own failure: aoni exits
+  2 with nothing on stdout and AONI_WAIT_SCALE named on stderr. aoni next
+  without --wait does not read it.
+
   In AgentReview, while no review of the round is recorded, aoni next
   tells the agent to have the change reviewed, as shampoo next does with
   its review action. The "action" is "review", and beside the "findings"
@@ -4539,3 +4587,144 @@ Feature: Telling the agent the state of the change
     Then the exit code is 2
     And stdout is empty
     And stderr is not empty
+
+  @skip
+  Scenario Outline: A change in PR whose checks complete while aoni waits is told what follows them
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head for the first 2 times gh lists it, then has concluded "<conclusion>"
+    And the intervals of the wait are scaled by 0.0001
+    When the agent runs "aoni next --wait"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "<state>"
+    And stdout is JSON whose "action" is "<action>"
+    And stderr has 2 lines, each naming "build"
+
+    Examples:
+      | conclusion | state   | action |
+      | success    | Merged  | merged |
+      | failure    | Editing | fix-pr |
+
+  @skip
+  Scenario: The intervals of a wait grow to their cap
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head for the first 7 times gh lists it, then has concluded "success"
+    And the intervals of the wait are scaled by 0.0001
+    When the agent runs "aoni next --wait"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "merged"
+    And stderr names, one line per round, an interval within these bounds times the scale:
+      | round | at least | at most |
+      | 1     | 15s      | 30s     |
+      | 2     | 30s      | 1m      |
+      | 3     | 1m       | 2m      |
+      | 4     | 2m       | 4m      |
+      | 5     | 4m       | 8m      |
+      | 6     | 5m       | 10m     |
+      | 7     | 5m       | 10m     |
+
+  @skip
+  Scenario: A wait that outlasts its timeout prints the last "wait"
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a review is requested on the pull request of the user "alice"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And the intervals of the wait are scaled by 0.0001
+    When the agent runs "aoni next --wait --timeout 1s"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And stderr contains "alice"
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A wait whose first check does not wait ends at once
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next --wait"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "open-pr"
+    And stdout is what "aoni next" prints
+    And stderr is empty
+
+  @skip
+  Scenario: A wait for checks longer than the maximum wait reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the last commit of the pull request was committed 61 minutes ago
+    And the workflow "build" is running in the run 1 on the branch head
+    And the intervals of the wait are scaled by 0.0001
+    When the agent runs "aoni next --wait"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "add-greeting has waited for its checks since"
+    And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
+
+  @skip
+  Scenario Outline: A malformed timeout is a usage error
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    When the agent runs "aoni next <arguments>"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "timeout"
+
+    Examples:
+      | arguments              |
+      | --wait --timeout soon  |
+      | --wait --timeout 10    |
+      | --wait --timeout 0s    |
+      | --wait --timeout -1m   |
+      | --wait --timeout       |
+      | --timeout 1m           |
+
+  @skip
+  Scenario Outline: A scale of the intervals that is not a positive number is aoni's own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the intervals of the wait are scaled by <scale>
+    When the agent runs "aoni next --wait"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr contains "AONI_WAIT_SCALE"
+
+    Examples:
+      | scale |
+      | fast  |
+      | 0     |
+      | -1    |
