@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests,author".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -133,10 +133,15 @@ Feature: Telling the agent the state of the change
   GitHub takes a request back once the reviewer reviews, so the reviewers
   are those of the "reviewRequests", a "User" by its "login" and a "Team"
   by its "slug", and the authors of the reviews, by the "login" of their
-  "user", each named once. A bot is not a reviewer, whether its review is
-  requested or it left one: the reviewers are the people requested, and a
-  bot such as Copilot, which a project may request on every pull request,
-  only comments. gh lists no bot in "reviewRequests", and a review whose
+  "user", each named once. The author of the pull request, the "login" of
+  its "author", is not a reviewer: GitHub does not let them approve their
+  own pull request, and their reply in a review thread, or a comment
+  review on their own pull request, is a COMMENTED review whose "user" is
+  them. A review whose "user" has the "login" of the author does not
+  count. A bot is not a reviewer, whether its review is requested or it
+  left one: the reviewers are the people requested, and a bot such as
+  Copilot, which a project may request on every pull request, only
+  comments. gh lists no bot in "reviewRequests", and a review whose
   "user" has the "type" "Bot" does not count. aoni does not read
   "reviewDecision", which GitHub gives as the protection of the base
   asks, whoever is requested. As on GitHub, a reviewer's verdict is the
@@ -3563,7 +3568,6 @@ Feature: Telling the agent the state of the change
     And stderr names the date of the last commit of the pull request
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:b00cad67e29e
   Scenario: A change in PR whose checks passed waits for the reviewers requested on its pull request
     Given a git repository on the branch "add-greeting"
@@ -3587,7 +3591,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:5d8930166abd
   Scenario: A change in PR whose requested reviewer approved its head is merged
     Given a git repository on the branch "add-greeting"
@@ -3606,7 +3609,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:8eb138c8b8ca
   Scenario: A change in PR waits for the requested reviewers who have not approved its head
     Given a git repository on the branch "add-greeting"
@@ -3630,7 +3632,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:b9be91df4482
   Scenario: A change in PR whose reviewer approved an earlier commit waits
     Given a git repository on the branch "add-greeting"
@@ -3653,7 +3654,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:c483ec062444
   Scenario: A change in PR whose reviewer only commented on its head waits
     Given a git repository on the branch "add-greeting"
@@ -3676,7 +3676,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:7a30b8cebb9c
   Scenario: A change in PR whose only requested reviewer is a bot that commented is merged once its checks passed
     Given a git repository on the branch "add-greeting"
@@ -3695,7 +3694,25 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
+  @sha:c5f3e428666b
+  Scenario: A change in PR whose author commented on its pull request is merged once its checks passed and its reviewers approved
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request has been opened by "carol"
+    And "alice" has approved the branch head on the pull request
+    And "carol" has commented on the branch head on the pull request with "Greeted by name in the head"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
   @sha:eec88237287e
   Scenario: A change in PR whose reviews cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
@@ -3712,7 +3729,6 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:d6a9da4c3e62
   Scenario: A change in PR waits for its reviewers longer than the maximum wait
     Given a git repository on the branch "add-greeting"
@@ -3732,7 +3748,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "wait"
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:4690771d29f5
   Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing
     Given a git repository on the branch "add-greeting"
@@ -3758,7 +3773,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:06c72dc012f2
   Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing though its checks are running
     Given a git repository on the branch "add-greeting"
@@ -3782,7 +3796,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:db24f87f7d43
   Scenario: A change in PR reports its failed workflows and the changes requested on its head together
     Given a git repository on the branch "add-greeting"
@@ -3812,7 +3825,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:7137fcded7d0
   Scenario: A change in PR whose reviewer requested changes on an earlier commit waits
     Given a git repository on the branch "add-greeting"
@@ -3835,7 +3847,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:d056e0018b8d
   Scenario: A change in PR whose reviewer approved its head goes back to Editing for its failed checks
     Given a git repository on the branch "add-greeting"
@@ -3854,7 +3865,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "action" is "fix-pr"
     And stdout is JSON whose "reviews" is []
 
-  @skip
   @sha:10635db19d13
   Scenario: A change in PR whose reviewer commented after approving its head is merged
     Given a git repository on the branch "add-greeting"
@@ -3873,7 +3883,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:c11074fbcbbd
   Scenario: A change in PR whose reviewer commented after requesting changes on its head goes back to Editing
     Given a git repository on the branch "add-greeting"
@@ -3899,7 +3908,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:4d2046eb0c8a
   Scenario: A change in PR whose request for changes on its head was dismissed waits for its reviewer
     Given a git repository on the branch "add-greeting"
@@ -3923,7 +3931,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:400693aa894e
   Scenario: A change in PR whose reviewer approved its head after requesting changes on an earlier commit is merged
     Given a git repository on the branch "add-greeting"
@@ -3942,7 +3949,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:edb4c0ebd137
   Scenario: A change in PR whose reviewer requested changes on its head after approving it goes back to Editing
     Given a git repository on the branch "add-greeting"
@@ -3968,7 +3974,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:57ac19de6e72
   Scenario: A change in PR names once a reviewer requested again after a review
     Given a git repository on the branch "add-greeting"
@@ -3992,7 +3997,6 @@ Feature: Telling the agent the state of the change
       """
     And aoni has run no "gh pr merge"
 
-  @skip
   @sha:ac20fdf2a6d5
   Scenario: A change in PR reports the changes its reviewers requested on its head in the order of the reviews
     Given a git repository on the branch "add-greeting"

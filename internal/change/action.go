@@ -73,3 +73,9 @@ func (GuideHuman) action() {}
 func (GuideHuman) MarshalText() ([]byte, error) {
 	return []byte("human-review"), nil
 }
+
+func (AwaitingReviewers) action() {}
+
+func (AwaitingReviewers) MarshalText() ([]byte, error) {
+	return []byte("wait"), nil
+}
