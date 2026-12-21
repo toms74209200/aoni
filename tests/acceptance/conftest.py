@@ -26,8 +26,6 @@ AGREED_DECISIONS = {
     "why_not": "The login name needs no argument, but it is not always the name the user goes by",
 }
 
-DECISIONS_WITHOUT_REASONS = ("scope", "done_when", "approach", "commit_plan")
-
 QUESTION = {
     "decision": "Greet the user in English",
     "alternatives": "Greet the user in the language of the locale",
@@ -1379,6 +1377,11 @@ def next_lists_no_open_thread(aoni_binary, workspace, environment):
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
 def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" is'))
+def stdout_json_field_is_document(result, key, docstring):
+    assert json.loads(result.stdout)[key] == json.loads(docstring)
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is {value:d}'))
