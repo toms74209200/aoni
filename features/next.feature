@@ -4696,6 +4696,24 @@ Feature: Telling the agent the state of the change
     And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
 
   @skip
+  Scenario: A check that fails while aoni waits ends the wait with its failure
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head
+    And the "gh run list" command fails after gh has listed the runs 2 times
+    And the intervals of the wait are scaled by 0.0001
+    When the agent runs "aoni next --wait"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr has 2 lines naming "build"
+
+  @skip
   Scenario Outline: A malformed timeout is a usage error
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

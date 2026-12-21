@@ -542,6 +542,11 @@ def stderr_lines_naming(result, count, name):
     assert all(name in line for line in lines), result.stderr
 
 
+@then(parsers.parse('stderr has {count:d} lines naming "{name}"'))
+def stderr_lines_with_name(result, count, name):
+    assert len([line for line in result.stderr.splitlines() if name in line]) == count, result.stderr
+
+
 @then("stderr names, one line per round, an interval within these bounds times the scale:")
 def stderr_names_intervals_within(result, environment, datatable):
     """Each line of stderr names one duration, as Go writes it, within the bounds of its round times AONI_WAIT_SCALE.
@@ -567,6 +572,13 @@ def stdout_as_next(aoni_binary, workspace, environment, result):
 @given('the "gh run list" command fails')
 def gh_run_list_fails(fake_gh):
     fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
+
+
+@given(parsers.parse('the "gh run list" command fails after gh has listed the runs {lists:d} times'))
+def gh_run_list_fails_after(fake_gh, lists):
+    fail_fake_run_list(
+        fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)", after=lists
+    )
 
 
 @when("the agent takes the last commit of the pull request into the branch")
