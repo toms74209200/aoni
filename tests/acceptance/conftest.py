@@ -855,6 +855,13 @@ def check_that_records(workspace, name):
     configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\n')
 
 
+@given(parsers.parse('a check "{name}" that needs "{need}" and records that it ran'))
+def check_that_needs_and_records(workspace, name, need):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\nneeds = [{json.dumps(need)}]\n')
+
+
 @given(parsers.parse('a check "{name}" that exits {code:d}'))
 def check_that_exits(workspace, name, code):
     script = workspace / "scripts" / f"{name}.sh"
