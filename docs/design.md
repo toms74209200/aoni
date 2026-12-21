@@ -102,7 +102,7 @@ stateDiagram-v2
     HumanReview --> Editing: threads call for changes
     HumanReview --> PR: approved
     HumanReview --> [*]: abandoned
-    PR --> Editing: CI fails / conflicts
+    PR --> Editing: CI fails / conflicts / a requested reviewer requests changes
     PR --> Merged: auto-merge
     Merged --> [*]
 ```
@@ -117,7 +117,7 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 | AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled. HumanReview if the change requires human review (4.7), otherwise PR with the approval recorded as in HumanReview |
 | Stuck | Human | A budget ran out, so a human decides: give direction and return to Editing, rescope in Scoping, or abandon | The human's decision |
 | HumanReview | Human ⇄ authoring agent | Discuss the diff line by line (4.5) | The human resolves every thread. Editing if anything is to be fixed, otherwise approval and PR. Can also be abandoned |
-| PR | CI | Push, open a pull request and wait for CI | Auto-merge when it passes. Editing if the code changes to fix a failure or a conflict |
+| PR | CI, requested reviewers | Push, open a pull request and wait for CI and for the reviewers requested on it | Auto-merge when CI passes and every requested reviewer approved the head. Editing if the code changes to fix a failure, a conflict or what a requested reviewer asked for |
 | Merged | ― | Done | ― |
 
 ### 4.4 Invariants
@@ -127,10 +127,10 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 3. **Approval is bound to a tree hash.** On approval, the hash of the tree of the branch head is recorded. Approval comes from HumanReview, or from AgentReview when the change does not require human review (4.7). Any change to that tree voids the approval (invariant 4); a rewrite of history that keeps the tree, such as an autosquash, keeps it.
    - **What enforces it.** aoni reads the state from the tree of the branch head at every command, not from a hook. Whatever moves that tree away from the approved one, a commit or a pull of one pushed from elsewhere, sends the change back to Editing, its approval void, until the tree is the approved one again. While a commit of the pull request comes after the branch head, the change stays in Editing until the branch takes it in.
    - **Outside the approval.** A change in the index or the working tree that is not committed is not in the approval, and is not pushed by it.
-   - **A fix after the push.** A fix for CI or a conflict is an ordinary commit: a `fixup!` or `squash!` commit refuses the approval until it is autosquashed, and an autosquash after the push would need a force push. The fix goes through AgentReview again, as invariant 4 says.
-4. **Any change after approval voids the approval.** If the code changes to fix CI or resolve a conflict, the change goes back through AgentReview, where whether it requires human review is decided again from its new diff; in HumanReview only the interdiff from the last approved tree is shown. A rebase that changes nothing does not need another review.
-5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview, which a change enters only when it requires human review (4.7). Everywhere else, the agent goes on without waiting for a human.
-6. **Merging is automatic.** The code has already been reviewed in HumanReview, or needs no human review by the rules (4.7), so the pull request is merged automatically once CI passes.
+   - **A fix after the push.** A fix for CI, a conflict or a requested reviewer is an ordinary commit: a `fixup!` or `squash!` commit refuses the approval until it is autosquashed, and an autosquash after the push would need a force push. The fix goes through AgentReview again, as invariant 4 says.
+4. **Any change after approval voids the approval.** If the code changes to fix CI, resolve a conflict or answer a requested reviewer, the change goes back through AgentReview, where whether it requires human review is decided again from its new diff; in HumanReview only the interdiff from the last approved tree is shown. A rebase that changes nothing does not need another review.
+5. **Humans stop work in four places only.** Scoping (G1), Asking, Stuck and HumanReview, which a change enters only when it requires human review (4.7). Everywhere else, the agent goes on without waiting for a human. Waiting in PR for the reviewers requested on the pull request is not a fifth: they review outside the change's lifecycle, as the project's GitHub settings ask, and aoni waits for their verdict as it waits for CI.
+6. **Merging is automatic.** The code has already been reviewed in HumanReview, or needs no human review by the rules (4.7), so the pull request is merged automatically once CI passes and every reviewer requested on it approved its head. Who is requested, and when, is the project's GitHub settings (CODEOWNERS, automatic assignment), not aoni's; a pull request with no reviewer requested waits for CI alone.
 7. **AgentReview always comes before HumanReview.** Code that no agent has reviewed is never shown to a human.
 8. **Whether a change requires human review is decided by aoni from its diff and the rules, never by the agent.** The agent takes part only through a decision agreed at G1, which can lower only what the rules allow.
 
@@ -204,7 +204,7 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 | Have humans write comments as must / task / imo / nit | No | Too much burden on humans. The agent classifies, and the human can correct it |
 | Have the agent decide which changes skip human review | No | The agent that wrote the change would judge its own risk. The rules and the diff decide instead (4.7) |
 | Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
-| Have humans review on the pull request | No | Decisions drift to after the code is written. With approval placed before the pull request, merging can be automated |
+| Have humans review on the pull request in place of HumanReview | No | Decisions drift to after the code is written. With approval placed before the pull request, merging can be automated. Reviewers a project requests on the pull request review in addition, outside the change's lifecycle (invariant 6) |
 
 ## 6. Open Questions
 
