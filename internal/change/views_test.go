@@ -122,19 +122,21 @@ func TestViewsShowing(t *testing.T) {
 
 func TestViewsShowingErrors(t *testing.T) {
 	tests := []struct {
-		name    string
-		views   Views
-		changed error
-		numstat string
-		want    Showing
-		wantErr string
+		name       string
+		views      Views
+		changed    error
+		numstat    string
+		numstatErr error
+		want       Showing
+		wantErr    string
 	}{
 		{name: "when Showing with paths and no diff git gives then returns an error", views: Views{{Show: "screenshot", Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}}, changed: errors.New("not a git repository"), want: "", wantErr: "cannot read what changed since the branch was created: not a git repository"},
+		{name: "when Showing with changed-lines and no numstat git gives then returns an error", views: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, numstatErr: errors.New("not a git repository"), want: "", wantErr: "cannot read the lines changed since the branch was created: not a git repository"},
 		{name: "when Showing with changed-lines and numstat with no path then returns an error", views: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\n", want: "", wantErr: "git gave no lines changed since the branch was created: the line \"15\\t3\\n\" of git diff --numstat has no path"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.views.Showing(func() (string, error) { return tt.numstat, tt.changed }, func() (string, error) { return tt.numstat, nil })
+			got, err := tt.views.Showing(func() (string, error) { return tt.numstat, tt.changed }, func() (string, error) { return tt.numstat, tt.numstatErr })
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %q, %v, want %q, %v", got, err, tt.want, tt.wantErr)
