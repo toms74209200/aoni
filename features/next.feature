@@ -3564,6 +3564,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:b00cad67e29e
   Scenario: A change in PR whose checks passed waits for the reviewers requested on its pull request
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3587,6 +3588,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:5d8930166abd
   Scenario: A change in PR whose requested reviewer approved its head is merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3605,6 +3607,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:8eb138c8b8ca
   Scenario: A change in PR waits for the requested reviewers who have not approved its head
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3628,6 +3631,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:b9be91df4482
   Scenario: A change in PR whose reviewer approved an earlier commit waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3650,6 +3654,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:c483ec062444
   Scenario: A change in PR whose reviewer only commented on its head waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3672,6 +3677,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:7a30b8cebb9c
   Scenario: A change in PR whose only requested reviewer is a bot that commented is merged once its checks passed
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3690,6 +3696,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:eec88237287e
   Scenario: A change in PR whose reviews cannot be read reports its own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3706,6 +3713,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:d6a9da4c3e62
   Scenario: A change in PR waits for its reviewers longer than the maximum wait
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3725,6 +3733,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:4690771d29f5
   Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3750,6 +3759,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:06c72dc012f2
   Scenario: A change in PR whose reviewer requested changes on its head goes back to Editing though its checks are running
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3773,6 +3783,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:db24f87f7d43
   Scenario: A change in PR reports its failed workflows and the changes requested on its head together
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3802,6 +3813,7 @@ Feature: Telling the agent the state of the change
       """
 
   @skip
+  @sha:7137fcded7d0
   Scenario: A change in PR whose reviewer requested changes on an earlier commit waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3824,6 +3836,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:d056e0018b8d
   Scenario: A change in PR whose reviewer approved its head goes back to Editing for its failed checks
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3842,6 +3855,7 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "reviews" is []
 
   @skip
+  @sha:10635db19d13
   Scenario: A change in PR whose reviewer commented after approving its head is merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3860,6 +3874,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:c11074fbcbbd
   Scenario: A change in PR whose reviewer commented after requesting changes on its head goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3885,6 +3900,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:4d2046eb0c8a
   Scenario: A change in PR whose request for changes on its head was dismissed waits for its reviewer
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3908,6 +3924,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:400693aa894e
   Scenario: A change in PR whose reviewer approved its head after requesting changes on an earlier commit is merged
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3926,6 +3943,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:edb4c0ebd137
   Scenario: A change in PR whose reviewer requested changes on its head after approving it goes back to Editing
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3951,6 +3969,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:57ac19de6e72
   Scenario: A change in PR names once a reviewer requested again after a review
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3974,6 +3993,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:ac20fdf2a6d5
   Scenario: A change in PR reports the changes its reviewers requested on its head in the order of the reviews
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
