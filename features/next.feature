@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests,latestReviews".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -123,24 +123,30 @@ Feature: Telling the agent the state of the change
 
   Once it is pushed, aoni also reads the reviewers of the pull request
   that counts (docs/design.md invariant 6). Who is requested, and when,
-  is GitHub's (CODEOWNERS, automatic assignment), not aoni's. GitHub
-  takes a request back once the reviewer reviews, so the reviewers are
-  those of its "reviewRequests", a user by its "login" and a team by its
-  "slug", and the authors of its "latestReviews", by the "login" of the
-  "author", each named once. aoni does not read "reviewDecision", which
-  GitHub gives as the protection of the base asks, whoever is requested.
-  A review counts only for the commit it was given on, its "commit"
-  (invariant 3): a reviewer has approved the head when the latest review
-  of theirs is APPROVED on the last of the "commits" of the pull request,
-  which is the branch head. An approval of an earlier commit does not
-  count, nor does a review that only comments.
+  is GitHub's (CODEOWNERS, automatic assignment), not aoni's. aoni reads
+  the requests from its "reviewRequests", and its reviews, oldest first,
+  with "gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews",
+  where gh fills in {owner} and {repo} with the repository it lists the
+  pull request from. A failing "gh api" is aoni's own failure, as a
+  failing "gh run list" is. The "latestReviews" of gh give no commit of a
+  review, and no field of gh's pull request tells a bot from a person.
+  GitHub takes a request back once the reviewer reviews, so the reviewers
+  are those of the "reviewRequests", a "User" by its "login" and a "Team"
+  by its "slug", and the authors of the reviews, by the "login" of their
+  "user", each named once. aoni does not read
+  "reviewDecision", which GitHub gives as the protection of the base
+  asks, whoever is requested. A review counts only for the commit it was
+  given on, its "commit_id" (invariant 3): a reviewer has approved the
+  head when the latest review of theirs is APPROVED on the last of the
+  "commits" of the pull request, which is the branch head. An approval of
+  an earlier commit does not count, nor does a review that only comments.
 
   While a reviewer's latest review is CHANGES_REQUESTED on the head, the
   change goes back to Editing as for failed checks, and it counts as they
   do: after a branch head not pushed and a commit after the branch head,
   and before a wait. The "action" is "fix-pr", and beside the "failures"
   and the "conflict", the "reviews" give the "reviewer" and the "body" of
-  each such review, in the order of the "latestReviews", [] in a "fix-pr"
+  each such review, in the order of the reviews, [] in a "fix-pr"
   for which none is. The agent reads the rest of a review on the pull
   request. A request for changes on an earlier commit does not send the
   change back again: its reviewer has yet to review the head.
@@ -148,8 +154,8 @@ Feature: Telling the agent the state of the change
   When every expected workflow has passed and the pull request is
   MERGEABLE, while a reviewer has not approved the head, the "action" is
   "wait", and the "reviewers" give the name of each such reviewer, those
-  of the "reviewRequests" first and then those of the "latestReviews", in
-  the order gh gives them. Only this wait gives the "reviewers". It is not
+  of the "reviewRequests" first and then those of the reviews, in the
+  order gh gives them. Only this wait gives the "reviewers". It is not
   a human stop (invariant 5): aoni waits for the reviewers as it waits for
   CI. "max-wait-minutes" does not limit it, as it limits the checks: a
   human reviews in hours, and aoni's own failure would stop the agent
@@ -3655,6 +3661,22 @@ Feature: Telling the agent the state of the change
       """
       ["alice"]
       """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose reviews cannot be read reports its own failure
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the "gh api" command fails for the reviews
+    When the agent runs "aoni next"
+    Then the exit code is 2
+    And stdout is empty
+    And stderr is not empty
     And aoni has run no "gh pr merge"
 
   @skip

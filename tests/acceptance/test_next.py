@@ -14,6 +14,7 @@ from conftest import (
     changed_files,
     commit,
     fail_fake_pr_merge,
+    fail_fake_reviews,
     fail_fake_run_list,
     fake_merges,
     pull_request,
@@ -273,27 +274,33 @@ def review_requested(fake_gh, kind, name):
 @given(
     parsers.re(
         r'"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
-        r'(?P<revision>the branch head|the commit before the branch head) on the pull request'
+        r"(?P<revision>the branch head|the commit before the branch head) on the pull request"
         r'(?: with "(?P<body>[^"]*)")?'
     )
 )
 def reviewed(fake_gh, workspace, environment, reviewer, review, revision, body):
-    """Makes gh give the review as the latest of reviewer, given on the commit, as GitHub gives a review."""
+    """Makes gh give the review after the others of the pull request, given on the commit, as the REST API gives it."""
     state = {"approved": "APPROVED", "requested changes on": "CHANGES_REQUESTED", "commented on": "COMMENTED"}[review]
     oid = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
     github = json.loads((fake_gh / "github.json").read_text())
     (pull_request,) = github["pull_requests"]
-    pull_request["latestReviews"].append(
+    pull_request["reviews"].append(
         {
-            "author": {"login": reviewer},
-            "authorAssociation": "MEMBER",
+            "id": len(pull_request["reviews"]) + 1,
+            "user": {"login": reviewer, "type": "User"},
             "body": body or "",
-            "submittedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "state": state,
-            "commit": {"oid": oid},
+            "submitted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "commit_id": oid,
+            "author_association": "MEMBER",
         }
     )
     (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given('the "gh api" command fails for the reviews')
+def gh_api_reviews_fails(fake_gh):
+    fail_fake_reviews(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/pulls/1/reviews)")
 
 
 @when("the agent merges the base of the pull request into the branch")
