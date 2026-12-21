@@ -78,7 +78,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
     echo '{"reason": "..."}' | aoni review --dispute <id>
     ```
     The next review keeps or withdraws it. A finding is disputed once. A finding listed with `"kept": true` was kept after a dispute: fix it.
-- If a review changes a recorded decision, such as the approach, ask it again with `aoni ask` before the fix (see Asking a human), even when the human already said it in a thread. The answer is recorded as a decision, and the summary of the pull request shows it. The decisions of Scoping are not edited.
+- If a review changes a recorded decision, such as the approach, ask it again with `aoni ask` before the fix (see Asking a human), even when the human already said it in a thread. The answer is recorded as a decision beside those of Scoping, and the summary of the pull request shows it.
 - Commit, then declare the work done:
   ```sh
   aoni guard task
@@ -111,6 +111,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
   - Accept a `task` finding: add the task to the task source first, then run `aoni review --resolve <id> accepted`.
   - Accept an `imo` or `nit` finding: make and commit the change first, then run `aoni review --resolve <id> accepted`.
   - Decline: run `aoni review --resolve <id> declined`, only when you judge the finding unneeded.
+  - An `imo` finding that would change a recorded decision is a decision not agreed: do not make it in AgentReview. Decline it, or, to leave it to the human, file it as a task and accept it.
   - To leave a `task` finding to the human, accept it: the task you file is where the human decides it, so the record does not read as your own judgment against it. Do not use `aoni ask`: it is refused in AgentReview.
 - `aoni review --resolve` exits 1 and names the commit while a `fixup!` or `squash!` commit is on the branch and the change would move to PR; squash it with `git rebase --autosquash`.
 - Once none is left, the change moves to HumanReview, or to PR when the rules of `.shampoo/rules/` do not require human review of its files. aoni decides this, not you.
