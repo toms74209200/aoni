@@ -165,7 +165,13 @@ elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in 
     if GITHUB["run_failure"]:
         sys.exit(GITHUB["run_failure"])
     known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "databaseId"}}
-    runs = sorted(GITHUB["runs"], key=lambda run: run["createdAt"], reverse=True)
+    GITHUB["run_lists"] += 1
+    (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
+    runs = [
+        {{**run, "status": "in_progress", "conclusion": ""}} if GITHUB["run_lists"] <= run.get("running_for", 0) else run
+        for run in GITHUB["runs"]
+    ]
+    runs = sorted(runs, key=lambda run: run["createdAt"], reverse=True)
     found = [r for r in runs if r["headBranch"] == options["--branch"]][: int(options.get("--limit", "20"))]
 else:
     sys.exit(f"unexpected gh call: {{arguments}}")
@@ -195,7 +201,8 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
 
     It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
-    add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
+    add_fake_run adds one. A run with "running_for": <n> is in progress in the first n answers and as
+    added from then on. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
     `--body <body>`, of an open pull request by marking it merged and recording the call, which fake_merges
     gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It answers
     `gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews` with the "reviews" of the pull request,
@@ -211,6 +218,7 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
         "pull_requests": list(pull_requests),
         "failure": failure,
         "runs": [],
+        "run_lists": 0,
         "run_failure": "",
         "merges": [],
         "merge_failure": "",
