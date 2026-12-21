@@ -264,6 +264,26 @@ Feature: Measuring the process of merged changes against its own history
   fact of the change, not a count: it is no measure, so it draws no limit,
   makes no outlier and has no entry in the "effect".
 
+  With the measures of a change that aoni merged itself, aoni records how
+  long its pull request waited for CI and for the reviewers, in GitHub's
+  timestamps, so that the rules of the project can read them (#738). aoni
+  takes them from what it read for the merge, in the aoni next that merged
+  the pull request (next.feature), each in whole minutes, as "lead-time":
+  - "ci-time": from the earliest "createdAt" to the latest "updatedAt" of
+    the runs that "gh run list" gave on the branch head, whatever their
+    workflow; GitHub last updates a completed run when it ends
+  - "review-time": from the "createdAt" of the pull request to the latest
+    "submitted_at" of the reviews that gave the reviewers their verdict
+    APPROVED on the branch head, the approvals the merge waited for
+  A change with no run on the branch head has no "ci-time", and one with
+  no reviewer has no "review-time", as a change none of whose stops named
+  a transcript has no "tokens" (token-usage.feature). A change aoni found
+  merged, not merged itself, read neither the runs nor the reviews at its
+  merge, and has neither. The times are recorded, not measured, as the
+  tokens are: aoni draws no limit on them, and they make no outlier and
+  have no entry in the "effect". How long CI or the reviewers may take is
+  the project's to judge, by the cost check that reads the records.
+
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
     Given a git repository on the branch "add-greeting"
@@ -1006,6 +1026,95 @@ Feature: Measuring the process of merged changes against its own history
     And the "outliers" on stdout are "changed-lines" of the change "add-greeting" at 1000 beyond 80.75
     And the "effect" on stdout holds no "approval"
     And the measures recorded for the change "add-greeting" hold the "approval" {"by": "human"}
+
+  @skip
+  Scenario: A merged change records the time of CI from the earliest creation to the latest update of the runs of its head
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a run on the commit before the branch head created 90 minutes ago and updated 1 minute ago
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    And a run on the branch head created 25 minutes ago and updated 5.5 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "ci-time" at 24
+
+  @skip
+  Scenario: A merged change with no run on its head records no time of CI
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a run on the commit before the branch head created 90 minutes ago and updated 1 minute ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold no "ci-time"
+
+  @skip
+  Scenario: A merged change records the time of the reviewers from the opening of its pull request to the last approval of its head
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line after it was created a day before
+    And the pull request was opened 60 minutes ago
+    And "alice" has approved the branch head on the pull request 40 minutes ago
+    And "bob" has approved the branch head on the pull request 20.5 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "review-time" at 39
+
+  @skip
+  Scenario: A comment after the approval of the head leaves the time of the reviewers at the approval
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line after it was created a day before
+    And the pull request was opened 60 minutes ago
+    And "alice" has approved the branch head on the pull request 40 minutes ago
+    And "alice" has commented on the branch head on the pull request 10 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "review-time" at 20
+
+  @skip
+  Scenario: A merged change with no reviewer records no time of the reviewers
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "ci-time" at 10
+    And the measures recorded for the change "add-greeting" hold no "review-time"
+
+  @skip
+  Scenario: A change found merged records neither the time of CI nor the time of the reviewers
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line after it was created a day before
+    And the pull request was opened 60 minutes ago
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    And "alice" has approved the branch head on the pull request 40 minutes ago
+    And the pull request has been merged on GitHub
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold no "ci-time"
+    And the measures recorded for the change "add-greeting" hold no "review-time"
+
+  @skip
+  Scenario: The cost check reads the time of CI and the time of the reviewers of the change
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line after it was created a day before
+    And the pull request was opened 60 minutes ago
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    And "alice" has approved the branch head on the pull request 40 minutes ago
+    And a check "costly" that prints its records and exits 1
+    And the settings file changed in the working tree with
+      """
+      [state-machine.workflow-review]
+      cost-check = "costly"
+      """
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And the last record the check "costly" printed holds "ci-time" at 10
+    And the last record the check "costly" printed holds "review-time" at 20
 
   @sha:73122b0a2dfe
   Scenario Outline: A workflow review that did not improve its measure spends a budget of none and hands the process to a human
