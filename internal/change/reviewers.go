@@ -41,8 +41,8 @@ type reviewVerdict interface {
 }
 
 type approvedOn struct {
-	On CommitID
-	At time.Time
+	On        CommitID
+	Submitted time.Time
 }
 
 type changesOn struct {
@@ -99,7 +99,7 @@ func ParseReviewers(author string, requested []string, head CommitID, opened tim
 				if err != nil {
 					return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
 				}
-				verdicts[login] = approvedOn{On: on, At: review.SubmittedAt}
+				verdicts[login] = approvedOn{On: on, Submitted: review.SubmittedAt}
 				if review.State == "CHANGES_REQUESTED" {
 					verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
 				}
@@ -121,7 +121,7 @@ func ParseReviewers(author string, requested []string, head CommitID, opened tim
 				waiting = append(waiting, name)
 				continue
 			}
-			approved = append(approved, v.At)
+			approved = append(approved, v.Submitted)
 		case changesOn:
 			if v.On != head {
 				waiting = append(waiting, name)
