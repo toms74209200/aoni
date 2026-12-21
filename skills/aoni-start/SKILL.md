@@ -94,6 +94,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - Fix the pull request on the branch:
   - Each run in `failures` (`workflow`, `url`) failed; inspect it (for example, `gh run view --log-failed`) and fix its cause.
   - With `conflict`, the pull request conflicts with its base `conflict.base`; take the base into the branch and resolve the conflict.
+  - Each entry of `reviews` (`reviewer`, `body`) requested changes on the head; fix what the reviewer requested, and read the rest of each review on the pull request (for example, `gh pr view --comments`).
 - Any change to the tree voids the approval. Commit, declare the work done with `aoni guard task` (it goes through AgentReview again), and run `aoni next`.
 
 ### `review` (AgentReview)
@@ -163,6 +164,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 ### `wait` (PR)
 - Wait for the pull request's workflows to finish, or for GitHub to find whether it conflicts, without tight polling (for example, `gh run watch` or spaced checks matching CI duration), then run `aoni next`.
 - If `aoni next` fails because the checks waited longer than `max-wait-minutes`, report it to the human.
+- With `reviewers`, the checks passed and the pull request waits for each of them to approve its head. This wait has no time limit; wait without tight polling, then run `aoni next`.
 
 ### `merged` (Merged)
 - aoni merged the pull request, or found it merged. Switch back to the default branch and `git pull`.
