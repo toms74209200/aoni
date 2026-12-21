@@ -177,8 +177,6 @@ Feature: Giving the decisions of the change for its pull request
       }
       """
 
-  # The scenario below passes before aoni gives the "decisions" in PR: it
-  # guards that they are given with "open-pr" alone.
   @skip
   Scenario: A change in PR given an action other than open-pr gives no decisions and no prompt
     Given a git repository on the branch "add-greeting"
