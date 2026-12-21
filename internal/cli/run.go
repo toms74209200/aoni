@@ -607,16 +607,17 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}{state, s.Approval.Tree, s.Action}
 				switch a := s.Action.(type) {
 				case change.OpenPR:
-					decided, err := change.ParseDecided(facts, changeLedger.AskedQuestion, changeLedger.GivenAnswer)
+					decisions, err := decided()
 					if err != nil {
 						return 2, err
 					}
 					report = struct {
-						State    change.State  `json:"state"`
-						Approval change.Tree   `json:"approval"`
-						Action   change.Action `json:"action"`
-						Summary  string        `json:"summary"`
-					}{state, s.Approval.Tree, s.Action, change.Summary(decided, s.Approval)}
+						State     change.State   `json:"state"`
+						Approval  change.Tree    `json:"approval"`
+						Action    change.Action  `json:"action"`
+						Decisions change.Opening `json:"decisions"`
+						Prompt    string         `json:"prompt"`
+					}{state, s.Approval.Tree, s.Action, change.Opening{Decisions: decisions.Decisions, Answers: decisions.Answers, Approval: change.RecordedApproval{By: s.Approval.By}}, change.OpeningPrompt}
 				case change.AwaitingReviewers:
 					report = struct {
 						State     change.State  `json:"state"`
