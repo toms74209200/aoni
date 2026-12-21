@@ -59,7 +59,7 @@ Feature: Discussing the change in threads in HumanReview
   stance. A fixed list would be dodged by the next wording not on it, as
   "understood, will fix"; it would hard-code values for a case, against
   the overfitting policy; it would be a wording of aoni's own in one
-  language (summary.feature); and shampoo has none (#119). Grounds that
+  language; and shampoo has none (#119). Grounds that
   say little are left to the human, who reads them in the thread, answers
   them, and alone resolves it.
 

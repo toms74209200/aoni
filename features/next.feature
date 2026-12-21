@@ -200,8 +200,9 @@ Feature: Telling the agent the state of the change
   state machine and its telemetry, not the history of the repository.
   How the change was approved is recorded with its measures once it is
   Merged (measure.feature), and the approval in the ledger and the
-  "summary" in the body of the pull request (summary.feature, #414) still
-  name the rules that let it skip HumanReview. This takes back the trailer
+  body of the pull request the agent writes from the "decisions"
+  (summary.feature, #414) still name the rules that let it skip
+  HumanReview. This takes back the trailer
   "Aoni-Human-Review: skipped (<rules>)" that aoni gave the merge commit
   and the squashed commit of such a change (#602, #621).
 
@@ -345,7 +346,7 @@ Feature: Telling the agent the state of the change
   In Editing, aoni next also gives the "decisions": what aoni agree
   recorded in Scoping and what the human answered in Asking, the
   decisions the agent works from (docs/design.md 4.4, invariants 1 and 2).
-  The form of HumanReview and the "summary" show them to the human
+  The form of HumanReview and the pull request show them to the human
   (docs/design.md 4.5, summary.feature), but no command gave them to the
   agent, which after a compaction or in a new session could not learn
   what was agreed. aoni next is the agent's one entry point, as shampoo
@@ -367,12 +368,7 @@ Feature: Telling the agent the state of the change
   human has answered, in the order they were asked, each with the "decision",
   "alternatives" and "tradeoffs" of the question and the "answer" of the
   human, the keys the ledger keeps them under; it is [] while none has
-  been answered, as "failures" is [] while none failed. The agreed
-  decisions and the "answers" are those the "summary" shows, read as it
-  reads them. Its note "Scoping" has a
-  line "skip_human_review" only when it is true, as a note has a line only
-  for what it says, while JSON always gives the boolean, true or false.
-  A list of one item per note, in the order of the notes, would leave the
+  been answered, as "failures" is [] while none failed. A list of one item per note, in the order of the notes, would leave the
   agent to tell the agreed decisions from an answer by their keys, and a
   field "answers" of its own beside "decisions" would split what the
   agent works from in two.
@@ -389,19 +385,20 @@ Feature: Telling the agent the state of the change
   the decisions agreed after it, as answers asked before a rescope stay
   listed: the ledger removes nothing on a rescope, and the human's words
   say why the scope changed. A direction to abandon is never listed,
-  since aoni next gives no "decisions" in Abandoned. The "summary" still
-  leaves the directions out (summary.feature): it shows the human the
-  decisions of the design, while the agent needs every word it works
-  from.
+  since aoni next gives no "decisions" in Abandoned. The "decisions"
+  given for the pull request leave the directions out (summary.feature):
+  its reader is shown the decisions of the design, while the agent needs
+  every word it works from.
 
   aoni gives the "decisions" in Editing, where the agent works on the
-  change, and in HumanReview, where it answers the threads grounded in
-  them (below), and nowhere else. In Scoping none are recorded yet, and in
-  Asking the agent waits for the human. In AgentReview the reviewer judges
-  the change against the policies with the prompt aoni next gives; in PR
-  the agent opens the pull request with the "summary", which holds the
-  decisions already, or waits; in Stuck it hands the change to a human;
-  and Merged and Abandoned have ended.
+  change, in HumanReview, where it answers the threads grounded in them
+  (below), and in PR with "open-pr", where the agent writes them into the
+  body of the pull request (summary.feature), and nowhere else. In Scoping
+  none are recorded yet, and in Asking the agent waits for the human. In
+  AgentReview the reviewer judges the change against the policies with
+  the prompt aoni next gives; in PR with any other "action" the pull
+  request is open already; in Stuck it hands the change to a human; and
+  Merged and Abandoned have ended.
 
   In HumanReview the human reviews the change beside the findings of
   AgentReview, with how each was settled, and the decisions of Scoping and
