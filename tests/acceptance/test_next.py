@@ -4,6 +4,7 @@ import re
 import subprocess
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -504,9 +505,80 @@ def workflow_concluded(fake_gh, workspace, environment, workflow, conclusion, nu
     add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "completed", conclusion))
 
 
+@given(
+    parsers.re(
+        rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT} for the first '
+        r'(?P<lists>\d+) times gh lists it, then has concluded "(?P<conclusion>[^"]+)"'
+    )
+)
+def workflow_running_then_concluded(fake_gh, workspace, environment, workflow, number, on, lists, conclusion):
+    """Adds a run that gh lists in progress for the first lists answers of gh run list, and concluded from then on."""
+    sha = run_commit(fake_gh, workspace, environment, on)
+    concluded = run(workspace, environment, workflow, int(number), sha, "completed", conclusion)
+    add_fake_run(fake_gh, {**concluded, "running_for": int(lists)})
+
+
+@given(parsers.parse("the intervals of the wait are scaled by {scale}"))
+def wait_scaled(environment, scale):
+    """Gives aoni the scale in AONI_WAIT_SCALE, as given, so that a wait passes without sleeping for minutes."""
+    environment["AONI_WAIT_SCALE"] = scale
+
+
+GO_DURATION = re.compile(r"(?<![\w.])(?:\d+(?:\.\d+)?(?:h|ms|us|µs|ns|m|s))+(?!\w)")
+GO_UNITS = {"h": 3600 * 10**9, "m": 60 * 10**9, "s": 10**9, "ms": 10**6, "us": 10**3, "µs": 10**3, "ns": 1}
+
+
+def nanoseconds(duration):
+    """Reads a duration as Go writes it, such as "1m30s" or "2.5ms", in nanoseconds."""
+    return sum(
+        Decimal(amount) * GO_UNITS[unit] for amount, unit in re.findall(r"(\d+(?:\.\d+)?)(h|ms|us|µs|ns|m|s)", duration)
+    )
+
+
+@then(parsers.parse('stderr has {count:d} lines, each naming "{name}"'))
+def stderr_lines_naming(result, count, name):
+    lines = result.stderr.splitlines()
+    assert len(lines) == count, result.stderr
+    assert all(name in line for line in lines), result.stderr
+
+
+@then(parsers.parse('stderr has {count:d} lines naming "{name}"'))
+def stderr_lines_with_name(result, count, name):
+    assert len([line for line in result.stderr.splitlines() if name in line]) == count, result.stderr
+
+
+@then("stderr names, one line per round, an interval within these bounds times the scale:")
+def stderr_names_intervals_within(result, environment, datatable):
+    """Each line of stderr names one duration, as Go writes it, within the bounds of its round times AONI_WAIT_SCALE.
+
+    The bounds stretch by a microsecond, for the rounding of an interval times a scale to nanoseconds.
+    """
+    scale = Decimal(environment["AONI_WAIT_SCALE"])
+    lines = result.stderr.splitlines()
+    assert len(lines) == len(datatable) - 1, result.stderr
+    for line, (round_, least, most) in zip(lines, datatable[1:]):
+        (interval,) = GO_DURATION.findall(line)
+        low = nanoseconds(least) * scale - 1000
+        high = nanoseconds(most) * scale + 1000
+        assert low <= nanoseconds(interval) <= high, f"round {round_}: {interval} not within {least} and {most}"
+
+
+@then('stdout is what "aoni next" prints')
+def stdout_as_next(aoni_binary, workspace, environment, result):
+    plain = subprocess.run([str(aoni_binary), "next"], cwd=workspace, env=environment, capture_output=True, text=True)
+    assert result.stdout == plain.stdout
+
+
 @given('the "gh run list" command fails')
 def gh_run_list_fails(fake_gh):
     fail_fake_run_list(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)")
+
+
+@given(parsers.parse('the "gh run list" command fails after gh has listed the runs {lists:d} times'))
+def gh_run_list_fails_after(fake_gh, lists):
+    fail_fake_run_list(
+        fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/actions/runs)", after=lists
+    )
 
 
 @when("the agent takes the last commit of the pull request into the branch")

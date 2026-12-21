@@ -162,10 +162,16 @@ if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--js
     known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable", "reviewRequests", "author"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
-    if GITHUB["run_failure"]:
+    if GITHUB["run_failure"] and GITHUB["run_lists"] >= GITHUB["run_failure_after"]:
         sys.exit(GITHUB["run_failure"])
     known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "databaseId"}}
-    runs = sorted(GITHUB["runs"], key=lambda run: run["createdAt"], reverse=True)
+    GITHUB["run_lists"] += 1
+    (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
+    runs = [
+        {{**run, "status": "in_progress", "conclusion": ""}} if GITHUB["run_lists"] <= run.get("running_for", 0) else run
+        for run in GITHUB["runs"]
+    ]
+    runs = sorted(runs, key=lambda run: run["createdAt"], reverse=True)
     found = [r for r in runs if r["headBranch"] == options["--branch"]][: int(options.get("--limit", "20"))]
 else:
     sys.exit(f"unexpected gh call: {{arguments}}")
@@ -195,7 +201,8 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
 
     It also answers `gh run list --branch <branch> [--limit <n>] --json <fields>` as GitHub does: the runs
     of the branch, newest first, at most 20 unless --limit says otherwise. It knows no run until
-    add_fake_run adds one. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
+    add_fake_run adds one. A run with "running_for": <n> is in progress in the first n answers and as
+    added from then on. It answers `gh pr merge <number> --merge|--squash|--rebase`, with or without
     `--body <body>`, of an open pull request by marking it merged and recording the call, which fake_merges
     gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It answers
     `gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews` with the "reviews" of the pull request,
@@ -211,7 +218,9 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
         "pull_requests": list(pull_requests),
         "failure": failure,
         "runs": [],
+        "run_lists": 0,
         "run_failure": "",
+        "run_failure_after": 0,
         "merges": [],
         "merge_failure": "",
         "reviews_failure": "",
@@ -227,10 +236,11 @@ def add_fake_run(directory, run):
     (directory / "github.json").write_text(json.dumps(github))
 
 
-def fail_fake_run_list(directory, failure):
-    """Makes `gh run list` of the fake gh fail with failure, keeping what it answered before."""
+def fail_fake_run_list(directory, failure, after=0):
+    """Makes `gh run list` of the fake gh fail with failure from its answer after + 1 on, keeping what it answered before."""
     github = json.loads((directory / "github.json").read_text())
     github["run_failure"] = failure
+    github["run_failure_after"] = after
     (directory / "github.json").write_text(json.dumps(github))
 
 
@@ -635,12 +645,14 @@ def branch_recreated_in_same_second(workspace, environment, branch):
 
 @when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
 def run_aoni(aoni_binary, workspace, environment, arguments):
+    """Runs aoni, failing the scenario with TimeoutExpired should it not end within a minute, as a wait may not."""
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,
         env=environment,
         capture_output=True,
         text=True,
+        timeout=60,
     )
 
 
