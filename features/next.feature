@@ -139,21 +139,25 @@ Feature: Telling the agent the state of the change
   only comments. gh lists no bot in "reviewRequests", and a review whose
   "user" has the "type" "Bot" does not count. aoni does not read
   "reviewDecision", which GitHub gives as the protection of the base
-  asks, whoever is requested. A review counts only for the commit it was
-  given on, its "commit_id" (invariant 3): a reviewer has approved the
-  head when the latest review of theirs is APPROVED on the last of the
-  "commits" of the pull request, which is the branch head. An approval of
-  an earlier commit does not count, nor does a review that only comments.
+  asks, whoever is requested. As on GitHub, a reviewer's verdict is the
+  latest of their reviews that does not only comment: a COMMENTED review,
+  which even a reply in a review thread is, leaves the verdict as it was,
+  and a reviewer who only commented has none. A review GitHub dismissed
+  is DISMISSED, and it clears the verdict: its reviewer has none. A
+  review counts only for the commit it was given on, its "commit_id"
+  (invariant 3): a reviewer has approved the head when their verdict is
+  APPROVED on the last of the "commits" of the pull request, which is the
+  branch head. An approval of an earlier commit does not count.
 
-  While a reviewer's latest review is CHANGES_REQUESTED on the head, the
-  change goes back to Editing as for failed checks, and it counts as they
-  do: after a branch head not pushed and a commit after the branch head,
-  and before a wait. The "action" is "fix-pr", and beside the "failures"
-  and the "conflict", the "reviews" give the "reviewer" and the "body" of
-  each such review, in the order of the reviews, [] in a "fix-pr"
-  for which none is. The agent reads the rest of a review on the pull
-  request. A request for changes on an earlier commit does not send the
-  change back again: its reviewer has yet to review the head.
+  While a reviewer's verdict is CHANGES_REQUESTED on the head, the change
+  goes back to Editing as for failed checks, and it counts as they do:
+  after a branch head not pushed and a commit after the branch head, and
+  before a wait. The "action" is "fix-pr", and beside the "failures" and
+  the "conflict", the "reviews" give the "reviewer" and the "body" of each
+  such verdict, in the order of the reviews, [] in a "fix-pr" for which
+  none is. The agent reads the rest of a review on the pull request. A
+  request for changes on an earlier commit does not send the change back
+  again: its reviewer has yet to review the head.
 
   When every expected workflow has passed and the pull request is
   MERGEABLE, while a reviewer has not approved the head, the "action" is
@@ -3836,6 +3840,72 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Editing"
     And stdout is JSON whose "action" is "fix-pr"
     And stdout is JSON whose "reviews" is []
+
+  @skip
+  Scenario: A change in PR whose reviewer commented after approving its head is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And "alice" has commented on the branch head on the pull request with "Thanks"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  Scenario: A change in PR whose reviewer commented after requesting changes on its head goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And "alice" has commented on the branch head on the pull request with "See the issue"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+    And aoni has run no "gh pr merge"
+
+  @skip
+  Scenario: A change in PR whose request for changes on its head was dismissed waits for its reviewer
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has requested changes on the branch head on the pull request with "Greet by name"
+    And the latest review of "alice" on the pull request has been dismissed
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "PR"
+    And stdout is JSON whose "action" is "wait"
+    And stdout is JSON whose "reviewers" is
+      """
+      ["alice"]
+      """
+    And aoni has run no "gh pr merge"
 
   @sha:5e5c42d19989
   Scenario: A change that merges its base to resolve a conflict voids its approval

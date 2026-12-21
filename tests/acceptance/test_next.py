@@ -307,6 +307,15 @@ def reviewed(fake_gh, workspace, environment, bot, reviewer, review, revision, b
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
+@given(parsers.parse('the latest review of "{reviewer}" on the pull request has been dismissed'))
+def review_dismissed(fake_gh, reviewer):
+    """Makes gh give the latest review of the reviewer as DISMISSED, as the REST API gives a dismissed review."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    [review for review in pull_request["reviews"] if review["user"]["login"] == reviewer][-1]["state"] = "DISMISSED"
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
 @given('the "gh api" command fails for the reviews')
 def gh_api_reviews_fails(fake_gh):
     fail_fake_reviews(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/pulls/1/reviews)")
