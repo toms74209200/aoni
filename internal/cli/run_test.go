@@ -44,6 +44,7 @@ func TestRun(t *testing.T) {
 		readPolicies  func(string) ([]change.PolicyFile, error)
 		treeOf        func(change.Hash) (string, error)
 		runs          func(string) ([]byte, error)
+		reviews       map[change.PullRequestNumber]string
 		merge         func(change.PullRequestNumber, change.MergeMethod) error
 		readSettings  func(string) ([]byte, error)
 		now           time.Time
@@ -1639,7 +1640,49 @@ func TestRun(t *testing.T) {
 			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
+		{name: "when Run with next in PR with a passed run of an expected workflow and a reviewer requested then returns 0 with the state PR, the action wait and the reviewers as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Pushing, error) { return change.Pushable{Push: change.Unpushed{}}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"number":4,"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"reviewRequests":[{"__typename":"User","login":"alice"}],"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`)}[branch], nil
+		}, headCommit: func() (string, error) {
+			return "0123456789abcdef0123456789abcdef01234567", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
+			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, runs: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"wait\",\"reviewers\":[\"alice\"]}\n", wantLedger: nil},
+		{name: "when Run with next in PR with a failed run of an expected workflow and changes requested on the branch head then returns 0 with the state Editing, the action fix-pr, the failures, the reviews and the decisions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, push: func(string) (change.Pushing, error) { return change.Pushable{Push: change.Unpushed{}}, nil }, pullRequests: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"number":4,"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`)}[branch], nil
+		}, headCommit: func() (string, error) {
+			return "0123456789abcdef0123456789abcdef01234567", nil
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
+			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, runs: func(branch string) ([]byte, error) {
+			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
+		}, reviews: map[change.PullRequestNumber]string{4: `[{"user":{"login":"alice","type":"User"},"body":"Greet by name","state":"CHANGES_REQUESTED","commit_id":"0123456789abcdef0123456789abcdef01234567"}]`}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[{\"reviewer\":\"alice\",\"body\":\"Greet by name\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
 		{name: "when Run with next in PR with a failed run of an expected workflow and an answered question absent from the ledger then returns 2 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1681,7 +1724,7 @@ func TestRun(t *testing.T) {
 			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
-		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[],\"conflict\":{\"base\":\"release\"},\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[],\"conflict\":{\"base\":\"release\"},\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
 		{name: "when Run with next in PR with the branch head pushed and every expected workflow passed then returns 0 merging the pull request by the method of the settings with the state Merged and the action merged as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3573,7 +3616,12 @@ func TestRun(t *testing.T) {
 			var buffer bytes.Buffer
 			stderr := cmp.Or[io.Writer](tt.stderr, &buffer)
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, tt.runCostCheck, nil, nil, readWorkflows, tt.readPolicies, nil, tt.treeOf, keep, drop, now, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			reviews := func(number change.PullRequestNumber) ([]byte, error) {
+				unheld = unheld || !held
+				return []byte(tt.reviews[number]), nil
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, tt.runCostCheck, nil, nil, readWorkflows, tt.readPolicies, nil, tt.treeOf, keep, drop, now, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped, tt.wantStderr)
@@ -3600,7 +3648,7 @@ func TestRunHelp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			unnamed := []string{}
 			for _, command := range commands {
@@ -3635,7 +3683,7 @@ func TestRunVersion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -3866,7 +3914,7 @@ func TestRunInit(t *testing.T) {
 				return tt.writeSetting(root, setting)
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(slices.Compact(roots), tt.wantRoots) {
 				t.Errorf("got %d, %q, %v, roots %q, stderr %q, want %d, %q, %s, roots %q", got, stdout.String(), err, roots, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantRoots)
@@ -3993,7 +4041,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -4098,7 +4146,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -5245,7 +5293,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, nil, runCheck, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, nil, runCheck, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(ruled) != fmt.Sprint(tt.wantRuled) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) || fmt.Sprint(cleared) != fmt.Sprint(tt.wantCleared) || stderr.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, released, run only while held", got, err, runs, declared, failed, timed, ruled, stopped, cleared, stderr.String(), held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed, tt.wantTimed, tt.wantRuled, tt.wantStopped, tt.wantCleared, tt.wantStderr)
@@ -5585,7 +5633,7 @@ func TestRunGuardTaskTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || declared != tt.wantDeclared || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, declared %v, timed %v, stopped %v, want %d, %v, stderr %q, declared %v, timed %v, stopped %v", got, err, stderr.String(), declared, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantDeclared, tt.wantTimed, tt.wantStopped)
@@ -6275,7 +6323,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 				return []byte(tt.settings), tt.settingsErr
 			}
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, nil, nil, runCheck, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, tt.headTree, nil, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, tt.changedSince, nil, nil, nil, nil, runCheck, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(ruled, tt.wantRuled) || !reflect.DeepEqual(stopped, tt.wantStopped) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(cleared, tt.wantCleared) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, released, run only while held", got, err, runs, recorded, ruled, stopped, stderr.String(), cleared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded, tt.wantRuled, tt.wantStopped, tt.wantStderr, tt.wantCleared)
@@ -6440,7 +6488,7 @@ func TestRunGuardEditTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(timed, tt.wantTimed) || !reflect.DeepEqual(stopped, tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v, want %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v", got, err, stderr.String(), recorded, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantRecorded, tt.wantTimed, tt.wantStopped)
@@ -6857,7 +6905,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, nil }, tt.readRules, tt.changed, nil, nil, subjects, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -7162,7 +7210,7 @@ func TestRunReviewBudget(t *testing.T) {
 				return tt.interdiff[[2]change.Tree{from, to}], nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, subjects, diff, interdiff, nil, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, subjects, diff, interdiff, nil, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
 				return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'")}}, nil
 			}, nil, nil, keep, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 

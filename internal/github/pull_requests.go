@@ -6,7 +6,7 @@ import (
 )
 
 func PullRequests(branch string) ([]byte, error) {
-	command := exec.Command("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable")
+	command := exec.Command("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests")
 	command.Stderr = os.Stderr
 	return command.Output()
 }

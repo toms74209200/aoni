@@ -30,7 +30,7 @@ func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), list []byte) (Decision, error) {
+func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error), list []byte) (Decision, error) {
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -49,8 +49,9 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		Files       []struct {
 			Path string `json:"path"`
 		} `json:"files"`
-		Number    PullRequestNumber `json:"number"`
-		Mergeable string            `json:"mergeable"`
+		Number         PullRequestNumber `json:"number"`
+		Mergeable      string            `json:"mergeable"`
+		ReviewRequests []ReviewRequest   `json:"reviewRequests"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
@@ -84,7 +85,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability)
+		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability, pullRequest.ReviewRequests)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
@@ -103,29 +104,41 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	}
 	var commits []CommitID
 	var changed Changed
+	var number PullRequestNumber
+	var requests []ReviewRequest
 	failed := func(c ChecksFailed) Fault { return c }
+	requested := func(failures []Failure, r ChangesRequested) Fault { return Rejected{Failures: failures, Changes: r} }
 	var passed Decision
 	var pending Decision
+	var awaitReviewers func(AwaitingReviewers) Decision
 	switch c := counted.(type) {
 	case NoPullRequest:
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
-		commits, changed = c.Commits, c.Changed
+		commits, changed, number, requests = c.Commits, c.Changed, c.Number, c.Requests
 		waiting := Waiting{Approval: approval, Since: c.Latest}
 		switch c.Mergeability.(type) {
 		case Mergeable:
 			passed, pending = MergeNow{Number: c.Number}, waiting
+			awaitReviewers = func(r AwaitingReviewers) Decision { return Settled{State: PR{Approval: approval, Action: r}} }
 		case Conflicting:
-			back := Settled{State: Failing{Fault: Conflicted{Base: c.Changed.Base, Failures: []Failure{}}}}
+			back := Settled{State: Failing{Fault: Conflicted{Base: c.Changed.Base, Failures: []Failure{}, Reviews: []RequestedChange{}}}}
 			failed = func(f ChecksFailed) Fault {
-				return Conflicted{Base: c.Changed.Base, Failures: append([]Failure{f.First}, f.Rest...)}
+				return Conflicted{Base: c.Changed.Base, Failures: append([]Failure{f.First}, f.Rest...), Reviews: []RequestedChange{}}
+			}
+			requested = func(failures []Failure, r ChangesRequested) Fault {
+				return Conflicted{Base: c.Changed.Base, Failures: failures, Reviews: append([]RequestedChange{r.First}, r.Rest...)}
 			}
 			passed, pending = back, back
+			awaitReviewers = func(AwaitingReviewers) Decision { return back }
 		case MergeUnknown:
 			passed, pending = waiting, waiting
+			awaitReviewers = func(AwaitingReviewers) Decision { return waiting }
 		}
 	case ClosedPullRequest:
-		commits, changed, passed, pending = c.Commits, c.Changed, Settled{State: PR{Approval: approval, Action: Wait{}}}, Waiting{Approval: approval, Since: c.Latest}
+		closed := Settled{State: PR{Approval: approval, Action: Wait{}}}
+		commits, changed, number, requests, passed, pending = c.Commits, c.Changed, c.Number, c.Requests, closed, Waiting{Approval: approval, Since: c.Latest}
+		awaitReviewers = func(AwaitingReviewers) Decision { return closed }
 	}
 	id, err := headCommit()
 	if err != nil {
@@ -158,12 +171,37 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, err
 	}
+	reviewList, err := reviews(number)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the reviews of the pull request %d: %w", number, err)
+	}
+	verdicts, err := ParseReviewers(requests, head, reviewList)
+	if err != nil {
+		return nil, err
+	}
 	switch c := checks.(type) {
 	case ChecksFailed:
-		return Settled{State: Failing{Fault: failed(c)}}, nil
+		switch r := verdicts.(type) {
+		case ChangesRequested:
+			return Settled{State: Failing{Fault: requested(append([]Failure{c.First}, c.Rest...), r)}}, nil
+		case AwaitingReviewers, ReviewersApproved:
+			return Settled{State: Failing{Fault: failed(c)}}, nil
+		}
 	case ChecksPending:
-		return pending, nil
+		switch r := verdicts.(type) {
+		case ChangesRequested:
+			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, nil
+		case AwaitingReviewers, ReviewersApproved:
+			return pending, nil
+		}
 	case ChecksPassed:
+		switch r := verdicts.(type) {
+		case ChangesRequested:
+			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, nil
+		case AwaitingReviewers:
+			return awaitReviewers(r), nil
+		case ReviewersApproved:
+		}
 	}
 	return passed, nil
 }
