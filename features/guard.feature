@@ -16,9 +16,10 @@ Feature: Checking the work of the change
   only when one of them covers what changed since the branch left the
   default branch, committed or in the working tree, where a "*" does not
   cross "/"; a rule without paths is judged only when something changed; a
-  check that only rules not judged point to does not run; a check runs
-  once, after the checks it needs, however many rules point to it, and
-  checks that need none run in the order of their names;
+  check that only rules not judged point to does not run, unless a check
+  that runs needs it; a check runs once, after the checks it needs,
+  however many rules point to it, and checks that need none run in the
+  order of their names;
   "task-failure" sends the work back; a judge command run after the check
   decides in place of the check's exit; a rule without a check, as
   unchecked, runs nothing. A judge command's own exit is judged by its
@@ -354,6 +355,20 @@ Feature: Checking the work of the change
   The checks that ran give the exit: 1, or 2 when one of them or its
   judge misbehaved. The limit of failed runs is no stop of a check: it counts
   whole runs once they end.
+
+  A check that needs a failed check is skipped, at task as at edit, since
+  its result would only repeat that failure, and so is a check that needs
+  a skipped one; the checks that do not need the failed one still run. A
+  check failed when a judgment of it sends the work back or is a workflow
+  failure, so a run that skips a check never passes: a judgment of
+  "budget" skips nothing, nor does a check that exits 1 when its judge
+  command decides a pass. A check that runs only because another needs
+  it, with no rule judged on it, is judged by its exit as a check that no
+  rule points to is at task: exit 1 sends the work back, and any code
+  other than 0 and 1 is told to the human. No rule's count holds that
+  failure. stderr names each skipped check and each failed check that
+  skipped it. A skipped check does not run and its rules are not judged,
+  so nothing of it is counted.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -1072,6 +1087,181 @@ Feature: Checking the work of the change
     And stderr contains "Stuck"
     And stderr does not contain "cannot run"
     And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A check is skipped when a check it needs fails
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits <exit>
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is <code>
+    And stdout is empty
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition | exit | code |
+      | task       | 1    | 1    |
+      | task       | 3    | 2    |
+      | edit       | 1    | 1    |
+      | edit       | 3    | 2    |
+
+  @skip
+  Scenario Outline: A check that needs a skipped check is skipped
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "image" that needs "build" and records that it ran
+    And a check "acceptance" that needs "image" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And the check "image" has not run
+    And the check "acceptance" has not run
+    And stderr contains "the check "image" is skipped: the check "build" failed"
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario: A check is skipped when a check it needs that no rule points to fails at task
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a check "acceptance" that needs "build" and records that it ran
+    When the agent runs "aoni guard task"
+    Then the exit code is 1
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario Outline: The rules of a skipped check are not judged
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance" and exceptions = { file = "out/exceptions/acceptance.txt", limit = 0 }
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And the check "acceptance" has not run
+    And stderr does not contain "regressions"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A failed check that runs only because another needs it fails the run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that prints "cannot compile" and exits <exit>
+    And a rule "compiles" guarding <guarded> with check "build"
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is <code>
+    And stdout is empty
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And stderr contains "cannot compile"
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition | guarded                | exit | code |
+      | task       | edit                   | 1    | 1    |
+      | task       | edit                   | 3    | 2    |
+      | task       | task for paths "**.md" | 1    | 1    |
+      | edit       | task                   | 1    | 1    |
+      | edit       | task                   | 3    | 2    |
+      | edit       | edit for paths "**.md" | 1    | 1    |
+
+  @skip
+  Scenario: A failed check that no rule points to and another needs fails the run at edit
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that prints "cannot compile" and exits 1
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding edit with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 1
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And stderr contains "cannot compile"
+    And "aoni next" still reports the state "Editing"
+
+  @skip
+  Scenario Outline: A check that exits 1 does not skip the checks that need it when its judge command decides a pass
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "coverage" guarding <transition> with check "build" whose judge prints "high enough" and exits 0
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 0
+    And the check "acceptance" has run once
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A check charging its rule's budget does not skip the checks that need it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 3
+    And a rule "compiles" guarding <transition> with check "build" judging exit 3 as a charge to its budget
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 0
+    And the check "acceptance" has run once
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A check is skipped when a judge command sends back a check it needs
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "test" that exits 0
+    And a rule "coverage" guarding <transition> with check "test" whose judge prints "too low" and exits 1
+    And a check "acceptance" that needs "test" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "too low"
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "test" failed"
+    And "aoni next" still reports the state "Editing"
 
     Examples:
       | transition |
