@@ -123,6 +123,7 @@ Feature: Giving the decisions of the change for its pull request
     differ. An approval by the human names no rule.
 
   @skip
+  @sha:528a2eae7ebe
   Scenario: A change approved by the human gives the decisions of Scoping and its approval by the human to open the PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -151,6 +152,7 @@ Feature: Giving the decisions of the change for its pull request
     And stdout is JSON without "summary"
 
   @skip
+  @sha:e27f98c617ac
   Scenario: An open-pr given while the pull request is open gives the decisions as well
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -178,6 +180,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:00d85809edd1
   Scenario: A change in PR given an action other than open-pr gives no decisions and no prompt
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -193,6 +196,7 @@ Feature: Giving the decisions of the change for its pull request
     And stdout is JSON without "prompt"
 
   @skip
+  @sha:ff3ce773f003
   Scenario: The decisions of an agreement recorded before aoni agree took why and why_not hold no key for them
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -219,6 +223,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:d8b060041856
   Scenario: The decisions hold each question answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -255,6 +260,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:ec536917fafa
   Scenario: The decisions leave out the findings of the approved review
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -284,6 +290,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:601fed105035
   Scenario: The decisions leave out the threads of the approved round of HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -314,6 +321,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:fef20c9a4182
   Scenario: A change that skipped HumanReview by an agreement gives the decisions with the skip and the approval by the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
@@ -342,6 +350,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:53e6bccab3d2
   Scenario: A change that skipped HumanReview by a rule gives the approval naming the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -370,6 +379,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:a2c615210044
   Scenario: The approval names every rule that let the change skip HumanReview in the order of their names
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -399,6 +409,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:79769408c1bc
   Scenario: The approval names no rule that does not apply
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -428,6 +439,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:f884b1e610ec
   Scenario: The approval names no rule whose paths the change left unchanged
     Given a git repository with "go.sum" and "go.mod" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -457,6 +469,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:2e3fbbcbe58a
   Scenario: The approval of a change that skipped HumanReview by an agreement names the agreed rule beside a never rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
@@ -486,6 +499,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:4923aaaa443e
   Scenario: The approval by the rules recorded without "rules" names no rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -515,6 +529,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:ff27d812c194
   Scenario: The approval of a change approved without "by" in the ledger names no approver
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -543,6 +558,7 @@ Feature: Giving the decisions of the change for its pull request
       """
 
   @skip
+  @sha:618ff1965756
   Scenario: The prompt of open-pr tells the agent to write the decisions and the approval in the body of the pull request
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -560,6 +576,7 @@ Feature: Giving the decisions of the change for its pull request
     And the "prompt" on stdout contains ""decisions"."approval""
 
   @skip
+  @sha:998f0a666a4c
   Scenario: The prompt of open-pr refers to the decisions without restating them
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -578,6 +595,7 @@ Feature: Giving the decisions of the change for its pull request
     And the "prompt" on stdout does not contain "Greet the user in English"
 
   @skip
+  @sha:c6433e3074d1
   Scenario: Two aoni next in the same state give the same decisions and the same prompt
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
