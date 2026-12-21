@@ -61,6 +61,11 @@ func (c RecommendedCheck) files() (RuleFile, CheckFile) {
 
 type Setup struct {
 	Checks []SetupCheck
+	Views  Views
+}
+
+type ViewsSettings struct {
+	Content []byte
 }
 
 var recommendedRules = map[string]struct {
@@ -95,6 +100,13 @@ func ParseSetup(input []byte) (Setup, error) {
 			Paths      []string `json:"paths"`
 			Exceptions any      `json:"exceptions"`
 		} `json:"checks"`
+		Views []struct {
+			Show         string    `json:"show"`
+			In           *string   `json:"in"`
+			Paths        *[]string `json:"paths"`
+			ChangedLines *int64    `json:"changed-lines"`
+			When         *string   `json:"when"`
+		} `json:"views"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(input))
 	decoder.DisallowUnknownFields()
@@ -103,10 +115,10 @@ func ParseSetup(input []byte) (Setup, error) {
 		return Setup{}, nil
 	}
 	if err != nil {
-		return Setup{}, fmt.Errorf(`the input of init is not one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}}: %w`, err)
+		return Setup{}, fmt.Errorf(`the input of init is not one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}, "views": [{"show", "in", "paths", "changed-lines", "when"}]}: %w`, err)
 	}
 	if decoder.Decode(&json.RawMessage{}) != io.EOF {
-		return Setup{}, errors.New(`the input of init holds more than one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}}`)
+		return Setup{}, errors.New(`the input of init holds more than one JSON object {"checks": {"<rule>": {"command", "size", "paths"}}, "views": [{"show", "in", "paths", "changed-lines", "when"}]}`)
 	}
 	setup := Setup{}
 	for _, id := range slices.Sorted(maps.Keys(fields.Checks)) {
@@ -140,6 +152,30 @@ func ParseSetup(input []byte) (Setup, error) {
 		}
 		setup.Checks = append(setup.Checks, LintExceptingCheck{Check: check, Exceptions: file})
 	}
+	for i, given := range fields.Views {
+		keys := map[string]any{"show": given.Show}
+		if given.In != nil {
+			keys["in"] = *given.In
+		}
+		if given.Paths != nil {
+			paths := []any{}
+			for _, path := range *given.Paths {
+				paths = append(paths, path)
+			}
+			keys["paths"] = paths
+		}
+		if given.ChangedLines != nil {
+			keys["changed-lines"] = *given.ChangedLines
+		}
+		if given.When != nil {
+			keys["when"] = *given.When
+		}
+		view, err := parseView(keys, fmt.Sprintf("the view %d of \"views\" of the input of init", i+1))
+		if err != nil {
+			return Setup{}, err
+		}
+		setup.Views = append(setup.Views, view)
+	}
 	return setup, nil
 }
 
@@ -152,5 +188,33 @@ func (s Setup) Settings() []Setting {
 		rule, check := given.files()
 		settings = append(settings, rule, check)
 	}
-	return settings
+	if len(s.Views) == 0 {
+		return settings
+	}
+	tables := []string{}
+	for _, view := range s.Views {
+		tables = append(tables, view.table())
+	}
+	return append(settings, ViewsSettings{Content: []byte(strings.Join(tables, "\n"))})
+}
+
+func (v View) table() string {
+	table := "[[state-machine.human-review.views]]\nshow = \"" + tomlBasicString.Replace(v.Show) + "\"\n"
+	if v.In != nil {
+		table += "in = \"" + tomlBasicString.Replace(*v.In) + "\"\n"
+	}
+	switch o := v.Occasion.(type) {
+	case Whenever:
+	case Touching:
+		paths := []string{}
+		for _, glob := range o.Paths {
+			paths = append(paths, "\""+tomlBasicString.Replace(glob.Text)+"\"")
+		}
+		table += "paths = [" + strings.Join(paths, ", ") + "]\n"
+	case Reaching:
+		table += fmt.Sprintf("changed-lines = %d\n", o.Lines)
+	case Conditioned:
+		table += "when = \"" + tomlBasicString.Replace(o.Condition) + "\"\n"
+	}
+	return table
 }

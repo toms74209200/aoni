@@ -21,6 +21,8 @@ func WriteSetting(root string, setting change.Setting) change.SettingWriting {
 		directory, name, content = "rules", s.Name, s.Content
 	case change.CheckFile:
 		directory, name, content = "checks", s.Name, s.Content
+	case change.ViewsSettings:
+		directory, name, content = "", "settings", s.Content
 	}
 	written := path.Join(".shampoo", directory, name+".toml")
 	file := filepath.Join(root, filepath.FromSlash(written))

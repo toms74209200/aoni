@@ -1189,7 +1189,6 @@ Feature: Telling the agent the state of the change
       | state-machine.human-review.guide = "\u3000"                   |
       | state-machine.human-review.guide = " \t\\n\u00a0\u2003\u3000" |
 
-  @skip
   @sha:cabf8cc92d4a
   Scenario: The prompt of HumanReview lists the views of the project that always apply
     Given a git repository on the branch "add-greeting"
@@ -1215,7 +1214,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout has "- overview" before "- diff in difit"
     And the "prompt" on stdout does not contain "Judge from the change whether each of these views applies"
 
-  @skip
   @sha:fb0d06e8e610
   Scenario Outline: A view of the project whose paths cover a file the change changed is listed
     Given a git repository on the branch "add-greeting"
@@ -1237,7 +1235,6 @@ Feature: Telling the agent the state of the change
       | web/*   | web/index.html        |
       | **.html | web/pages/index.html  |
 
-  @skip
   @sha:4b914c38dffb
   Scenario Outline: A view of the project whose paths cover no file the change changed is not listed
     Given a git repository on the branch "add-greeting"
@@ -1258,7 +1255,6 @@ Feature: Telling the agent the state of the change
       | web/*   | web/pages/index.html  |
       | *.html  | web/index.html        |
 
-  @skip
   @sha:5a453c2f9b9a
   Scenario Outline: A view of the project is listed when the change has at least its changed lines
     Given a git repository on the branch "add-greeting"
@@ -1278,7 +1274,6 @@ Feature: Telling the agent the state of the change
       | 20    |
       | 21    |
 
-  @skip
   @sha:761218d24939
   Scenario Outline: A view of the project is not listed when the change has fewer than its changed lines
     Given a git repository on the branch "add-greeting"
@@ -1298,7 +1293,6 @@ Feature: Telling the agent the state of the change
       | 5     |
       | 19    |
 
-  @skip
   @sha:456346cd4d75
   Scenario: The prompt of HumanReview lists a view of the project with its condition for the agent to judge
     Given a git repository on the branch "add-greeting"
@@ -1324,7 +1318,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout has "- diagram, when the change alters the flow of a process" before "- screenshot in HTML, when the change alters a page"
     And the "prompt" on stdout does not contain "Show the change to the human in each of these views:"
 
-  @skip
   @sha:d976422c02f5
   Scenario: The prompt of HumanReview carries the guide of the project and the views it sets
     Given a git repository on the branch "add-greeting"
@@ -1363,7 +1356,6 @@ Feature: Telling the agent the state of the change
     And the "prompt" on stdout contains the command "git diff <from> <to>" of the "change"
     And the "prompt" on stdout contains "aoni answer"
 
-  @skip
   @sha:4cb66ffd9f43
   Scenario: A later round of HumanReview lists the views that hold over the whole change
     Given a git repository on the branch "add-greeting"
@@ -1385,7 +1377,6 @@ Feature: Telling the agent the state of the change
     And the "change" on stdout runs from the tree of the commit "Change lines.txt"
     And the "prompt" on stdout has "- screenshot in HTML" before "- diagram in HTML"
 
-  @skip
   @sha:9d89181ba078
   Scenario: A change in HumanReview whose views cannot be read as views reports its own failure
     Given a git repository on the branch "add-greeting"

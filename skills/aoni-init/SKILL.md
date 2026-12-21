@@ -61,6 +61,27 @@ Check command requirements:
 - **Avoid `make`**: Run the tools or `scripts/` directly rather than `make` targets (`make` exits `2` when a recipe fails, which aoni reads as the check malfunctioning).
 - **Fields**: each check takes `command` (required, not empty), and optionally `size` (`"small"` by default, `"medium"` or `"large"`) and `paths` (a list of globs, such as `["**.go", "go.mod"]`). `exceptions` is taken on `lint` only, as a path inside the repository.
 
+### The views of HumanReview
+
+In HumanReview, `aoni next` tells the agent to show the change to the human in each view of the project that applies. A view is set once, at setup:
+
+- `show`: what the human gets.
+  - `overview`: what changed, why, and the order to read it in
+  - `diagram`: the structure or the flow the change touches
+  - `screenshot`: how the change looks when it runs
+  - `diff`: the changed lines, to comment on
+- `in` (optional): free text naming where to show it, such as a diff viewer (`difit`), a generated HTML page, a Claude artifact or a Claude project. Left out, it is the conversation. aoni passes it to the agent unread.
+- When it applies: exactly one of these, or none.
+
+| When | Effect | Downside |
+|---|---|---|
+| none (always) | Made for every change | Costs time and tokens even on a one-line fix |
+| `paths` (list of globs) | Made when the change touches a matching file | Goes stale when files move |
+| `changed-lines` (whole number) | Made when the change has at least that many changed lines | The threshold is a guess |
+| `when` (text) | The agent judges the condition from the change | Judged by the agent, so it varies and costs tokens |
+
+No views is fine: HumanReview then follows the default guide alone. Write only what the human wants, in the fewest views.
+
 ## 3. Create the setup branch
 
 `aoni next` and `aoni guard task` work on a branch other than the default branch: a change is one branch. Create one for the setup from the default branch:
@@ -78,22 +99,24 @@ Propose the scope of the setup to the human in a single message: the scope (the 
 - Several valid choices stay open, or
 - The setup would change `.github/workflows/` or how pull requests merge.
 
+Always ask how the human wants changes shown in HumanReview, with a recommendation in views (see "The views of HumanReview"), or none.
+
 If asked for a hands-off setup, ask nothing: choose sensible defaults, and the scope you propose states them, so that agreeing to it is all the human does.
 
 Once the human agrees, record their decisions with `aoni agree`, as the aoni-start skill says, and run `aoni next`: the change is in Editing.
 
 ## 5. Run `aoni init`
 
-Pass the check definitions as JSON on stdin:
+Pass the check definitions and the agreed views as JSON on stdin:
 
 ```sh
-echo '{"checks": {"lint": {"command": "...", "exceptions": "..."}, "small-tests": {"command": "..."}, "coverage": {"command": "..."}, "commit-message": {"command": "... <commit>"}}}' | aoni init
+echo '{"checks": {"lint": {"command": "...", "exceptions": "..."}, "small-tests": {"command": "..."}, "coverage": {"command": "..."}, "commit-message": {"command": "... <commit>"}}, "views": [{"show": "screenshot", "in": "HTML", "paths": ["web/**"]}, {"show": "diff", "in": "difit"}]}' | aoni init
 ```
 
-- Writes the recommended policies to `.shampoo/policies/<id>.toml`, each marked for review (`review = true`), and `.shampoo/rules/<rule>.toml` and `.shampoo/checks/<rule>.toml` for each check given. It writes no file over one that exists, and writes nothing outside `.shampoo/`: no hooks (wire them in Step 6) and no `settings.toml`.
+- Writes the recommended policies to `.shampoo/policies/<id>.toml`, each marked for review (`review = true`), and `.shampoo/rules/<rule>.toml` and `.shampoo/checks/<rule>.toml` for each check given. Given views, it writes them to `.shampoo/settings.toml` as `[[state-machine.human-review.views]]`, in order; given none, it writes no `settings.toml`. It writes no file over one that exists, so add views to an existing `settings.toml` by hand. It writes nothing outside `.shampoo/`: no hooks (wire them in Step 6).
 - Prints `{"written": [...], "kept": [...]}` on stdout and exits `0`.
 - With no input, or `{}`, it writes the recommended policies only.
-- It refuses with exit `2`, writing nothing, and says why on stderr: input that is not JSON, an unknown key (including `tasks`), a value of the wrong type, a rule that is not recommended, a check with no or an empty `command`, a `size` other than `small`, `medium` and `large`, `exceptions` on a rule other than `lint`, an `exceptions` file outside the repository, and an existing policy it cannot read. Fix the input or the policy and run it again.
+- It refuses with exit `2`, writing nothing, and says why on stderr: input that is not JSON, an unknown key (including `tasks`), a value of the wrong type, a rule that is not recommended, a check with no or an empty `command`, a `size` other than `small`, `medium` and `large`, `exceptions` on a rule other than `lint`, an `exceptions` file outside the repository, a view with a `show` other than the four, an unknown key or more than one of `paths`, `changed-lines` and `when`, and an existing policy it cannot read. Fix the input or the policy and run it again.
 - If stderr says that no policy is marked for review, AgentReview has no policy to review the change against. Leave it so only if the project intends it; otherwise set `review = true` in a policy under `.shampoo/policies/`.
 
 ## 6. Wire the agent hooks
