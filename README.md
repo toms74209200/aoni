@@ -1,10 +1,8 @@
 # aoni
 
-> よぐきたねし — welcome, you made it.
+> よぐきたねし
 
-A software factory that keeps coding agents and humans in the loop together (HITL), at just the right temperature.
-
-aoni is named after a lamp-lit mountain hot spring whose open-air bath runs at about 38°C: not too hot, not too cold, the kind you can stay in for a long time. aoni aims for the same balance between automation and people: agents work on their own where they can, and stop where a person should decide.
+A software factory that sits between humans out of the loop (HOOTL) and humans in the loop (HITL), for ordinary organizations where HOOTL alone is too extreme. Coding agents work on their own where they can, and stop where a person should decide.
 
 ## How It Works
 
@@ -32,16 +30,16 @@ stateDiagram-v2
     Merged --> [*]
 ```
 
-- **Shift left**: Scope, approach and done-when are agreed with a human before editing starts. A design choice that was not agreed stops the agent and asks, instead of being decided alone and argued over in review.
+- **Agreement before editing**: A gap easily opens between what a human asks for and what an agent builds, so scope, approach and what counts as done are agreed before editing starts. When an undecided design choice comes up, the agent stops and asks instead of deciding alone and pushing the debate into review.
 - **Human code review before commit**: Agent review always comes first. Then a human reviews the diff line by line, and the authoring agent answers every comment with a stance (agree, push back, or ask) and its grounds. Only the human resolves a thread.
-- **Approval bound to the tree**: Approval is recorded against the hash of the working tree. Any later change voids it and is reviewed again as an interdiff. Once approved, commits, the PR and the merge go on without a human.
-- **Bounded retries**: As in [shampoo](https://github.com/toms74209200/shampoo), check failures and non-converging reviews are counted against budgets; running out stops the work and hands it to a human.
+- **Approval bound to the tree**: Approval is recorded against the hash of the working tree. Any later change voids it and is reviewed again as an interdiff. After approval, commits, the PR and the merge proceed without a human.
+- **Bounded retries**: As in [shampoo](https://github.com/toms74209200/shampoo), check failures and non-converging reviews are counted against budgets; exceeding a budget stops the work and hands it to a human.
 
 ## What aoni is not
 
 - **An agent runner**: aoni starts no sessions and prepares no worktrees. The agent the project already runs calls aoni from its skills and hooks.
 - **A team of agents**: aoni adds no planner, coder or reviewer roles.
-- **A process template**: task size, PR size and the definition of done belong to the people and the organization.
+- **A process template**: the organization decides task size, PR size and the definition of done. aoni does not set them.
 - **A review tool**: how the change is shown to the human in review is the project's choice. aoni neither builds nor serves it.
 
 ## Prerequisites
@@ -56,17 +54,17 @@ stateDiagram-v2
 curl -fsSL https://raw.githubusercontent.com/toms74209200/aoni/master/install.sh | bash
 ```
 
-This installs the binary to `~/.local/bin/aoni` and the skills of the same release to `~/.claude/skills/` (set `INSTALL_DIR` and `SKILLS_DIR` to change the directories). It overwrites only the skills aoni installs. To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
+This installs the binary to `~/.local/bin/aoni` and the skills from the same release to `~/.claude/skills/` (set `INSTALL_DIR` and `SKILLS_DIR` to change the directories). It overwrites only the skills aoni installs. To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
 
-Make sure `aoni` is on your `PATH`. Once `aoni init` is released, run it in each repository.
+Make sure `aoni` is on your `PATH`.
 
 ## Usage
 
-Run `/aoni-init` to set aoni up in a repository: the agent inspects its conventions, writes `.shampoo/` with `aoni init`, wires the hooks and opens the setup pull request.
+Run `/aoni-init` to set aoni up in a repository: the agent inspects the repository's conventions, writes `.shampoo/` with `aoni init`, wires the hooks and opens the setup pull request.
 
 Run `/aoni-start` in a repository with `.shampoo/`.
 
-The agent follows the skill and drives the change through `aoni next`: it agrees the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
+The agent follows the skill and drives the change through `aoni next`: it agrees on the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
 
 ## Documentation
 
