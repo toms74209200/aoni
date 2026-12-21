@@ -643,12 +643,14 @@ def branch_recreated_in_same_second(workspace, environment, branch):
 
 @when(parsers.parse('the agent runs "aoni {arguments}"'), target_fixture="result")
 def run_aoni(aoni_binary, workspace, environment, arguments):
+    """Runs aoni, failing the scenario with TimeoutExpired should it not end within a minute, as a wait may not."""
     return subprocess.run(
         [str(aoni_binary), *arguments.split()],
         cwd=workspace,
         env=environment,
         capture_output=True,
         text=True,
+        timeout=60,
     )
 
 
