@@ -25,6 +25,11 @@ Feature: Printing what the commands do
   implementation's, as shampoo's help.feature fixes no more than the
   commands named.
 
+  The help also names the flags of aoni next, --wait and --timeout
+  (next.feature), as it names the flags of aoni review: an agent learns
+  from the help that aoni next can wait for it. The scenario checks that
+  each flag is named, and fixes nothing else of the text.
+
   aoni help is the only behaviour this feature adds. What aoni version
   prints is not part of it: version.feature fixes that. A usage error
   stays as it is today: an unknown command and an unknown flag exit 2,
@@ -76,6 +81,14 @@ Feature: Printing what the commands do
       | help     |
       | -h       |
       | --help   |
+
+  @skip
+  Scenario: The help names the flags of aoni next
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni help"
+    Then the exit code is 0
+    And stdout contains "--wait"
+    And stdout contains "--timeout"
 
   @sha:dac2f3fd5999
   Scenario: An unknown command is a usage error
