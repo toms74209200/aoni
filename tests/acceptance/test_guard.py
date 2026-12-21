@@ -107,17 +107,18 @@ def working_tree_committed(workspace, environment, branch):
 
 
 @given(
-    parsers.parse(
-        'a rule "{rule}" guarding task with check "{check}" whose judge prints "{output}" and exits {code:d}'
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r' whose judge prints "(?P<output>[^"]+)" and exits (?P<code>\d+)'
     )
 )
-def rule_with_judge_command(workspace, rule, check, output, code):
+def rule_with_judge_command(workspace, rule, transition, check, output, code):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
         f"check = {json.dumps(check)}\n"
-        'transitions = ["task"]\n'
+        f"transitions = [{json.dumps(transition)}]\n"
         f"judge = {{ command = {json.dumps(f'echo {output}; exit {code}')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
     )
 
@@ -199,15 +200,18 @@ def rule_whose_judge_shell_is_killed(workspace, rule, check, output):
 
 
 @given(
-    parsers.parse('a rule "{rule}" guarding task with check "{check}" judging exit {code:d} as a charge to its budget')
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r" judging exit (?P<code>\d+) as a charge to its budget"
+    )
 )
-def rule_charging_budget(workspace, rule, check, code):
+def rule_charging_budget(workspace, rule, transition, check, code):
     configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
     configuration.parent.mkdir(parents=True, exist_ok=True)
     configuration.write_text(
         f"rule = {json.dumps(f'The check {check} charges the budget of this rule.')}\n"
         f"check = {json.dumps(check)}\n"
-        'transitions = ["task"]\n'
+        f"transitions = [{json.dumps(transition)}]\n"
         f'judge = {{ exit = {{ {code} = "budget", other = "workflow-failure" }} }}\n'
     )
 
