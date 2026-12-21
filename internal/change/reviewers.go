@@ -98,11 +98,15 @@ func ParseReviewers(requests []ReviewRequest, head CommitID, list []byte) (Revie
 			if !slices.Contains(names, login) {
 				names = append(names, login)
 			}
+			on, err := ParseCommitID(review.CommitID)
+			if err != nil {
+				return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
+			}
 			switch review.State {
 			case "APPROVED":
-				verdicts[login] = approvedOn{On: CommitID(review.CommitID)}
+				verdicts[login] = approvedOn{On: on}
 			case "CHANGES_REQUESTED":
-				verdicts[login] = changesOn{On: CommitID(review.CommitID), At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
+				verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
 			case "DISMISSED":
 				delete(verdicts, login)
 			case "COMMENTED", "PENDING":
