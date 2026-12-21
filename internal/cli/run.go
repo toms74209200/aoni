@@ -233,7 +233,10 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, err
 		}
-		files := setup.Settings()
+		files, err := setup.Settings()
+		if err != nil {
+			return 2, err
+		}
 		report := struct {
 			Written []string `json:"written"`
 			Kept    []string `json:"kept"`

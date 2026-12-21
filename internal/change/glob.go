@@ -5,6 +5,11 @@ import (
 	"strings"
 )
 
+type Glob struct {
+	Text    string
+	Pattern *regexp.Regexp
+}
+
 func parseGlob(glob string) (*regexp.Regexp, bool) {
 	if glob == "" || strings.ContainsAny(glob, "[]!+") {
 		return nil, false

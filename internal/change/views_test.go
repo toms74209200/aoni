@@ -5,6 +5,7 @@ package change
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -17,16 +18,16 @@ func TestParseViews(t *testing.T) {
 	tests := []struct {
 		name     string
 		settings string
-		want     string
+		want     Views
 		wantErr  string
 	}{
-		{name: "when ParseViews with no settings then returns no view", settings: "", want: "[]", wantErr: `<nil>`},
-		{name: "when ParseViews with a human-review table without views then returns no view", settings: "[state-machine.human-review]\nguide = \"Open difit\"\n", want: "[]", wantErr: `<nil>`},
-		{name: "when ParseViews with a view of show alone then returns it always applying", settings: "[[state-machine.human-review.views]]\nshow = \"overview\"\n", want: "[{overview {}}]", wantErr: `<nil>`},
-		{name: "when ParseViews with a view with in then returns it labelled with where it is shown", settings: "[[state-machine.human-review.views]]\nshow = \"diff\"\nin = \"difit\"\n", want: "[{diff in difit {}}]", wantErr: `<nil>`},
-		{name: "when ParseViews with a view with paths then returns it touching their patterns", settings: "state-machine.human-review.views = [{ show = \"screenshot\", paths = [\"web/**\", \"*.html\"] }]\n", want: "[{screenshot {[^web/.*$ ^[^/]*\\.html$]}}]", wantErr: `<nil>`},
-		{name: "when ParseViews with a view with changed-lines then returns it reaching them", settings: "state-machine.human-review.views = [{ show = \"diagram\", changed-lines = 20 }]\n", want: "[{diagram {20}}]", wantErr: `<nil>`},
-		{name: "when ParseViews with a view with when then returns it with its condition", settings: "state-machine.human-review.views = [{ show = \"diagram\", in = \"HTML\", when = \"the flow changes\" }]\n", want: "[{diagram in HTML {the flow changes}}]", wantErr: `<nil>`},
+		{name: "when ParseViews with no settings then returns no view", settings: "", want: Views{}, wantErr: `<nil>`},
+		{name: "when ParseViews with a human-review table without views then returns no view", settings: "[state-machine.human-review]\nguide = \"Open difit\"\n", want: Views{}, wantErr: `<nil>`},
+		{name: "when ParseViews with a view of show alone then returns it always applying", settings: "[[state-machine.human-review.views]]\nshow = \"overview\"\n", want: Views{{Show: "overview", Occasion: Whenever{}}}, wantErr: `<nil>`},
+		{name: "when ParseViews with a view with in then returns it labelled with where it is shown", settings: "[[state-machine.human-review.views]]\nshow = \"diff\"\nin = \"difit\"\n", want: Views{{Show: "diff", In: new("difit"), Occasion: Whenever{}}}, wantErr: `<nil>`},
+		{name: "when ParseViews with a view with paths then returns it touching their patterns", settings: "state-machine.human-review.views = [{ show = \"screenshot\", paths = [\"web/**\", \"*.html\"] }]\n", want: Views{{Show: "screenshot", Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}, {Text: "*.html", Pattern: regexp.MustCompile(`^[^/]*\.html$`)}}}}}, wantErr: `<nil>`},
+		{name: "when ParseViews with a view with changed-lines then returns it reaching them", settings: "state-machine.human-review.views = [{ show = \"diagram\", changed-lines = 20 }]\n", want: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, wantErr: `<nil>`},
+		{name: "when ParseViews with a view with when then returns it with its condition", settings: "state-machine.human-review.views = [{ show = \"diagram\", in = \"HTML\", when = \"the flow changes\" }]\n", want: Views{{Show: "diagram", In: new("HTML"), Occasion: Conditioned{Condition: "the flow changes"}}}, wantErr: `<nil>`},
 		{name: "when ParseViews with settings that are not TOML then returns an error", settings: "[state-machine.human-review\n", wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [[state-machine.human-review.views]] an array of tables`},
 		{name: "when ParseViews with views that are a string then returns an error", settings: "state-machine.human-review.views = \"diff\"\n", wantErr: `.shampoo/settings.toml is not TOML in the shape of the settings, with [[state-machine.human-review.views]] an array of tables`},
 		{name: "when ParseViews with a view without show then returns an error", settings: "state-machine.human-review.views = [{ in = \"difit\" }]\n", wantErr: `the view 1 of [[state-machine.human-review.views]] of .shampoo/settings.toml shows <nil>, which is none of overview, diagram, screenshot and diff`},
@@ -53,7 +54,7 @@ func TestParseViews(t *testing.T) {
 
 			got, err := ParseViews(settings)
 
-			if err == nil && fmt.Sprint(got) != tt.want || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
+			if err == nil && !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
@@ -66,8 +67,8 @@ func TestParseViewsProperties(t *testing.T) {
 		view     func(string) map[string]any
 		property func(Views, string) bool
 	}{
-		{name: "when ParseViews with any in then returns it in the label as written", view: func(in string) map[string]any { return map[string]any{"show": "diff", "in": in} }, property: func(views Views, in string) bool {
-			return len(views) == 1 && views[0].Label == "diff in "+in
+		{name: "when ParseViews with any in then returns it as written", view: func(in string) map[string]any { return map[string]any{"show": "diff", "in": in} }, property: func(views Views, in string) bool {
+			return len(views) == 1 && views[0].In != nil && *views[0].In == in
 		}},
 		{name: "when ParseViews with any when then returns it as the condition as written", view: func(when string) map[string]any { return map[string]any{"show": "diagram", "when": when} }, property: func(views Views, when string) bool {
 			return len(views) == 1 && views[0].Occasion == Conditioned{Condition: when}
@@ -100,13 +101,13 @@ func TestViewsShowing(t *testing.T) {
 		want    Showing
 	}{
 		{name: "when Showing with no views then returns nothing", views: Views{}, want: ""},
-		{name: "when Showing with views that always apply then returns them in order under the line to show them", views: Views{{Label: "overview", Occasion: Whenever{}}, {Label: "diff in difit", Occasion: Whenever{}}}, want: "\n\nShow the change to the human in each of these views:\n- overview\n- diff in difit"},
-		{name: "when Showing with views with when then returns them in order under the line to judge them", views: Views{{Label: "diagram", Occasion: Conditioned{Condition: "the flow changes"}}, {Label: "screenshot in HTML", Occasion: Conditioned{Condition: "a page changes"}}}, want: "\n\nJudge from the change whether each of these views applies, and show the change in each that does:\n- diagram, when the flow changes\n- screenshot in HTML, when a page changes"},
-		{name: "when Showing with paths covering a changed file then returns the view", views: Views{{Label: "screenshot in HTML", Occasion: Touching{Paths: []*regexp.Regexp{regexp.MustCompile(`^web/.*$`)}}}}, changed: "greeting.txt\x00web/pages/index.html\x00", want: "\n\nShow the change to the human in each of these views:\n- screenshot in HTML"},
-		{name: "when Showing with paths covering no changed file then returns nothing", views: Views{{Label: "screenshot in HTML", Occasion: Touching{Paths: []*regexp.Regexp{regexp.MustCompile(`^web/[^/]*$`)}}}}, changed: "greeting.txt\x00web/pages/index.html\x00", want: ""},
-		{name: "when Showing with changed-lines the change reaches then returns the view", views: Views{{Label: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\tgreeting.txt\n2\t0\tfarewell.txt\n-\t-\timage.png\n", want: "\n\nShow the change to the human in each of these views:\n- diagram"},
-		{name: "when Showing with changed-lines the change falls short of then returns nothing", views: Views{{Label: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\tgreeting.txt\n1\t0\tfarewell.txt\n", want: ""},
-		{name: "when Showing with views of every occasion then returns those shown before those to judge", views: Views{{Label: "diagram", Occasion: Conditioned{Condition: "the flow changes"}}, {Label: "screenshot", Occasion: Touching{Paths: []*regexp.Regexp{regexp.MustCompile(`^web/.*$`)}}}, {Label: "diff in difit", Occasion: Whenever{}}}, changed: "web/index.html\x00", want: "\n\nShow the change to the human in each of these views:\n- screenshot\n- diff in difit\n\nJudge from the change whether each of these views applies, and show the change in each that does:\n- diagram, when the flow changes"},
+		{name: "when Showing with views that always apply then returns them in order under the line to show them", views: Views{{Show: "overview", Occasion: Whenever{}}, {Show: "diff", In: new("difit"), Occasion: Whenever{}}}, want: "\n\nShow the change to the human in each of these views:\n- overview\n- diff in difit"},
+		{name: "when Showing with views with when then returns them in order under the line to judge them", views: Views{{Show: "diagram", Occasion: Conditioned{Condition: "the flow changes"}}, {Show: "screenshot", In: new("HTML"), Occasion: Conditioned{Condition: "a page changes"}}}, want: "\n\nJudge from the change whether each of these views applies, and show the change in each that does:\n- diagram, when the flow changes\n- screenshot in HTML, when a page changes"},
+		{name: "when Showing with paths covering a changed file then returns the view", views: Views{{Show: "screenshot", In: new("HTML"), Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}}, changed: "greeting.txt\x00web/pages/index.html\x00", want: "\n\nShow the change to the human in each of these views:\n- screenshot in HTML"},
+		{name: "when Showing with paths covering no changed file then returns nothing", views: Views{{Show: "screenshot", In: new("HTML"), Occasion: Touching{Paths: []Glob{{Text: "web/*", Pattern: regexp.MustCompile(`^web/[^/]*$`)}}}}}, changed: "greeting.txt\x00web/pages/index.html\x00", want: ""},
+		{name: "when Showing with changed-lines the change reaches then returns the view", views: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\tgreeting.txt\n2\t0\tfarewell.txt\n-\t-\timage.png\n", want: "\n\nShow the change to the human in each of these views:\n- diagram"},
+		{name: "when Showing with changed-lines the change falls short of then returns nothing", views: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\tgreeting.txt\n1\t0\tfarewell.txt\n", want: ""},
+		{name: "when Showing with views of every occasion then returns those shown before those to judge", views: Views{{Show: "diagram", Occasion: Conditioned{Condition: "the flow changes"}}, {Show: "screenshot", Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}, {Show: "diff", In: new("difit"), Occasion: Whenever{}}}, changed: "web/index.html\x00", want: "\n\nShow the change to the human in each of these views:\n- screenshot\n- diff in difit\n\nJudge from the change whether each of these views applies, and show the change in each that does:\n- diagram, when the flow changes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -128,8 +129,8 @@ func TestViewsShowingErrors(t *testing.T) {
 		want    Showing
 		wantErr string
 	}{
-		{name: "when Showing with paths and no diff git gives then returns an error", views: Views{{Label: "screenshot", Occasion: Touching{Paths: []*regexp.Regexp{regexp.MustCompile(`^web/.*$`)}}}}, changed: errors.New("not a git repository"), want: "", wantErr: "cannot read what changed since the branch was created: not a git repository"},
-		{name: "when Showing with changed-lines and numstat with no path then returns an error", views: Views{{Label: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\n", want: "", wantErr: "git gave no lines changed since the branch was created: the line \"15\\t3\\n\" of git diff --numstat has no path"},
+		{name: "when Showing with paths and no diff git gives then returns an error", views: Views{{Show: "screenshot", Occasion: Touching{Paths: []Glob{{Text: "web/**", Pattern: regexp.MustCompile(`^web/.*$`)}}}}}, changed: errors.New("not a git repository"), want: "", wantErr: "cannot read what changed since the branch was created: not a git repository"},
+		{name: "when Showing with changed-lines and numstat with no path then returns an error", views: Views{{Show: "diagram", Occasion: Reaching{Lines: 20}}}, numstat: "15\t3\n", want: "", wantErr: "git gave no lines changed since the branch was created: the line \"15\\t3\\n\" of git diff --numstat has no path"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

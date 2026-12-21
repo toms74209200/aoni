@@ -9,6 +9,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 type RecommendedRule struct {
@@ -61,7 +63,7 @@ func (c RecommendedCheck) files() (RuleFile, CheckFile) {
 
 type Setup struct {
 	Checks []SetupCheck
-	Views  *ViewsSettings
+	Views  Views
 }
 
 type ViewsSettings struct {
@@ -152,38 +154,34 @@ func ParseSetup(input []byte) (Setup, error) {
 		}
 		setup.Checks = append(setup.Checks, LintExceptingCheck{Check: check, Exceptions: file})
 	}
-	var tables []string
-	for _, view := range fields.Views {
-		table := "[[state-machine.human-review.views]]\nshow = \"" + tomlBasicString.Replace(view.Show) + "\"\n"
-		if view.In != nil {
-			table += "in = \"" + tomlBasicString.Replace(*view.In) + "\"\n"
+	for i, given := range fields.Views {
+		keys := map[string]any{"show": given.Show}
+		if given.In != nil {
+			keys["in"] = *given.In
 		}
-		if view.Paths != nil {
-			quoted := []string{}
-			for _, path := range *view.Paths {
-				quoted = append(quoted, `"`+tomlBasicString.Replace(path)+`"`)
+		if given.Paths != nil {
+			paths := []any{}
+			for _, path := range *given.Paths {
+				paths = append(paths, path)
 			}
-			table += "paths = [" + strings.Join(quoted, ", ") + "]\n"
+			keys["paths"] = paths
 		}
-		if view.ChangedLines != nil {
-			table += fmt.Sprintf("changed-lines = %d\n", *view.ChangedLines)
+		if given.ChangedLines != nil {
+			keys["changed-lines"] = *given.ChangedLines
 		}
-		if view.When != nil {
-			table += "when = \"" + tomlBasicString.Replace(*view.When) + "\"\n"
+		if given.When != nil {
+			keys["when"] = *given.When
 		}
-		tables = append(tables, table)
-	}
-	if len(tables) > 0 {
-		content := []byte(strings.Join(tables, "\n"))
-		if _, err := ParseViews(ParseSettingsFile(content)); err != nil {
-			return Setup{}, fmt.Errorf("the input of init gives views that aoni next cannot read: %w", err)
+		view, err := parseView(keys, fmt.Sprintf("the view %d of \"views\" of the input of init", i+1))
+		if err != nil {
+			return Setup{}, err
 		}
-		setup.Views = &ViewsSettings{Content: content}
+		setup.Views = append(setup.Views, view)
 	}
 	return setup, nil
 }
 
-func (s Setup) Settings() []Setting {
+func (s Setup) Settings() ([]Setting, error) {
 	settings := []Setting{}
 	for _, policy := range RecommendedPolicies() {
 		settings = append(settings, policy)
@@ -192,8 +190,46 @@ func (s Setup) Settings() []Setting {
 		rule, check := given.files()
 		settings = append(settings, rule, check)
 	}
-	if s.Views != nil {
-		settings = append(settings, *s.Views)
+	if len(s.Views) == 0 {
+		return settings, nil
 	}
-	return settings
+	type table struct {
+		Show         string    `toml:"show"`
+		In           *string   `toml:"in,omitempty"`
+		Paths        *[]string `toml:"paths,omitempty"`
+		ChangedLines *int64    `toml:"changed-lines,omitempty"`
+		When         *string   `toml:"when,omitempty"`
+	}
+	var file struct {
+		StateMachine struct {
+			HumanReview struct {
+				Views []table `toml:"views"`
+			} `toml:"human-review"`
+		} `toml:"state-machine"`
+	}
+	for _, view := range s.Views {
+		written := table{Show: view.Show, In: view.In}
+		switch o := view.Occasion.(type) {
+		case Whenever:
+		case Touching:
+			paths := []string{}
+			for _, glob := range o.Paths {
+				paths = append(paths, glob.Text)
+			}
+			written.Paths = &paths
+		case Reaching:
+			lines := int64(o.Lines)
+			written.ChangedLines = &lines
+		case Conditioned:
+			written.When = &o.Condition
+		}
+		file.StateMachine.HumanReview.Views = append(file.StateMachine.HumanReview.Views, written)
+	}
+	var content bytes.Buffer
+	encoder := toml.NewEncoder(&content)
+	encoder.Indent = ""
+	if err := encoder.Encode(file); err != nil {
+		return nil, fmt.Errorf("cannot write the views as TOML: %w", err)
+	}
+	return append(settings, ViewsSettings{Content: content.Bytes()}), nil
 }
