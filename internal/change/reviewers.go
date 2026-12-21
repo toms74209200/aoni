@@ -64,9 +64,9 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 				Login string `json:"login"`
 				Type  string `json:"type"`
 			} `json:"user"`
-			Body     string `json:"body"`
-			State    string `json:"state"`
-			CommitID string `json:"commit_id"`
+			Body     string  `json:"body"`
+			State    string  `json:"state"`
+			CommitID *string `json:"commit_id"`
 		}
 		err := decoder.Decode(&page)
 		if errors.Is(err, io.EOF) {
@@ -84,15 +84,20 @@ func ParseReviewers(author string, requested []string, head CommitID, list []byt
 			if !slices.Contains(names, login) {
 				names = append(names, login)
 			}
-			on, err := ParseCommitID(review.CommitID)
-			if err != nil {
-				return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
-			}
 			switch review.State {
-			case "APPROVED":
+			case "APPROVED", "CHANGES_REQUESTED":
+				if review.CommitID == nil {
+					delete(verdicts, login)
+					continue
+				}
+				on, err := ParseCommitID(*review.CommitID)
+				if err != nil {
+					return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
+				}
 				verdicts[login] = approvedOn{On: on}
-			case "CHANGES_REQUESTED":
-				verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
+				if review.State == "CHANGES_REQUESTED" {
+					verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
+				}
 			case "DISMISSED":
 				delete(verdicts, login)
 			case "COMMENTED", "PENDING":
