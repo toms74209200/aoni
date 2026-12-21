@@ -110,7 +110,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
   - Accept a `task` finding: add the task to the task source first, then run `aoni review --resolve <id> accepted`.
   - Accept an `imo` or `nit` finding: make and commit the change first, then run `aoni review --resolve <id> accepted`.
   - Decline: run `aoni review --resolve <id> declined`, only when you judge the finding unneeded.
-  - A `task` finding you want the human to weigh is accepted: the task you file is where the human decides it, so the record does not read as your own judgment against it. `aoni ask` is refused in AgentReview.
+  - To leave a `task` finding to the human, accept it: the task you file is where the human decides it, so the record does not read as your own judgment against it. Do not use `aoni ask`: it is refused in AgentReview.
 - `aoni review --resolve` exits 1 and names the commit while a `fixup!` or `squash!` commit is on the branch and the change would move to PR; squash it with `git rebase --autosquash`.
 - Once none is left, the change moves to HumanReview, or to PR when the rules of `.shampoo/rules/` do not require human review of its files. aoni decides this, not you.
 - Then run `aoni next`.
