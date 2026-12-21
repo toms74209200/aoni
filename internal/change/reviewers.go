@@ -54,7 +54,7 @@ func (ReviewersApproved) reviewers() {}
 func (approvedOn) reviewVerdict() {}
 func (changesOn) reviewVerdict()  {}
 
-func ParseReviewers(requested []string, head CommitID, list []byte) (Reviewers, error) {
+func ParseReviewers(author string, requested []string, head CommitID, list []byte) (Reviewers, error) {
 	names := slices.Clone(requested)
 	verdicts := map[string]reviewVerdict{}
 	decoder := json.NewDecoder(bytes.NewReader(list))
@@ -78,7 +78,7 @@ func ParseReviewers(requested []string, head CommitID, list []byte) (Reviewers, 
 		for _, review := range page {
 			at++
 			login := review.User.Login
-			if review.User.Type == "Bot" {
+			if review.User.Type == "Bot" || login == author {
 				continue
 			}
 			if !slices.Contains(names, login) {

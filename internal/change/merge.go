@@ -56,6 +56,9 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			Login    string `json:"login"`
 			Slug     string `json:"slug"`
 		} `json:"reviewRequests"`
+		Author struct {
+			Login string `json:"login"`
+		} `json:"author"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
 		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
@@ -98,7 +101,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability, reviewers)
+		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability, reviewers, pullRequest.Author.Login)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
@@ -119,6 +122,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	var changed Changed
 	var number PullRequestNumber
 	var reviewers []string
+	var author string
 	failed := func(c ChecksFailed) Fault { return c }
 	requested := func(failures []Failure, r ChangesRequested) Fault { return Rejected{Failures: failures, Changes: r} }
 	var passed Decision
@@ -128,7 +132,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	case NoPullRequest:
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
-		commits, changed, number, reviewers = c.Commits, c.Changed, c.Number, c.Requested
+		commits, changed, number, reviewers, author = c.Commits, c.Changed, c.Number, c.Requested, c.Author
 		waiting := Waiting{Approval: approval, Since: c.Latest}
 		switch c.Mergeability.(type) {
 		case Mergeable:
@@ -150,7 +154,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		}
 	case ClosedPullRequest:
 		closed := Settled{State: PR{Approval: approval, Action: Wait{}}}
-		commits, changed, number, reviewers, passed, pending = c.Commits, c.Changed, c.Number, c.Requested, closed, Waiting{Approval: approval, Since: c.Latest}
+		commits, changed, number, reviewers, author, passed, pending = c.Commits, c.Changed, c.Number, c.Requested, c.Author, closed, Waiting{Approval: approval, Since: c.Latest}
 		awaitReviewers = func(AwaitingReviewers) Decision { return closed }
 	}
 	id, err := headCommit()
@@ -188,7 +192,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the reviews of the pull request %d: %w", number, err)
 	}
-	verdicts, err := ParseReviewers(reviewers, head, reviewList)
+	verdicts, err := ParseReviewers(author, reviewers, head, reviewList)
 	if err != nil {
 		return nil, err
 	}
