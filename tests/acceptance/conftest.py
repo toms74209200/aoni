@@ -164,7 +164,7 @@ if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--js
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"] and GITHUB["run_lists"] >= GITHUB["run_failure_after"]:
         sys.exit(GITHUB["run_failure"])
-    known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "databaseId"}}
+    known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "updatedAt", "databaseId"}}
     GITHUB["run_lists"] += 1
     (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
     runs = [
@@ -229,10 +229,13 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
 
 
 def add_fake_run(directory, run):
-    """Adds run to the runs the fake gh lists, created a second after the run added before it."""
+    """Adds run to the runs the fake gh lists, created and last updated a second after the run added before it.
+
+    A run that gives its own "createdAt" and "updatedAt" keeps them.
+    """
     github = json.loads((directory / "github.json").read_text())
-    created = datetime.fromtimestamp(time.time() + len(github["runs"]), timezone.utc)
-    github["runs"].append({**run, "createdAt": created.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    created = datetime.fromtimestamp(time.time() + len(github["runs"]), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    github["runs"].append({"createdAt": created, "updatedAt": created, **run})
     (directory / "github.json").write_text(json.dumps(github))
 
 
