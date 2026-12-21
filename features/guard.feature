@@ -184,16 +184,17 @@ Feature: Checking the work of the change
   does, for the hook that runs after every tool call. In Editing it judges
   the rules whose transitions include edit and, with paths, only when one
   of them covers what changed, matched as aoni guard task matches them; a
-  check that no rule points to does not run on an edit. What changed is
-  the working tree, untracked files included, against the tree of the
-  last edit check that passed, or against the commit at HEAD before any
-  passed: committed work is checked when the work is declared done. With
-  nothing changed it runs no check. A tree unchanged since a failed edit
-  check gets the same report again without running the check. It reports
-  as aoni guard task does: exit 0 on pass, 1 with the violation on stderr
-  for the agent, and 2 when a check misbehaves, for the human; stdout is
-  empty. An edit check is not counted among the failed runs, as shampoo
-  charges the violations at edit only to the rules' budgets at edit.
+  check that no rule points to does not run on an edit, unless a check
+  that runs needs it. What changed is the working tree, untracked files
+  included, against the tree of the last edit check that passed, or
+  against the commit at HEAD before any passed: committed work is checked
+  when the work is declared done. With nothing changed it runs no check. A
+  tree unchanged since a failed edit check gets the same report again
+  without running the check. It reports as aoni guard task does: exit 0
+  on pass, 1 with the violation on stderr for the agent, and 2 when a
+  check misbehaves, for the human; stdout is empty. An edit check is not
+  counted among the failed runs, as shampoo charges the violations at edit
+  only to the rules' budgets at edit.
   Outside Editing, and on a branch that holds no change, aoni guard edit
   runs no check, prints nothing and exits 0, since shampoo's edit hook
   never refuses a tool call for the phase of the work.
@@ -372,6 +373,12 @@ Feature: Checking the work of the change
   are counted as every rule judged in the run is, their exceptions
   included, so a rule that gives no count for the transition of the run
   is not counted at it.
+
+  A check that no rule points to is judged by its exit, at task and at
+  edit when another check needs it: exit 1 sends the work back, and any
+  code other than 0 and 1 is told to the human. When it fails, the report
+  of the failure also warns that no rule is set for the check, as nothing
+  states what its exits mean.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -1142,18 +1149,6 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
-  Scenario: A check is skipped when a check it needs that no rule points to fails at task
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And a check "build" that exits 1
-    And a check "acceptance" that needs "build" and records that it ran
-    When the agent runs "aoni guard task"
-    Then the exit code is 1
-    And the check "acceptance" has not run
-    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
-    And "aoni next" still reports the state "Editing"
-
-  @skip
   Scenario Outline: The rules of a skipped check are not judged
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1189,6 +1184,7 @@ Feature: Checking the work of the change
     And stderr contains "the check "acceptance" is skipped: the check "build" failed"
     And stderr contains "compiles"
     And stderr contains "cannot compile"
+    And stderr does not contain "no rule is set"
     And "aoni next" still reports the state "Editing"
 
     Examples:
@@ -1281,19 +1277,63 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
-  Scenario: A failed check that no rule points to and another needs fails the run at edit
+  Scenario Outline: A failed check that no rule points to is reported with a warning that no rule is set for it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
-    And a check "build" that prints "cannot compile" and exits 1
+    And a check "lint" that prints "found TODO" and exits <exit>
+    When the agent runs "aoni guard task"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "found TODO"
+    And stderr contains "warning: no rule is set for the check "lint""
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | exit | code |
+      | 1    | 1    |
+      | 3    | 2    |
+
+  @skip
+  Scenario Outline: A failed check that no rule points to and another needs is reported with a warning that no rule is set for it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that prints "cannot compile" and exits <exit>
     And a check "acceptance" that needs "build" and records that it ran
-    And a rule "regressions" guarding edit with check "acceptance"
+    And a rule "regressions" guarding <transition> with check "acceptance"
     And "main.go" changed in the working tree
-    When the agent runs "aoni guard edit"
-    Then the exit code is 1
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is <code>
+    And stdout is empty
     And the check "acceptance" has not run
     And stderr contains "the check "acceptance" is skipped: the check "build" failed"
     And stderr contains "cannot compile"
+    And stderr contains "warning: no rule is set for the check "build""
     And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition | exit | code |
+      | task       | 1    | 1    |
+      | task       | 3    | 2    |
+      | edit       | 1    | 1    |
+      | edit       | 3    | 2    |
+
+  @skip
+  Scenario Outline: A passing check that no rule points to gives no warning
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that records that it ran
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 0
+    And stderr is empty
+    And the checks ran in the order "build", "acceptance"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
 
   @skip
   Scenario Outline: A check that exits 1 does not skip the checks that need it when its judge command decides a pass
