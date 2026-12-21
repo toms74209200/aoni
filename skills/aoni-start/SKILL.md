@@ -98,7 +98,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - Any change to the tree voids the approval. Commit, declare the work done with `aoni guard task` (the change goes through AgentReview again), and run `aoni next`.
 
 ### `review` (AgentReview)
-- Launch a separate reviewing agent that satisfies `requirements`, when given (such as model choice or using an agent other than yourself).
+- Launch a separate reviewing agent that satisfies `requirements`, when given (such as the model or who the reviewer is).
 - Give the reviewer `prompt` **verbatim as its entire prompt** — add nothing, reword nothing, and summarize nothing. (`prompt` already includes the branch, the policies marked for review, the `git diff` of the change, the severities and their fields, the findings of the latest review, and how to record them.)
 - Let the reviewer run `aoni review` itself:
   ```sh
