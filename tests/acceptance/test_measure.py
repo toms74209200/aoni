@@ -6,12 +6,13 @@ import secrets
 import shutil
 import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, changed_files, commit, fake_calls, mark_for_review, pull_request, write_fake_gh
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, add_fake_run, changed_files, commit, fake_calls, mark_for_review, pull_request, write_fake_gh
 from replay import replayed
 
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
@@ -670,3 +671,108 @@ def last_record_printed(result, check, lines, input, creation, read, output):
     last = [json.loads(line) for line in verdict["output"].splitlines() if line.strip()][-1]
     assert last["changed-lines"] == int(lines), last
     assert last["tokens"] == {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}, last
+
+
+def minutes_ago(minutes):
+    """Gives the time minutes minutes ago as GitHub gives a timestamp, in UTC to the second."""
+    return datetime.fromtimestamp(time.time() - float(minutes) * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def update_pull_request(fake_gh, change):
+    """Applies change to the one pull request the fake gh knows, as GitHub would give it from then on."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pr,) = github["pull_requests"]
+    change(pr)
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given(
+    parsers.re(
+        r"a run on (?P<revision>the branch head|the commit before the branch head) created (?P<created>[\d.]+) minutes? ago "
+        r"and updated (?P<updated>[\d.]+) minutes? ago"
+    )
+)
+def run_created_and_updated(fake_gh, workspace, environment, revision, created, updated):
+    """Makes gh list a run of the workflow "build" that succeeded on the commit, created and last updated then."""
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    number = len(json.loads((fake_gh / "github.json").read_text())["runs"]) + 1
+    sha = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
+    add_fake_run(
+        fake_gh,
+        {
+            "databaseId": number,
+            "workflowName": "build",
+            "headBranch": branch,
+            "headSha": sha,
+            "status": "completed",
+            "conclusion": "success",
+            "url": f"https://github.com/octo/greeting/actions/runs/{number}",
+            "createdAt": minutes_ago(created),
+            "updatedAt": minutes_ago(updated),
+        },
+    )
+
+
+@given(parsers.parse("the pull request was opened {minutes:d} minutes ago"))
+def pull_request_opened_ago(fake_gh, minutes):
+    """Makes gh give the "createdAt" of the pull request minutes ago."""
+
+    def opened(pr):
+        pr["createdAt"] = minutes_ago(minutes)
+
+    update_pull_request(fake_gh, opened)
+
+
+@given(
+    parsers.re(
+        r'"(?P<reviewer>[^"]+)" has (?P<review>approved|commented on) the branch head on the pull request '
+        r"(?P<minutes>[\d.]+) minutes ago"
+    )
+)
+def reviewed_ago(fake_gh, workspace, environment, reviewer, review, minutes):
+    """Makes gh give the review of the user on the branch head after the others, submitted minutes ago, as the REST API gives it."""
+    oid = commit(workspace, environment)["oid"]
+
+    def reviewed(pr):
+        pr["reviews"].append(
+            {
+                "id": len(pr["reviews"]) + 1,
+                "user": {"login": reviewer, "type": "User"},
+                "body": "",
+                "state": {"approved": "APPROVED", "commented on": "COMMENTED"}[review],
+                "submitted_at": minutes_ago(minutes),
+                "commit_id": oid,
+                "author_association": "MEMBER",
+            }
+        )
+
+    update_pull_request(fake_gh, reviewed)
+
+
+@given("the pull request has been merged on GitHub")
+def pull_request_merged_on_github(fake_gh):
+    """Makes gh give the pull request merged, as when a human merged it before aoni next."""
+
+    def merged(pr):
+        pr["state"] = "MERGED"
+        pr["mergeable"] = "UNKNOWN"
+
+    update_pull_request(fake_gh, merged)
+
+
+@then(parsers.parse('the measures recorded for the change "{branch}" hold no "{key}"'))
+def recorded_without(workspace, environment, branch, key):
+    records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
+    recorded = [record for record in records if record.get("change") == branch and "creation" in record]
+    assert len(recorded) == 1, records
+    assert key not in recorded[0], recorded[0]
+
+
+@then(parsers.parse('the last record the check "{check}" printed holds "{key}" at {value:d}'))
+def last_record_printed_holds(result, check, key, value):
+    verdict = json.loads(result.stdout)["costly"]
+    assert verdict["check"] == check, verdict
+    last = [json.loads(line) for line in verdict["output"].splitlines() if line.strip()][-1]
+    assert last.get(key) == value, last
