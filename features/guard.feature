@@ -357,15 +357,17 @@ Feature: Checking the work of the change
   judge misbehaved. The limit of failed runs is no stop of a check: it counts
   whole runs once they end.
 
-  A check that needs a failed check is skipped, at task as at edit, since
-  its result would only repeat that failure, and so is a check that needs
-  a skipped one; the checks that do not need the failed one still run. A
-  check failed when a judgment of it sends the work back or is a workflow
-  failure, so a run that skips a check never passes: a judgment of
-  "budget" skips nothing, nor does a check that exits 1 when its judge
-  command decides a pass. stderr names each skipped check and each failed
-  check that skipped it. A skipped check does not run and its rules are
-  not judged, so nothing of it is counted.
+  A check that needs a failed check is skipped, at task as at edit,
+  since its result would only repeat that failure, and so is a check
+  that needs a skipped one; the checks that do not need the failed one
+  still run. A check failed when a judgment of it sends the work back or
+  is a workflow failure, so a run that skips a check never passes: a
+  judgment of "budget" skips nothing, nor does a check that exits 1 when
+  its judge command decides a pass. stderr names each skipped check with
+  one failed check that skipped it, the first of them to run; every
+  failed check has its own report. After a stop, the checks left are not
+  run, and none is named as skipped. A skipped check does not run and
+  its rules are not judged, so nothing of it is counted.
 
   A check that runs only because another needs it, its rules guarding
   other transitions or their paths missing the change, is judged by all
@@ -1227,6 +1229,7 @@ Feature: Checking the work of the change
     Then the exit code is 1
     And stderr contains "compiles"
     And stderr contains "Stuck"
+    And stderr does not contain "is skipped"
     And the check "acceptance" has not run
     And "aoni next" reports the state "Stuck"
 
