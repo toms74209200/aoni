@@ -162,7 +162,7 @@ if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--js
     known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable", "reviewRequests", "author"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
-    if GITHUB["run_failure"]:
+    if GITHUB["run_failure"] and GITHUB["run_lists"] >= GITHUB["run_failure_after"]:
         sys.exit(GITHUB["run_failure"])
     known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "databaseId"}}
     GITHUB["run_lists"] += 1
@@ -220,6 +220,7 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
         "runs": [],
         "run_lists": 0,
         "run_failure": "",
+        "run_failure_after": 0,
         "merges": [],
         "merge_failure": "",
         "reviews_failure": "",
@@ -235,10 +236,11 @@ def add_fake_run(directory, run):
     (directory / "github.json").write_text(json.dumps(github))
 
 
-def fail_fake_run_list(directory, failure):
-    """Makes `gh run list` of the fake gh fail with failure, keeping what it answered before."""
+def fail_fake_run_list(directory, failure, after=0):
+    """Makes `gh run list` of the fake gh fail with failure from its answer after + 1 on, keeping what it answered before."""
     github = json.loads((directory / "github.json").read_text())
     github["run_failure"] = failure
+    github["run_failure_after"] = after
     (directory / "github.json").write_text(json.dumps(github))
 
 
