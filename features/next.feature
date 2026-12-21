@@ -4589,6 +4589,7 @@ Feature: Telling the agent the state of the change
     And stderr is not empty
 
   @skip
+  @sha:7fcd1c397055
   Scenario Outline: A change in PR whose checks complete while aoni waits is told what follows them
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -4612,6 +4613,7 @@ Feature: Telling the agent the state of the change
       | failure    | Editing | fix-pr |
 
   @skip
+  @sha:8f347e4746f1
   Scenario: The intervals of a wait grow to their cap
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -4637,6 +4639,7 @@ Feature: Telling the agent the state of the change
       | 7     | 5m       | 10m     |
 
   @skip
+  @sha:8e5ba06c724d
   Scenario: A wait that outlasts its timeout prints the last "wait"
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -4661,6 +4664,7 @@ Feature: Telling the agent the state of the change
     And aoni has run no "gh pr merge"
 
   @skip
+  @sha:448269e8a8d7
   Scenario: A wait whose first check does not wait ends at once
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -4677,6 +4681,7 @@ Feature: Telling the agent the state of the change
     And stderr is empty
 
   @skip
+  @sha:31141d104eda
   Scenario: A wait for checks longer than the maximum wait reports its own failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -4696,6 +4701,7 @@ Feature: Telling the agent the state of the change
     And stderr contains "longer than [orchestrator] max-wait-minutes (60)"
 
   @skip
+  @sha:39a753132287
   Scenario: A check that fails while aoni waits ends the wait with its failure
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -4714,6 +4720,7 @@ Feature: Telling the agent the state of the change
     And stderr has 2 lines naming "build"
 
   @skip
+  @sha:13c919f05d5f
   Scenario Outline: A malformed timeout is a usage error
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -4732,6 +4739,7 @@ Feature: Telling the agent the state of the change
       | --timeout 1m           |
 
   @skip
+  @sha:19e27def1392
   Scenario Outline: A scale of the intervals that is not a positive number is aoni's own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed

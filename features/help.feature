@@ -83,6 +83,7 @@ Feature: Printing what the commands do
       | --help   |
 
   @skip
+  @sha:cd93004988f4
   Scenario: The help names the flags of aoni next
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni help"
