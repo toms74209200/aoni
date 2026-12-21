@@ -17,22 +17,24 @@ stateDiagram-v2
     Editing --> Editing: edit checks
     Editing --> AgentReview: done / task checks
     AgentReview --> Editing: must findings
-    AgentReview --> HumanReview: no must findings
+    AgentReview --> HumanReview: no must findings, human review required
+    AgentReview --> PR: no must findings, human review not required
     Editing --> Stuck: budget exceeded
     AgentReview --> Stuck: must findings do not converge
     Stuck --> Editing: human gives direction
     Stuck --> Scoping: human rescopes
+    Stuck --> [*]: abandoned
     HumanReview --> Editing: threads call for changes
-    HumanReview --> Committing: approved (human)
-    Committing --> PR: commits pushed
-    PR --> Editing: CI fails / conflicts
+    HumanReview --> PR: approved
+    HumanReview --> [*]: abandoned
+    PR --> Editing: CI fails / conflicts / a requested reviewer requests changes
     PR --> Merged: auto-merge
     Merged --> [*]
 ```
 
 - **Agreement before editing**: A gap easily opens between what a human asks for and what an agent builds, so scope, approach and what counts as done are agreed before editing starts. When an undecided design choice comes up, the agent stops and asks instead of deciding alone and pushing the debate into review.
-- **Human code review before commit**: Agent review always comes first. Then a human reviews the diff line by line, and the authoring agent answers every comment with a stance (agree, push back, or ask) and its grounds. Only the human resolves a thread.
-- **Approval bound to the tree**: Approval is recorded against the hash of the working tree. Any later change voids it and is reviewed again as an interdiff. After approval, commits, the PR and the merge proceed without a human.
+- **Human code review before the pull request**: Agent review always comes first. Then, when the diff and the project's rules call for it, a human reviews the diff line by line, and the authoring agent answers every comment with a stance (agree, push back, or ask) and its grounds. Only the human resolves a thread.
+- **Approval bound to the tree**: Approval is recorded against the tree of the branch head. Any later change voids it and is reviewed again as an interdiff. After approval, aoni does not stop for a human again: the PR merges once CI passes and every reviewer requested on it has approved.
 - **Bounded retries**: As in [shampoo](https://github.com/toms74209200/shampoo), check failures and non-converging reviews are counted against budgets; exceeding a budget stops the work and hands it to a human.
 
 ## What aoni is not
