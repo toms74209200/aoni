@@ -99,7 +99,7 @@ func parseView(given map[string]any, at string) (View, error) {
 		case "changed-lines":
 			lines, whole := value.(int64)
 			if !whole || lines < 0 {
-				return View{}, fmt.Errorf("%s has the changed-lines %#v, which is not a whole number", at, value)
+				return View{}, fmt.Errorf("%s has the changed-lines %#v, which is not a whole number of zero or more", at, value)
 			}
 			view.Occasion = Reaching{Lines: Tally(lines)}
 		case "when":
