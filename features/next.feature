@@ -3695,6 +3695,7 @@ Feature: Telling the agent the state of the change
     And aoni has run "gh pr merge 1 --merge" once
 
   @skip
+  @sha:c5f3e428666b
   Scenario: A change in PR whose author commented on its pull request is merged once its checks passed and its reviewers approved
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
