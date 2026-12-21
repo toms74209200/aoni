@@ -1,17 +1,9 @@
 import json
-import re
 import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import (
-    AGREED_DECISIONS,
-    ANSWER,
-    DECISIONS_WITHOUT_REASONS,
-    QUESTION,
-    REPO_ROOT,
-    tree_of,
-)
+from conftest import REPO_ROOT
 
 scenarios(str(REPO_ROOT / "features" / "summary.feature"))
 
@@ -20,11 +12,6 @@ IMO_REPLY = {
     "grounds": "The scope agreed in Scoping greets with the name given as the first argument, which this line does",
     "severity": "imo",
 }
-
-
-def backticked_decisions(run):
-    """The agreed decisions whose scope holds a run of run backticks, none when run is 0."""
-    return {**AGREED_DECISIONS, "scope": f"Greet the user by {'`' * run}name{'`' * run}"}
 
 
 def run_aoni(aoni_binary, workspace, environment, arguments, stdin):
@@ -38,106 +25,16 @@ def run_aoni(aoni_binary, workspace, environment, arguments, stdin):
     )
 
 
-def note(heading, fields):
-    """The body of a note: its heading, then a line "<key>: <value>" for each field and each item of a list."""
-    lines = [heading]
-    for key, value in fields:
-        lines += [f"{key}: {item}" for item in (value if isinstance(value, list) else [value])]
-    return "\n".join(lines)
-
-
-def scoping_note(decisions, keys, *extra):
-    return note("Scoping", [*((key, decisions[key]) for key in keys), *extra])
-
-
-AGREED_KEYS = ("scope", "done_when", "approach", "commit_plan", "why", "why_not")
-
-
-def approval_note(tree, *by, rules=()):
-    """The note of the approval: its tree, its "by" when given, and a line "rules" for each rule it names."""
-    return note("Approval", [("tree", tree), *(("by", name) for name in by), *(("rules", rule) for rule in rules)])
-
-
-def rule_names(workspace):
-    """The names of the rules committed in the scenario, the stems of their files, in the order of their names."""
-    return sorted(path.stem for path in (workspace / ".shampoo" / "rules").glob("*.toml"))
-
-
-NOTES = {
-    "the decisions of Scoping": lambda tree, rules: scoping_note(AGREED_DECISIONS, AGREED_KEYS),
-    "the decisions of Scoping with the skip": lambda tree, rules: scoping_note(
-        AGREED_DECISIONS, AGREED_KEYS, ("skip_human_review", "true")
-    ),
-    "the decisions of Scoping without why and why_not": lambda tree, rules: scoping_note(
-        AGREED_DECISIONS, DECISIONS_WITHOUT_REASONS
-    ),
-    "the answered question": lambda tree, rules: note(
-        "Asking",
-        [*((key, QUESTION[key]) for key in ("decision", "alternatives", "tradeoffs")), ("answer", ANSWER["answer"])],
-    ),
-    "the approval by the human": lambda tree, rules: approval_note(tree, "human"),
-    "the approval by the rule": lambda tree, rules: approval_note(tree, "rule", rules=rules),
-    "the approval by the rules with no rule named": lambda tree, rules: approval_note(tree, "rule"),
-    "the approval with no approver": lambda tree, rules: approval_note(tree),
-}
-
-NAMED_RULES = re.compile(r'the approval by the rules? (?P<names>"[^"]+"(?: and "[^"]+")*)')
-
-
-def code_block(fence, notes):
-    return f"{fence}\n" + "\n\n".join(notes) + f"\n{fence}"
-
-
-def named_note(name, tree, rules):
-    """The note named: the approval by the rules named in quotes, or one of NOTES, given the rules of the scenario."""
-    named = NAMED_RULES.fullmatch(name)
-    if named:
-        return approval_note(tree, "rule", rules=re.findall(r'"([^"]+)"', named["names"]))
-    return NOTES[name](tree, rules)
-
-
-def named_notes(parts, tree, rules):
-    """The notes named as "X", "X and of Y" or "X, of Y and of Z", in order."""
-    names = re.split(r", of | and of ", parts)
-    return [named_note(name, tree, rules) for name in names]
-
-
-@given(parsers.parse("the scope of the change has been agreed with a run of {run:d} backticks in its scope"))
-def scope_agreed_with_backticks(aoni_binary, workspace, environment, run):
-    result = run_aoni(aoni_binary, workspace, environment, ["agree"], json.dumps(backticked_decisions(run)))
-    assert result.returncode == 0, result.stderr
-
-
 @given(parsers.parse("the agent's reply to thread {thread:d} that reads it as imo has been recorded"))
 def reply_reading_imo_recorded(aoni_binary, workspace, environment, thread):
     result = run_aoni(aoni_binary, workspace, environment, ["review", "--reply", str(thread)], json.dumps(IMO_REPLY))
     assert result.returncode == 0, result.stderr
 
 
-@then(parsers.re(r'the "summary" on stdout is a code block of the notes of (?P<parts>.+)'))
-def summary_is(workspace, environment, result, parts):
-    notes = named_notes(parts, tree_of(workspace, environment, "HEAD"), rule_names(workspace))
-    assert json.loads(result.stdout)["summary"] == code_block("```", notes), result.stdout
-
-
-@then(
-    parsers.parse(
-        'the "summary" on stdout is a code block fenced by {fence:d} backticks of the notes of the decisions of Scoping'
-        " with a run of {run:d} backticks and of the approval by the human"
-    )
-)
-def summary_fenced_by_is(workspace, environment, result, fence, run):
-    notes = [
-        scoping_note(backticked_decisions(run), AGREED_KEYS),
-        approval_note(tree_of(workspace, environment, "HEAD"), "human"),
-    ]
-    assert json.loads(result.stdout)["summary"] == code_block("`" * fence, notes), result.stdout
-
-
-@then('"aoni next" gives the same "summary" again')
-def next_gives_same_summary(aoni_binary, workspace, environment, result):
+@then(parsers.parse('"aoni next" gives the same "{key}" again'))
+def next_gives_same_again(aoni_binary, workspace, environment, result, key):
     again = run_aoni(aoni_binary, workspace, environment, ["next"], None)
     assert again.returncode == 0, again.stderr
-    first = json.loads(result.stdout)["summary"]
+    first = json.loads(result.stdout)[key]
     assert first, result.stdout
-    assert json.loads(again.stdout)["summary"] == first, again.stdout
+    assert json.loads(again.stdout)[key] == first, again.stdout

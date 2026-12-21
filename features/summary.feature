@@ -1,66 +1,61 @@
-Feature: Summarizing the change for its pull request
+Feature: Giving the decisions of the change for its pull request
   In PR, while the branch head is not pushed, aoni next gives the "action"
   "open-pr" and the agent opens the pull request (next.feature). Beside it
-  aoni next gives the "summary", a text the agent puts in the body of the
-  pull request, so that what the change rests on outlives the ledger. The
-  ledger is kept under .git and is lost with the clone, while the pull
-  request stays on GitHub with the diff. The decisions of a change whose
-  HumanReview was skipped are shown there for a later audit
-  (docs/design.md 4.7): the pull request is the one page every change
-  leaves behind anyway, so it needs no page of aoni's own
-  (docs/design.md 3.2, #119).
+  aoni next gives the "decisions" of the change and a "prompt", which
+  tells the agent to write them into the body of the pull request, so that
+  what the change rests on outlives the ledger. The ledger is kept under
+  .git and is lost with the clone, while the pull request stays on GitHub
+  with the diff. The decisions of a change whose HumanReview was skipped
+  are shown there for a later audit (docs/design.md 4.7): the pull
+  request is the one page every change leaves behind anyway, so it needs
+  no page of aoni's own (docs/design.md 3.2, #119).
 
-  aoni gives the "summary" with every "open-pr", whoever approved the
-  change. A change a human reviewed loses its decisions with the clone
-  too, and a summary given on a skip alone would leave the
-  reader of a pull request to infer a skip from an absence; the approver
-  in the summary tells the two apart. An "open-pr" given while a pull
-  request is already open, as when the branch head is not among its
-  commits, gives the "summary" as well. With any other "action", and in
-  any other state, aoni next gives no "summary": the pull request is
-  opened on "open-pr" alone.
+  aoni gives the "decisions" and the "prompt" with every "open-pr",
+  whoever approved the change. A change a human reviewed loses its
+  decisions with the clone too, and decisions given on a skip alone would
+  leave the reader of a pull request to infer a skip from an absence; the
+  approver tells the two apart. An "open-pr" given while a pull request is
+  already open, as when the branch head is not among its commits, gives
+  them as well. With any other "action" in PR, aoni next gives neither:
+  the pull request is opened on "open-pr" alone.
 
   aoni neither opens nor edits the pull request, as it is no agent runner
   (docs/design.md 3.2) and sends no review content off the machine itself
   (thread.feature). The agent opens the pull request as before and writes
-  its body, with the "summary" in it unchanged beside what the agent
-  writes itself.
+  its body, the decisions among what it writes.
 
-  The "summary" is a JSON string, as all of stdout is JSON, and holds
-  Markdown, as GitHub reads the body of a pull request: one fenced code
-  block of notes, and nothing else. A note opens with a line that says
-  what it is, followed by one line "<key>: <value>" for each field the
-  ledger holds and one for each item of a field that is a list, the keys
-  written as aoni reads them (#368). The notes are separated by an empty
-  line. A code block shows its lines as they are written, so Markdown in
-  the words of the human or of the agent is not rendered, and each
-  "<key>: <value>" stays on its own line, where plain lines would run
-  together into one paragraph. Headings and lists of Markdown would be a
-  second rendering beside the notes, and a JSON object of the fields would
-  leave each agent to render it in its own way. The fence is a run of
-  backticks one longer than the longest run of backticks in the notes,
-  and at least three: a fence is closed only by a run at least as long as
-  the one that opened it, so no line of the notes ends the block early.
-  The "summary" is the opening fence, a line break, the notes, a line
-  break and the closing fence.
+  aoni gives no text for the body (#739). A block of raw notes is hard to
+  read for whoever reads the pull request, and it quotes the human's
+  answers word for word, so the words said in the session would go public
+  with the pull request. The agent writes the decisions in prose for the
+  reader of the pull request, and the ledger keeps the raw records.
 
-  The summary carries the design history of the change: each decision
+  The "decisions" are given in the shape aoni next gives them in Editing
+  and HumanReview (next.feature), the keys the ledger keeps them under
+  (#368): "scope", "done_when", "approach", "commit_plan", "why" and
+  "why_not" of the decisions aoni agree recorded last, "why" and "why_not"
+  when the ledger holds them, "skip_human_review", true or false, and
+  "answers", every question the human has answered in Asking, in the
+  order they were asked, each with its "decision", "alternatives",
+  "tradeoffs" and "answer". The agent reads the decisions under one name
+  and in one shape wherever aoni gives them; a name of its own here would
+  give the agent the same decisions in two shapes.
+  - In place of the "directions" of Editing and HumanReview, they hold the
+    "approval": who approved the change, in the shape the measures of the
+    merged change record it (measure.feature): {"by": "human"} for an
+    approval by the human, and {"by": "rule", "rules": [...]} for one by
+    the rules that let the change skip HumanReview. Its tree is not among
+    them, as it tells which tree was approved, not who approved it, and aoni
+    next in PR gives it already as the "approval" beside the "decisions"
+    (approve.feature). An approval recorded before aoni recorded who gave
+    it has no "by" (thread.feature) and is {}: the missing "by" is how an
+    unknown approver reads.
+  - The directions of Stuck are left out: they are the human's own words,
+    which the agent works from, not decisions of the design (next.feature).
+    A rescope's new scope is in the decisions agreed after it.
+
+  The "decisions" carry the design history of the change: each decision
   with its why and its why not, not the history of its reviews (#668).
-  The notes come in this order:
-  - The decisions: the note "Scoping" of the decisions aoni agree
-    recorded last, with "why" and "why_not" when the ledger holds them
-    and "skip_human_review" only when it is true, then a note "Asking"
-    for each question the human has answered, in the order they were
-    asked, whose "alternatives" and "tradeoffs" are its why not. The
-    directions of Stuck are left out: they are what the agent works from,
-    not decisions of the design (next.feature).
-  - The note "Approval", with the "tree" the approval binds, its "by",
-    "human" or "rule", and, for an approval by the rules, a line "rules"
-    for each rule it names, as the ledger records them. An approval recorded
-    before aoni recorded who gave it has no "by" (thread.feature), and its
-    note has no line "by", as a note has a line only for a field the ledger
-    holds: the missing "by" is how an unknown approver reads.
-
   The findings of AgentReview and the threads of HumanReview are left out,
   though the human sees the findings in HumanReview (docs/design.md
   4.5): they are the history of the reviews, how the tree came to be
@@ -68,24 +63,29 @@ Feature: Summarizing the change for its pull request
   decision a review changed is recorded again where decisions are, in a
   question answered in Asking or in a new scope agreed after a rescope.
 
-  A part with nothing in it shows no note: a change with no question
-  answered has no note "Asking", and an agreement recorded before aoni
-  agree took "why" and "why_not" has no line for them. A line saying
-  that a part is empty would be a wording of aoni's own, in one language,
-  for what the absence of the note already says. A change in PR always has
-  its decisions of Scoping, as no change leaves Scoping without them, and
-  its approval.
+  The "prompt" tells the agent to write, in the body of the pull request
+  and in its own words, for a reader of the pull request who was not in
+  the session, what was decided, why, and why not the alternatives: the
+  agreed decisions with their "why" and "why_not", and each of "answers"
+  with its "alternatives" and "tradeoffs". It tells the agent to state
+  who approved the change as the "approval" tells it, and, for an
+  approval by the rules, the rules it names. It tells the agent to quote
+  no words of the human, the "answer" of a question among them, but to
+  state what was decided, and to include nothing only the session should
+  see. As the prompt of HumanReview does, it refers to the "decisions"
+  and the "approval" beside it rather than restating them: the agent reads
+  them from the same JSON, and the prompt carrying them as well would give
+  the agent the same data in two shapes.
 
-  The "summary" is read from the ledger alone, as the notes are: it holds
-  no time, no count and nothing read from GitHub, so two aoni next in the
-  same state give the same "summary".
+  The "decisions" and the "prompt" are read from the ledger alone: they
+  hold no time, no count and nothing read from GitHub, so two aoni next in
+  the same state give the same "decisions" and the same "prompt".
 
   The approval by the rules names the rules that let the change skip
   HumanReview, so that the pull request, and any later audit, tells which
   rules they were (#414). aoni review records them with the approval, as
-  {"tree", "by": "rule", "rules": [...]}, and the note "Approval" shows
-  them as it shows any list: "by: rule", then one line "rules: <name>" for
-  each name, in the order the ledger records them.
+  {"tree", "by": "rule", "rules": [...]}, and the "approval" of the
+  "decisions" gives them in the order the ledger records them.
   - A rule is named by the stem of its file under .shampoo/rules/, as
     "dependency-updates" for .shampoo/rules/dependency-updates.toml: the
     name aoni already reads the rules by, in their order, and names in its
@@ -109,19 +109,18 @@ Feature: Summarizing the change for its pull request
     applying rule concerns still counts as "always", so no change skips
     HumanReview by the agreement alone. Its "by" stays "rule", and the
     rules it names include the "agreed" ones the agreement lowered. The
-    agreement itself is told by the line "skip_human_review: true" of the
-    note "Scoping", from the decisions where the ledger already records
-    it, not by a second record of it in the approval.
+    agreement itself is told by "skip_human_review": true, from the
+    decisions where the ledger already records it, not by a second record
+    of it in the approval.
   - An approval by the rules recorded before aoni named them has no
     "rules". It still reads, as an approval without "by" reads (#357): it
-    approves its tree by the rules, and its note "Approval" has the line
-    "by: rule" and no line "rules", as a note has a line only for a field
-    the ledger holds. aoni does not look the names up again: the rules
-    applied to the tree when the change left AgentReview, and the rules of
-    the merged tree may differ. An approval by the human names no rule.
+    approves its tree by the rules, and its "approval" is {"by": "rule"}.
+    aoni does not look the names up again: the rules applied to the tree
+    when the change left AgentReview, and the rules of the merged tree may
+    differ. An approval by the human names no rule.
 
-  @sha:b3594b59be99
-  Scenario: A change approved by the human gives the summary of its decisions and its approval to open the PR
+  @skip
+  Scenario: A change approved by the human gives the decisions of Scoping and its approval by the human to open the PR
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -132,10 +131,24 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "human"}
+      }
+      """
+    And stdout is JSON without "summary"
 
-  @sha:5b0d0ed6192d
-  Scenario: An open-pr given while the pull request is open gives the summary as well
+  @skip
+  Scenario: An open-pr given while the pull request is open gives the decisions as well
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -146,24 +159,25 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "human"}
+      }
+      """
 
-  # The two scenarios below pass before aoni gives any "summary": they guard
-  # that it is given with "open-pr" alone.
-  @sha:80de1aca89ae
-  Scenario: A change in a state other than PR gives no summary
-    Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed
-    And "greeting.txt" changed and committed on the branch
-    And the work of the change has been declared done
-    And the review has found no findings
-    When the agent runs "aoni next"
-    Then the exit code is 0
-    And stdout is JSON whose "state" is "HumanReview"
-    And stdout is JSON without "summary"
-
-  @sha:0ffb397fdabf
-  Scenario: A change in PR given an action other than open-pr gives no summary
+  # The scenario below passes before aoni gives the "decisions" in PR: it
+  # guards that they are given with "open-pr" alone.
+  @skip
+  Scenario: A change in PR given an action other than open-pr gives no decisions and no prompt
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -174,10 +188,11 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "merged"
-    And stdout is JSON without "summary"
+    And stdout is JSON without "decisions"
+    And stdout is JSON without "prompt"
 
-  @sha:9c850792d472
-  Scenario: The summary of an agreement recorded before aoni agree took why and why_not holds no line for them
+  @skip
+  Scenario: The decisions of an agreement recorded before aoni agree took why and why_not hold no key for them
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And the ledger holds the last agreement without "why" and "why_not"
@@ -189,10 +204,21 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping without why and why_not and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "human"}
+      }
+      """
 
-  @sha:15a19f3def01
-  Scenario: The summary holds each question answered in Asking after the decisions of Scoping
+  @skip
+  Scenario: The decisions hold each question answered in Asking
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And a question has been asked
@@ -205,10 +231,30 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping, of the answered question and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [
+          {
+            "decision": "Greet the user in English",
+            "alternatives": "Greet the user in the language of the locale",
+            "tradeoffs": "English needs no locale lookup; the locale fits users who do not read English",
+            "answer": "Greet the user in English"
+          }
+        ],
+        "approval": {"by": "human"}
+      }
+      """
 
-  @sha:e6e503570449
-  Scenario: The summary leaves out the findings of the approved review
+  @skip
+  Scenario: The decisions leave out the findings of the approved review
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -221,10 +267,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "human"}
+      }
+      """
 
-  @sha:ca82be691b41
-  Scenario: The summary leaves out the threads of the approved round of HumanReview
+  @skip
+  Scenario: The decisions leave out the threads of the approved round of HumanReview
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -238,12 +297,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the human
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "human"}
+      }
+      """
 
-  # Its "approval by the rule" names the one rule the scenario commits,
-  # "dependency-updates", now that the approval names its rules.
-  @sha:96eab1cc264b
-  Scenario: A change that skipped HumanReview by an agreement gives the summary of the skip and of the approval by the rule
+  @skip
+  Scenario: A change that skipped HumanReview by an agreement gives the decisions with the skip and the approval by the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
     And the branch "update-dependencies" created from "master"
@@ -255,10 +325,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rule
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": true,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates"]}
+      }
+      """
 
-  @sha:1ab87f9260b0
-  Scenario: A change that skipped HumanReview by a rule gives the summary of the approval naming the rule
+  @skip
+  Scenario: A change that skipped HumanReview by a rule gives the approval naming the rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
     And the branch "update-dependencies" created from "master"
@@ -270,10 +353,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates"]}
+      }
+      """
 
-  @sha:1249694441a4
-  Scenario: The summary names every rule that let the change skip HumanReview in the order of their names
+  @skip
+  Scenario: The approval names every rule that let the change skip HumanReview in the order of their names
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -286,10 +382,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rules "dependency-updates" and "lock-files"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
+      }
+      """
 
-  @sha:9bdd287b206c
-  Scenario: The summary names no rule that does not apply
+  @skip
+  Scenario: The approval names no rule that does not apply
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
     And a rule "lock-files" with human review "never" on "go.sum" that does not apply committed on the branch "master"
@@ -302,10 +411,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates"]}
+      }
+      """
 
-  @sha:c6c8e29f8719
-  Scenario: The summary names no rule whose paths the change left unchanged
+  @skip
+  Scenario: The approval names no rule whose paths the change left unchanged
     Given a git repository with "go.sum" and "go.mod" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
     And a rule "go-modules" with human review "never" on "go.mod" that applies committed on the branch "master"
@@ -318,10 +440,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rule "dependency-updates"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates"]}
+      }
+      """
 
-  @sha:15787dbd869f
-  Scenario: The summary of a change that skipped HumanReview by an agreement names the agreed rule beside a never rule
+  @skip
+  Scenario: The approval of a change that skipped HumanReview by an agreement names the agreed rule beside a never rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "agreed" on "go.sum" that applies committed on the branch "master"
     And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
@@ -334,10 +469,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping with the skip and of the approval by the rules "dependency-updates" and "lock-files"
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": true,
+        "answers": [],
+        "approval": {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
+      }
+      """
 
-  @sha:47a39ab6ac1e
-  Scenario: The summary of an approval by the rules recorded without "rules" names no rule
+  @skip
+  Scenario: The approval by the rules recorded without "rules" names no rule
     Given a git repository with "go.sum" committed on the branch "master"
     And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
     And the branch "update-dependencies" created from "master"
@@ -350,10 +498,23 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval by the rules with no rule named
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {"by": "rule"}
+      }
+      """
 
-  @sha:a32e0975d16a
-  Scenario: The summary of a change approved without "by" in the ledger names no approver
+  @skip
+  Scenario: The approval of a change approved without "by" in the ledger names no approver
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -365,12 +526,25 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block of the notes of the decisions of Scoping and of the approval with no approver
+    And stdout is JSON whose "decisions" is
+      """
+      {
+        "scope": "Greet the user by name",
+        "done_when": ["aoni greets the user by the name given as its first argument"],
+        "approach": "Read the name from the first argument and print the greeting",
+        "commit_plan": [":sparkles: Add the greeting by name"],
+        "why": "The name given as the first argument is the one the user chose to be greeted by",
+        "why_not": "The login name needs no argument, but it is not always the name the user goes by",
+        "skip_human_review": false,
+        "answers": [],
+        "approval": {}
+      }
+      """
 
-  @sha:35707038aaac
-  Scenario Outline: The code block of the summary is fenced by a run longer than any run of backticks in its notes, and at least three
+  @skip
+  Scenario: The prompt of open-pr tells the agent to write the decisions and the approval in the body of the pull request
     Given a git repository on the branch "add-greeting"
-    And the scope of the change has been agreed with a run of <run> backticks in its scope
+    And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
     And the work of the change has been declared done
     And the review has found no findings
@@ -379,17 +553,31 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And the "summary" on stdout is a code block fenced by <fence> backticks of the notes of the decisions of Scoping with a run of <run> backticks and of the approval by the human
+    And the "prompt" on stdout contains "decisions"
+    And the "prompt" on stdout contains "why_not"
+    And the "prompt" on stdout contains "answers"
+    And the "prompt" on stdout contains "approval"
 
-    Examples:
-      | run | fence |
-      | 0   | 3     |
-      | 2   | 3     |
-      | 3   | 4     |
-      | 4   | 5     |
+  @skip
+  Scenario: The prompt of open-pr refers to the decisions without restating them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the branch "add-greeting" has no pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "action" is "open-pr"
+    And the "prompt" on stdout does not contain "Greet the user by name"
+    And the "prompt" on stdout does not contain "The login name needs no argument"
+    And the "prompt" on stdout does not contain "Greet the user in English"
 
-  @sha:e7b76deb5c41
-  Scenario: Two aoni next in the same state give the same summary
+  @skip
+  Scenario: Two aoni next in the same state give the same decisions and the same prompt
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And a question has been asked
@@ -404,4 +592,5 @@ Feature: Summarizing the change for its pull request
     When the agent runs "aoni next"
     Then the exit code is 0
     And stdout is JSON whose "action" is "open-pr"
-    And "aoni next" gives the same "summary" again
+    And "aoni next" gives the same "decisions" again
+    And "aoni next" gives the same "prompt" again

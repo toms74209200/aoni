@@ -26,8 +26,6 @@ AGREED_DECISIONS = {
     "why_not": "The login name needs no argument, but it is not always the name the user goes by",
 }
 
-DECISIONS_WITHOUT_REASONS = ("scope", "done_when", "approach", "commit_plan")
-
 QUESTION = {
     "decision": "Greet the user in English",
     "alternatives": "Greet the user in the language of the locale",
