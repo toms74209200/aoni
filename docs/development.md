@@ -1,6 +1,6 @@
 # aoni Development Guide
 
-How aoni itself is developed. What aoni is and how it works is in the [design doc](design.md) and the [technical requirements](requirements.md).
+How aoni itself is developed. What aoni is and how it works are in the [design doc](design.md) and the [technical requirements](requirements.md).
 
 aoni is built by coding agents driven by [shampoo](https://github.com/toms74209200/shampoo): `.shampoo/` holds the rules, their checks and the policies, and `.shampoo/tasks.md` says where the tasks are. docs/ holds the basic development policy and is written by humans: no agent commit stages it (`.shampoo/rules/no-docs-staged.toml`). Rules are kept here and in executable checks; CLAUDE.md, agent memory, and Claude Code settings are not used to carry them. Claude Code settings hold only the hooks that run shampoo, the permissions that deny commands the agent must not run, and `"autoMemoryEnabled": false`, so that rules cannot drift into agent memory.
 
@@ -18,21 +18,21 @@ The devcontainer runs `make setup` on creation, which enables the git hooks in `
 | `make test-tools` | Small tests of the AST checks in `tools/` |
 | `make build` | Build the binary |
 
-golangci-lint is pinned in `scripts/golangci-lint.sh`, which installs that version, so local runs and CI use the same version regardless of what the environment has installed.
+The golangci-lint version is pinned in `scripts/golangci-lint.sh`, which installs it so local runs and CI use the same version regardless of what the environment has installed.
 
 ## 2. Checks
 | Hook | Runs |
 |---|---|
 | `pre-commit` | `scripts/check-no-docs-staged.sh`, then `make check` on what is staged, in a clean worktree |
 | `commit-msg` | `scripts/check-commit.sh --msg-file` |
-| Claude Code `PostToolUse` on every tool, and `Stop` (`.claude/settings.json`) | `shampoo hook edit` and `shampoo hook task`, which run the checks of `.shampoo/rules/` for the edit and task transitions |
+| Claude Code `PostToolUse` on every tool, and `Stop` (`.claude/settings.json`) | `shampoo hook edit` and `shampoo hook task`, which run the checks for the rules in `.shampoo/rules/` at the edit and task transitions |
 | Claude Code `SessionStart` on `startup`, `clear` and `compact` (`.claude/settings.json`) | `shampoo policies --json`; the policies enter the agent's context |
 
 Claude Code permissions in `.claude/settings.json` deny making a branch with `git checkout -b`; branches are made with `git switch -c`.
 
-Checks report by exit code: 0 pass, 1 task failure (the work is wrong), and anything else a workflow failure (the check itself misbehaved) (docs/requirements.md). `scripts/check-commit.sh` exits 1 on a rule violation and 2 on its own errors. A check's command calls a script or tool directly, not a make target: make exits 2 whenever a recipe fails, which would turn every task failure into a workflow failure. A rule's judge command reports the same way, and may also exit 3 to charge the rule's budget without failing the transition (as `scripts/judge-coverage.sh` does).
+Checks report by exit code: 0 for pass, 1 for a task failure (the work is wrong), and anything else for a workflow failure (the check itself misbehaved) (docs/requirements.md). `scripts/check-commit.sh` exits 1 on a rule violation and 2 on its own errors. A check's command calls a script or tool directly, not a make target: make exits 2 whenever a recipe fails, which would turn every task failure into a workflow failure. A rule's judge command reports the same way, and may also exit 3 to charge the rule's budget without failing the transition (as `scripts/judge-coverage.sh` does).
 
-Lint findings have no warnings: a finding fails the check. A sum type is a sealed interface marked `//sumtype:decl`, and `gochecksumtype` fails any type switch over it that misses a case — a check Go's compiler does not perform (see `.shampoo/policies/sum-types.toml`). The side-effect packages (`scripts/side-effect-packages.txt`) are statements only: `scripts/check-side-effect-statements.sh` fails any choice in them other than handling an error or matching a sum type, since their behavior belongs to the underlying libraries or OS and leaves nothing of ours to unit-test. Choices belong in pure code, whose share and small-test coverage the coverage job reports. A false positive passes only through `//nolint:<linter> // <reason>`; `nolintlint` rejects a directive without a specific linter or a reason, so exceptions stay countable from the code. `scripts/lint.sh` writes them to `out/exceptions/lint.txt`, which the lint rule declares as its exceptions.
+Lint has no warnings: any finding fails the check. A sum type is a sealed interface marked `//sumtype:decl`, and `gochecksumtype` fails any type switch over it that misses a case — a check Go's compiler does not perform (see `.shampoo/policies/sum-types.toml`). The side-effect packages (`scripts/side-effect-packages.txt`) contain statements only: `scripts/check-side-effect-statements.sh` fails any choice in them other than handling an error or matching a sum type, since their behavior belongs to the underlying libraries or OS and leaves nothing of ours to unit-test. Choices belong in pure code, whose share and small-test coverage the coverage job reports. A false positive passes only through `//nolint:<linter> // <reason>`; `nolintlint` rejects a directive without a specific linter or a reason, so exceptions stay countable from the code. `scripts/lint.sh` writes them to `out/exceptions/lint.txt`, which the lint rule declares as its exceptions.
 
 ## 3. Commits
 ### 3.1 Minimal commits
@@ -115,15 +115,15 @@ The subject starts with one of the verbs below, in the imperative. Other verbs a
 
 ## 4. Branches and merging
 - **Tasks:** one task per branch and PR, made of minimal commits. Branches are made from the current `master` with `git switch -c`; no edit happens on `master` (`.shampoo/rules/no-edits-on-default-branch.toml`)
-- **No merge commit on a task branch:** a task branch is ordinary commits on `master`; `scripts/check-merge-commits.sh` fails a branch holding a merge commit
-- **Merging:** the PR is merged with a merge commit, titled with the PR title, once the checks its changes call for pass, so each task's commits stay on `master` as they are. `shampoo next` merges it
+- **No merge commit on a task branch:** a task branch consists of ordinary commits on `master`; `scripts/check-merge-commits.sh` fails a branch holding a merge commit
+- **Merging:** the PR is merged with a merge commit, titled with the PR title, once the checks called for by its changes pass, so each task's commits stay on `master` as they are. `shampoo next` merges it
 
 ## 5. CI
-Each workflow starts from the changes it checks, as in earlier repositories:
+Each workflow is triggered by the changes it checks, as in earlier repositories:
 
 | Workflow | Starts when | Checks |
 |---|---|---|
-| `on-pullrequest-commit.yml` | Every PR, since every PR has commits | That the branch holds no merge commit, each commit's message format, and that no commit mixes scenario changes with production code |
+| `on-pullrequest-commit.yml` | Every PR, since every PR has commits | That the branch holds no merge commit, that each commit follows the message format, and that no commit mixes scenario changes with production code |
 | `on-pullrequest-go.yml` | Go-related or workflow files change (its `paths`) | Build; apply formatters and commit the result, then lint and rule checks; small, medium and acceptance tests; coverage and pure-code baseline |
 | `on-pullrequest-python.yml` | Acceptance tests or workflow files change | Acceptance tests |
 | `on-pullrequest-features.yml` | Feature specs change | Scenario annotations statically, then records and commits missing `@sha` tags and verifies the result (§6) |
@@ -131,8 +131,8 @@ Each workflow starts from the changes it checks, as in earlier repositories:
 The `job-*.yml` workflows hold the steps, and the `on-*.yml` workflows decide when they run.
 
 Rules for CI:
-- **A run that pushes verifies what it pushed.** A run may change the code before checking it (apply a formatter, generate, build, bundle) and may push what it produced; it then checks the pushed code in the same run, after the push. The runs GitHub creates on such a commit do not execute and are not results
-- **Changes made by automation arrive as PRs.** Whatever makes them, an agent, a scheduled workflow or a bot, opens its own PR rather than pushing to another PR's branch, and that PR runs CI like any other. A PR opened with the workflow token starts no workflows, so automation uses a token that does (e.g. a GitHub App's)
+- **A run that pushes verifies what it pushed.** A run may change the code before checking it (apply a formatter, generate, build, bundle) and may push what it produced; it then checks the pushed code in the same run, after the push. The runs GitHub creates on such a commit do not execute and do not count as results
+- **Changes made by automation arrive as PRs.** Whatever makes them — an agent, a scheduled workflow or a bot — opens its own PR rather than pushing to another PR's branch, and that PR runs CI like any other. A PR opened with the workflow token starts no workflows, so automation uses a token that does (e.g. a GitHub App's)
 - **Nothing skips CI.** Commit messages cannot skip it (§3.2)
 - **Tool versions are pinned in the scripts that run them, and CI runs `make`**, whose targets call those scripts, so local runs and CI judge the same way
 
@@ -151,9 +151,9 @@ Tests come in two kinds, and only one of them belongs to the implementation:
 - **An implementation task never changes acceptance tests.** This follows from the rule above: an implementation that may rewrite its acceptance tests can pass anything
 - **A behavior change starts with a spec-change task.** It updates the feature specs and acceptance tests, and asks a human where the policies say so. Implementation tasks follow it
 - **A scenario's content is its name and steps.** Its tags are not content
-- **A scenario carries `@sha:<hash>`** of its content, which identifies the scenario as defined. A scenario without `@sha`, or whose `@sha` does not match its content, is new or changed, and carries `@skip`, written by whoever changes the spec: it is not run, so a spec change can land before its implementation. The implementation removes `@skip`, changing tags only. `@sha` is recorded by CI, never by hand: when feature files change, CI writes it on every scenario whose `@sha` is missing or does not match, after the check below, and commits
+- **A scenario carries `@sha:<hash>`**, a hash of its content, which identifies the scenario as defined. A scenario without `@sha`, or whose `@sha` does not match its content, is new or changed, and carries `@skip`, written by whoever changes the spec: it is not run, so a spec change can land before its implementation. The implementation removes `@skip`, changing tags only. `@sha` is recorded by CI, never by hand: when feature files change, CI writes it to every scenario whose `@sha` is missing or does not match, after the check below, and commits
 - **A change to feature files is checked on its own, statically**: every scenario whose `@sha` is missing or does not match carries `@skip`. No test runs for it
 - **A commit that changes scenario content changes no production code**
-- **A scenario with a matching `@sha` and no `@skip` that fails is a regression**: a task failure, sent back
+- **A failing scenario with a matching `@sha` and no `@skip` is a regression**: a task failure, sent back
 - **Acceptance coverage shows what skipped scenarios leave untested.** Acceptance tests run against a binary built with `-cover`
-- **When a spec change missed something** (e.g. a format change also breaks another command's tests), the implementation cannot satisfy both, so its violations exceed the rule's budget and send it to harness repair. The repair is another spec-change task. An implementation agent that finds the spec wrong does not edit it; it escapes and proposes the spec change
+- **When a spec change has missed something** (e.g. a format change also breaks another command's tests), the implementation cannot satisfy both, so its violations exceed the rule's budget and send it to harness repair. The repair is another spec-change task. An implementation agent that finds the spec wrong does not edit it; it escapes and proposes the spec change
