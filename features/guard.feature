@@ -17,9 +17,9 @@ Feature: Checking the work of the change
   default branch, committed or in the working tree, where a "*" does not
   cross "/"; a rule without paths is judged only when something changed; a
   check that only rules not judged point to does not run, unless a check
-  that runs needs it; a check runs once, after the checks it needs,
-  however many rules point to it, and checks that need none run in the
-  order of their names;
+  that runs needs it, and then all its rules judge it, as below; a check
+  runs once, after the checks it needs, however many rules point to it,
+  and checks that need none run in the order of their names;
   "task-failure" sends the work back; a judge command run after the check
   decides in place of the check's exit; a rule without a check, as
   unchecked, runs nothing. A judge command's own exit is judged by its
@@ -362,13 +362,16 @@ Feature: Checking the work of the change
   check failed when a judgment of it sends the work back or is a workflow
   failure, so a run that skips a check never passes: a judgment of
   "budget" skips nothing, nor does a check that exits 1 when its judge
-  command decides a pass. A check that runs only because another needs
-  it, with no rule judged on it, is judged by its exit as a check that no
-  rule points to is at task: exit 1 sends the work back, and any code
-  other than 0 and 1 is told to the human. No rule's count holds that
-  failure. stderr names each skipped check and each failed check that
-  skipped it. A skipped check does not run and its rules are not judged,
-  so nothing of it is counted.
+  command decides a pass. stderr names each skipped check and each failed
+  check that skipped it. A skipped check does not run and its rules are
+  not judged, so nothing of it is counted.
+
+  A check that runs only because another needs it, its rules guarding
+  other transitions or their paths missing the change, is judged by all
+  its rules, since a rule states what the exits of its check mean. They
+  are counted as every rule judged in the run is, their exceptions
+  included, so a rule that gives no count for the transition of the run
+  is not counted at it.
 
   @sha:d432682a392f
   Scenario: On the default branch there is no change to declare done
@@ -1171,7 +1174,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
-  Scenario Outline: A failed check that runs only because another needs it fails the run
+  Scenario Outline: A failed check that runs only because another needs it is reported by its rules
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And a check "build" that prints "cannot compile" and exits <exit>
@@ -1184,6 +1187,7 @@ Feature: Checking the work of the change
     And stdout is empty
     And the check "acceptance" has not run
     And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And stderr contains "compiles"
     And stderr contains "cannot compile"
     And "aoni next" still reports the state "Editing"
 
@@ -1195,6 +1199,86 @@ Feature: Checking the work of the change
       | edit       | task                   | 1    | 1    |
       | edit       | task                   | 3    | 2    |
       | edit       | edit for paths "**.md" | 1    | 1    |
+
+  @skip
+  Scenario Outline: A check that runs only because another needs it does not skip that one when its rules send nothing back
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 3
+    And a rule "compiles" guarding <guarded> with check "build" judging exit 3 as a charge to its budget
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 0
+    And the check "acceptance" has run once
+
+    Examples:
+      | transition | guarded |
+      | task       | edit    |
+      | edit       | task    |
+
+  @skip
+  Scenario Outline: A rule whose paths miss the change is counted when it judges a check that another needs
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> for paths "**.md" with check "build" judging exit 1 as "task-failure", with budget = { violations = 0, runs = 1 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And stderr contains "Stuck"
+    And the check "acceptance" has not run
+    And "aoni next" reports the state "Stuck"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A rule guarding another transition is not counted when it judges a check that another needs
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <guarded> with check "build" and budget = { violations = 0, runs = 1 }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And stderr contains "compiles"
+    And the check "acceptance" has not run
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition | guarded |
+      | task       | edit    |
+      | edit       | task    |
+
+  @skip
+  Scenario Outline: A check that another needs is told to the human when it does not write the exceptions file of a rule whose paths miss the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 0
+    And a rule "compiles" guarding <transition> for paths "**.md" with check "build" and exceptions = { file = "out/exceptions/build.txt" }
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 2
+    And stderr contains "compiles"
+    And stderr contains "out/exceptions/build.txt"
+    And the check "acceptance" has not run
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
 
   @skip
   Scenario: A failed check that no rule points to and another needs fails the run at edit
