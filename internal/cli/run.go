@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -16,7 +17,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), reviews func(change.PullRequestNumber) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), headCommit func() (string, error), push func(string) (change.Pushing, error), pullRequests func(string) ([]byte, error), runs func(string) ([]byte, error), reviews func(change.PullRequestNumber) ([]byte, error), merge func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedSince func(change.Tree, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), interdiff func(change.Tree, change.Tree) (string, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readWorkflows func(string) ([]change.WorkflowFile, error), readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -137,7 +138,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, changedSince, changedLines, subjects, diff, interdiff, runCheck, runCostCheck, clearExceptions, readExceptions, readWorkflows, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -532,8 +533,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return change.RecordFailed{Err: fmt.Errorf("the answer says nothing HumanReview takes: %v", remark)}, nil
 	}
-	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
-		"next": func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
+	next := func(out io.Writer) func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error) {
+		return func(state change.State, changeLedger ledger.Ledger, facts change.Facts, created change.Known, branch string) (int, error) {
 			report := any(struct {
 				State change.State `json:"state"`
 			}{state})
@@ -854,11 +855,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				}
 			case change.Scoping, change.Asking:
 			}
-			if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			if err := json.NewEncoder(out).Encode(report); err != nil {
 				return 2, fmt.Errorf("cannot write the state: %w", err)
 			}
 			return 0, nil
-		},
+		}
+	}
+	commands := map[string]func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error){
+		"next": next(stdout),
 		"agree": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
 			agree := func(record func(change.Decisions) change.Recording) (int, error) {
 				input, err := io.ReadAll(stdin)
@@ -1743,6 +1747,134 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	settlesItsPullRequest := map[string]bool{"next": true}
 	actsInEditingOnly := map[string]bool{"guard edit": true}
+	settle := func(name string, command func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error)) (change.State, int, error) {
+		branches, err := head()
+		if err != nil {
+			return nil, 2, fmt.Errorf("cannot read HEAD from git: %w", err)
+		}
+		var where string
+		switch h := change.ParseHead(branches).(type) {
+		case change.ChangeBranch:
+			dir, err := commonDir()
+			if err != nil {
+				return nil, 2, fmt.Errorf("cannot find the git directory: %w", err)
+			}
+			created, err := creation(h.Name)
+			if err != nil {
+				return nil, 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
+			}
+			switch c := created.(type) {
+			case change.Known:
+				changeLedger := open(dir, h.Name, c)
+				holding := changeLedger.Hold()
+				switch held := holding.(type) {
+				case change.Held:
+					facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Dispute: changeLedger.Disputed, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
+					state, err := change.ParseState(facts, headTree)
+					switch s := state.(type) {
+					case change.PR:
+						if actsInEditingOnly[name] {
+							break
+						}
+						pushing, pushErr := push(h.Name)
+						if pushErr != nil {
+							err = fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", h.Name, pushErr)
+							break
+						}
+						switch p := pushing.(type) {
+						case change.NoRepository:
+							noRepository := fmt.Errorf("the push URL %q of the remote %q names no repository: its path gives no owner or no name", p.URL, p.Remote)
+							if releaseErr := held.Release(); releaseErr != nil {
+								return nil, 2, errors.Join(noRepository, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+							}
+							return nil, 1, noRepository
+						case change.Pushable:
+							list, readErr := pullRequests(h.Name)
+							if readErr != nil {
+								err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
+								break
+							}
+							decision, parseErr := change.ParseMerge(s.Approval, c, p.Push, headCommit, func() ([]change.WorkflowFile, error) {
+								root, err := topLevel()
+								if err != nil {
+									return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+								}
+								return readWorkflows(root)
+							}, func() ([]byte, error) {
+								return runs(h.Name)
+							}, reviews, list)
+							if parseErr != nil {
+								err = parseErr
+								break
+							}
+							settings := func() (change.Settings, error) {
+								file, err := settled()
+								if err != nil {
+									return change.Settings{}, err
+								}
+								return change.ParseSettings(file)
+							}
+							switch d := decision.(type) {
+							case change.Settled:
+								state = d.State
+							case change.Waiting:
+								state = change.PR{Approval: d.Approval, Action: change.Wait{For: d.For}}
+								if !settlesItsPullRequest[name] {
+									break
+								}
+								parsed, settingsErr := settings()
+								if settingsErr != nil {
+									err = settingsErr
+									break
+								}
+								err = d.Within(h.Name, now(), parsed.MaxWait)
+							case change.MergeNow:
+								if !settlesItsPullRequest[name] {
+									break
+								}
+								parsed, settingsErr := settings()
+								if settingsErr != nil {
+									err = settingsErr
+									break
+								}
+								if mergeErr := merge(d.Number, parsed.Merge); mergeErr != nil {
+									err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
+									break
+								}
+								state = change.Merged{By: s.Approval.By}
+							}
+						}
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					}
+					if err != nil {
+						if releaseErr := held.Release(); releaseErr != nil {
+							return nil, 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+						}
+						return nil, 2, err
+					}
+					code, err := command(state, changeLedger, facts, c, h.Name)
+					if releaseErr := held.Release(); releaseErr != nil {
+						return nil, 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
+					}
+					return state, code, err
+				case change.Unheld:
+					return nil, 2, fmt.Errorf("cannot hold the ledger: %w", held.Err)
+				}
+				return nil, 2, fmt.Errorf("the ledger was not held: %v", holding)
+			case change.Lost:
+				return nil, 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
+			}
+			return nil, 2, fmt.Errorf("the creation of the branch %q was not read: %v", h.Name, created)
+		case change.DefaultBranch:
+			where = fmt.Sprintf("the default branch %q", h.Name)
+		case change.Detached:
+			where = "a detached HEAD"
+		}
+		if actsInEditingOnly[name] {
+			return nil, 0, nil
+		}
+		return nil, 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
+	}
 	name := strings.Join(asked, " ")
 	command, known := commands[name]
 	if review, parses := parsesItsArguments[first]; parses {
@@ -1756,133 +1888,45 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		name, command, known = first, review(arguments), true
 	}
+	if first == "next" {
+		arguments, err := change.ParseNextArguments(asked[1:])
+		if err != nil {
+			return 2, err
+		}
+		switch a := arguments.(type) {
+		case change.CheckOnce:
+			name, command, known = first, commands[first], true
+		case change.CheckUntilSettled:
+			value, set := lookupEnv("AONI_WAIT_SCALE")
+			scale, err := change.ParseWaitScale(value, set)
+			if err != nil {
+				return 2, err
+			}
+			schedule := change.Schedule{Scale: scale, Limit: a.Limit, Start: now()}
+			for round := 1; ; round++ {
+				var checked bytes.Buffer
+				state, code, err := settle(first, next(&checked))
+				if err != nil {
+					return code, err
+				}
+				switch s := change.Awaits(state).Step(schedule, round, random(), now()).(type) {
+				case change.Stop:
+					if _, err := checked.WriteTo(stdout); err != nil {
+						return 2, fmt.Errorf("cannot write the state: %w", err)
+					}
+					return code, nil
+				case change.Sleep:
+					if _, err := fmt.Fprintln(stderr, s); err != nil {
+						return 2, fmt.Errorf("cannot write what aoni waits for: %w", err)
+					}
+					sleep(s.For)
+				}
+			}
+		}
+	}
 	if !known {
 		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")
 	}
-	branches, err := head()
-	if err != nil {
-		return 2, fmt.Errorf("cannot read HEAD from git: %w", err)
-	}
-	var where string
-	switch h := change.ParseHead(branches).(type) {
-	case change.ChangeBranch:
-		dir, err := commonDir()
-		if err != nil {
-			return 2, fmt.Errorf("cannot find the git directory: %w", err)
-		}
-		created, err := creation(h.Name)
-		if err != nil {
-			return 2, fmt.Errorf("cannot read the creation of the branch from its reflog: %w", err)
-		}
-		switch c := created.(type) {
-		case change.Known:
-			changeLedger := open(dir, h.Name, c)
-			holding := changeLedger.Hold()
-			switch held := holding.(type) {
-			case change.Held:
-				facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Dispute: changeLedger.Disputed, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
-				state, err := change.ParseState(facts, headTree)
-				switch s := state.(type) {
-				case change.PR:
-					if actsInEditingOnly[name] {
-						break
-					}
-					pushing, pushErr := push(h.Name)
-					if pushErr != nil {
-						err = fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", h.Name, pushErr)
-						break
-					}
-					switch p := pushing.(type) {
-					case change.NoRepository:
-						noRepository := fmt.Errorf("the push URL %q of the remote %q names no repository: its path gives no owner or no name", p.URL, p.Remote)
-						if releaseErr := held.Release(); releaseErr != nil {
-							return 2, errors.Join(noRepository, fmt.Errorf("cannot release the ledger: %w", releaseErr))
-						}
-						return 1, noRepository
-					case change.Pushable:
-						list, readErr := pullRequests(h.Name)
-						if readErr != nil {
-							err = fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", h.Name, readErr)
-							break
-						}
-						decision, parseErr := change.ParseMerge(s.Approval, c, p.Push, headCommit, func() ([]change.WorkflowFile, error) {
-							root, err := topLevel()
-							if err != nil {
-								return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
-							}
-							return readWorkflows(root)
-						}, func() ([]byte, error) {
-							return runs(h.Name)
-						}, reviews, list)
-						if parseErr != nil {
-							err = parseErr
-							break
-						}
-						settings := func() (change.Settings, error) {
-							file, err := settled()
-							if err != nil {
-								return change.Settings{}, err
-							}
-							return change.ParseSettings(file)
-						}
-						switch d := decision.(type) {
-						case change.Settled:
-							state = d.State
-						case change.Waiting:
-							state = change.PR{Approval: d.Approval, Action: change.Wait{}}
-							if !settlesItsPullRequest[name] {
-								break
-							}
-							parsed, settingsErr := settings()
-							if settingsErr != nil {
-								err = settingsErr
-								break
-							}
-							err = d.Within(h.Name, now(), parsed.MaxWait)
-						case change.MergeNow:
-							if !settlesItsPullRequest[name] {
-								break
-							}
-							parsed, settingsErr := settings()
-							if settingsErr != nil {
-								err = settingsErr
-								break
-							}
-							if mergeErr := merge(d.Number, parsed.Merge); mergeErr != nil {
-								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
-								break
-							}
-							state = change.Merged{By: s.Approval.By}
-						}
-					}
-				case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
-				}
-				if err != nil {
-					if releaseErr := held.Release(); releaseErr != nil {
-						return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
-					}
-					return 2, err
-				}
-				code, err := command(state, changeLedger, facts, c, h.Name)
-				if releaseErr := held.Release(); releaseErr != nil {
-					return 2, errors.Join(err, fmt.Errorf("cannot release the ledger: %w", releaseErr))
-				}
-				return code, err
-			case change.Unheld:
-				return 2, fmt.Errorf("cannot hold the ledger: %w", held.Err)
-			}
-			return 2, fmt.Errorf("the ledger was not held: %v", holding)
-		case change.Lost:
-			return 1, fmt.Errorf("the reflog of the branch %q does not hold its creation, so this change cannot be told from an earlier branch of its name: the reflog is disabled (core.logAllRefUpdates) or has expired", h.Name)
-		}
-		return 2, fmt.Errorf("the creation of the branch %q was not read: %v", h.Name, created)
-	case change.DefaultBranch:
-		where = fmt.Sprintf("the default branch %q", h.Name)
-	case change.Detached:
-		where = "a detached HEAD"
-	}
-	if actsInEditingOnly[name] {
-		return 0, nil
-	}
-	return 1, fmt.Errorf("%s holds no change; switch to the branch of a change", where)
+	_, code, err := settle(name, command)
+	return code, err
 }

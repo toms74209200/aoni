@@ -24,6 +24,7 @@ type MergeNow struct {
 type Waiting struct {
 	Approval Approval
 	Since    time.Time
+	For      Awaited
 }
 
 func (Settled) decision()  {}
@@ -126,17 +127,17 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	failed := func(c ChecksFailed) Fault { return c }
 	requested := func(failures []Failure, r ChangesRequested) Fault { return Rejected{Failures: failures, Changes: r} }
 	var passed Decision
-	var pending Decision
+	var pending func(ChecksPending) Decision
 	var awaitReviewers func(AwaitingReviewers) Decision
 	switch c := counted.(type) {
 	case NoPullRequest:
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	case OpenPullRequest:
 		commits, changed, number, reviewers, author = c.Commits, c.Changed, c.Number, c.Requested, c.Author
-		waiting := Waiting{Approval: approval, Since: c.Latest}
+		pending = func(p ChecksPending) Decision { return Waiting{Approval: approval, Since: c.Latest, For: p} }
 		switch c.Mergeability.(type) {
 		case Mergeable:
-			passed, pending = MergeNow{Number: c.Number}, waiting
+			passed = MergeNow{Number: c.Number}
 			awaitReviewers = func(r AwaitingReviewers) Decision { return Settled{State: PR{Approval: approval, Action: r}} }
 		case Conflicting:
 			back := Settled{State: Failing{Fault: Conflicted{Base: c.Changed.Base, Failures: []Failure{}, Reviews: []RequestedChange{}}}}
@@ -146,15 +147,17 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 			requested = func(failures []Failure, r ChangesRequested) Fault {
 				return Conflicted{Base: c.Changed.Base, Failures: failures, Reviews: append([]RequestedChange{r.First}, r.Rest...)}
 			}
-			passed, pending = back, back
+			passed, pending = back, func(ChecksPending) Decision { return back }
 			awaitReviewers = func(AwaitingReviewers) Decision { return back }
 		case MergeUnknown:
-			passed, pending = waiting, waiting
+			waiting := Waiting{Approval: approval, Since: c.Latest, For: MergeUnknown{}}
+			passed = waiting
 			awaitReviewers = func(AwaitingReviewers) Decision { return waiting }
 		}
 	case ClosedPullRequest:
-		closed := Settled{State: PR{Approval: approval, Action: Wait{}}}
-		commits, changed, number, reviewers, author, passed, pending = c.Commits, c.Changed, c.Number, c.Requested, c.Author, closed, Waiting{Approval: approval, Since: c.Latest}
+		closed := Settled{State: PR{Approval: approval, Action: Wait{For: Reopening{Number: c.Number}}}}
+		commits, changed, number, reviewers, author, passed = c.Commits, c.Changed, c.Number, c.Requested, c.Author, closed
+		pending = func(p ChecksPending) Decision { return Waiting{Approval: approval, Since: c.Latest, For: p} }
 		awaitReviewers = func(AwaitingReviewers) Decision { return closed }
 	}
 	id, err := headCommit()
@@ -209,7 +212,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		case ChangesRequested:
 			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, nil
 		case AwaitingReviewers, ReviewersApproved:
-			return pending, nil
+			return pending(c), nil
 		}
 	case ChecksPassed:
 		switch r := verdicts.(type) {
