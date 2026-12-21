@@ -78,6 +78,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
     echo '{"reason": "..."}' | aoni review --dispute <id>
     ```
     The next review keeps or withdraws it. A finding is disputed once. A finding listed with `"kept": true` was kept after a dispute: fix it.
+- If a review changes a recorded decision, such as the approach, ask it again with `aoni ask` before the fix (see Asking a human), even when the human already said it in a thread. The answer is recorded as a decision, and the summary of the pull request shows it. The decisions of Scoping are not edited.
 - Commit, then declare the work done:
   ```sh
   aoni guard task
