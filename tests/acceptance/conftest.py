@@ -153,7 +153,9 @@ if arguments[:1] == ["api"] and len(arguments) == 3 and reviews_path:
     if GITHUB["reviews_failure"]:
         sys.exit(GITHUB["reviews_failure"])
     found = [p for p in GITHUB["pull_requests"] if str(p["number"]) == reviews_path[1]]
-    print(json.dumps(found[0]["reviews"] if found else []))
+    if not found:
+        sys.exit("gh: Not Found (HTTP 404)")
+    print(json.dumps(found[0]["reviews"]))
     sys.exit(0)
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
@@ -197,9 +199,9 @@ def write_fake_gh(directory, pull_requests=(), failure=""):
     `--body <body>`, of an open pull request by marking it merged and recording the call, which fake_merges
     gives, and refuses it as GitHub does while the pull request is "mergeable": "CONFLICTING". It answers
     `gh api --paginate repos/{owner}/{repo}/pulls/<number>/reviews` with the "reviews" of the pull request,
-    oldest first, as the REST API gives them, [] for a number it does not know. It fails with
-    failure on stderr when failure is given, and on any other call. It records the arguments of every call,
-    which fake_calls gives, from the latest write_fake_gh on.
+    oldest first, as the REST API gives them, and fails with a 404 as GitHub does for a number it does not
+    know. It fails with failure on stderr when failure is given, and on any other call. It records the
+    arguments of every call, which fake_calls gives, from the latest write_fake_gh on.
     """
     (directory / "gh-calls").unlink(missing_ok=True)
     gh = directory / "gh"
