@@ -78,7 +78,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
     echo '{"reason": "..."}' | aoni review --dispute <id>
     ```
     The next review keeps or withdraws it. A finding can be disputed only once; a finding listed with `"kept": true` was kept after a dispute and must be fixed.
-- If a review changes a recorded decision, such as the approach, raise it with `aoni ask` before making the fix (see Asking a human), even if the human already stated it in a thread. The answer is recorded as a decision alongside the Scoping decisions, and the pull request summary includes it.
+- If a review changes a recorded decision, such as the approach, raise it with `aoni ask` before making the fix (see Asking a human), even if the human already stated it in a thread. The answer is recorded as a decision alongside the Scoping decisions, and the pull request body states it.
 - Commit, then declare the work done:
   ```sh
   aoni guard task
@@ -158,7 +158,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 
 ### `open-pr` (PR)
 - The change is approved, and the branch head has not been pushed. Push `branch` to the remote and open a pull request if one does not already exist (`gh pr create`).
-- Include `summary` unchanged in the pull request body, alongside what you write yourself.
+- Follow `prompt`: write the `decisions` into the pull request body in prose, in your own words, alongside what you write yourself.
 - Then run `aoni next`.
 
 ### `wait` (PR)
