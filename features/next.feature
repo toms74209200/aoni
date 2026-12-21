@@ -2,7 +2,7 @@ Feature: Telling the agent the state of the change
   aoni next reads the ledger and git, and tells the agent which state the
   change on the current branch is in. In PR it also reads the pull request
   of the branch with
-  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests".
+  "gh pr list --head <branch> --state all --json number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests,author".
   The repository the branch is pushed to is the one git names: the push
   remote of the branch, as
   "git for-each-ref --format=%(push:remotename) refs/heads/<branch>"
@@ -133,10 +133,15 @@ Feature: Telling the agent the state of the change
   GitHub takes a request back once the reviewer reviews, so the reviewers
   are those of the "reviewRequests", a "User" by its "login" and a "Team"
   by its "slug", and the authors of the reviews, by the "login" of their
-  "user", each named once. A bot is not a reviewer, whether its review is
-  requested or it left one: the reviewers are the people requested, and a
-  bot such as Copilot, which a project may request on every pull request,
-  only comments. gh lists no bot in "reviewRequests", and a review whose
+  "user", each named once. The author of the pull request, the "login" of
+  its "author", is not a reviewer: GitHub does not let them approve their
+  own pull request, and their reply in a review thread, or a comment
+  review on their own pull request, is a COMMENTED review whose "user" is
+  them. A review whose "user" has the "login" of the author does not
+  count. A bot is not a reviewer, whether its review is requested or it
+  left one: the reviewers are the people requested, and a bot such as
+  Copilot, which a project may request on every pull request, only
+  comments. gh lists no bot in "reviewRequests", and a review whose
   "user" has the "type" "Bot" does not count. aoni does not read
   "reviewDecision", which GitHub gives as the protection of the base
   asks, whoever is requested. As on GitHub, a reviewer's verdict is the
@@ -3683,6 +3688,25 @@ Feature: Telling the agent the state of the change
     And the pull request of the branch "add-greeting" is open
     And a review is requested on the pull request of the bot "copilot-pull-request-reviewer"
     And the bot "copilot-pull-request-reviewer" has commented on the branch head on the pull request with "Looks fine"
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  Scenario: A change in PR whose author commented on its pull request is merged once its checks passed and its reviewers approved
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request has been opened by "carol"
+    And "alice" has approved the branch head on the pull request
+    And "carol" has commented on the branch head on the pull request with "Greeted by name in the head"
     And the workflow "build" has concluded "success" in the run 1 on the branch head
     When the agent runs "aoni next"
     Then the exit code is 0

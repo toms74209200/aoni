@@ -271,6 +271,15 @@ def review_requested(fake_gh, kind, name):
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
+@given(parsers.parse('the pull request has been opened by "{login}"'))
+def pull_request_opened_by(fake_gh, login):
+    """Makes gh give the user as the "author" of the pull request, as gh pr list gives it."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    pull_request["author"] = {"id": f"U_{login}", "is_bot": False, "login": login, "name": ""}
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
 @given(parsers.parse('a review is requested on the pull request of the bot "{login}"'))
 def review_requested_of_bot(fake_gh, login):
     """Leaves the requests gh gives as they were: gh lists no bot in "reviewRequests", as GitHub's Copilot shows."""

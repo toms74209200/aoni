@@ -159,7 +159,7 @@ if arguments[:1] == ["api"] and len(arguments) == 3 and reviews_path:
     sys.exit(0)
 options = dict(zip(arguments[2::2], arguments[3::2]))
 if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--json" in options:
-    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable", "reviewRequests"}}
+    known = {{"number", "state", "headRefName", "isCrossRepository", "headRepositoryOwner", "headRepository", "createdAt", "commits", "baseRefName", "files", "mergeable", "reviewRequests", "author"}}
     found = [p for p in GITHUB["pull_requests"] if p["headRefName"] == options.get("--head")]
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"]:
@@ -1407,7 +1407,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
 
     head is given as "<owner>/<name>". It is created now unless created gives the time in seconds. files are the
     paths it changes, as gh gives them. An open one can be merged, "mergeable": "MERGEABLE"; GitHub gives
-    "UNKNOWN" for any other. No review is requested on it and none given.
+    "UNKNOWN" for any other. No review is requested on it and none given. The user "octo-agent" opened it.
     """
     created_at = datetime.fromtimestamp(time.time() if created is None else created, timezone.utc)
     owner, name = head.split("/")
@@ -1425,6 +1425,7 @@ def pull_request(branch, state, commits, head=UPSTREAM, created=None, base="mast
         "mergeable": "MERGEABLE" if state == "OPEN" else "UNKNOWN",
         "reviewRequests": [],
         "reviews": [],
+        "author": {"id": "U_octo-agent", "is_bot": False, "login": "octo-agent", "name": ""},
     }
 
 
