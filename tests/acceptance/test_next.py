@@ -257,6 +257,45 @@ def pull_request_mergeable_unknown(fake_gh):
     set_mergeable(fake_gh, "UNKNOWN")
 
 
+@given(parsers.re(r'a review is requested on the pull request of (?P<kind>the user|the team) "(?P<name>[^"]+)"'))
+def review_requested(fake_gh, kind, name):
+    """Makes gh give a request for a review by the user or the team as GitHub gives it, the team by its slug."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    if kind == "the user":
+        request = {"__typename": "User", "login": name}
+    else:
+        request = {"__typename": "Team", "name": name.split("/")[-1], "slug": name}
+    pull_request["reviewRequests"].append(request)
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given(
+    parsers.re(
+        r'"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
+        r'(?P<revision>the branch head|the commit before the branch head) on the pull request'
+        r'(?: with "(?P<body>[^"]*)")?'
+    )
+)
+def reviewed(fake_gh, workspace, environment, reviewer, review, revision, body):
+    """Makes gh give the review as the latest of reviewer, given on the commit, as GitHub gives a review."""
+    state = {"approved": "APPROVED", "requested changes on": "CHANGES_REQUESTED", "commented on": "COMMENTED"}[review]
+    oid = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pull_request,) = github["pull_requests"]
+    pull_request["latestReviews"].append(
+        {
+            "author": {"login": reviewer},
+            "authorAssociation": "MEMBER",
+            "body": body or "",
+            "submittedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "state": state,
+            "commit": {"oid": oid},
+        }
+    )
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
 @when("the agent merges the base of the pull request into the branch")
 def base_merged_in(fake_gh, workspace, environment):
     """Commits a file on the base, then merges the base into the branch, as resolving a conflict with it does."""
