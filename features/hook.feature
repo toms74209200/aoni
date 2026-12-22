@@ -282,6 +282,50 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
+  @skip
+  @sha:0c63c06e80c4
+  Scenario Outline: A check skipped for a failed one is named in the reason that sends the agent back
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook <transition>"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 1
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "reason" contains "the check "acceptance" is skipped: the check "build" failed"
+    And the check "acceptance" has not run
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  @sha:75d3b0c32c5e
+  Scenario Outline: The warning that no rule is set for a failed check is in the reason that sends the agent back
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a check "acceptance" that needs "build" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni hook <transition>"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 1
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "reason" contains "warning: no rule is set for the check "build""
+    And "aoni next" still reports the state "Editing"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
   @sha:b6b5306231c3
   Scenario: A stop sent back by aoni hook task counts among the failed runs of aoni guard task
     Given a git repository on the branch "add-greeting"
