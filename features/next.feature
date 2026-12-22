@@ -42,7 +42,7 @@ Feature: Telling the agent the state of the change
   request after the branch head, such as one CI pushes, changes nothing,
   as in shampoo, whoever made it and whether or not it changes the tree:
   the change goes on as one whose branch head is the last of the commits,
-  and the agent need not take that commit in.
+  and is merged without the agent taking that commit in.
 
   Once it is pushed, aoni reads the checks of the pull request as shampoo
   does, with
