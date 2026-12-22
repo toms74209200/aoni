@@ -15,7 +15,7 @@ func Written(created change.Known) (change.Extent, error) {
 		diff.Stderr = os.Stderr
 		return diff.Output()
 	}, func(at change.CommitID) ([]byte, error) {
-		commits := exec.Command("git", "log", "--no-show-signature", "--format=%H", string(created.Start)+".."+string(at), "--")
+		commits := exec.Command("git", "log", "--no-show-signature", "--format=%H %s", string(created.Start)+".."+string(at), "--")
 		commits.Stderr = os.Stderr
 		return commits.Output()
 	})

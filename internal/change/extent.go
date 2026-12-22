@@ -41,7 +41,8 @@ func ParseExtent(headCommit func() ([]byte, error), diffTo func(CommitID) ([]byt
 	}
 	extent := Extent{Tree: tree, Lines: lines}
 	for line := range strings.Lines(string(log)) {
-		commit, err := ParseCommitID(strings.TrimSuffix(line, "\n"))
+		hash, _, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		commit, err := ParseCommitID(hash)
 		if err != nil {
 			return Extent{}, fmt.Errorf("the line %q of git log names no commit: %w", line, err)
 		}
