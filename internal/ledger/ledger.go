@@ -70,9 +70,6 @@ type Ledger struct {
 	ReviewWorkflow func(change.StatisticIndex, change.WorkflowReview) change.Recording
 	DirectProcess  func(change.StatisticIndex, change.HumanDirection) change.Recording
 	Unchecked      func() (change.Edit, error)
-	EditPassed     func() change.LedgerRead
-	EditFailed     func() change.LedgerRead
-	EditMisbehaved func() change.LedgerRead
 	PassEdit       func(change.EditPass) error
 	FailEdit       func(change.EditFailure) error
 	MisbehaveEdit  func(change.EditMisbehavior) error
@@ -344,15 +341,6 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 				changed.Stderr = os.Stderr
 				return changed.Output()
 			})
-		},
-		EditPassed: func() change.LedgerRead {
-			return read(editPassed)
-		},
-		EditFailed: func() change.LedgerRead {
-			return read(editFailed)
-		},
-		EditMisbehaved: func() change.LedgerRead {
-			return read(editMisbehaved)
 		},
 		PassEdit: func(pass change.EditPass) error {
 			return replace(editPassed, pass)
