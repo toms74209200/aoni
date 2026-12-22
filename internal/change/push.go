@@ -3,6 +3,7 @@ package change
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -21,32 +22,29 @@ type Unpushed struct{}
 func (PushedTo) push() {}
 func (Unpushed) push() {}
 
-//sumtype:decl
-type Pushing interface {
-	pushing()
-}
-
-type Pushable struct {
-	Push Push
-}
-
 type NoRepository struct {
 	Remote string
 	URL    string
 }
 
-func (Pushable) pushing()     {}
-func (NoRepository) pushing() {}
+func (n NoRepository) Error() string {
+	return "the push URL " + strconv.Quote(n.URL) + " of the remote " + strconv.Quote(n.Remote) + " names no repository: its path gives no owner or no name"
+}
 
-func ParsePush(remote string, pushURL func(string) (string, error)) (Pushing, error) {
-	name := strings.TrimSuffix(remote, "\n")
-	if name == "" || name == "." {
-		return Pushable{Push: Unpushed{}}, nil
-	}
-	url, err := pushURL(name)
+func ParsePush(branch string, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error)) (Push, error) {
+	remote, err := pushRemote()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the push URL of the remote %q: %w", name, err)
+		return nil, fmt.Errorf("cannot read from git the repository the branch %q is pushed to: %w", branch, err)
 	}
+	name := strings.TrimSuffix(string(remote), "\n")
+	if name == "" || name == "." {
+		return Unpushed{}, nil
+	}
+	given, err := pushURL(name)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read from git the repository the branch %q is pushed to: cannot read the push URL of the remote %q: %w", branch, name, err)
+	}
+	url := string(given)
 	trimmed := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(url, "\n"), "/"), ".git")
 	scheme, rest, isURL := strings.Cut(trimmed, "://")
 	host, path, scp := strings.Cut(trimmed, ":")
@@ -54,11 +52,11 @@ func ParsePush(remote string, pushURL func(string) (string, error)) (Pushing, er
 		host, path, _ = strings.Cut(rest, "/")
 	}
 	if isURL && scheme == "file" || !isURL && (!scp || strings.Contains(host, "/")) {
-		return Pushable{Push: Unpushed{}}, nil
+		return Unpushed{}, nil
 	}
 	parts := strings.Split(path, "/")
 	if len(parts) < 2 || slices.Contains(parts[len(parts)-2:], "") {
-		return NoRepository{Remote: name, URL: strings.TrimSuffix(url, "\n")}, nil
+		return nil, NoRepository{Remote: name, URL: strings.TrimSuffix(url, "\n")}
 	}
-	return Pushable{Push: PushedTo{Owner: parts[len(parts)-2], Name: parts[len(parts)-1]}}, nil
+	return PushedTo{Owner: parts[len(parts)-2], Name: parts[len(parts)-1]}, nil
 }
