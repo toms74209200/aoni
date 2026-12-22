@@ -18,7 +18,7 @@ type EditVerdict struct {
 	Entry EditEntry
 }
 
-func ParseEditVerdict(tree Tree, outcome Outcome, ceiling Ceiling) (EditVerdict, error) {
+func ParseEditVerdict(edited Edited, outcome Outcome, ceiling Ceiling) (EditVerdict, error) {
 	over := []error{}
 	switch c := ceiling.(type) {
 	case OverCeilings:
@@ -35,13 +35,13 @@ func ParseEditVerdict(tree Tree, outcome Outcome, ceiling Ceiling) (EditVerdict,
 	switch o := outcome.(type) {
 	case Passed:
 		if report := errors.Join(over...); report != nil {
-			return EditVerdict{Code: 1, Cause: nil, Entry: EditFailure{Tree: tree, Report: report.Error()}}, nil
+			return EditVerdict{Code: 1, Cause: nil, Entry: EditFailure{Tree: edited.Tree, Report: report.Error()}}, nil
 		}
-		return EditVerdict{Code: 0, Cause: nil, Entry: EditPass{Tree: tree}}, nil
+		return EditVerdict{Code: 0, Cause: nil, Entry: EditPass{Tree: edited.Tree}}, nil
 	case Failed:
-		return EditVerdict{Code: 1, Cause: o.Err, Entry: EditFailure{Tree: tree, Report: errors.Join(append([]error{o.Err}, over...)...).Error()}}, nil
+		return EditVerdict{Code: 1, Cause: o.Err, Entry: EditFailure{Tree: edited.Tree, Report: errors.Join(append([]error{o.Err}, over...)...).Error()}}, nil
 	case Misbehaved:
-		return EditVerdict{Code: 2, Cause: o.Err, Entry: EditMisbehavior{Tree: tree, Report: errors.Join(append([]error{o.Err}, over...)...).Error()}}, nil
+		return EditVerdict{Code: 2, Cause: o.Err, Entry: EditMisbehavior{Tree: edited.Tree, Report: errors.Join(append([]error{o.Err}, over...)...).Error()}}, nil
 	}
 	return EditVerdict{}, fmt.Errorf("the edit checks came to no outcome: %v", outcome)
 }

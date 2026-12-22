@@ -30,6 +30,7 @@ type Remisbehaved struct {
 }
 
 type Edited struct {
+	Tree    Tree
 	Changed string
 }
 
@@ -74,7 +75,7 @@ func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved Le
 		if err != nil {
 			return nil, fmt.Errorf("cannot read what changed since the last edit check that passed: %w", err)
 		}
-		return Edited{Changed: changed}, nil
+		return Edited{Tree: working, Changed: changed}, nil
 	}
 	switch p := passed.(type) {
 	case Present:

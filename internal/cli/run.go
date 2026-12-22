@@ -1246,7 +1246,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return code, err
 					}
-					verdict, err := change.ParseEditVerdict(tree, change.ParseRuns(excepting.Judged), ceiling)
+					verdict, err := change.ParseEditVerdict(e, change.ParseRuns(excepting.Judged), ceiling)
 					if err != nil {
 						return 2, err
 					}
