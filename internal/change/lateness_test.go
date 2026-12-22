@@ -17,8 +17,8 @@ func TestParseLateness(t *testing.T) {
 		want    Lateness
 		wantErr string
 	}{
-		{name: "when ParseLateness with nothing changed on either side then returns no line on either", since: "", before: "", want: Lateness{since: Extent{lines: map[FileLine]struct{}{}}, before: Extent{lines: map[FileLine]struct{}{}}}, wantErr: `<nil>`},
-		{name: "when ParseLateness with a line added since and a line removed before then returns each on its side", since: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", before: "--- a/b.go\n+++ b/b.go\n@@ -2 +1,0 @@\n-b\n", want: Lateness{since: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, before: Extent{lines: map[FileLine]struct{}{{File: "b.go", Line: 2, Side: OldSide{}}: {}}}}, wantErr: `<nil>`},
+		{name: "when ParseLateness with nothing changed on either side then returns no line on either", since: "", before: "", want: Lateness{Since: Lines{}, Before: Lines{}}, wantErr: `<nil>`},
+		{name: "when ParseLateness with a line added since and a line removed before then returns each on its side", since: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", before: "--- a/b.go\n+++ b/b.go\n@@ -2 +1,0 @@\n-b\n", want: Lateness{Since: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}, Before: Lines{{File: "b.go", Line: 2, Side: OldSide{}}: {}}}, wantErr: `<nil>`},
 		{name: "when ParseLateness with a diff since that is not one then returns an error naming it", since: "@@ -1\n", before: "", want: Lateness{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
 		{name: "when ParseLateness with a diff before that is not one then returns an error naming it", since: "", before: "@@ -1\n", want: Lateness{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
 	}
@@ -35,12 +35,12 @@ func TestParseLateness(t *testing.T) {
 
 func TestLatenessJudge(t *testing.T) {
 	lateness := Lateness{
-		since: Extent{lines: map[FileLine]struct{}{
+		Since: map[FileLine]struct{}{
 			{File: "b.go", Line: 1, Side: NewSide{}}: {},
-		}},
-		before: Extent{lines: map[FileLine]struct{}{
+		},
+		Before: map[FileLine]struct{}{
 			{File: "c.go", Line: 1, Side: OldSide{}}: {},
-		}},
+		},
 	}
 	tests := []struct {
 		name    string
