@@ -77,7 +77,7 @@ func parseRunOutcome(status string, conclusion string, url string) RunOutcome {
 	return RunFailed{URL: url}
 }
 
-func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte) (Checks, error) {
+func ParseWorkflowRuns(expected []WorkflowName, before []CommitID, onward HeadOnward, list []byte) (Checks, error) {
 	var runs []struct {
 		WorkflowName string    `json:"workflowName"`
 		HeadSha      string    `json:"headSha"`
@@ -95,14 +95,14 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 		outcome countedOutcome
 	}
 	latest := map[WorkflowName]latestRun{}
-	head := commits[max(len(commits)-1, 0):]
 	var created, updated []time.Time
 	for _, run := range runs {
 		commit, err := ParseCommitID(run.HeadSha)
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no commit of a run: %w", err)
 		}
-		if slices.Contains(head, commit) {
+		holdsHead := commit == onward.Head || slices.Contains(onward.After, commit)
+		if holdsHead {
 			created = append(created, run.CreatedAt)
 			updated = append(updated, run.UpdatedAt)
 		}
@@ -111,7 +111,7 @@ func ParseWorkflowRuns(expected []WorkflowName, commits []CommitID, list []byte)
 			continue
 		}
 		last, seen := latest[WorkflowName(run.WorkflowName)]
-		if slices.Contains(commits, commit) && (!seen || run.CreatedAt.After(last.created)) {
+		if (holdsHead || slices.Contains(before, commit)) && (!seen || run.CreatedAt.After(last.created)) {
 			latest[WorkflowName(run.WorkflowName)] = latestRun{created: run.CreatedAt, outcome: outcome}
 		}
 	}
