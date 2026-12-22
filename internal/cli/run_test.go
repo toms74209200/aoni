@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
@@ -24,73 +25,73 @@ import (
 
 func TestRun(t *testing.T) {
 	tests := []struct {
-		wantKept      []any
-		keepErr       error
-		dropping      change.Dropping
-		wantDropped   []string
-		name          string
-		args          []string
-		head          func() (change.Branches, error)
-		commonDir     func() (string, error)
-		creation      func(string) (change.Creation, error)
-		read          func(string, string, change.Known) change.LedgerRead
-		topLevel      func() (string, error)
-		workingTree   func() (string, error)
-		headTree      func() (string, error)
-		headCommit    func() (string, error)
-		push          func(string) (change.Pushing, error)
-		pullRequests  func(string) ([]byte, error)
-		readWorkflows func(string) ([]change.WorkflowFile, error)
-		readPolicies  func(string) ([]change.PolicyFile, error)
-		treeOf        func(change.Hash) (string, error)
-		runs          func(string) ([]byte, error)
-		reviews       map[change.PullRequestNumber]string
-		merge         func(change.PullRequestNumber, change.MergeMethod) error
-		readSettings  func(string) ([]byte, error)
-		now           time.Time
-		readChecks    func(string) ([]change.CheckFile, error)
-		runCostCheck  func(string, change.Command, change.Records) (change.Exited, error)
-		readRules     func(string) ([]change.RuleFile, error)
-		changed       func(change.Known, change.Tree) (string, error)
-		subjects      string
-		subjectsErr   error
-		diff          string
-		diffErr       error
-		legacyDone    change.Declaration
-		asked         change.Count
-		answered      change.Count
-		question      change.LedgerRead
-		stopped       int
-		directed      int
-		direction     change.LedgerRead
-		rescoped      change.LedgerRead
-		stop          change.LedgerRead
-		rounds        change.Count
-		reviewed      change.Count
-		findings      []change.LedgerRead
-		resolved      []change.Count
-		settled       [][]change.LedgerRead
-		disputed      map[change.ReviewIndex]map[change.FindingID]change.LedgerRead
-		threads       map[change.ReviewIndex]change.Count
-		thread        map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead
-		said          map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead
-		filed         map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead
-		approval      change.LedgerRead
-		statistics    change.Count
-		statistic     []change.LedgerRead
-		spent         [][]byte
-		spentErr      error
-		numstat       func(change.Known) (string, error)
-		stdin         string
-		recording     change.Recording
-		want          int
-		wantStdout    string
-		wantErr       error
-		wantLedger    map[[3]string]any
-		wantMerged    []any
-		lookupEnv     func(string) (string, bool)
-		random        float64
-		wantSlept     []time.Duration
+		wantKept     []any
+		keepErr      error
+		dropping     change.Dropping
+		wantDropped  []string
+		name         string
+		args         []string
+		head         func() (change.Branches, error)
+		commonDir    func() (string, error)
+		creation     func(string) (change.Creation, error)
+		read         func(string, string, change.Known) change.LedgerRead
+		topLevel     func() (string, error)
+		workingTree  func() (string, error)
+		headTree     func() (string, error)
+		headCommit   func() (string, error)
+		push         func(string) (change.Pushing, error)
+		pullRequests func(string) ([]byte, error)
+		filesOf      func(string) fs.FS
+		readPolicies func(string) ([]change.PolicyFile, error)
+		treeOf       func(change.Hash) (string, error)
+		runs         func(string) ([]byte, error)
+		reviews      map[change.PullRequestNumber]string
+		merge        func(change.PullRequestNumber, change.MergeMethod) error
+		readSettings func(string) ([]byte, error)
+		now          time.Time
+		readChecks   func(string) ([]change.CheckFile, error)
+		runCostCheck func(string, change.Command, change.Records) (change.Exited, error)
+		readRules    func(string) ([]change.RuleFile, error)
+		changed      func(change.Known, change.Tree) (string, error)
+		subjects     string
+		subjectsErr  error
+		diff         string
+		diffErr      error
+		legacyDone   change.Declaration
+		asked        change.Count
+		answered     change.Count
+		question     change.LedgerRead
+		stopped      int
+		directed     int
+		direction    change.LedgerRead
+		rescoped     change.LedgerRead
+		stop         change.LedgerRead
+		rounds       change.Count
+		reviewed     change.Count
+		findings     []change.LedgerRead
+		resolved     []change.Count
+		settled      [][]change.LedgerRead
+		disputed     map[change.ReviewIndex]map[change.FindingID]change.LedgerRead
+		threads      map[change.ReviewIndex]change.Count
+		thread       map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead
+		said         map[change.ReviewIndex]map[change.ThreadID][]change.LedgerRead
+		filed        map[change.ReviewIndex]map[change.ThreadID]change.LedgerRead
+		approval     change.LedgerRead
+		statistics   change.Count
+		statistic    []change.LedgerRead
+		spent        [][]byte
+		spentErr     error
+		numstat      func(change.Known) (string, error)
+		stdin        string
+		recording    change.Recording
+		want         int
+		wantStdout   string
+		wantErr      error
+		wantLedger   map[[3]string]any
+		wantMerged   []any
+		lookupEnv    func(string) (string, bool)
+		random       float64
+		wantSlept    []time.Duration
 
 		stderr     io.Writer
 		wantStderr string
@@ -1570,8 +1571,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1593,8 +1594,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func() func(string) ([]byte, error) {
 			lists := []string{`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"in_progress","conclusion":"","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`, `[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`}
 			return func(branch string) ([]byte, error) {
@@ -1621,8 +1622,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1644,8 +1645,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1667,8 +1668,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1690,8 +1691,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
@@ -1711,8 +1712,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"wait\",\"reviewers\":[\"alice\"]}\n", wantLedger: nil},
@@ -1732,8 +1733,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, reviews: map[change.PullRequestNumber]string{4: `[{"user":{"login":"alice","type":"User"},"body":"Greet by name","state":"CHANGES_REQUESTED","commit_id":"0123456789abcdef0123456789abcdef01234567"}]`}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[{\"reviewer\":\"alice\",\"body\":\"Greet by name\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
@@ -1753,8 +1754,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"failure","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: it holds no question 0"), wantLedger: nil},
@@ -1774,8 +1775,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[],\"conflict\":{\"base\":\"release\"},\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
@@ -1795,8 +1796,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z","updatedAt":"2023-11-14T22:23:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1822,8 +1823,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -1845,8 +1846,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1868,8 +1869,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -1893,8 +1894,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"89abcdef0123456789abcdef0123456789abcdef","status":"in_progress","conclusion":"","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -2537,8 +2538,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z"}]`)}[branch], nil
 		}, merge: func(change.PullRequestNumber, change.MergeMethod) error {
@@ -3055,8 +3056,8 @@ func TestRun(t *testing.T) {
 			return "0123456789abcdef0123456789abcdef01234567", nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
-		}, readWorkflows: func(root string) ([]change.WorkflowFile, error) {
-			return map[string][]change.WorkflowFile{"/repo": {{Path: ".github/workflows/build.yml", Content: []byte("name: build\non: pull_request\n")}}}[root], nil
+		}, filesOf: func(root string) fs.FS {
+			return map[string]fstest.MapFS{"/repo": {".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}}[root]
 		}, runs: func(branch string) ([]byte, error) {
 			return map[string][]byte{"add-greeting": []byte(`[{"workflowName":"build","headSha":"0123456789abcdef0123456789abcdef01234567","status":"completed","conclusion":"success","url":"https://github.com/octo/greeting/actions/runs/1","createdAt":"2023-11-14T22:13:21Z","updatedAt":"2023-11-14T22:23:21Z"}]`)}[branch], nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -3601,9 +3602,9 @@ func TestRun(t *testing.T) {
 				return tt.headCommit()
 			}
 
-			readWorkflows := func(root string) ([]change.WorkflowFile, error) {
+			filesOf := func(root string) fs.FS {
 				unheld = unheld || !held
-				return tt.readWorkflows(root)
+				return tt.filesOf(root)
 			}
 
 			runs := func(branch string) ([]byte, error) {
@@ -3665,7 +3666,7 @@ func TestRun(t *testing.T) {
 				return []byte(tt.reviews[number]), nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, tt.runCostCheck, nil, nil, readWorkflows, tt.readPolicies, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, headCommit, push, pullRequests, runs, reviews, merge, readSettings, open, readChecks, readRules, changed, nil, changedLines, subjects, diff, nil, nil, tt.runCostCheck, nil, nil, filesOf, tt.readPolicies, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(merged, tt.wantMerged) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(slept, tt.wantSlept) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, merged %v, kept %v, dropped %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, merged, kept, dropped, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantMerged, tt.wantKept, tt.wantDropped, tt.wantStderr)

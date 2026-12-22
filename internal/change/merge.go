@@ -3,6 +3,7 @@ package change
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error), list []byte) (Decision, error) {
+func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), repository func() (fs.FS, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error), list []byte) (Decision, error) {
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -177,9 +178,9 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	}
 	onward := HeadOnward{Head: head, After: commits[at+1:]}
-	files, err := workflows()
+	files, err := repository()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the workflows: %w", err)
+		return nil, fmt.Errorf("cannot read the workflows: cannot find the root of the repository: %w", err)
 	}
 	expected, err := ParseWorkflows(files, changed)
 	if err != nil {

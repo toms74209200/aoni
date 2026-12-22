@@ -2,21 +2,17 @@ package change
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-type WorkflowEntry string
-
 type WorkflowName string
-
-type WorkflowFile struct {
-	Path    string
-	Content []byte
-}
 
 //sumtype:decl
 type baseFilter interface {
@@ -56,18 +52,6 @@ type ignoringPaths struct {
 type pullRequestFilters struct {
 	base  baseFilter
 	files filesFilter
-}
-
-func ParseWorkflowEntries(names []string) []WorkflowEntry {
-	entries := []WorkflowEntry{}
-	for _, suffix := range []string{".yml", ".yaml"} {
-		for _, name := range names {
-			if strings.HasSuffix(name, suffix) {
-				entries = append(entries, WorkflowEntry(name))
-			}
-		}
-	}
-	return entries
 }
 
 func (anyBase) expects(Changed) bool { return true }
@@ -125,15 +109,32 @@ func (f *pullRequestFilters) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-func ParseWorkflows(files []WorkflowFile, changed Changed) ([]WorkflowName, error) {
+func ParseWorkflows(repository fs.FS, changed Changed) ([]WorkflowName, error) {
+	dir := path.Join(".github", "workflows")
+	entries, err := fs.ReadDir(repository, dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("cannot read the workflows: %w", err)
+	}
+	files := []string{}
+	for _, suffix := range []string{".yml", ".yaml"} {
+		for _, entry := range entries {
+			if strings.HasSuffix(entry.Name(), suffix) {
+				files = append(files, path.Join(dir, entry.Name()))
+			}
+		}
+	}
 	expected := []WorkflowName{}
 	for _, file := range files {
+		content, err := fs.ReadFile(repository, file)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the workflows: %w", err)
+		}
 		var workflow struct {
 			Name string    `yaml:"name"`
 			On   yaml.Node `yaml:"on"`
 		}
-		if err := yaml.Unmarshal(file.Content, &workflow); err != nil {
-			return nil, fmt.Errorf("the workflow %s is no workflow of YAML: %w", file.Path, err)
+		if err := yaml.Unmarshal(content, &workflow); err != nil {
+			return nil, fmt.Errorf("the workflow %s is no workflow of YAML: %w", file, err)
 		}
 		var events []*yaml.Node
 		switch workflow.On.Kind {
@@ -153,11 +154,11 @@ func ParseWorkflows(files []WorkflowFile, changed Changed) ([]WorkflowName, erro
 		filters := pullRequestFilters{base: anyBase{}, files: anyFiles{}}
 		if workflow.On.Kind == yaml.MappingNode {
 			if err := workflow.On.Content[2*at+1].Decode(&filters); err != nil {
-				return nil, fmt.Errorf("the filters of pull_request of the workflow %s are no lists of patterns: %w", file.Path, err)
+				return nil, fmt.Errorf("the filters of pull_request of the workflow %s are no lists of patterns: %w", file, err)
 			}
 		}
 		if filters.base.expects(changed) && filters.files.expects(changed) {
-			expected = append(expected, WorkflowName(cmp.Or(workflow.Name, file.Path)))
+			expected = append(expected, WorkflowName(cmp.Or(workflow.Name, file)))
 		}
 	}
 	return expected, nil
