@@ -40,11 +40,11 @@ type reviewVerdict interface {
 	reviewVerdict()
 }
 
-type approvedOn struct {
+type approvingVerdict struct {
 	Submitted time.Time
 }
 
-type changesOn struct {
+type requestingVerdict struct {
 	At     int
 	Change RequestedChange
 }
@@ -53,8 +53,8 @@ func (ChangesRequested) reviewers()  {}
 func (AwaitingReviewers) reviewers() {}
 func (ReviewersApproved) reviewers() {}
 
-func (approvedOn) reviewVerdict() {}
-func (changesOn) reviewVerdict()  {}
+func (approvingVerdict) reviewVerdict()  {}
+func (requestingVerdict) reviewVerdict() {}
 
 func ParseReviewers(author string, requested []string, onward HeadOnward, opened time.Time, list []byte) (Reviewers, error) {
 	names := slices.Clone(requested)
@@ -101,9 +101,9 @@ func ParseReviewers(author string, requested []string, onward HeadOnward, opened
 					delete(verdicts, login)
 					continue
 				}
-				verdicts[login] = approvedOn{Submitted: review.SubmittedAt}
+				verdicts[login] = approvingVerdict{Submitted: review.SubmittedAt}
 				if review.State == "CHANGES_REQUESTED" {
-					verdicts[login] = changesOn{At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
+					verdicts[login] = requestingVerdict{At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
 				}
 			case "DISMISSED":
 				delete(verdicts, login)
@@ -113,20 +113,20 @@ func ParseReviewers(author string, requested []string, onward HeadOnward, opened
 			}
 		}
 	}
-	var changes []changesOn
+	var changes []requestingVerdict
 	var waiting []string
 	var approved []time.Time
 	for _, name := range names {
 		switch v := verdicts[name].(type) {
-		case approvedOn:
+		case approvingVerdict:
 			approved = append(approved, v.Submitted)
-		case changesOn:
+		case requestingVerdict:
 			changes = append(changes, v)
 		case nil:
 			waiting = append(waiting, name)
 		}
 	}
-	slices.SortFunc(changes, func(a, b changesOn) int { return cmp.Compare(a.At, b.At) })
+	slices.SortFunc(changes, func(a, b requestingVerdict) int { return cmp.Compare(a.At, b.At) })
 	if len(changes) > 0 {
 		requested := ChangesRequested{First: changes[0].Change, Rest: []RequestedChange{}}
 		for _, c := range changes[1:] {
