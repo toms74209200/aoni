@@ -1054,6 +1054,7 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold no "ci-time"
 
   @skip
+  @sha:faf784634cb3
   Scenario: A merged change records the time of CI over the runs of its head and of a commit after it
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -1067,6 +1068,7 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "ci-time" at 24
 
   @skip
+  @sha:aadd26ad64fc
   Scenario: A merged change whose commit after the branch head has no run records the time of CI of its head
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line
@@ -1102,6 +1104,7 @@ Feature: Measuring the process of merged changes against its own history
     And the measures recorded for the change "add-greeting" hold "review-time" at 20
 
   @skip
+  @sha:99dfe8424141
   Scenario: A merged change records the time of the reviewers to the last approval of its head or of a commit after it
     Given a git repository on the branch "add-greeting"
     And the change has come to an open pull request with 1 changed line after it was created a day before
