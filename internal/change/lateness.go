@@ -6,20 +6,28 @@ import (
 )
 
 type Lateness struct {
-	since  Extent
-	before Extent
+	Since  Lines
+	Before Lines
 }
 
-func ParseLateness(since string, before string) (Lateness, error) {
-	added, err := ParseExtent(since, "")
+func ParseLateness(since func() ([]byte, error), before func() ([]byte, error)) (Lateness, error) {
+	sinceReview, err := since()
+	if err != nil {
+		return Lateness{}, fmt.Errorf("cannot diff the change since the latest review: %w", err)
+	}
+	upToReview, err := before()
+	if err != nil {
+		return Lateness{}, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
+	}
+	added, err := parseLines(string(sinceReview))
 	if err != nil {
 		return Lateness{}, err
 	}
-	removed, err := ParseExtent(before, "")
+	removed, err := parseLines(string(upToReview))
 	if err != nil {
 		return Lateness{}, err
 	}
-	return Lateness{since: added, before: removed}, nil
+	return Lateness{Since: added, Before: removed}, nil
 }
 
 func (l Lateness) Judge(placed Placed) Violations {
@@ -30,10 +38,10 @@ func (l Lateness) Judge(placed Placed) Violations {
 			case FileLine:
 				switch p.Side.(type) {
 				case NewSide:
-					_, added := l.since.lines[p]
+					_, added := l.Since[p]
 					return added
 				case OldSide:
-					_, removed := l.before.lines[p]
+					_, removed := l.Before[p]
 					return !removed
 				}
 			case Commit:

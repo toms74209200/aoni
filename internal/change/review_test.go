@@ -375,7 +375,7 @@ func TestParseReviewViolations(t *testing.T) {
 			`findings[0].a is not a field of a must finding`,
 			`findings[0].x is not a field of a must finding`,
 		}},
-		{name: "when ParseReview with a caused_by of no place and a repeats of no must finding then returns them after the fields", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [], "repeats": 1, "title": "t"}]}`, limit: 10, extent: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, policies: Policies{{ID: "p", Text: "t", Example: NoExample{}, Review: true}}, want: []string{
+		{name: "when ParseReview with a caused_by of no place and a repeats of no must finding then returns them after the fields", input: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "f", "caused_by": [], "repeats": 1, "title": "t"}]}`, limit: 10, extent: Extent{Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, policies: Policies{{ID: "p", Text: "t", Example: NoExample{}, Review: true}}, want: []string{
 			`findings[0].caused_by holds no place`,
 			`findings[0].title is not a field of a must finding`,
 			`findings[0].repeats 1 names no must finding of the latest review`,
@@ -388,7 +388,7 @@ func TestParseReviewViolations(t *testing.T) {
 			`findings[4].cases[0] is empty, null or only white space`,
 			`findings[4].cases[2] is empty, null or only white space`,
 		}},
-		{name: "when ParseReview with violations judged apart then returns them among those of their finding", input: `{"findings": [{"x": 1, "fix": "f", "evidence": "eeee", "at": [{"file": "README.md", "line": 1}], "policy": "p", "severity": "must"}, {"severity": "nit", "fix": ""}, {"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "ffff"}]}`, limit: 3, extent: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, lateness: Lateness{since: Extent{lines: map[FileLine]struct{}{}}, before: Extent{lines: map[FileLine]struct{}{}}}, policies: Policies{{ID: "p", Text: "t", Example: NoExample{}, Review: true}}, want: []string{
+		{name: "when ParseReview with violations judged apart then returns them among those of their finding", input: `{"findings": [{"x": 1, "fix": "f", "evidence": "eeee", "at": [{"file": "README.md", "line": 1}], "policy": "p", "severity": "must"}, {"severity": "nit", "fix": ""}, {"severity": "must", "policy": "p", "at": [{"file": "a.go", "line": 1}], "evidence": "e", "fix": "ffff"}]}`, limit: 3, extent: Extent{Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, lateness: Lateness{Since: Lines{}, Before: Lines{}}, policies: Policies{{ID: "p", Text: "t", Example: NoExample{}, Review: true}}, want: []string{
 			`findings[0].evidence has 4 characters, more than max-comment-length 3`,
 			`findings[0].x is not a field of a must finding`,
 			`findings[0].at[0] {"file":"README.md","line":1} is outside the change`,
@@ -401,7 +401,7 @@ func TestParseReviewViolations(t *testing.T) {
 			`findings[0].cases[0] has 11 characters, more than max-comment-length 10`,
 			`findings[0].cases[1] is empty, null or only white space`,
 		}},
-		{name: "when ParseReview with policies not marked for review then returns each among the violations of its finding", input: `{"findings": [{"severity": "must", "policy": "u", "at": [{"file": "a.go", "line": 1}], "evidence": "", "fix": "f"}, {"severity": "nit", "fix": "f", "policy": "n", "z": 1}]}`, limit: 10, extent: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, lateness: Lateness{since: Extent{lines: map[FileLine]struct{}{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, before: Extent{lines: map[FileLine]struct{}{}}}, policies: Policies{{ID: "u", Text: "t", Example: NoExample{}}}, want: []string{
+		{name: "when ParseReview with policies not marked for review then returns each among the violations of its finding", input: `{"findings": [{"severity": "must", "policy": "u", "at": [{"file": "a.go", "line": 1}], "evidence": "", "fix": "f"}, {"severity": "nit", "fix": "f", "policy": "n", "z": 1}]}`, limit: 10, extent: Extent{Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, lateness: Lateness{Since: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}, Before: Lines{}}, policies: Policies{{ID: "u", Text: "t", Example: NoExample{}}}, want: []string{
 			`findings[0].policy "u" is not marked for review`,
 			`findings[0].evidence is empty, null or only white space`,
 			`findings[1].policy is not a field of a nit finding`,
