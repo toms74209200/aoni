@@ -1,6 +1,9 @@
 package change
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type EditPass struct {
 	Tree Tree `json:"tree"`
@@ -30,6 +33,7 @@ type Remisbehaved struct {
 }
 
 type Edited struct {
+	Tree    Tree
 	Changed string
 }
 
@@ -38,17 +42,25 @@ func (Refailed) edit()     {}
 func (Remisbehaved) edit() {}
 func (Edited) edit()       {}
 
-func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved LedgerRead, headTree func() (string, error), changedSince func(Tree, Tree) (string, error)) (Edit, error) {
+func ParseEdit(workingTree func() (string, error), passed func() LedgerRead, failed func() LedgerRead, misbehaved func() LedgerRead, headTree func() ([]byte, error), changedSince func(Tree, Tree) ([]byte, error)) (Edit, error) {
+	hash, err := workingTree()
+	if err != nil {
+		return nil, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
+	}
+	working, err := ParseTree(hash)
+	if err != nil {
+		return nil, fmt.Errorf("git gave no hash of the working tree: %w", err)
+	}
 	reported := []struct {
 		what  string
-		read  LedgerRead
+		read  func() LedgerRead
 		again func(string) Edit
 	}{
 		{what: "failed edit check", read: failed, again: func(report string) Edit { return Refailed{Report: report} }},
 		{what: "misbehaving edit check", read: misbehaved, again: func(report string) Edit { return Remisbehaved{Report: report} }},
 	}
 	for _, r := range reported {
-		switch f := r.read.(type) {
+		switch f := r.read().(type) {
 		case Present:
 			var id, report string
 			if err := parseTargets(r.what, f.Content, map[string]field{"tree": text(&id), "report": text(&report)}); err != nil {
@@ -74,9 +86,9 @@ func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved Le
 		if err != nil {
 			return nil, fmt.Errorf("cannot read what changed since the last edit check that passed: %w", err)
 		}
-		return Edited{Changed: changed}, nil
+		return Edited{Tree: working, Changed: string(changed)}, nil
 	}
-	switch p := passed.(type) {
+	switch p := passed().(type) {
 	case Present:
 		var id string
 		if err := parseTargets("passed edit check", p.Content, map[string]field{"tree": text(&id)}); err != nil {
@@ -95,7 +107,7 @@ func ParseEdit(working Tree, passed LedgerRead, failed LedgerRead, misbehaved Le
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
 	}
-	tree, err := ParseTree(id)
+	tree, err := ParseTree(strings.TrimSuffix(string(id), "\n"))
 	if err != nil {
 		return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
 	}

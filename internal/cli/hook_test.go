@@ -22,47 +22,45 @@ import (
 
 func TestRunHook(t *testing.T) {
 	tests := []struct {
-		name           string
-		args           []string
-		head           func() (change.Branches, error)
-		read           change.LedgerRead
-		editPassed     change.LedgerRead
-		editFailed     change.LedgerRead
-		editMisbehaved change.LedgerRead
-		rules          []change.RuleFile
-		recording      change.Recording
-		failures       int
-		settings       string
-		exited         change.Exited
-		stdout         io.Writer
-		want           int
-		wantStdout     string
-		wantErr        error
-		wantStderr     string
-		dir            string
-		entry          string
-		root           string
-		tree           string
-		diff           string
+		name       string
+		args       []string
+		head       func() (change.Branches, error)
+		read       change.LedgerRead
+		unchecked  change.Edit
+		rules      []change.RuleFile
+		recording  change.Recording
+		failures   int
+		settings   string
+		exited     change.Exited
+		stdout     io.Writer
+		want       int
+		wantStdout string
+		wantErr    error
+		wantStderr string
+		dir        string
+		entry      string
+		root       string
+		tree       string
+		diff       string
 	}{
 		{name: "when Run with hook edit in Editing on the tree of a failed edit check then returns 0 blocking with its report as JSON", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, editFailed: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","report":"found TODO"}`)}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: found TODO\\n\",\"decision\":\"block\",\"reason\":\"Error: found TODO\\n\",\"followup_message\":\"Error: found TODO\\n\",\"additional_context\":\"Error: found TODO\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Refailed{Report: "found TODO"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: found TODO\\n\",\"decision\":\"block\",\"reason\":\"Error: found TODO\\n\",\"followup_message\":\"Error: found TODO\\n\",\"additional_context\":\"Error: found TODO\\n\"}\n"},
 		{name: "when Run with hook edit in Editing with a newly run check of edit failing then returns 0 blocking with its report as JSON", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, editPassed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"decision\":\"block\",\"reason\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"followup_message\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"additional_context\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"decision\":\"block\",\"reason\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"followup_message\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"additional_context\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\"}\n"},
 		{name: "when Run with hook edit in Editing with a newly run check of edit misbehaving then returns 0 showing its report as JSON without blocking", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, editPassed: change.Present{Content: []byte(`{"tree":"9bc0b5c8a3a0b8e2c1d0d3c0b6a1f0e9d8c7b6a5"}`)}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\"}\n"},
 		{name: "when Run with hook edit in Editing on the tree of a misbehaving edit check then returns 0 showing its report as JSON without blocking", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, editMisbehaved: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","report":"sh: 1: scripts/lint.sh: not found"}`)}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: sh: 1: scripts/lint.sh: not found\\n\",\"systemMessage\":\"Error: sh: 1: scripts/lint.sh: not found\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Remisbehaved{Report: "sh: 1: scripts/lint.sh: not found"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: sh: 1: scripts/lint.sh: not found\\n\",\"systemMessage\":\"Error: sh: 1: scripts/lint.sh: not found\\n\"}\n"},
 		{name: "when Run with hook edit on the default branch then returns 0 with the code 0 as JSON neither blocking nor showing", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "trunk", RemoteHeads: []string{"trunk"}}, nil
-		}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":0,\"report\":\"\"}\n"},
+		}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":0,\"report\":\"\"}\n"},
 		{name: "when Run with hook edit outside Editing then returns 0 with the code 0 as JSON neither blocking nor showing", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Absent{}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":0,\"report\":\"\"}\n"},
+		}, read: change.Absent{}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":0,\"report\":\"\"}\n"},
 		{name: "when Run with hook task in Editing with every check passing then returns 0 blocking with aoni next as JSON", args: []string{"hook", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, exited: change.Exited{Code: 0, Output: []byte("ok\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", want: 0, wantStdout: "{\"code\":0,\"report\":\"\",\"decision\":\"block\",\"reason\":\"aoni guard task passed and the change is in AgentReview; run aoni next for what to do there\",\"followup_message\":\"aoni guard task passed and the change is in AgentReview; run aoni next for what to do there\",\"additional_context\":\"aoni guard task passed and the change is in AgentReview; run aoni next for what to do there\"}\n"},
@@ -131,8 +129,8 @@ func TestRunHook(t *testing.T) {
 					Approval: func(change.ReviewIndex) change.LedgerRead {
 						return change.Absent{}
 					},
-					EditPassed: func() change.LedgerRead {
-						return cmp.Or[change.LedgerRead](tt.editPassed, change.Absent{})
+					Unchecked: func() (change.Edit, error) {
+						return tt.unchecked, nil
 					},
 					PassEdit: func(change.EditPass) error {
 						return nil
@@ -150,12 +148,6 @@ func TestRunHook(t *testing.T) {
 						Record: func(change.NextDirection, change.RuleRunIndex, change.TransitionRun) change.Recording {
 							return change.Recorded{}
 						},
-					},
-					EditFailed: func() change.LedgerRead {
-						return cmp.Or[change.LedgerRead](tt.editFailed, change.Absent{})
-					},
-					EditMisbehaved: func() change.LedgerRead {
-						return cmp.Or[change.LedgerRead](tt.editMisbehaved, change.Absent{})
 					},
 					Declare: func(change.Round) change.Recording {
 						return change.Recorded{}
@@ -192,9 +184,6 @@ func TestRunHook(t *testing.T) {
 			changed := func(change.Known, change.Tree) (string, error) {
 				return tt.diff, nil
 			}
-			changedSince := func(change.Tree, change.Tree) (string, error) {
-				return tt.diff, nil
-			}
 			runCheck := func(string, change.Command) (change.Exited, error) {
 				return tt.exited, nil
 			}
@@ -206,7 +195,7 @@ func TestRunHook(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, changedSince, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -540,7 +529,7 @@ func TestRunHookTokens(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) || !reflect.DeepEqual(steps, tt.wantSteps) {
 				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, steps, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt, tt.wantSteps)
