@@ -6585,7 +6585,8 @@ func TestRunReviewBudget(t *testing.T) {
 		readSettings func(string) ([]byte, error)
 		reviewing    change.Recording
 		diff         string
-		interdiff    map[[2]change.Tree]string
+		since        map[[2]change.Tree]change.Lateness
+		sinceErr     error
 		stderr       io.Writer
 		want         int
 		wantErr      error
@@ -6627,7 +6628,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", interdiff: map[[2]change.Tree]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n"}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", since: map[[2]change.Tree]change.Lateness{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: {Since: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte(""), nil
@@ -6640,11 +6641,24 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", interdiff: map[[2]change.Tree]string{}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte(""), nil
 		}, reviewing: change.Recorded{}, want: 1, wantErr: errors.New("findings[0].at is late: none of its places is touched by the change since the latest review, which is the lines the diff from the tree the latest review recorded to the tree of the branch head adds, the lines it removes that were in the file when the branch was created, and the commits of the change; a must finding is found in the round its place is shown, or names in repeats the must finding of the latest review it finds left unfixed")},
+		{name: "when Run with review of a must finding and what was written since the latest review that cannot be read then returns 2 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", sinceErr: errors.New("cannot diff the change since the latest review: bad object"), stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte(""), nil
+		}, reviewing: change.Recorded{}, want: 2, wantErr: errors.New("cannot diff the change since the latest review: bad object")},
 		{name: "when Run with review of a late must finding with the refusal turned off then returns 0 recording it", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -6653,7 +6667,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", interdiff: map[[2]change.Tree]string{}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review.findings]\nno-late-must = false\n"), nil
@@ -6666,7 +6680,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", interdiff: map[[2]change.Tree]string{{"1111111111111111111111111111111111111111", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n"}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
+		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 2, reviews: []string{`{"findings":[{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}],"tree":"1111111111111111111111111111111111111111"}`}, diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.review.findings]\nno-late-must = 1\n"), nil
@@ -6857,11 +6871,11 @@ func TestRunReviewBudget(t *testing.T) {
 				return tt.diff, nil
 			}
 
-			interdiff := func(from change.Tree, to change.Tree) (string, error) {
-				return tt.interdiff[[2]change.Tree{from, to}], nil
+			writtenSince := func(_ change.Known, seen change.Kept, written change.Extent) (change.Lateness, error) {
+				return tt.since[[2]change.Tree{seen.Tree, written.Tree}], tt.sinceErr
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, tt.readSettings, open, nil, nil, nil, nil, subjects, diff, interdiff, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, tt.readSettings, open, nil, nil, nil, nil, subjects, diff, writtenSince, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
 				return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'")}}, nil
 			}, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 

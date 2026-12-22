@@ -12,12 +12,13 @@ import (
 func TestParseExtent(t *testing.T) {
 	tests := []struct {
 		name     string
+		tree     Tree
 		diff     string
 		subjects string
 		want     Extent
 		wantErr  string
 	}{
-		{name: "when ParseExtent with nothing changed then returns no line and no commit", diff: "", subjects: "", want: Extent{Lines: Lines{}}, wantErr: `<nil>`},
+		{name: "when ParseExtent with nothing changed then returns the tree with no line and no commit", tree: "1111111111111111111111111111111111111111", diff: "", subjects: "", want: Extent{Tree: "1111111111111111111111111111111111111111", Lines: Lines{}}, wantErr: `<nil>`},
 		{name: "when ParseExtent with a file added then returns its lines", diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", subjects: "", want: Extent{Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, wantErr: `<nil>`},
 		{name: "when ParseExtent with a diff of no ranges then returns an error naming it", diff: "@@ -1\n", subjects: "", want: Extent{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
 		{name: "when ParseExtent with commits then returns their hashes", diff: "", subjects: "1111111111111111111111111111111111111111 Add a\n2222222222222222222222222222222222222222 Add b\n", want: Extent{Lines: Lines{}, Commits: []CommitID{"1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"}}, wantErr: `<nil>`},
@@ -25,7 +26,7 @@ func TestParseExtent(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseExtent(tt.diff, tt.subjects)
+			got, err := ParseExtent(tt.tree, tt.diff, tt.subjects)
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)

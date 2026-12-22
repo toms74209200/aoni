@@ -10,12 +10,20 @@ type Lateness struct {
 	Before Lines
 }
 
-func ParseLateness(since string, before string) (Lateness, error) {
-	added, err := parseLines(since)
+func ParseLateness(since func() ([]byte, error), before func() ([]byte, error)) (Lateness, error) {
+	sinceReview, err := since()
+	if err != nil {
+		return Lateness{}, fmt.Errorf("cannot diff the change since the latest review: %w", err)
+	}
+	upToReview, err := before()
+	if err != nil {
+		return Lateness{}, fmt.Errorf("cannot diff the change up to the latest review: %w", err)
+	}
+	added, err := parseLines(string(sinceReview))
 	if err != nil {
 		return Lateness{}, err
 	}
-	removed, err := parseLines(before)
+	removed, err := parseLines(string(upToReview))
 	if err != nil {
 		return Lateness{}, err
 	}

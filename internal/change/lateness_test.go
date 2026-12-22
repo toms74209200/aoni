@@ -3,6 +3,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -11,20 +12,28 @@ import (
 
 func TestParseLateness(t *testing.T) {
 	tests := []struct {
-		name    string
-		since   string
-		before  string
-		want    Lateness
-		wantErr string
+		name      string
+		since     string
+		sinceErr  error
+		before    string
+		beforeErr error
+		want      Lateness
+		wantErr   string
 	}{
 		{name: "when ParseLateness with nothing changed on either side then returns no line on either", since: "", before: "", want: Lateness{Since: Lines{}, Before: Lines{}}, wantErr: `<nil>`},
 		{name: "when ParseLateness with a line added since and a line removed before then returns each on its side", since: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", before: "--- a/b.go\n+++ b/b.go\n@@ -2 +1,0 @@\n-b\n", want: Lateness{Since: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}, Before: Lines{{File: "b.go", Line: 2, Side: OldSide{}}: {}}}, wantErr: `<nil>`},
 		{name: "when ParseLateness with a diff since that is not one then returns an error naming it", since: "@@ -1\n", before: "", want: Lateness{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
+		{name: "when ParseLateness with a change since the latest review git cannot diff then returns an error saying so", sinceErr: errors.New("bad object"), want: Lateness{}, wantErr: `cannot diff the change since the latest review: bad object`},
+		{name: "when ParseLateness with a change up to the latest review git cannot diff then returns an error saying so", beforeErr: errors.New("bad object"), want: Lateness{}, wantErr: `cannot diff the change up to the latest review: bad object`},
 		{name: "when ParseLateness with a diff before that is not one then returns an error naming it", since: "", before: "@@ -1\n", want: Lateness{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseLateness(tt.since, tt.before)
+			got, err := ParseLateness(func() ([]byte, error) {
+				return []byte(tt.since), tt.sinceErr
+			}, func() ([]byte, error) {
+				return []byte(tt.before), tt.beforeErr
+			})
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)

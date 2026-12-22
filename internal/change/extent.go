@@ -8,16 +8,17 @@ import (
 )
 
 type Extent struct {
+	Tree    Tree
 	Lines   Lines
 	Commits []CommitID
 }
 
-func ParseExtent(diff string, subjects string) (Extent, error) {
+func ParseExtent(tree Tree, diff string, subjects string) (Extent, error) {
 	lines, err := parseLines(diff)
 	if err != nil {
 		return Extent{}, err
 	}
-	extent := Extent{Lines: lines}
+	extent := Extent{Tree: tree, Lines: lines}
 	for line := range strings.Lines(subjects) {
 		hash, _, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		commit, err := ParseCommitID(hash)
