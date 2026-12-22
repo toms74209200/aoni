@@ -686,9 +686,32 @@ def update_pull_request(fake_gh, change):
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
+@given("a commit has been pushed to the pull request after the branch head")
+def commit_pushed_after_head(fake_gh, workspace, environment):
+    """Makes gh give a commit after the branch head as the last of the pull request, as when CI pushes one."""
+    after = subprocess.run(
+        ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Pushed by CI"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    pushed = commit(workspace, environment, after)
+    update_pull_request(fake_gh, lambda pr: pr["commits"].append(pushed))
+
+
+def commit_named(fake_gh, workspace, environment, name):
+    """Gives the sha of the commit a scenario names, that of the last commit from what gh gives of the pull request."""
+    if name == "the last commit of the pull request":
+        (pr,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+        return pr["commits"][-1]["oid"]
+    return commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[name])["oid"]
+
+
 @given(
     parsers.re(
-        r"a run on (?P<revision>the branch head|the commit before the branch head) created (?P<created>[\d.]+) minutes? ago "
+        r"a run on (?P<revision>the branch head|the commit before the branch head|the last commit of the pull request) created (?P<created>[\d.]+) minutes? ago "
         r"and updated (?P<updated>[\d.]+) minutes? ago"
     )
 )
@@ -698,7 +721,7 @@ def run_created_and_updated(fake_gh, workspace, environment, revision, created, 
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
     ).stdout.strip()
     number = len(json.loads((fake_gh / "github.json").read_text())["runs"]) + 1
-    sha = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
+    sha = commit_named(fake_gh, workspace, environment, revision)
     add_fake_run(
         fake_gh,
         {
@@ -727,13 +750,13 @@ def pull_request_opened_ago(fake_gh, minutes):
 
 @given(
     parsers.re(
-        r'"(?P<reviewer>[^"]+)" has (?P<review>approved|commented on) the branch head on the pull request '
-        r"(?P<minutes>[\d.]+) minutes ago"
+        r'"(?P<reviewer>[^"]+)" has (?P<review>approved|commented on) '
+        r"(?P<revision>the branch head on the pull request|the last commit of the pull request) (?P<minutes>[\d.]+) minutes ago"
     )
 )
-def reviewed_ago(fake_gh, workspace, environment, reviewer, review, minutes):
-    """Makes gh give the review of the user on the branch head after the others, submitted minutes ago, as the REST API gives it."""
-    oid = commit(workspace, environment)["oid"]
+def reviewed_ago(fake_gh, workspace, environment, reviewer, review, revision, minutes):
+    """Makes gh give the review of the user on the commit after the others, submitted minutes ago, as the REST API gives it."""
+    oid = commit_named(fake_gh, workspace, environment, revision.removesuffix(" on the pull request"))
 
     def reviewed(pr):
         pr["reviews"].append(
