@@ -1210,15 +1210,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		"guard edit": func(state change.State, changeLedger ledger.Ledger, _ change.Facts, _ change.Known, _ string) (int, error) {
 			switch s := state.(type) {
 			case change.Editing:
-				id, err := workingTree()
-				if err != nil {
-					return 2, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
-				}
-				tree, err := change.ParseTree(id)
-				if err != nil {
-					return 2, fmt.Errorf("git gave no hash of the working tree: %w", err)
-				}
-				edit, err := change.ParseEdit(tree, changeLedger.EditPassed(), changeLedger.EditFailed(), changeLedger.EditMisbehaved(), headTree, changedSince)
+				edit, err := change.ParseEdit(workingTree, changeLedger.EditPassed, changeLedger.EditFailed, changeLedger.EditMisbehaved, headTree, changedSince)
 				if err != nil {
 					return 2, err
 				}
