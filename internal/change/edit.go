@@ -1,6 +1,9 @@
 package change
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type EditPass struct {
 	Tree Tree `json:"tree"`
@@ -39,7 +42,7 @@ func (Refailed) edit()     {}
 func (Remisbehaved) edit() {}
 func (Edited) edit()       {}
 
-func ParseEdit(workingTree func() (string, error), passed func() LedgerRead, failed func() LedgerRead, misbehaved func() LedgerRead, headTree func() (string, error), changedSince func(Tree, Tree) (string, error)) (Edit, error) {
+func ParseEdit(workingTree func() (string, error), passed func() LedgerRead, failed func() LedgerRead, misbehaved func() LedgerRead, headTree func() ([]byte, error), changedSince func(Tree, Tree) ([]byte, error)) (Edit, error) {
 	hash, err := workingTree()
 	if err != nil {
 		return nil, fmt.Errorf("cannot compute the hash of the working tree: %w", err)
@@ -83,7 +86,7 @@ func ParseEdit(workingTree func() (string, error), passed func() LedgerRead, fai
 		if err != nil {
 			return nil, fmt.Errorf("cannot read what changed since the last edit check that passed: %w", err)
 		}
-		return Edited{Tree: working, Changed: changed}, nil
+		return Edited{Tree: working, Changed: string(changed)}, nil
 	}
 	switch p := passed().(type) {
 	case Present:
@@ -104,7 +107,7 @@ func ParseEdit(workingTree func() (string, error), passed func() LedgerRead, fai
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the tree of the branch head: %w", err)
 	}
-	tree, err := ParseTree(id)
+	tree, err := ParseTree(strings.TrimSuffix(string(id), "\n"))
 	if err != nil {
 		return nil, fmt.Errorf("git gave no tree of the branch head: %w", err)
 	}

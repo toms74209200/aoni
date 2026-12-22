@@ -3,7 +3,9 @@
 package ledger
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -234,6 +236,63 @@ func TestOpen(t *testing.T) {
 
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Open() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOpenUnchecked(t *testing.T) {
+	tests := []struct {
+		name         string
+		arrange      *exec.Cmd
+		branch       string
+		creation     change.Known
+		passes       []change.EditPass
+		failures     []change.EditFailure
+		misbehaviors []change.EditMisbehavior
+		want         change.Edit
+		wantErr      string
+	}{
+		{name: "when Open with no edit check recorded and work on the branch head then returns nothing unchecked", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, want: change.Unedited{}, wantErr: `<nil>`},
+		{name: "when Open with no edit check recorded and a changed and an untracked file then returns the working tree with both paths ended by NUL", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second && printf 'z\n' > a.txt && printf 'd\n' > d.txt`), branch: "feature", creation: change.Known{Entry: "entry"}, want: change.Edited{Tree: "7409f9bc6e4466a07312c0cfeaa841fe7c7d912d", Changed: "a.txt\x00d.txt\x00"}, wantErr: `<nil>`},
+		{name: "when Open with an edit passed on the working tree then returns nothing unchecked", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second && printf 'z\n' > a.txt && printf 'd\n' > d.txt`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "7409f9bc6e4466a07312c0cfeaa841fe7c7d912d"}}, want: change.Unedited{}, wantErr: `<nil>`},
+		{name: "when Open with a file added since the edit that passed then returns its path as unchecked", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "08585692ce06452da6f82ae66b90d98b55536fca"}}, want: change.Edited{Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Changed: "b.txt\x00"}, wantErr: `<nil>`},
+		{name: "when Open with a file removed since the edit that passed then returns its path as unchecked", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second && git reset -q --hard HEAD~1`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "f4b354863caa9cea99b95422c9dab70465757d87"}}, want: change.Edited{Tree: "08585692ce06452da6f82ae66b90d98b55536fca", Changed: "b.txt\x00"}, wantErr: `<nil>`},
+		{name: "when Open with a file renamed since the edit that passed then returns the old and the new path as unchecked", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf '1\n2\n3\n4\n5\n' > a.txt && git add a.txt && git commit -q -m first && git mv a.txt c.txt && printf '1\n2\n3\n4\n6\n' > c.txt`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "c2198acc77776c79895429177e90f30bd09b62df"}}, want: change.Edited{Tree: "2b048cc3d08edcb97637dbefee4cf7a0370f339e", Changed: "a.txt\x00c.txt\x00"}, wantErr: `<nil>`},
+		{name: "when Open with an edit passed twice then returns what is unchecked since the last pass", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "f4b354863caa9cea99b95422c9dab70465757d87"}, {Tree: "08585692ce06452da6f82ae66b90d98b55536fca"}}, want: change.Edited{Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Changed: "b.txt\x00"}, wantErr: `<nil>`},
+		{name: "when Open with an edit failed twice on the working tree then returns the last failure", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, failures: []change.EditFailure{{Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Report: "r1"}, {Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Report: "r2"}}, want: change.Refailed{Report: "r2"}, wantErr: `<nil>`},
+		{name: "when Open with an edit misbehaving twice on the working tree then returns the last misbehavior apart from the failure of another tree", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, failures: []change.EditFailure{{Tree: "08585692ce06452da6f82ae66b90d98b55536fca", Report: "r0"}}, misbehaviors: []change.EditMisbehavior{{Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Report: "r1"}, {Tree: "f4b354863caa9cea99b95422c9dab70465757d87", Report: "r2"}}, want: change.Remisbehaved{Report: "r2"}, wantErr: `<nil>`},
+		{name: "when Open with an edit passed on a tree the repository lacks then returns an error", arrange: exec.Command("sh", "-c", `git init -q -b main && git config user.name aoni && git config user.email aoni@example.com && git config commit.gpgsign false && printf 'a\n' > a.txt && git add a.txt && git commit -q -m first && printf 'b\n' > b.txt && git add b.txt && git commit -q -m second`), branch: "feature", creation: change.Known{Entry: "entry"}, passes: []change.EditPass{{Tree: "c2198acc77776c79895429177e90f30bd09b62df"}}, want: nil, wantErr: `cannot read what changed since the last edit check that passed: exit status 128`},
+		{name: "when Open with no commit on the branch and no edit check recorded then returns an error", arrange: exec.Command("sh", "-c", `git init -q -b main`), branch: "feature", creation: change.Known{Entry: "entry"}, want: nil, wantErr: `cannot read the tree of the branch head: exit status 128`},
+		{name: "when Open with a directory outside a repository then returns an error", arrange: exec.Command("sh", "-c", `true`), branch: "feature", creation: change.Known{Entry: "entry"}, want: nil, wantErr: `cannot compute the hash of the working tree: exit status 128`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if out, err := tt.arrange.CombinedOutput(); err != nil {
+				t.Fatalf("arrange: %v: %s", err, out)
+			}
+			l := Open(t.TempDir(), tt.branch, tt.creation)
+			for _, pass := range tt.passes {
+				if err := l.PassEdit(pass); err != nil {
+					t.Fatalf("arrange: %v", err)
+				}
+			}
+			for _, failure := range tt.failures {
+				if err := l.FailEdit(failure); err != nil {
+					t.Fatalf("arrange: %v", err)
+				}
+			}
+			for _, misbehavior := range tt.misbehaviors {
+				if err := l.MisbehaveEdit(misbehavior); err != nil {
+					t.Fatalf("arrange: %v", err)
+				}
+			}
+
+			got, err := l.Unchecked()
+
+			if got != tt.want || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %#v, %v, want %#v, %s", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

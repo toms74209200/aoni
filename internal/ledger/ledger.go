@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 
 	"github.com/toms74209200/aoni/internal/change"
+	"github.com/toms74209200/aoni/internal/git"
 )
 
 type Ledger struct {
@@ -67,6 +69,7 @@ type Ledger struct {
 	Measure        func(change.StatisticIndex, change.Records) change.Recording
 	ReviewWorkflow func(change.StatisticIndex, change.WorkflowReview) change.Recording
 	DirectProcess  func(change.StatisticIndex, change.HumanDirection) change.Recording
+	Unchecked      func() (change.Edit, error)
 	EditPassed     func() change.LedgerRead
 	EditFailed     func() change.LedgerRead
 	EditMisbehaved func() change.LedgerRead
@@ -326,6 +329,21 @@ func Open(commonDir string, branch string, creation change.Known) Ledger {
 		},
 		DirectProcess: func(index change.StatisticIndex, direction change.HumanDirection) change.Recording {
 			return write(filepath.Join(statistics, fmt.Sprintf("%d.json", index)), direction)
+		},
+		Unchecked: func() (change.Edit, error) {
+			headTree := exec.Command("git", "rev-parse", "--verify", "HEAD^{tree}")
+			headTree.Stderr = os.Stderr
+			return change.ParseEdit(git.WorkingTree, func() change.LedgerRead {
+				return read(editPassed)
+			}, func() change.LedgerRead {
+				return read(editFailed)
+			}, func() change.LedgerRead {
+				return read(editMisbehaved)
+			}, headTree.Output, func(base change.Tree, working change.Tree) ([]byte, error) {
+				changed := exec.Command("git", "diff", "--name-only", "-z", "--no-renames", string(base), string(working), "--")
+				changed.Stderr = os.Stderr
+				return changed.Output()
+			})
 		},
 		EditPassed: func() change.LedgerRead {
 			return read(editPassed)
