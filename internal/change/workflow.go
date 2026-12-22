@@ -116,27 +116,31 @@ func ParseWorkflows(root string, readDir func(string) ([]fs.DirEntry, error), re
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("cannot read the workflows: %w", err)
 	}
-	names := []string{}
+	type workflowFile struct {
+		path    string
+		content []byte
+	}
+	files := []workflowFile{}
 	for _, suffix := range []string{".yml", ".yaml"} {
 		for _, entry := range entries {
-			if strings.HasSuffix(entry.Name(), suffix) {
-				names = append(names, entry.Name())
+			if !strings.HasSuffix(entry.Name(), suffix) {
+				continue
 			}
+			content, err := readFile(filepath.Join(dir, entry.Name()))
+			if err != nil {
+				return nil, fmt.Errorf("cannot read the workflows: %w", err)
+			}
+			files = append(files, workflowFile{path: path.Join(".github", "workflows", entry.Name()), content: content})
 		}
 	}
 	expected := []WorkflowName{}
-	for _, name := range names {
-		file := path.Join(".github", "workflows", name)
-		content, err := readFile(filepath.Join(dir, name))
-		if err != nil {
-			return nil, fmt.Errorf("cannot read the workflows: %w", err)
-		}
+	for _, file := range files {
 		var workflow struct {
 			Name string    `yaml:"name"`
 			On   yaml.Node `yaml:"on"`
 		}
-		if err := yaml.Unmarshal(content, &workflow); err != nil {
-			return nil, fmt.Errorf("the workflow %s is no workflow of YAML: %w", file, err)
+		if err := yaml.Unmarshal(file.content, &workflow); err != nil {
+			return nil, fmt.Errorf("the workflow %s is no workflow of YAML: %w", file.path, err)
 		}
 		var events []*yaml.Node
 		switch workflow.On.Kind {
@@ -156,11 +160,11 @@ func ParseWorkflows(root string, readDir func(string) ([]fs.DirEntry, error), re
 		filters := pullRequestFilters{base: anyBase{}, files: anyFiles{}}
 		if workflow.On.Kind == yaml.MappingNode {
 			if err := workflow.On.Content[2*at+1].Decode(&filters); err != nil {
-				return nil, fmt.Errorf("the filters of pull_request of the workflow %s are no lists of patterns: %w", file, err)
+				return nil, fmt.Errorf("the filters of pull_request of the workflow %s are no lists of patterns: %w", file.path, err)
 			}
 		}
 		if filters.base.expects(changed) && filters.files.expects(changed) {
-			expected = append(expected, WorkflowName(cmp.Or(workflow.Name, file)))
+			expected = append(expected, WorkflowName(cmp.Or(workflow.Name, file.path)))
 		}
 	}
 	return expected, nil
