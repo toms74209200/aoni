@@ -14,6 +14,7 @@ import (
 func TestParseWorkflows(t *testing.T) {
 	tests := []struct {
 		name    string
+		root    string
 		files   fstest.MapFS
 		changed Changed
 		want    []WorkflowName
@@ -32,8 +33,6 @@ func TestParseWorkflows(t *testing.T) {
 		{name: "when ParseWorkflows with a yaml file before a yml file then returns the name of the yml file first", files: fstest.MapFS{".github/workflows/audit.yaml": {Data: []byte("name: audit\non: pull_request\n")}, ".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}, want: []WorkflowName{"build", "audit"}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with files of other suffixes then returns no names", files: fstest.MapFS{".github/workflows/README.md": {Data: []byte("on: pull_request\n")}, ".github/workflows/build.yml.bak": {Data: []byte("on: pull_request\n")}, ".github/workflows/build.YML": {Data: []byte("on: pull_request\n")}, ".github/workflows/yml": {Data: []byte("on: pull_request\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with a workflow under another directory then returns no names", files: fstest.MapFS{".github/ci.yml": {Data: []byte("on: pull_request\n")}}, want: []WorkflowName{}, wantErr: `<nil>`},
-		{name: "when ParseWorkflows with a file where the workflows directory goes then returns an error", files: fstest.MapFS{".github/workflows": {Data: []byte("on: pull_request\n")}}, want: nil, wantErr: `cannot read the workflows: `},
-		{name: "when ParseWorkflows with a directory named like a workflow then returns an error naming its path", files: fstest.MapFS{".github/workflows/ci.yml/build.yml": {Data: []byte("on: pull_request\n")}}, want: nil, wantErr: `cannot read the workflows: read .github/workflows/ci.yml: `},
 		{name: "when ParseWorkflows with paths taking in a path then returns its name", files: fstest.MapFS{".github/workflows/go.yml": {Data: []byte("name: go\non:\n  pull_request:\n    paths: ['src/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md", "src/a.go"}}, want: []WorkflowName{"go"}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with paths taking in no path then returns no names", files: fstest.MapFS{".github/workflows/go.yml": {Data: []byte("name: go\non:\n  pull_request:\n    paths: ['src/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md"}}, want: []WorkflowName{}, wantErr: `<nil>`},
 		{name: "when ParseWorkflows with paths-ignore taking in every path then returns no names", files: fstest.MapFS{".github/workflows/go.yml": {Data: []byte("name: go\non:\n  pull_request:\n    paths-ignore: ['docs/**']\n")}}, changed: Changed{Base: "master", Paths: []string{"docs/a.md", "docs/b.md"}}, want: []WorkflowName{}, wantErr: `<nil>`},
@@ -45,10 +44,13 @@ func TestParseWorkflows(t *testing.T) {
 		{name: "when ParseWorkflows with a file that is not YAML then returns an error naming its path", files: fstest.MapFS{".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}, ".github/workflows/broken.yml": {Data: []byte("on: [pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/broken.yml is no workflow of YAML: `},
 		{name: "when ParseWorkflows with a list instead of a workflow then returns an error naming its path", files: fstest.MapFS{".github/workflows/build.yml": {Data: []byte("- pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/build.yml is no workflow of YAML: `},
 		{name: "when ParseWorkflows with a name that is a list then returns an error naming its path", files: fstest.MapFS{".github/workflows/build.yml": {Data: []byte("name: [a]\non: pull_request\n")}}, want: nil, wantErr: `the workflow .github/workflows/build.yml is no workflow of YAML: `},
+		{name: "when ParseWorkflows with a root then returns the workflow under it without a name by its path from the root", root: "repo", files: fstest.MapFS{"repo/.github/workflows/build.yml": {Data: []byte("on: pull_request\n")}}, want: []WorkflowName{".github/workflows/build.yml"}, wantErr: `<nil>`},
+		{name: "when ParseWorkflows with a file where the workflows directory goes then returns an error naming its path under the root", root: "repo", files: fstest.MapFS{"repo/.github/workflows": {}}, want: nil, wantErr: `cannot read the workflows: readdir repo/.github/workflows: not implemented`},
+		{name: "when ParseWorkflows with a directory named like a workflow then returns an error naming its path under the root", root: "repo", files: fstest.MapFS{"repo/.github/workflows/ci.yml/a": {}}, want: nil, wantErr: `cannot read the workflows: read repo/.github/workflows/ci.yml: invalid argument`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseWorkflows(tt.files, tt.changed)
+			got, err := ParseWorkflows(tt.root, tt.files.ReadDir, tt.files.ReadFile, tt.changed)
 
 			if !reflect.DeepEqual(got, tt.want) || !strings.HasPrefix(fmt.Sprint(err), tt.wantErr) {
 				t.Errorf("got %#v, %v, want %#v, %v", got, err, tt.want, tt.wantErr)
@@ -60,6 +62,7 @@ func TestParseWorkflows(t *testing.T) {
 func TestParseWorkflowsProperties(t *testing.T) {
 	tests := []struct {
 		name  string
+		root  string
 		files fstest.MapFS
 		base  string
 		want  []WorkflowName
@@ -73,7 +76,7 @@ func TestParseWorkflowsProperties(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			property := func(paths []string) bool {
-				got, err := ParseWorkflows(tt.files, Changed{Base: tt.base, Paths: paths})
+				got, err := ParseWorkflows(tt.root, tt.files.ReadDir, tt.files.ReadFile, Changed{Base: tt.base, Paths: paths})
 
 				return reflect.DeepEqual(got, tt.want) && err == nil
 			}

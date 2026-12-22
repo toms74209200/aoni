@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -109,23 +110,24 @@ func (f *pullRequestFilters) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-func ParseWorkflows(repository fs.FS, changed Changed) ([]WorkflowName, error) {
-	dir := path.Join(".github", "workflows")
-	entries, err := fs.ReadDir(repository, dir)
+func ParseWorkflows(root string, readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), changed Changed) ([]WorkflowName, error) {
+	dir := filepath.Join(root, ".github", "workflows")
+	entries, err := readDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("cannot read the workflows: %w", err)
 	}
-	files := []string{}
+	names := []string{}
 	for _, suffix := range []string{".yml", ".yaml"} {
 		for _, entry := range entries {
 			if strings.HasSuffix(entry.Name(), suffix) {
-				files = append(files, path.Join(dir, entry.Name()))
+				names = append(names, entry.Name())
 			}
 		}
 	}
 	expected := []WorkflowName{}
-	for _, file := range files {
-		content, err := fs.ReadFile(repository, file)
+	for _, name := range names {
+		file := path.Join(".github", "workflows", name)
+		content, err := readFile(filepath.Join(dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("cannot read the workflows: %w", err)
 		}
