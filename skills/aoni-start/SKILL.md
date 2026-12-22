@@ -4,7 +4,7 @@ description: >-
   Runbook for driving a change through `aoni next` in a repository with `.shampoo/`.
   Covers every state (`Scoping`, `Asking`, `Editing`, `AgentReview`, `HumanReview`,
   `Stuck`, `PR`, `Merged`, `Abandoned`), every `aoni next` action (`review`,
-  `human-review`, `hand-to-human`, `open-pr`, `wait`, `fix-pr`, `continue`, `merged`,
+  `human-review`, `hand-to-human`, `open-pr`, `wait`, `fix-pr`, `merged`,
   `review-workflow`), and the commands for each state: `aoni agree`,
   `aoni ask`/`aoni answer`, `aoni guard task`, `aoni review` (`--resolve`, `--dispute`,
   `--reply`), and `aoni approve`. Load at session start, when asked to start or
@@ -86,15 +86,12 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
   It runs the checks this change requires, skipping any that need a failed one. Exit 0 moves the change to AgentReview; exit 1 sends the work back with the report on stderr. Fix the reported issues and run `aoni guard task` again. Failed runs count against a budget; once it is exceeded, the change moves to Stuck.
 - Then run `aoni next`.
 
-### `continue` (Editing)
-- A commit was pushed to the pull request after the branch head. Incorporate it into the branch (for example, with `git pull`), then run `aoni next`.
-- If the tree matches the approved tree, the change returns to PR. Otherwise, it stays in Editing: declare the work done with `aoni guard task`.
-
 ### `fix-pr` (Editing)
+- If the pull request has commits after the branch head (for example, ones CI pushed), incorporate them into the branch first (for example, with `git pull`); otherwise the push of the fix is rejected.
 - Fix the pull request on the branch:
   - Each run in `failures` (`workflow`, `url`) failed; inspect it (for example, with `gh run view --log-failed`) and fix its cause.
   - If `conflict` is present, the pull request conflicts with its base `conflict.base`; incorporate the base into the branch and resolve the conflict.
-  - Each entry in `reviews` (`reviewer`, `body`) is a review requesting changes on the branch head; fix what the reviewer requested, and read the rest of each review on the pull request (for example, with `gh pr view --comments`).
+  - Each entry in `reviews` (`reviewer`, `body`) is a review requesting changes on the branch head or on a commit of the pull request after it; fix what the reviewer requested, and read the rest of each review on the pull request (for example, with `gh pr view --comments`).
 - Any change to the tree voids the approval. Commit, declare the work done with `aoni guard task` (the change goes through AgentReview again), and run `aoni next`.
 
 ### `review` (AgentReview)
@@ -164,7 +161,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 ### `wait` (PR)
 - Run `aoni next --wait` in the background (optionally with `--timeout <duration>`) and wait for it to finish instead of polling, then follow the JSON it prints.
 - If `aoni next --wait` fails because waiting for the checks exceeded `max-wait-minutes`, report it to the human.
-- `aoni next --wait` keeps waiting while reviewers are awaited, so it returns with `reviewers` only when `--timeout` ran out: the checks have passed and the pull request is still waiting for each listed reviewer to approve its head. This wait has no time limit; run `aoni next --wait` again.
+- `aoni next --wait` keeps waiting while reviewers are awaited, so it returns with `reviewers` only when `--timeout` ran out: the checks have passed and the pull request is still waiting for each listed reviewer to approve the branch head or a commit of the pull request after it. This wait has no time limit; run `aoni next --wait` again.
 
 ### `merged` (Merged)
 - aoni merged the pull request or found it already merged. Switch back to the default branch and `git pull`.

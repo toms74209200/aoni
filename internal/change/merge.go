@@ -174,13 +174,11 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
-	switch slices.Index(commits, head) {
-	case -1:
+	at := slices.Index(commits, head)
+	if at == -1 {
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
-	case len(commits) - 1:
-	default:
-		return Settled{State: Overtaken{}}, nil
 	}
+	onward := HeadOnward{Head: head, After: commits[at+1:]}
 	files, err := workflows()
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the workflows: %w", err)
@@ -193,7 +191,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
 	}
-	checks, err := ParseWorkflowRuns(expected, commits, runList)
+	checks, err := ParseWorkflowRuns(expected, commits[:at], onward, runList)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +199,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the reviews of the pull request %d: %w", number, err)
 	}
-	verdicts, err := ParseReviewers(author, reviewers, head, opened, reviewList)
+	verdicts, err := ParseReviewers(author, reviewers, onward, opened, reviewList)
 	if err != nil {
 		return nil, err
 	}
