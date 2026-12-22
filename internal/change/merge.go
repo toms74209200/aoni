@@ -103,21 +103,19 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability, reviewers, pullRequest.Author.Login, pullRequest.CreatedAt)
-		if err != nil {
-			return nil, fmt.Errorf("gh gave no pull request: %w", err)
-		}
-		switch p := parsed.(type) {
-		case MergedPullRequest:
-			return Settled{State: Merged{By: approval.By}}, nil
-		case OpenPullRequest:
+		switch pullRequest.State {
+		case "OPEN":
 			if _, open := counted.(OpenPullRequest); !open {
-				counted = p
+				counted = OpenPullRequest{Number: pullRequest.Number, Commits: commits, Latest: latest, Changed: changed, Mergeability: mergeability, Requested: reviewers, Author: pullRequest.Author.Login, Opened: pullRequest.CreatedAt}
 			}
-		case ClosedPullRequest:
+		case "CLOSED":
 			if _, none := counted.(NoPullRequest); none {
-				counted = p
+				counted = ClosedPullRequest{Number: pullRequest.Number, Commits: commits, Latest: latest, Changed: changed, Requested: reviewers, Author: pullRequest.Author.Login, Opened: pullRequest.CreatedAt}
 			}
+		case "MERGED":
+			return Settled{State: Merged{By: approval.By}}, nil
+		default:
+			return nil, fmt.Errorf("gh gave no pull request: %q is not the state of a pull request", pullRequest.State)
 		}
 	}
 	var commits []CommitID
