@@ -17,7 +17,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.State, error), readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), diff func(change.Hash, change.Tree) (string, error), writtenSince func(change.Known, change.Kept, change.Extent) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.State, error), readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known) (change.Extent, error), writtenSince func(change.Known, change.Kept, change.Extent) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -138,7 +138,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, readSettings, open, readChecks, readRules, changed, changedLines, subjects, diff, writtenSince, runCheck, runCostCheck, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, writtenSince, runCheck, runCostCheck, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -1584,30 +1584,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						violations = append(violations, policies.Judge(n)...)
 					}
-					id, err := headTree()
+					written, err := writtenByChange(created)
 					if err != nil {
-						return 2, fmt.Errorf("cannot read the tree of the branch head: %w", err)
-					}
-					tree, err := change.ParseTree(id)
-					if err != nil {
-						return 2, fmt.Errorf("git gave no tree of the branch head: %w", err)
+						return 2, err
 					}
 					switch p := gathering.Places().(type) {
 					case change.Unplaced:
 					case change.Placed:
-						patch, err := diff(created.Start, tree)
-						if err != nil {
-							return 2, fmt.Errorf("cannot diff the change: %w", err)
-						}
-						log, err := subjects(created)
-						if err != nil {
-							return 2, fmt.Errorf("cannot list the commits of the change: %w", err)
-						}
-						extent, err := change.ParseExtent(tree, patch, log)
-						if err != nil {
-							return 2, err
-						}
-						violations = append(violations, extent.Judge(p)...)
+						violations = append(violations, written.Judge(p)...)
 						settings, err := settled()
 						if err != nil {
 							return 2, err
@@ -1620,7 +1604,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						case change.RefuseLate:
 							switch seen := s.Latest.Seen().(type) {
 							case change.Kept:
-								lateness, err := writtenSince(created, seen, extent)
+								lateness, err := writtenSince(created, seen, written)
 								if err != nil {
 									return 2, err
 								}
@@ -1631,7 +1615,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 					}
 					recordReview := func(review change.Review, convergence change.Convergence, then func(content []byte, record func(func() (int, error)) (int, error)) (int, error)) (int, error) {
-						record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: tree}, Direction: s.Counting.Direction, Convergence: convergence}
+						record := change.ReviewRecord{Review: review, Saw: change.Kept{Tree: written.Tree}, Direction: s.Counting.Direction, Convergence: convergence}
 						content, err := json.Marshal(record)
 						if err != nil {
 							return 2, fmt.Errorf("cannot encode the review: %w", err)

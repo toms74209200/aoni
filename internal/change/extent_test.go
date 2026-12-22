@@ -3,6 +3,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -11,22 +12,35 @@ import (
 
 func TestParseExtent(t *testing.T) {
 	tests := []struct {
-		name     string
-		tree     Tree
-		diff     string
-		subjects string
-		want     Extent
-		wantErr  string
+		name    string
+		head    string
+		headErr error
+		diff    map[CommitID]string
+		diffErr error
+		log     map[CommitID]string
+		logErr  error
+		want    Extent
+		wantErr string
 	}{
-		{name: "when ParseExtent with nothing changed then returns the tree with no line and no commit", tree: "1111111111111111111111111111111111111111", diff: "", subjects: "", want: Extent{Tree: "1111111111111111111111111111111111111111", Lines: Lines{}}, wantErr: `<nil>`},
-		{name: "when ParseExtent with a file added then returns its lines", diff: "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n", subjects: "", want: Extent{Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}}, wantErr: `<nil>`},
-		{name: "when ParseExtent with a diff of no ranges then returns an error naming it", diff: "@@ -1\n", subjects: "", want: Extent{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
-		{name: "when ParseExtent with commits then returns their hashes", diff: "", subjects: "1111111111111111111111111111111111111111 Add a\n2222222222222222222222222222222222222222 Add b\n", want: Extent{Lines: Lines{}, Commits: []CommitID{"1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"}}, wantErr: `<nil>`},
-		{name: "when ParseExtent with a commit of no hash then returns an error naming it", diff: "", subjects: "xyz Add a\n", want: Extent{}, wantErr: `the line "xyz Add a\n" of git log names no commit: "xyz" is not a hex object id of 40 or 64 digits`},
+		{name: "when ParseExtent with nothing changed then returns the tree of the head with no line and no commit", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", want: Extent{Tree: "2222222222222222222222222222222222222222", Lines: Lines{}}, wantErr: `<nil>`},
+		{name: "when ParseExtent with a file added in two commits then returns its lines and the hashes of the commits up to the head", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", diff: map[CommitID]string{"1111111111111111111111111111111111111111": "--- /dev/null\n+++ b/a.go\n@@ -0,0 +1 @@\n+package a\n"}, log: map[CommitID]string{"1111111111111111111111111111111111111111": "3333333333333333333333333333333333333333\n4444444444444444444444444444444444444444\n"}, want: Extent{Tree: "2222222222222222222222222222222222222222", Lines: Lines{{File: "a.go", Line: 1, Side: NewSide{}}: {}}, Commits: []CommitID{"3333333333333333333333333333333333333333", "4444444444444444444444444444444444444444"}}, wantErr: `<nil>`},
+		{name: "when ParseExtent with a head git cannot read then returns an error saying so", headErr: errors.New("exit status 128"), want: Extent{}, wantErr: `cannot read the tree of the branch head: exit status 128`},
+		{name: "when ParseExtent with a head of no commit then returns an error naming it", head: "c 2222222222222222222222222222222222222222\n", want: Extent{}, wantErr: `git gave no commit of the branch head: "c" is not a hex object id of 40 or 64 digits`},
+		{name: "when ParseExtent with a head of no tree then returns an error naming it", head: "1111111111111111111111111111111111111111 t\n", want: Extent{}, wantErr: `git gave no tree of the branch head: "t" is not a hex object id of 40 or 64 digits`},
+		{name: "when ParseExtent with a change git cannot diff then returns an error saying so", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", diffErr: errors.New("bad object"), want: Extent{}, wantErr: `cannot diff the change: bad object`},
+		{name: "when ParseExtent with commits git cannot list then returns an error saying so", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", logErr: errors.New("bad revision"), want: Extent{}, wantErr: `cannot list the commits of the change: bad revision`},
+		{name: "when ParseExtent with a diff of no ranges then returns an error naming it", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", diff: map[CommitID]string{"1111111111111111111111111111111111111111": "@@ -1\n"}, want: Extent{}, wantErr: `the hunk header "@@ -1" of git diff has no ranges`},
+		{name: "when ParseExtent with a commit of no hash then returns an error naming it", head: "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222\n", log: map[CommitID]string{"1111111111111111111111111111111111111111": "xyz\n"}, want: Extent{}, wantErr: `the line "xyz\n" of git log names no commit: "xyz" is not a hex object id of 40 or 64 digits`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseExtent(tt.tree, tt.diff, tt.subjects)
+			got, err := ParseExtent(func() ([]byte, error) {
+				return []byte(tt.head), tt.headErr
+			}, func(to CommitID) ([]byte, error) {
+				return []byte(tt.diff[to]), tt.diffErr
+			}, func(to CommitID) ([]byte, error) {
+				return []byte(tt.log[to]), tt.logErr
+			})
 
 			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
 				t.Errorf("got %v, %v, want %v, %v", got, err, tt.want, tt.wantErr)
