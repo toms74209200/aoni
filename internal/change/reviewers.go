@@ -41,12 +41,10 @@ type reviewVerdict interface {
 }
 
 type approvedOn struct {
-	On        CommitID
 	Submitted time.Time
 }
 
 type changesOn struct {
-	On     CommitID
 	At     int
 	Change RequestedChange
 }
@@ -58,7 +56,7 @@ func (ReviewersApproved) reviewers() {}
 func (approvedOn) reviewVerdict() {}
 func (changesOn) reviewVerdict()  {}
 
-func ParseReviewers(author string, requested []string, head CommitID, opened time.Time, list []byte) (Reviewers, error) {
+func ParseReviewers(author string, requested []string, onward HeadOnward, opened time.Time, list []byte) (Reviewers, error) {
 	names := slices.Clone(requested)
 	verdicts := map[string]reviewVerdict{}
 	decoder := json.NewDecoder(bytes.NewReader(list))
@@ -99,9 +97,13 @@ func ParseReviewers(author string, requested []string, head CommitID, opened tim
 				if err != nil {
 					return nil, fmt.Errorf("gh gave no commit of a review: %w", err)
 				}
-				verdicts[login] = approvedOn{On: on, Submitted: review.SubmittedAt}
+				if on != onward.Head && !slices.Contains(onward.After, on) {
+					delete(verdicts, login)
+					continue
+				}
+				verdicts[login] = approvedOn{Submitted: review.SubmittedAt}
 				if review.State == "CHANGES_REQUESTED" {
-					verdicts[login] = changesOn{On: on, At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
+					verdicts[login] = changesOn{At: at, Change: RequestedChange{Reviewer: login, Body: review.Body}}
 				}
 			case "DISMISSED":
 				delete(verdicts, login)
@@ -117,16 +119,8 @@ func ParseReviewers(author string, requested []string, head CommitID, opened tim
 	for _, name := range names {
 		switch v := verdicts[name].(type) {
 		case approvedOn:
-			if v.On != head {
-				waiting = append(waiting, name)
-				continue
-			}
 			approved = append(approved, v.Submitted)
 		case changesOn:
-			if v.On != head {
-				waiting = append(waiting, name)
-				continue
-			}
 			changes = append(changes, v)
 		case nil:
 			waiting = append(waiting, name)
