@@ -12,6 +12,7 @@ import (
 //sumtype:decl
 type Decision interface {
 	decision()
+	Settle(branch string, settings func() (Settings, error), now func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error)
 }
 
 type Settled struct {
@@ -20,7 +21,7 @@ type Settled struct {
 
 type MergeNow struct {
 	Number PullRequestNumber
-	Waits  Waits
+	Merged Merged
 }
 
 type Waiting struct {
@@ -139,7 +140,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		switch c.Mergeability.(type) {
 		case Mergeable:
 			passed = func(checks ChecksPassed, approved ReviewersApproved) Decision {
-				return MergeNow{Number: c.Number, Waits: Waits{CI: checks.CI, Review: approved.Review}}
+				return MergeNow{Number: c.Number, Merged: Merged{By: approval.By, Waits: Waits{CI: checks.CI, Review: approved.Review}}}
 			}
 			awaitReviewers = func(r AwaitingReviewers) Decision { return Settled{State: PR{Approval: approval, Action: r}} }
 		case Conflicting:
@@ -230,9 +231,28 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	return nil, fmt.Errorf("the checks or the reviewers of the pull request %d are in no state: %v, %v", number, checks, verdicts)
 }
 
-func (w Waiting) Within(branch string, now time.Time, limit MaxWait) error {
-	if now.Sub(w.Since) >= time.Duration(limit) {
-		return fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(limit)/time.Minute)
+func (s Settled) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, error) {
+	return s.State, nil
+}
+
+func (m MergeNow) Settle(_ string, settings func() (Settings, error), _ func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error) {
+	given, err := settings()
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	if err := merge(m.Number, given.Merge); err != nil {
+		return nil, fmt.Errorf("cannot merge the pull request %d: %w", m.Number, err)
+	}
+	return m.Merged, nil
+}
+
+func (w Waiting) Settle(branch string, settings func() (Settings, error), now func() time.Time, _ func(PullRequestNumber, MergeMethod) error) (State, error) {
+	given, err := settings()
+	if err != nil {
+		return nil, err
+	}
+	if now().Sub(w.Since) >= time.Duration(given.MaxWait) {
+		return nil, fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(given.MaxWait)/time.Minute)
+	}
+	return PR{Approval: w.Approval, Action: Wait{For: w.For}}, nil
 }

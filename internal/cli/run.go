@@ -1801,36 +1801,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							err = parseErr
 							break
 						}
-						settings := func() (change.Settings, error) {
+						state, err = decision.Settle(h.Name, func() (change.Settings, error) {
 							file, err := settled()
 							if err != nil {
 								return change.Settings{}, err
 							}
 							return change.ParseSettings(file)
-						}
-						switch d := decision.(type) {
-						case change.Settled:
-							state = d.State
-						case change.Waiting:
-							state = change.PR{Approval: d.Approval, Action: change.Wait{For: d.For}}
-							parsed, settingsErr := settings()
-							if settingsErr != nil {
-								err = settingsErr
-								break
-							}
-							err = d.Within(h.Name, now(), parsed.MaxWait)
-						case change.MergeNow:
-							parsed, settingsErr := settings()
-							if settingsErr != nil {
-								err = settingsErr
-								break
-							}
-							if mergeErr := merge(d.Number, parsed.Merge); mergeErr != nil {
-								err = fmt.Errorf("cannot merge the pull request %d: %w", d.Number, mergeErr)
-								break
-							}
-							state = change.Merged{By: s.Approval.By, Waits: d.Waits}
-						}
+						}, now, merge)
 					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 					}
 					if err != nil {
