@@ -1,8 +1,7 @@
 github.com/toms74209200/aoni
 github.com/toms74209200/aoni/internal/check
 github.com/toms74209200/aoni/internal/git
-github.com/toms74209200/aoni/internal/github
+github.com/toms74209200/aoni/internal/trunk
 github.com/toms74209200/aoni/internal/ledger
-github.com/toms74209200/aoni/internal/workflow
 github.com/toms74209200/aoni/internal/settings
 github.com/toms74209200/aoni/internal/transcript

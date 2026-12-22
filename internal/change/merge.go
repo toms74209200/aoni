@@ -3,6 +3,7 @@ package change
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 //sumtype:decl
 type Decision interface {
 	decision()
+	Settle(branch string, settings func() (Settings, error), now func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error)
 }
 
 type Settled struct {
@@ -19,7 +21,7 @@ type Settled struct {
 
 type MergeNow struct {
 	Number PullRequestNumber
-	Waits  Waits
+	Merged Merged
 }
 
 type Waiting struct {
@@ -32,7 +34,15 @@ func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), workflows func() ([]WorkflowFile, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error), list []byte) (Decision, error) {
+func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), repository func() (fs.FS, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
+	push, err := ParsePush(branch, pushRemote, pushURL)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pullRequestList()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", branch, err)
+	}
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -103,21 +113,19 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		if err != nil {
 			return nil, fmt.Errorf("gh gave no pull request: %w", err)
 		}
-		parsed, err := ParsePullRequest(pullRequest.State, pullRequest.Number, commits, latest, changed, mergeability, reviewers, pullRequest.Author.Login, pullRequest.CreatedAt)
-		if err != nil {
-			return nil, fmt.Errorf("gh gave no pull request: %w", err)
-		}
-		switch p := parsed.(type) {
-		case MergedPullRequest:
-			return Settled{State: Merged{By: approval.By}}, nil
-		case OpenPullRequest:
+		switch pullRequest.State {
+		case "OPEN":
 			if _, open := counted.(OpenPullRequest); !open {
-				counted = p
+				counted = OpenPullRequest{Number: pullRequest.Number, Commits: commits, Latest: latest, Changed: changed, Mergeability: mergeability, Requested: reviewers, Author: pullRequest.Author.Login, Opened: pullRequest.CreatedAt}
 			}
-		case ClosedPullRequest:
+		case "CLOSED":
 			if _, none := counted.(NoPullRequest); none {
-				counted = p
+				counted = ClosedPullRequest{Number: pullRequest.Number, Commits: commits, Latest: latest, Changed: changed, Requested: reviewers, Author: pullRequest.Author.Login, Opened: pullRequest.CreatedAt}
 			}
+		case "MERGED":
+			return Settled{State: Merged{By: approval.By}}, nil
+		default:
+			return nil, fmt.Errorf("gh gave no pull request: %q is not the state of a pull request", pullRequest.State)
 		}
 	}
 	var commits []CommitID
@@ -140,7 +148,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		switch c.Mergeability.(type) {
 		case Mergeable:
 			passed = func(checks ChecksPassed, approved ReviewersApproved) Decision {
-				return MergeNow{Number: c.Number, Waits: Waits{CI: checks.CI, Review: approved.Review}}
+				return MergeNow{Number: c.Number, Merged: Merged{By: approval.By, Waits: Waits{CI: checks.CI, Review: approved.Review}}}
 			}
 			awaitReviewers = func(r AwaitingReviewers) Decision { return Settled{State: PR{Approval: approval, Action: r}} }
 		case Conflicting:
@@ -170,7 +178,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the commit of the branch head: %w", err)
 	}
-	head, err := ParseCommitID(id)
+	head, err := ParseCommitID(strings.TrimSuffix(string(id), "\n"))
 	if err != nil {
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
@@ -179,9 +187,9 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	}
 	onward := HeadOnward{Head: head, After: commits[at+1:]}
-	files, err := workflows()
+	files, err := repository()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the workflows: %w", err)
+		return nil, fmt.Errorf("cannot read the workflows: cannot find the root of the repository: %w", err)
 	}
 	expected, err := ParseWorkflows(files, changed)
 	if err != nil {
@@ -231,9 +239,28 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	return nil, fmt.Errorf("the checks or the reviewers of the pull request %d are in no state: %v, %v", number, checks, verdicts)
 }
 
-func (w Waiting) Within(branch string, now time.Time, limit MaxWait) error {
-	if now.Sub(w.Since) >= time.Duration(limit) {
-		return fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(limit)/time.Minute)
+func (s Settled) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, error) {
+	return s.State, nil
+}
+
+func (m MergeNow) Settle(_ string, settings func() (Settings, error), _ func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error) {
+	given, err := settings()
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	if err := merge(m.Number, given.Merge); err != nil {
+		return nil, fmt.Errorf("cannot merge the pull request %d: %w", m.Number, err)
+	}
+	return m.Merged, nil
+}
+
+func (w Waiting) Settle(branch string, settings func() (Settings, error), now func() time.Time, _ func(PullRequestNumber, MergeMethod) error) (State, error) {
+	given, err := settings()
+	if err != nil {
+		return nil, err
+	}
+	if now().Sub(w.Since) >= time.Duration(given.MaxWait) {
+		return nil, fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(given.MaxWait)/time.Minute)
+	}
+	return PR{Approval: w.Approval, Action: Wait{For: w.For}}, nil
 }
