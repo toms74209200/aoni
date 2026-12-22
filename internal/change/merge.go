@@ -34,7 +34,15 @@ func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 
-func ParseMerge(approval Approval, created Known, push Push, headCommit func() (string, error), repository func() (fs.FS, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error), list []byte) (Decision, error) {
+func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), repository func() (fs.FS, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
+	push, err := ParsePush(branch, pushRemote, pushURL)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pullRequestList()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", branch, err)
+	}
 	var pullRequests []struct {
 		State               string `json:"state"`
 		IsCrossRepository   bool   `json:"isCrossRepository"`
@@ -170,7 +178,7 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the commit of the branch head: %w", err)
 	}
-	head, err := ParseCommitID(id)
+	head, err := ParseCommitID(strings.TrimSuffix(string(id), "\n"))
 	if err != nil {
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
