@@ -964,6 +964,7 @@ Feature: Checking the work of the change
     And the check "lint" has run once
 
   @skip
+  @sha:ef37bc7143ea
   Scenario Outline: A violation within its budget does not stop the checks that do not need its check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -983,6 +984,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:86719f5da700
   Scenario Outline: A violation exceeding a zero budget stops the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1024,6 +1026,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:695b8843b855
   Scenario Outline: A check reaching a stop other than its rule's violations stops the checks after it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1048,6 +1051,7 @@ Feature: Checking the work of the change
       | its time budget    | edit       | 1    | time budget |
 
   @skip
+  @sha:dc7e8973670c
   Scenario Outline: A violation reaching only a budget above 0 does not stop the checks that do not need its check
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1069,6 +1073,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:6af336b5b1a8
   Scenario: The limit of failed runs does not stop the checks
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1085,6 +1090,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:66e15893780d
   Scenario Outline: A check that would misbehave after a stop does not run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1106,6 +1112,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:3f4adfa663b8
   Scenario Outline: A check is skipped when a check it needs fails
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1129,6 +1136,7 @@ Feature: Checking the work of the change
       | edit       | 3    | 2    |
 
   @skip
+  @sha:e5e68fabaad6
   Scenario Outline: A check that needs two failed checks is skipped for the first of them to run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1153,6 +1161,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:6770a71d915c
   Scenario Outline: A check that needs a passing check and a failed one is skipped for the failed one
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1174,6 +1183,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:2a1542e0bc88
   Scenario Outline: A check that needs a skipped check is skipped
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1196,6 +1206,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:a29e38d23880
   Scenario Outline: The rules of a skipped check are not judged
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1216,6 +1227,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:e14ab96904ff
   Scenario Outline: A failed check that runs only because another needs it is reported by its rules
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1244,6 +1256,7 @@ Feature: Checking the work of the change
       | edit       | edit for paths "**.md" | 1    | 1    |
 
   @skip
+  @sha:0e7d4d9f609d
   Scenario Outline: A check that runs only because another needs it does not skip that one when its rules send nothing back
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1262,6 +1275,7 @@ Feature: Checking the work of the change
       | edit       | task    |
 
   @skip
+  @sha:419c56bad84d
   Scenario Outline: A rule whose paths miss the change is counted when it judges a check that another needs
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1284,6 +1298,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:9fcaa29e02b0
   Scenario Outline: A rule guarding another transition is not counted when it judges a check that another needs
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1304,6 +1319,7 @@ Feature: Checking the work of the change
       | edit       | task    |
 
   @skip
+  @sha:05a75dacb55e
   Scenario Outline: A check that another needs is told to the human when it does not write the exceptions file of a rule whose paths miss the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1325,6 +1341,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:0e0adf16193a
   Scenario Outline: A failed check that no rule points to is reported with a warning that no rule is set for it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1342,6 +1359,7 @@ Feature: Checking the work of the change
       | 3    | 2    |
 
   @skip
+  @sha:b208e79cef8f
   Scenario Outline: A failed check that no rule points to and another needs is reported with a warning that no rule is set for it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1366,6 +1384,7 @@ Feature: Checking the work of the change
       | edit       | 3    | 2    |
 
   @skip
+  @sha:8c3f31fc7c8f
   Scenario Outline: A passing check that no rule points to gives no warning
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1384,6 +1403,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:3a65b2b7ae6a
   Scenario Outline: A check that exits 1 does not skip the checks that need it when its judge command decides a pass
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1402,6 +1422,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:143a1514d50b
   Scenario Outline: A check charging its rule's budget does not skip the checks that need it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -1420,6 +1441,7 @@ Feature: Checking the work of the change
       | edit       |
 
   @skip
+  @sha:18be17434db1
   Scenario Outline: A check is skipped when a judge command sends back a check it needs
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2586,6 +2608,7 @@ Feature: Checking the work of the change
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:4089af020965
   Scenario: A rule's stop reached at edit in a run where an edit check misbehaved moves the change to Stuck
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
