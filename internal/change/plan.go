@@ -21,28 +21,23 @@ type RuleExceptions struct {
 func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string, costed func() (CostCheck, error)) ([]Step, error) {
 	changed := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
 	judges := map[string][]Judge{}
-	excepted := map[string][]RuleExceptions{}
-	pointed := map[string]bool{}
+	covering, pointing := map[string][]Checked{}, map[string][]Checked{}
 	for _, r := range rules {
 		switch rule := r.(type) {
 		case Checked:
-			pointed[rule.Check] = true
+			pointing[rule.Check] = append(pointing[rule.Check], rule)
 			covered := len(rule.Paths) == 0 && len(changed) > 0 || slices.ContainsFunc(changed, func(path string) bool {
 				return slices.ContainsFunc(rule.Paths, func(pattern *regexp.Regexp) bool { return pattern.MatchString(path) })
 			})
 			if covered && slices.Contains(rule.Transitions, transition) {
 				judges[rule.Check] = append(judges[rule.Check], rule.Judge)
-				switch e := rule.Exceptions.(type) {
-				case ExceptionsFile:
-					excepted[rule.Check] = append(excepted[rule.Check], RuleExceptions{Rule: rule.Name, Exceptions: e})
-				case Unexcepted:
-				}
+				covering[rule.Check] = append(covering[rule.Check], rule)
 			}
 		case Unchecked:
 		}
 	}
 	unruled := map[Transition][]Judge{OnTask: {ByDefault{}}}[transition]
-	unpointed := slices.DeleteFunc(slices.Clone(checks), func(check Check) bool { return pointed[check.Name] })
+	unpointed := slices.DeleteFunc(slices.Clone(checks), func(check Check) bool { return len(pointing[check.Name]) > 0 })
 	if len(unruled) > 0 && len(unpointed) > 0 {
 		cost, err := costed()
 		if err != nil {
@@ -60,8 +55,24 @@ func ParsePlan(checks []Check, rules []Rule, transition Transition, diff string,
 		}
 	}
 	steps, err := orderSteps(checks, judges)
-	for i := range steps {
-		steps[i].Exceptions = excepted[steps[i].Check.Name]
+	for i, step := range steps {
+		judging := covering[step.Check.Name]
+		if len(step.Judges) == 0 {
+			judging = pointing[step.Check.Name]
+			for _, rule := range judging {
+				steps[i].Judges = append(steps[i].Judges, rule.Judge)
+			}
+			if len(judging) == 0 {
+				steps[i].Judges = []Judge{ByDefault{}}
+			}
+		}
+		for _, rule := range judging {
+			switch e := rule.Exceptions.(type) {
+			case ExceptionsFile:
+				steps[i].Exceptions = append(steps[i].Exceptions, RuleExceptions{Rule: rule.Name, Exceptions: e})
+			case Unexcepted:
+			}
+		}
 	}
 	return steps, err
 }
