@@ -2308,7 +2308,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "PR"
     And stdout is JSON whose "action" is "wait"
 
-  @skip
   @sha:8a59e9655828
   Scenario: A change in PR whose pull request has a commit after the branch head waits while its checks run
     Given a git repository on the branch "add-greeting"
@@ -3529,7 +3528,6 @@ Feature: Telling the agent the state of the change
       {"base": "master"}
       """
 
-  @skip
   @sha:a51f46aba1c1
   Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing when it conflicts
     Given a git repository on the branch "add-greeting"
@@ -4090,7 +4088,6 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:0d5bf2e63db9
   Scenario: A change in PR whose pull request has a commit after the branch head that changes the tree is merged once its checks passed
     Given a git repository on the branch "add-greeting"
@@ -4107,7 +4104,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:db9b13fd511c
   Scenario: A change in PR whose pull request has a commit after the branch head is merged once its checks passed
     Given a git repository on the branch "add-greeting"
@@ -4124,7 +4120,6 @@ Feature: Telling the agent the state of the change
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
 
-  @skip
   @sha:6bdd7c130508
   Scenario Outline: A change in PR whose reviewer approved the branch head or a commit after it is merged
     Given a git repository on the branch "add-greeting"
@@ -4148,7 +4143,6 @@ Feature: Telling the agent the state of the change
       | the branch head                     |
       | the last commit of the pull request |
 
-  @skip
   @sha:3fcbef0800a7
   Scenario Outline: A change in PR whose reviewer requested changes on the branch head or a commit after it goes back to Editing
     Given a git repository on the branch "add-greeting"
@@ -4179,7 +4173,6 @@ Feature: Telling the agent the state of the change
       | the branch head                     |
       | the last commit of the pull request |
 
-  @skip
   @sha:3bbf985eccbd
   Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing for its failed checks
     Given a git repository on the branch "add-greeting"
@@ -4202,7 +4195,6 @@ Feature: Telling the agent the state of the change
       ]
       """
 
-  @skip
   @sha:5f7200d95380
   Scenario: A change in PR that takes in a commit after the branch head that changes the tree goes back to Editing
     Given a git repository on the branch "add-greeting"
