@@ -98,8 +98,8 @@ func ParseRuns(judged []Judged) Outcome {
 		case DefaultJudged:
 			exit = ByDefault{}.exit()
 			code = j.Exited.Code
-			failed = fmt.Errorf("the check %q failed:\n%s", j.Check, j.Exited.Output)
-			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Exited.Output)
+			failed = fmt.Errorf("the check %q failed:\n%s\nwarning: no rule is set for the check %q", j.Check, j.Exited.Output, j.Check)
+			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s\nwarning: no rule is set for the check %q", j.Check, j.Exited.Code, j.Exited.Output, j.Check)
 		case ExitJudged:
 			exit = j.Judge.exit()
 			code = j.Exited.Code
