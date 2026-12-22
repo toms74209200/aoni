@@ -1,4 +1,4 @@
-package github
+package trunk
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func ApprovedOnTrunk(branch string, created change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
+func Approved(branch string, created change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
 	pushRemote := exec.Command("git", "for-each-ref", "--format=%(push:remotename)", "refs/heads/"+branch)
 	pushRemote.Stderr = os.Stderr
 	pullRequests := exec.Command("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests,author")
