@@ -270,19 +270,23 @@ Feature: Measuring the process of merged changes against its own history
   takes them from what it read for the merge, in the aoni next that merged
   the pull request (next.feature), each in whole minutes, as "lead-time":
   - "ci-time": from the earliest "createdAt" to the latest "updatedAt" of
-    the runs that "gh run list" gave on the branch head, whatever their
-    workflow; GitHub last updates a completed run when it ends
+    the runs that "gh run list" gave on the branch head and on the commits
+    of the pull request after it, whatever their workflow; GitHub last
+    updates a completed run when it ends
   - "review-time": from the "createdAt" of the pull request to the latest
     "submitted_at" of the reviews that gave the reviewers their verdict
-    APPROVED on the branch head, the approvals the merge waited for
-  A change with no run on the branch head has no "ci-time", and one with
-  no reviewer has no "review-time", as a change none of whose stops named
-  a transcript has no "tokens" (token-usage.feature). A change aoni found
-  merged, not merged itself, read neither the runs nor the reviews at its
-  merge, and has neither. The times are recorded, not measured, as the
-  tokens are: aoni draws no limit on them, and they make no outlier and
-  have no entry in the "effect". How long CI or the reviewers may take is
-  the project's to judge, by the cost check that reads the records.
+    APPROVED on the branch head or on a commit of the pull request after
+    it, the approvals the merge waited for
+  A commit pushed by CI may have no run that executed, and the runs on the
+  branch head still give the time. A change with no run on these commits
+  has no "ci-time", and one with no reviewer has no "review-time", as a
+  change none of whose stops named a transcript has no "tokens"
+  (token-usage.feature). A change aoni found merged, not merged itself,
+  read neither the runs nor the reviews at its merge, and has neither. The
+  times are recorded, not measured, as the tokens are: aoni draws no limit
+  on them, and they make no outlier and have no entry in the "effect". How
+  long CI or the reviewers may take is the project's to judge, by the cost
+  check that reads the records.
 
   @sha:9589c3192d63
   Scenario: Too few merged changes draw no limit
@@ -1049,6 +1053,32 @@ Feature: Measuring the process of merged changes against its own history
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold no "ci-time"
 
+  @skip
+  @sha:faf784634cb3
+  Scenario: A merged change records the time of CI over the runs of its head and of a commit after it
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a commit has been pushed to the pull request after the branch head
+    And a run on the commit before the branch head created 90 minutes ago and updated 1 minute ago
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    And a run on the last commit of the pull request created 25 minutes ago and updated 5.5 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "ci-time" at 24
+
+  @skip
+  @sha:aadd26ad64fc
+  Scenario: A merged change whose commit after the branch head has no run records the time of CI of its head
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line
+    And a commit has been pushed to the pull request after the branch head
+    And a run on the branch head created 30 minutes ago and updated 20 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "ci-time" at 10
+
   @sha:e783f60e341a
   Scenario: A merged change records the time of the reviewers from the opening of its pull request to the last approval of its head
     Given a git repository on the branch "add-greeting"
@@ -1072,6 +1102,20 @@ Feature: Measuring the process of merged changes against its own history
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
     And the measures recorded for the change "add-greeting" hold "review-time" at 20
+
+  @skip
+  @sha:99dfe8424141
+  Scenario: A merged change records the time of the reviewers to the last approval of its head or of a commit after it
+    Given a git repository on the branch "add-greeting"
+    And the change has come to an open pull request with 1 changed line after it was created a day before
+    And a commit has been pushed to the pull request after the branch head
+    And the pull request was opened 60 minutes ago
+    And "alice" has approved the branch head on the pull request 40 minutes ago
+    And "bob" has approved the last commit of the pull request 20.5 minutes ago
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And the measures recorded for the change "add-greeting" hold "review-time" at 39
 
   @sha:a0b48371474f
   Scenario: A merged change with no reviewer records no time of the reviewers

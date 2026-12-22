@@ -141,7 +141,7 @@ Feature: Recording the findings of AgentReview
   the "findings" of that review, listed as in AgentReview, with no
   "action": the agent learns from them which must findings to fix or
   dispute and their ids, as shampoo next gives the findings with its
-  "continue" there. Editing has no "action" in aoni but "continue" from
+  "continue" there. Editing has no "action" in aoni but "fix-pr" from
   PR. A disputed must finding is listed with its "dispute", the reason,
   as shampoo lists it, in Editing and in AgentReview, and so in the
   prompt of the next review, which tells the reviewer to settle it
