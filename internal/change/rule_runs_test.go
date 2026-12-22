@@ -17,6 +17,7 @@ func TestParseJudgedRules(t *testing.T) {
 	}{
 		{name: "when ParseJudgedRules with nothing judged then returns Unruled", judged: nil, want: Unruled{}},
 		{name: "when ParseJudgedRules with a check judged by default then returns Unruled", judged: []Judged{DefaultJudged{Check: "lint", Exited: Exited{Code: 1}}}, want: Unruled{}},
+		{name: "when ParseJudgedRules with a skipped check then returns Unruled", judged: []Judged{SkippedCheck{Check: "acceptance", Failed: "build"}}, want: Unruled{}},
 		{name: "when ParseJudgedRules with an exit a rule judges passes then returns the rule neither violated nor failed", judged: []Judged{ExitJudged{Check: "lint", Judge: ByExit{Rule: "no-todo", Exit: Exit{Codes: map[int]Judgment{0: Passes{}}, Other: TaskFailure{}}}, Exited: Exited{Code: 0}}}, want: Ruled{Run: RuleRun{"no-todo": RulePassed{}}}},
 		{name: "when ParseJudgedRules with an exit a rule judges applies then returns the rule neither violated nor failed", judged: []Judged{ExitJudged{Check: "bump", Judge: ByExit{Rule: "updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: NotApplies{}}}, Exited: Exited{Code: 0}}}, want: Ruled{Run: RuleRun{"updates": RulePassed{}}}},
 		{name: "when ParseJudgedRules with an exit a rule judges not-applies then returns the rule neither violated nor failed", judged: []Judged{ExitJudged{Check: "bump", Judge: ByExit{Rule: "updates", Exit: Exit{Codes: map[int]Judgment{0: Applies{}}, Other: NotApplies{}}}, Exited: Exited{Code: 1}}}, want: Ruled{Run: RuleRun{"updates": RulePassed{}}}},

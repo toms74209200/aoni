@@ -87,6 +87,7 @@ func (DefaultJudged) judged()   {}
 func (ExitJudged) judged()      {}
 func (CommandJudged) judged()   {}
 func (UnwrittenJudged) judged() {}
+func (SkippedCheck) judged()    {}
 
 func ParseRuns(judged []Judged) Outcome {
 	outcome := Outcome(Passed{})
@@ -98,8 +99,8 @@ func ParseRuns(judged []Judged) Outcome {
 		case DefaultJudged:
 			exit = ByDefault{}.exit()
 			code = j.Exited.Code
-			failed = fmt.Errorf("the check %q failed:\n%s", j.Check, j.Exited.Output)
-			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s", j.Check, j.Exited.Code, j.Exited.Output)
+			failed = fmt.Errorf("the check %q failed:\n%s\nwarning: no rule is set for the check %q", j.Check, j.Exited.Output, j.Check)
+			misbehaved = fmt.Errorf("the check %q exited %d, which is neither 0 nor 1, so it misbehaved:\n%s\nwarning: no rule is set for the check %q", j.Check, j.Exited.Code, j.Exited.Output, j.Check)
 		case ExitJudged:
 			exit = j.Judge.exit()
 			code = j.Exited.Code
@@ -113,6 +114,9 @@ func ParseRuns(judged []Judged) Outcome {
 		case UnwrittenJudged:
 			exit = Exit{Other: WorkflowFailure{}}
 			misbehaved = fmt.Errorf("the check %q did not write %q, the exceptions file of the rule %q, so the judgment of the rule is workflow-failure", j.Check, j.File, j.Rule)
+		case SkippedCheck:
+			exit = Exit{Other: TaskFailure{}}
+			failed = fmt.Errorf("the check %q is skipped: the check %q failed", j.Check, j.Failed)
 		}
 		switch exit.judgment(code).(type) {
 		case Passes, Applies, NotApplies, Charges:

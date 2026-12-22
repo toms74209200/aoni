@@ -282,7 +282,6 @@ Feature: Answering the hooks of the agent
     And stdout is JSON whose "systemMessage" contains "Stuck"
     And "aoni next" reports the state "Stuck"
 
-  @skip
   @sha:0c63c06e80c4
   Scenario Outline: A check skipped for a failed one is named in the reason that sends the agent back
     Given a git repository on the branch "add-greeting"
@@ -305,7 +304,6 @@ Feature: Answering the hooks of the agent
       | task       |
       | edit       |
 
-  @skip
   @sha:75d3b0c32c5e
   Scenario Outline: The warning that no rule is set for a failed check is in the reason that sends the agent back
     Given a git repository on the branch "add-greeting"

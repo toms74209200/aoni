@@ -83,7 +83,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
   ```sh
   aoni guard task
   ```
-  It runs every check. Exit 0 moves the change to AgentReview; exit 1 sends the work back with the report on stderr. Fix the reported issues and run `aoni guard task` again. Failed runs count against a budget; once it is exceeded, the change moves to Stuck.
+  It runs the checks this change requires, skipping any that need a failed one. Exit 0 moves the change to AgentReview; exit 1 sends the work back with the report on stderr. Fix the reported issues and run `aoni guard task` again. Failed runs count against a budget; once it is exceeded, the change moves to Stuck.
 - Then run `aoni next`.
 
 ### `continue` (Editing)
