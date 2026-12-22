@@ -632,7 +632,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Action    change.Action `json:"action"`
 						Reviewers []string      `json:"reviewers"`
 					}{state, s.Approval.Tree, s.Action, append([]string{a.First}, a.Rest...)}
-				case change.Wait, change.FixPR, change.Continue, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.GuideHuman:
+				case change.Wait, change.FixPR, change.MergedPR, change.ToReview, change.HandToHuman, change.ReviewWorkflow, change.GuideHuman:
 				}
 			case change.Failing:
 				decisions, err := decided()
@@ -670,16 +670,6 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Base string `json:"base"`
 					}{f.Base}, f.Reviews, decisions}
 				}
-			case change.Overtaken:
-				decisions, err := decided()
-				if err != nil {
-					return 2, err
-				}
-				report = struct {
-					State     change.State   `json:"state"`
-					Action    change.Action  `json:"action"`
-					Decisions change.Decided `json:"decisions"`
-				}{state, change.Continue{}, decisions}
 			case change.Merged:
 				telemetry, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
 				if err != nil {
@@ -911,7 +901,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni agree leaves Scoping only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni agree leaves Scoping only")
-			case change.PR, change.Failing, change.Overtaken:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni agree leaves Scoping only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni agree leaves Scoping only")
@@ -954,7 +944,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni ask leaves Scoping and Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni ask leaves Scoping and Editing only")
-			case change.PR, change.Failing, change.Overtaken:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni ask leaves Scoping and Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only")
@@ -1014,7 +1004,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					}
 					return remarked(changeLedger, s, remark)
 				})
-			case change.PR, change.Failing, change.Overtaken:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only")
 			case change.Merged:
 				_, history, err := change.ParseTelemetry(changeLedger.Statistics(), changeLedger.Statistic, branch, created)
@@ -1083,7 +1073,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, fmt.Errorf("a question asked in %s is open; aoni approve waits for aoni answer", s.From)
 			case change.AgentReview:
 				return 1, errors.New("the work of this change is declared done and it is in AgentReview; aoni approve leaves HumanReview only")
-			case change.PR, change.Failing, change.Overtaken:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is already approved and in PR; aoni approve leaves HumanReview only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only")
@@ -1206,7 +1196,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return 1, errors.New("the work of this change is already declared done and it is in AgentReview; aoni guard task leaves Editing only")
 			case change.HumanReview:
 				return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni guard task leaves Editing only")
-			case change.PR, change.Failing, change.Overtaken:
+			case change.PR, change.Failing:
 				return 1, errors.New("the change is approved and in PR; aoni guard task leaves Editing only")
 			case change.Merged:
 				return 1, errors.New("the pull request of this change is merged; aoni guard task leaves Editing only")
@@ -1294,7 +1284,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 2, fmt.Errorf("the limits of the edit checks were not charged: %v", ceiling)
 				}
 				return 2, fmt.Errorf("the edit was not read: %v", edit)
-			case change.Scoping, change.Asking, change.AgentReview, change.HumanReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+			case change.Scoping, change.Asking, change.AgentReview, change.HumanReview, change.PR, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 				return 0, nil
 			}
 			return 2, fmt.Errorf("the change is in no state: %v", state)
@@ -1390,7 +1380,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							})
 						}
 						return 2, errors.New("the change has no requirement of human review")
-					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 						return record(done)
 					}
 					return 2, fmt.Errorf("the change is in no state: %v", reviewed)
@@ -1453,7 +1443,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return 2, fmt.Errorf("cannot record the task of the thread %d filed: %w", thread, r.Err)
 						}
 						return 2, fmt.Errorf("the task of the thread %d was not recorded filed: %v", thread, recording)
-					case change.PR, change.Failing, change.Overtaken:
+					case change.PR, change.Failing:
 						return 1, errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only")
 					case change.Merged:
 						return 1, errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only")
@@ -1488,7 +1478,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							return 2, fmt.Errorf("cannot record the reply: %w", r.Err)
 						}
 						return 2, fmt.Errorf("the reply was not recorded: %v", recording)
-					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.PR, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 						return 1, errors.New("the change is not in HumanReview; aoni review --reply replies in the threads of HumanReview only")
 					}
 					return 2, fmt.Errorf("the change is in no state: %v", state)
@@ -1536,7 +1526,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 1, fmt.Errorf("a question asked in %s is open; aoni review --dispute waits for aoni answer", s.From)
 					case change.HumanReview:
 						return 1, errors.New("the review of this change found no must finding and it is in HumanReview; aoni review --dispute disputes a must finding in Editing only")
-					case change.PR, change.Failing, change.Overtaken:
+					case change.PR, change.Failing:
 						return 1, errors.New("the change is approved and in PR; aoni review --dispute disputes a must finding in Editing only")
 					case change.Merged:
 						return 1, errors.New("the pull request of this change is merged; aoni review --dispute disputes a must finding in Editing only")
@@ -1740,7 +1730,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					return 1, fmt.Errorf("a question asked in %s is open; aoni review waits for aoni answer", s.From)
 				case change.HumanReview:
 					return 1, errors.New("the review of this change found no findings and it is in HumanReview; aoni review leaves AgentReview only")
-				case change.PR, change.Failing, change.Overtaken:
+				case change.PR, change.Failing:
 					return 1, errors.New("the change is approved and in PR; aoni review leaves AgentReview only")
 				case change.Merged:
 					return 1, errors.New("the pull request of this change is merged; aoni review leaves AgentReview only")
@@ -1852,7 +1842,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 								state = change.Merged{By: s.Approval.By, Waits: d.Waits}
 							}
 						}
-					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Overtaken, change.Merged, change.Stuck, change.Abandoned:
+					case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 					}
 					if err != nil {
 						if releaseErr := held.Release(); releaseErr != nil {

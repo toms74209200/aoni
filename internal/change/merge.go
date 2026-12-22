@@ -175,12 +175,8 @@ func ParseMerge(approval Approval, created Known, push Push, headCommit func() (
 		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
 	at := slices.Index(commits, head)
-	switch at {
-	case -1:
+	if at == -1 {
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
-	case len(commits) - 1:
-	default:
-		return Settled{State: Overtaken{}}, nil
 	}
 	onward := HeadOnward{Head: head, After: commits[at+1:]}
 	files, err := workflows()

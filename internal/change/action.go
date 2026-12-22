@@ -16,8 +16,6 @@ type Wait struct {
 
 type FixPR struct{}
 
-type Continue struct{}
-
 type MergedPR struct{}
 
 type ToReview struct{}
@@ -27,7 +25,6 @@ type HandToHuman struct{}
 func (OpenPR) action()      {}
 func (Wait) action()        {}
 func (FixPR) action()       {}
-func (Continue) action()    {}
 func (MergedPR) action()    {}
 func (ToReview) action()    {}
 func (HandToHuman) action() {}
@@ -42,10 +39,6 @@ func (Wait) MarshalText() ([]byte, error) {
 
 func (FixPR) MarshalText() ([]byte, error) {
 	return []byte("fix-pr"), nil
-}
-
-func (Continue) MarshalText() ([]byte, error) {
-	return []byte("continue"), nil
 }
 
 func (MergedPR) MarshalText() ([]byte, error) {

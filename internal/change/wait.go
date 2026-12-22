@@ -86,7 +86,7 @@ func Awaits(state State) NextCheck {
 			return CheckAwaiting(a)
 		case AwaitingReviewers:
 			return CheckAwaiting{For: a}
-		case OpenPR, FixPR, Continue, MergedPR, ToReview, HandToHuman, ReviewWorkflow, GuideHuman:
+		case OpenPR, FixPR, MergedPR, ToReview, HandToHuman, ReviewWorkflow, GuideHuman:
 		}
 	}
 	return CheckAnswered{}
