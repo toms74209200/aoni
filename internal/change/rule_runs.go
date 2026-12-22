@@ -69,7 +69,7 @@ func ParseJudgedRules(judged []Judged) RuleJudging {
 		var rule string
 		var judgment Judgment
 		switch j := judging.(type) {
-		case DefaultJudged:
+		case DefaultJudged, SkippedCheck:
 			continue
 		case ExitJudged:
 			rule, judgment = j.Judge.Rule, j.Judge.exit().judgment(j.Exited.Code)

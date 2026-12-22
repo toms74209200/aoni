@@ -457,6 +457,13 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				return excepting, ceiling, record, 0, nil
 			case change.UnderCeilings:
 			}
+			switch r := change.ParseReadiness(step.Check, excepting.Judged).(type) {
+			case change.SkippedCheck:
+				judged = append(judged, r)
+				excepting.Judged = append(excepting.Judged, r)
+				continue
+			case change.Ready:
+			}
 			exited, err := runCheck(root, step.Check.Command)
 			if err != nil {
 				return change.Excepting{}, nil, nil, 2, fmt.Errorf("cannot run the check %q: %w", step.Check.Name, err)

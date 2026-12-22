@@ -101,7 +101,7 @@ func ParseExceptions(written []Written, judged []Judged) (Excepting, error) {
 			rule = j.Judge.Rule
 		case CommandJudged:
 			rule = j.Judge.Rule
-		case DefaultJudged, UnwrittenJudged:
+		case DefaultJudged, UnwrittenJudged, SkippedCheck:
 		}
 		if u, found := unwritten[rule]; found {
 			judging = u

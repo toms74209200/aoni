@@ -87,6 +87,7 @@ func (DefaultJudged) judged()   {}
 func (ExitJudged) judged()      {}
 func (CommandJudged) judged()   {}
 func (UnwrittenJudged) judged() {}
+func (SkippedCheck) judged()    {}
 
 func ParseRuns(judged []Judged) Outcome {
 	outcome := Outcome(Passed{})
@@ -113,6 +114,9 @@ func ParseRuns(judged []Judged) Outcome {
 		case UnwrittenJudged:
 			exit = Exit{Other: WorkflowFailure{}}
 			misbehaved = fmt.Errorf("the check %q did not write %q, the exceptions file of the rule %q, so the judgment of the rule is workflow-failure", j.Check, j.File, j.Rule)
+		case SkippedCheck:
+			exit = Exit{Other: TaskFailure{}}
+			failed = fmt.Errorf("the check %q is skipped: the check %q failed", j.Check, j.Failed)
 		}
 		switch exit.judgment(code).(type) {
 		case Passes, Applies, NotApplies, Charges:
