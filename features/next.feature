@@ -148,23 +148,23 @@ Feature: Telling the agent the state of the change
   which even a reply in a review thread is, leaves the verdict as it was,
   and a reviewer who only commented has none. A review GitHub dismissed
   is DISMISSED, and it clears the verdict: its reviewer has none. A
-  review counts only for the commit it was given on, its "commit_id"
-  (invariant 3): a reviewer has approved the head when their verdict is
-  APPROVED on the last of the "commits" of the pull request, which is the
-  branch head. An approval of an earlier commit does not count.
+  verdict counts when the commit it was given on, its "commit_id"
+  (invariant 3), is the branch head or a commit of the pull request after
+  it, as such a commit holds the branch head. A verdict on an earlier
+  commit does not count.
 
-  While a reviewer's verdict is CHANGES_REQUESTED on the head, the change
+  While a reviewer's verdict that counts is CHANGES_REQUESTED, the change
   goes back to Editing as for failed checks, and it counts as they do:
-  after a branch head not pushed and a commit after the branch head, and
-  before a wait. The "action" is "fix-pr", and beside the "failures" and
-  the "conflict", the "reviews" give the "reviewer" and the "body" of each
-  such verdict, in the order of the reviews, [] in a "fix-pr" for which
-  none is. The agent reads the rest of a review on the pull request. A
-  request for changes on an earlier commit does not send the change back
-  again: its reviewer has yet to review the head.
+  after a branch head not pushed, and before a wait. The "action" is
+  "fix-pr", and beside the "failures" and the "conflict", the "reviews"
+  give the "reviewer" and the "body" of each such verdict, in the order of
+  the reviews, [] in a "fix-pr" for which none is. The agent reads the
+  rest of a review on the pull request. A request for changes on an
+  earlier commit does not send the change back again: its reviewer has yet
+  to review the branch head.
 
   When every expected workflow has passed and the pull request is
-  MERGEABLE, while a reviewer has not approved the head, the "action" is
+  MERGEABLE, while a reviewer has no APPROVED that counts, the "action" is
   "wait", and the "reviewers" give the name of each such reviewer, those
   of the "reviewRequests" first and then those of the reviews, in the
   order gh gives them. Only this wait gives the "reviewers". It is not
@@ -175,9 +175,9 @@ Feature: Telling the agent the state of the change
   alone.
 
   When every expected workflow has passed, as it has when none is
-  expected, the pull request is MERGEABLE, and every reviewer has
-  approved the head, as every one has when there is none, aoni merges the
-  pull request that counts as shampoo does, with
+  expected, the pull request is MERGEABLE, and every reviewer has an
+  APPROVED that counts, as every one has when there is none, aoni merges
+  the pull request that counts as shampoo does, with
   "gh pr merge <number> --<merge>". <number> is its "number", and <merge>
   is "merge", "squash" or "rebase" as "merge" under [orchestrator] of
   .shampoo/settings.toml gives it, "merge" while the file or the key is
@@ -238,7 +238,7 @@ Feature: Telling the agent the state of the change
   between half the nominal one and the whole of it, so it never exceeds
   10m. Before each sleep aoni writes one line of plain text to stderr,
   naming what it waits for, which is the expected workflows that have not
-  completed, the reviewers who have not approved the head, or GitHub to
+  completed, the reviewers with no APPROVED that counts, or GitHub to
   find whether the pull request conflicts, and the interval until the
   next check as Go writes a duration, such as "1m30s" or "2.5ms", with no
   other duration on the line. The scenarios fix no more of the line;
@@ -4119,6 +4119,59 @@ Feature: Telling the agent the state of the change
     Then the exit code is 0
     And stdout is JSON whose "state" is "Merged"
     And aoni has run "gh pr merge 1 --merge" once
+
+  @skip
+  Scenario Outline: A change in PR whose reviewer approved the branch head or a commit after it is merged
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And "alice" has approved <commit> on the pull request
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+    And aoni has run "gh pr merge 1 --merge" once
+
+    Examples:
+      | commit                              |
+      | the branch head                     |
+      | the last commit of the pull request |
+
+  @skip
+  Scenario Outline: A change in PR whose reviewer requested changes on the branch head or a commit after it goes back to Editing
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And "alice" has requested changes on <commit> on the pull request with "Greet by name"
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Editing"
+    And stdout is JSON whose "action" is "fix-pr"
+    And stdout is JSON whose "failures" is []
+    And stdout is JSON whose "reviews" is
+      """
+      [
+        {"reviewer": "alice", "body": "Greet by name"}
+      ]
+      """
+    And aoni has run no "gh pr merge"
+
+    Examples:
+      | commit                              |
+      | the branch head                     |
+      | the last commit of the pull request |
 
   @skip
   Scenario: A change in PR whose pull request has a commit after the branch head goes back to Editing for its failed checks

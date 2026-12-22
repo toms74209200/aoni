@@ -284,7 +284,7 @@ def review_requested_of_bot(fake_gh, login):
 @given(
     parsers.re(
         r'(?P<bot>the bot )?"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
-        r"(?P<revision>the branch head|the commit before the branch head) on the pull request"
+        r"(?P<revision>the branch head|the commit before the branch head|the last commit of the pull request) on the pull request"
         r'(?: with "(?P<body>[^"]*)")?'
     )
 )
@@ -294,7 +294,7 @@ def reviewed(fake_gh, workspace, environment, bot, reviewer, review, revision, b
     A bot's login ends in "[bot]" there, and its "type" is "Bot".
     """
     state = {"approved": "APPROVED", "requested changes on": "CHANGES_REQUESTED", "commented on": "COMMENTED"}[review]
-    oid = commit(workspace, environment, {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[revision])["oid"]
+    oid = run_commit(fake_gh, workspace, environment, revision)
     user = {"login": f"{reviewer}[bot]", "type": "Bot"} if bot else {"login": reviewer, "type": "User"}
     github = json.loads((fake_gh / "github.json").read_text())
     (pull_request,) = github["pull_requests"]
@@ -451,7 +451,7 @@ RUN_COMMIT = r"(?P<on>the branch head|the commit before the branch head|the last
 
 
 def run_commit(fake_gh, workspace, environment, on):
-    """Gives the sha of the commit a run is on, as gh run list gives its headSha."""
+    """Gives the sha of the commit a run or a review is on, as gh gives it."""
     if on == "the last commit of the pull request":
         (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
         return pull_request["commits"][-1]["oid"]
