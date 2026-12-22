@@ -1129,6 +1129,51 @@ Feature: Checking the work of the change
       | edit       | 3    | 2    |
 
   @skip
+  Scenario Outline: A check that needs two failed checks is skipped for the first of them to run
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 1
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "lint" that exits 1
+    And a rule "no-todo" guarding <transition> with check "lint"
+    And a check "acceptance" that needs both "build" and "lint" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "build" failed"
+    And stderr does not contain "is skipped: the check "lint" failed"
+    And stderr contains "compiles"
+    And stderr contains "no-todo"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
+  Scenario Outline: A check that needs a passing check and a failed one is skipped for the failed one
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "build" that exits 0
+    And a rule "compiles" guarding <transition> with check "build"
+    And a check "lint" that exits 1
+    And a rule "no-todo" guarding <transition> with check "lint"
+    And a check "acceptance" that needs both "build" and "lint" and records that it ran
+    And a rule "regressions" guarding <transition> with check "acceptance"
+    And "main.go" changed in the working tree
+    When the agent runs "aoni guard <transition>"
+    Then the exit code is 1
+    And the check "acceptance" has not run
+    And stderr contains "the check "acceptance" is skipped: the check "lint" failed"
+
+    Examples:
+      | transition |
+      | task       |
+      | edit       |
+
+  @skip
   Scenario Outline: A check that needs a skipped check is skipped
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
