@@ -5779,6 +5779,21 @@ func TestRunGuardEditChecks(t *testing.T) {
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 1, Output: []byte("found TODO\n")}, nil
 		}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\n"), errors.New("cannot record the failed edit check: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
+		{name: "when Run with guard edit in Editing with the misbehaving tree not recordable then returns 2 with the report and the write error leaving the run unrecorded to count once on the next run", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(root string) ([]change.CheckFile, error) {
+			return map[string][]change.CheckFile{"/repo": {{Name: "format", Content: []byte("command = \"scripts/format.sh\"\n")}, {Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}}[root], nil
+		}, readRules: func(root string) ([]change.RuleFile, error) {
+			return map[string][]change.RuleFile{"/repo": {{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}}[root], nil
+		}, runCheck: func(string, change.Command) (change.Exited, error) {
+			return change.Exited{Code: 3, Output: []byte("panic\n")}, nil
+		}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, recordErr: errors.New("disk full"), want: 2, wantErr: errors.Join(errors.New("the check \"lint\" exited 3, which the judge of the rule \"no-todo\" maps to workflow-failure, so it misbehaved:\npanic\n"), errors.New("cannot record the misbehaving edit check: disk full")), wantRuns: []string{"/repo", "scripts/lint.sh"}, wantRecorded: nil, ruleRecording: change.Recorded{}, wantRuled: nil},
 		{name: "when Run with guard edit in Editing with the rule run not recordable after the failed tree then returns 2 with the report and the write error leaving the tree failed and the run uncounted", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -5801,6 +5816,13 @@ func TestRunGuardEditChecks(t *testing.T) {
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, uncheckedErr: errors.New("cannot compute the hash of the working tree: exit status 128"), want: 2, wantErr: errors.New("cannot compute the hash of the working tree: exit status 128"), wantRuns: nil, wantRecorded: nil},
+		{name: "when Run with guard edit in Editing with what is unchecked of no known case then returns 2 running nothing", head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: nil, want: 2, wantErr: errors.New("the edit was not read: <nil>"), wantRuns: nil, wantRecorded: nil},
 		{name: "when Run with guard edit in Editing with the root of the repository unknown then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
