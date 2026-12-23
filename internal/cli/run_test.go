@@ -6840,8 +6840,8 @@ func TestRunReviewBudget(t *testing.T) {
 				return change.Locating{Saw: tt.saw, Outside: tt.written.Judge(placed)}, nil
 			}
 
-			writtenSince := func(_ change.Known, seen change.Kept, saw change.Kept) (change.Lateness, error) {
-				return tt.since[[2]change.Tree{seen.Tree, saw.Tree}], tt.sinceErr
+			writtenSince := func(_ change.Known, seen change.Kept, written change.Locating) (change.Lateness, error) {
+				return tt.since[[2]change.Tree{seen.Tree, written.Saw.Tree}], tt.sinceErr
 			}
 
 			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, writtenByChange, writtenSince, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
