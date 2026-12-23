@@ -34,7 +34,7 @@ func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 
-func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), repository func() (fs.FS, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
+func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), topLevel func() ([]byte, error), readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
 	push, err := ParsePush(branch, pushRemote, pushURL)
 	if err != nil {
 		return nil, err
@@ -187,11 +187,11 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
 	}
 	onward := HeadOnward{Head: head, After: commits[at+1:]}
-	files, err := repository()
+	root, err := topLevel()
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the workflows: cannot find the root of the repository: %w", err)
 	}
-	expected, err := ParseWorkflows(files, changed)
+	expected, err := ParseWorkflows(strings.TrimSuffix(string(root), "\n"), readDir, readFile, changed)
 	if err != nil {
 		return nil, err
 	}

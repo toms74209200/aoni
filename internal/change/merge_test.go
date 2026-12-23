@@ -5,7 +5,6 @@ package change
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"reflect"
 	"testing"
 	"testing/fstest"
@@ -15,24 +14,25 @@ import (
 
 func TestParseMerge(t *testing.T) {
 	tests := []struct {
-		name         string
-		created      int64
-		branch       string
-		remote       string
-		remoteErr    error
-		url          string
-		head         string
-		headErr      error
-		workflows    fstest.MapFS
-		workflowsErr error
-		runs         string
-		runsErr      error
-		reviews      map[PullRequestNumber]string
-		reviewsErr   error
-		list         string
-		listErr      error
-		want         func(Approval) Decision
-		wantErr      string
+		name       string
+		created    int64
+		branch     string
+		remote     string
+		remoteErr  error
+		url        string
+		head       string
+		headErr    error
+		root       string
+		rootErr    error
+		workflows  fstest.MapFS
+		runs       string
+		runsErr    error
+		reviews    map[PullRequestNumber]string
+		reviewsErr error
+		list       string
+		listErr    error
+		want       func(Approval) Decision
+		wantErr    string
 	}{
 		{name: "when ParseMerge with no pull request then returns the PR opening it", branch: "add-greeting", created: 1700000000, remote: "\n", list: `[]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, wantErr: `<nil>`},
 		{name: "when ParseMerge with an open pull request then returns the PR opening it", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z"}]`, want: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, wantErr: `<nil>`},
@@ -133,7 +133,8 @@ func TestParseMerge(t *testing.T) {
 		}, wantErr: `<nil>`},
 		{name: "when ParseMerge with the branch head pushed and runs that cannot be read then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", workflows: fstest.MapFS{".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}, runsErr: errors.New("exit status 1"), list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `cannot read the runs of the branch: exit status 1`},
 		{name: "when ParseMerge with the branch head pushed and runs that are not a list then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", workflows: fstest.MapFS{".github/workflows/build.yml": {Data: []byte("name: build\non: pull_request\n")}}, runs: `{`, list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no list of runs: unexpected end of JSON input`},
-		{name: "when ParseMerge with the branch head pushed and a root of the repository that cannot be found then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", workflowsErr: errors.New("exit status 128"), list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `cannot read the workflows: cannot find the root of the repository: exit status 128`},
+		{name: "when ParseMerge with the branch head pushed and a workflow that cannot be read then returns an error naming its path under the root", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", root: "repo\n", workflows: fstest.MapFS{"repo/.github/workflows/ci.yml/a": {}}, list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `cannot read the workflows: read repo/.github/workflows/ci.yml: invalid argument`},
+		{name: "when ParseMerge with the branch head pushed and a root of the repository that cannot be found then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", rootErr: errors.New("exit status 128"), list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `cannot read the workflows: cannot find the root of the repository: exit status 128`},
 		{name: "when ParseMerge with an open pull request and a branch head that cannot be read then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", headErr: errors.New("exit status 128"), list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `cannot read the commit of the branch head: exit status 128`},
 		{name: "when ParseMerge with an open pull request and a branch head that is not an object id then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef0123456\n", list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"0123456789abcdef0123456789abcdef01234567"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `git gave no commit of the branch head: "0123456789abcdef0123456789abcdef0123456" is not a hex object id of 40 or 64 digits`},
 		{name: "when ParseMerge with an open pull request of a commit that is not an object id then returns an error", branch: "add-greeting", created: 1700000000, remote: "\n", head: "0123456789abcdef0123456789abcdef01234567\n", list: `[{"state":"OPEN","mergeable":"MERGEABLE","isCrossRepository":false,"createdAt":"2023-11-14T22:13:20Z","commits":[{"oid":"HEAD"}]}]`, want: func(Approval) Decision { return nil }, wantErr: `gh gave no commit of a pull request: "HEAD" is not a hex object id of 40 or 64 digits`},
@@ -212,9 +213,9 @@ func TestParseMerge(t *testing.T) {
 					return []byte(tt.list), tt.listErr
 				}, func() ([]byte, error) {
 					return []byte(tt.head), tt.headErr
-				}, func() (fs.FS, error) {
-					return tt.workflows, tt.workflowsErr
 				}, func() ([]byte, error) {
+					return []byte(tt.root), tt.rootErr
+				}, tt.workflows.ReadDir, tt.workflows.ReadFile, func() ([]byte, error) {
 					return []byte(tt.runs), tt.runsErr
 				}, func(pullRequest PullRequestNumber) ([]byte, error) {
 					return []byte(tt.reviews[pullRequest]), tt.reviewsErr

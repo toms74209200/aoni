@@ -2,11 +2,9 @@ package trunk
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
@@ -27,10 +25,7 @@ func Approved(branch string, created change.Known, approval change.Approval, set
 		url := exec.Command("git", "remote", "get-url", "--push", remote)
 		url.Stderr = os.Stderr
 		return url.Output()
-	}, pullRequests.Output, headCommit.Output, func() (fs.FS, error) {
-		root, err := topLevel.Output()
-		return os.DirFS(strings.TrimSuffix(string(root), "\n")), err
-	}, runs.Output, func(pullRequest change.PullRequestNumber) ([]byte, error) {
+	}, pullRequests.Output, headCommit.Output, topLevel.Output, os.ReadDir, os.ReadFile, runs.Output, func(pullRequest change.PullRequestNumber) ([]byte, error) {
 		reviews := exec.Command("gh", "api", "--paginate", fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/reviews", pullRequest))
 		reviews.Stderr = os.Stderr
 		return reviews.Output()
