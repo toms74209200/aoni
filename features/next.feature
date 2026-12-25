@@ -298,9 +298,10 @@ Feature: Telling the agent the state of the change
   "resolution" once settled.
 
   The prompt follows the one of shampoo next. It names the branch and
-  the policies marked for review, and tells the reviewer to read the file
-  of each of them in full before the change; with none marked, it says so
-  and tells to read none. It also names the command
+  the policies marked for review, and tells the reviewer to read each
+  of them in full with aoni policies (policies.feature) before the
+  change; with none marked, it says so and tells to read none. It also
+  names the command
   "git diff <from> <to>" of the change, each severity with its fields and
   what it is for, and how to record all the findings at once with
   "aoni review". In a later round it also says that the change is the one

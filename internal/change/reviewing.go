@@ -63,11 +63,7 @@ func (r Reviewing) MarshalJSON() ([]byte, error) {
 	findings := r.Review.Latest.Listing()
 	var prompt strings.Builder
 	if len(r.Policies) > 0 {
-		files := make([]string, 0, len(r.Policies))
-		for _, policy := range r.Policies {
-			files = append(files, fmt.Sprintf(".shampoo/policies/%s.toml", policy))
-		}
-		fmt.Fprintf(&prompt, "Review the change on branch %s against the policies %s.\n\nBefore you look at the change, read each of these policies in full: %s.", r.Branch, strings.Join(r.Policies, ", "), strings.Join(files, ", "))
+		fmt.Fprintf(&prompt, "Review the change on branch %s against the policies %s.\n\nBefore you look at the change, run `aoni policies`, which prints the policies of .shampoo/policies/, and read each of these in full.", r.Branch, strings.Join(r.Policies, ", "))
 	} else {
 		fmt.Fprintf(&prompt, "Review the change on branch %s. No policy is marked for review.", r.Branch)
 	}
