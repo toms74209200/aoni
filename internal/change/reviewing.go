@@ -62,7 +62,12 @@ func ParseReviewing(review AgentReview, branch string, created Known, root func(
 func (r Reviewing) MarshalJSON() ([]byte, error) {
 	findings := r.Review.Latest.Listing()
 	var prompt strings.Builder
-	fmt.Fprintf(&prompt, "Review the change on branch %s against the policies %s, each held in .shampoo/policies/<id>.toml.\n\nThe change to review is `git diff %s %s`.", r.Branch, strings.Join(r.Policies, ", "), r.Change.From, r.Change.To)
+	if len(r.Policies) > 0 {
+		fmt.Fprintf(&prompt, "Review the change on branch %s against the policies %s.\n\nBefore you look at the change, read each of these policies in full: .shampoo/policies/%s.toml.", r.Branch, strings.Join(r.Policies, ", "), strings.Join(r.Policies, ".toml, .shampoo/policies/"))
+	} else {
+		fmt.Fprintf(&prompt, "Review the change on branch %s. No policy is marked for review.", r.Branch)
+	}
+	fmt.Fprintf(&prompt, "\n\nThe change to review is `git diff %s %s`.", r.Change.From, r.Change.To)
 	switch r.Review.Latest.(type) {
 	case FirstRound:
 	case ReviewRecord:
