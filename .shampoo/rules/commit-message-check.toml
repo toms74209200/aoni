@@ -1,0 +1,5 @@
+rule = "The commit-message check passes a fixup! commit in the commit-msg hook when the rest of its message follows docs/development.md §3.2, and fails it as a commit of a pull request (scripts/test-check-commit.sh)."
+check = "commit-message-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/check-commit.sh", "scripts/test-check-commit.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }

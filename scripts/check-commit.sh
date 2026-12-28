@@ -35,6 +35,7 @@ case "${1:-}" in
 	[ $# -eq 2 ] || workflow_failure "usage: check-commit.sh --msg-file <file>"
 	[ -r "$2" ] || workflow_failure "cannot read message file: $2"
 	msg=$(git stripspace --strip-comments <"$2") || workflow_failure "git stripspace failed"
+	msg=${msg#fixup! }
 	;;
 --rev)
 	[ $# -eq 2 ] || workflow_failure "usage: check-commit.sh --rev <rev>"
