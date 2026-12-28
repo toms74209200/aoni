@@ -48,7 +48,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 
 ## States and actions from `aoni next`
 
-`aoni next` exits 1 on the default branch and on a detached HEAD: neither represents a change. To start a change, create a branch from the default branch (`git switch -c <branch>`); a branch with no recorded change starts in Scoping.
+`aoni next` exits 1 on the default branch and on a detached HEAD: neither represents a change. To start a change, switch to the default branch, `git pull`, and create a branch (`git switch -c <branch>`); do not take the default branch in after that until `fix-pr` reports `conflict`, and then merge it, never rebase. A branch with no recorded change starts in Scoping.
 
 ### `Scoping`
 - Agree with the human on the scope, the done-when, the approach, and the commit plan (G1).
@@ -70,7 +70,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
   ```
 
 ### `Editing`
-- Work on the change until its done-when holds, in commits that follow the agreed commit plan. The edit hook checks each edit.
+- Work on the change until its done-when holds, in commits that follow the agreed commit plan; when fixing commits already on the branch (from review or a failed check), follow Fixing commits. The edit hook checks each edit.
 - If `findings` is present, the latest review sent the change back with `must` findings. Handle every `must` finding by its `id`:
   - Fix the code or commit so its `policy` holds, or
   - Dispute it if you disagree that the change violates `policy`:
@@ -90,11 +90,12 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - If the pull request has commits after the branch head (for example, ones CI pushed), incorporate them into the branch first (for example, with `git pull`); otherwise the push of the fix is rejected.
 - Fix the pull request on the branch:
   - Each run in `failures` (`workflow`, `url`) failed; inspect it (for example, with `gh run view --log-failed`) and fix its cause.
-  - If `conflict` is present, the pull request conflicts with its base `conflict.base`; incorporate the base into the branch and resolve the conflict.
+  - If `conflict` is present, the pull request conflicts with its base `conflict.base`; merge the base into the branch and resolve the conflict.
   - Each entry in `reviews` (`reviewer`, `body`) is a review requesting changes on the branch head or on a commit of the pull request after it; fix what the reviewer requested, and read the rest of each review on the pull request (for example, with `gh pr view --comments`).
-- Any change to the tree voids the approval. Commit, declare the work done with `aoni guard task` (the change goes through AgentReview again), and run `aoni next`.
+- Any change to the tree voids the approval. Commit as an ordinary commit (never `fixup!`, `squash!`, or `git rebase` — the branch is already pushed), declare the work done with `aoni guard task` (the change goes through AgentReview again), and run `aoni next`.
 
 ### `review` (AgentReview)
+- If a `fixup!` or `squash!` commit is on the branch, squash it before launching the reviewer (see Fixing commits); otherwise `aoni review` exits 1 and records nothing when the change would move straight to PR.
 - Launch a separate reviewing agent that satisfies `requirements`, when given (such as the model or who the reviewer is).
 - Give the reviewer `prompt` **verbatim as its entire prompt** — add nothing, reword nothing, and summarize nothing. (`prompt` already includes the branch, the policies marked for review, the `git diff` of the change, the severities and their fields, the findings of the latest review, and how to record them.)
 - Let the reviewer run `aoni review` itself:
@@ -107,11 +108,11 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 ### `AgentReview` with `findings` and no action
 - The review is recorded, and its `task`, `imo`, and `nit` findings await settlement. Settle every one by `id`:
   - Accept a `task` finding: add the task to the task source first, then run `aoni review --resolve <id> accepted`.
-  - Accept an `imo` or `nit` finding: make and commit the change first, then run `aoni review --resolve <id> accepted`.
+  - Accept an `imo` or `nit` finding: make and commit the change first (following Fixing commits), then run `aoni review --resolve <id> accepted`.
   - Decline: run `aoni review --resolve <id> declined`, only when you judge the finding unnecessary.
   - An `imo` finding that would change a recorded decision has not been agreed on: do not implement it in AgentReview. Decline it, or, to leave it to the human, file it as a task and accept it.
   - To leave a `task` finding to the human, accept it: the task you file is where the human decides it, so the record does not read as your own judgment against it. Do not use `aoni ask`: it is refused in AgentReview.
-- `aoni review --resolve` exits 1 and names the commit if a `fixup!` or `squash!` commit is on the branch when the change would move to PR; squash it with `git rebase --autosquash`.
+- Squash any `fixup!` or `squash!` commits before resolving the last finding (see Fixing commits); if one remains when the change would move to PR, `aoni review --resolve` exits 1 and names it.
 - Once none remain, the change moves to HumanReview, or to PR when the rules in `.shampoo/rules/` do not require human review of its files. aoni decides this, not you.
 - Then run `aoni next`.
 
@@ -140,7 +141,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - Do not make fixes during the round; wait until the human resolves the threads. A commit that changes the tree ends the round once no thread is open, returning the change to Editing.
 - For each thread in `tasks`: add the task to the task source first, then run `aoni review --resolve <thread> accepted`.
 - Once every thread is resolved and every task is filed, the change returns to Editing if any thread needs a fix (your last reply in it was `agree`). Otherwise, it waits for approval.
-- When the human approves in the conversation, run `aoni approve`. It is refused while any thread is open, while any task remains unfiled, or while a `fixup!` or `squash!` commit is on the branch (squash it with `git rebase --autosquash`, which preserves the tree).
+- When the human approves in the conversation, run `aoni approve`. It is refused while any thread is open, while any task remains unfiled, or while a `fixup!` or `squash!` commit is on the branch (squash it first, which preserves the tree; see Fixing commits).
 - If the human abandons the change, record it with `{"answer": "...", "choice": "abandon"}` through `aoni answer`.
 - While waiting for the human, **stop**. Then run `aoni next`.
 
@@ -189,3 +190,12 @@ echo '{"decision": "...", "alternatives": "...", "tradeoffs": "..."}' | aoni ask
 - `tradeoffs`: what each costs
 
 The change stays in Asking until the human answers (see `Asking`).
+
+## Fixing commits
+
+- **Before the branch is pushed** (no remote branch for `<branch>` yet), commit each fix to a commit already on the branch with `git commit --fixup=<commit>`, targeting the planned commit it belongs to. Squash before `aoni guard task`, before launching the reviewer, before resolving the last finding, and before `aoni approve`:
+  ```sh
+  git -c sequence.editor=: -c core.editor=: rebase -i --autosquash $(git merge-base HEAD <default-branch>)
+  ```
+  Use the branch's creation commit (`merge-base`), never `<default-branch>` itself: rebasing onto a moved default branch changes the tree and voids the review or approval.
+- **Once the branch has been pushed**, commit fixes as ordinary commits. Never create `fixup!` or `squash!` commits and never rebase: aoni blocks moving to PR while one is on the branch, and rewriting pushed commits would require a force push.
