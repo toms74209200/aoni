@@ -2068,6 +2068,7 @@ Feature: Handing out the telemetry of the repository
     And the agent-review record 1 is of the review 1
 
   @skip
+  @sha:666f05efd174
   Scenario: A comment of the human is a record that names its thread and the review of its round
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2084,6 +2085,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
 
   @skip
+  @sha:c7044a831cbd
   Scenario: Each entry of a thread is a record of its own
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2107,6 +2109,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry records 1 and 5 name the same change
 
   @skip
+  @sha:66e06491d9b2
   Scenario: The entries of each thread are numbered apart
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2125,6 +2128,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 4 is the reply 2 of the thread 1 of the review 0
 
   @skip
+  @sha:dfb5a3eade3d
   Scenario: A round with no thread is one whose review no record of a thread names
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2145,6 +2149,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 1 is the comment 1 of the thread 1 of the review 2
 
   @skip
+  @sha:4cad43117ac5
   Scenario Outline: The record of a reply tells the classification it gives
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2167,6 +2172,7 @@ Feature: Handing out the telemetry of the repository
       | {"stance": "ask", "grounds": "Which name is meant?", "severity": "task", "shift-right": false} | {"severity": "task", "shift-right": false} |
 
   @skip
+  @sha:23ef5ae53dcd
   Scenario: Each record tells the classification its entry gives, not the one the thread has
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2186,6 +2192,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 5 gives the classification {"severity": "nit"}
 
   @skip
+  @sha:394c382cf2fc
   Scenario Outline: A policy of the project that a thread names is in the record, marked for review or not
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2206,6 +2213,7 @@ Feature: Handing out the telemetry of the repository
       | naming |
 
   @skip
+  @sha:7f7e2ffa996b
   Scenario Outline: A policy the project does not have is told as absent, without what it is
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2226,6 +2234,7 @@ Feature: Handing out the telemetry of the repository
       | Never greet by the login name |
 
   @skip
+  @sha:2f3ca903adaf
   Scenario: An entry that names a policy when the policies cannot be read tells that they were not
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2240,6 +2249,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 2 gives the classification {"severity": "must", "untold-policy": "unread"}
 
   @skip
+  @sha:44dc3832bbdb
   Scenario: Policies that cannot be read change neither the exit code of a reply nor the thread
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2254,6 +2264,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" lists thread 1 open, breaking the policy "tests"
 
   @skip
+  @sha:494a3b201d6a
   Scenario: An entry comes after the state the command found and before the one it moved the change to
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2269,6 +2280,7 @@ Feature: Handing out the telemetry of the repository
     And every record on stdout names the same change
 
   @skip
+  @sha:126bb6ff78a0
   Scenario: Nothing written in a thread is in a record, nor the place it is about
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2288,6 +2300,7 @@ Feature: Handing out the telemetry of the repository
     And stdout does not contain "Leave it then"
 
   @skip
+  @sha:1962a2e91237
   Scenario Outline: What is refused in a thread leaves no record
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2308,6 +2321,7 @@ Feature: Handing out the telemetry of the repository
       | review --reply 2 | {"stance": "agree", "grounds": "Greet with the first argument"}             |
 
   @skip
+  @sha:de0b8094d6df
   Scenario Outline: What is no entry of a thread leaves no record of one
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2331,6 +2345,7 @@ Feature: Handing out the telemetry of the repository
       | nit      | answer                      | {"answer": "Drop this change", "choice": "abandon"} | Abandoned   |
 
   @skip
+  @sha:b0b2ea47f186
   Scenario: An entry of a thread whose earlier entries are in no record tells its position and nothing of them
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2347,6 +2362,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 1 gives the classification {}
 
   @skip
+  @sha:9793502a46dc
   Scenario: A failure to record a comment changes neither the exit code nor the thread it opens in the ledger
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2360,6 +2376,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" lists thread 1 open with the human's comment alone
 
   @skip
+  @sha:71ce7de2036e
   Scenario: A failure to record a reply changes neither the exit code nor the thread in the ledger
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2374,6 +2391,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance agree
 
   @skip
+  @sha:9aaa29892b7d
   Scenario: A failure to record a resolution changes neither the exit code nor the state it moves the change to
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -2389,6 +2407,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" reports the state "Editing"
 
   @skip
+  @sha:9b3e0858d14e
   Scenario: An entry that could not be recorded is in no record later
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
