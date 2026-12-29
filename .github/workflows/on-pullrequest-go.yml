@@ -20,6 +20,9 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/job-build-go.yml
+  build-release:
+    needs: [build]
+    uses: ./.github/workflows/job-build-release.yml
   lint:
     needs: [build]
     uses: ./.github/workflows/job-lint-go.yml
