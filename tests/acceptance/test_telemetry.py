@@ -447,8 +447,21 @@ def record_names_change(result, kind, index, branch):
     assert isinstance(record["change"]["id"], str) and record["change"]["id"], record
 
 
-@then(parsers.parse('the telemetry record {index:d} names the change of the refs of aoni on the branch "{branch}"'))
-def record_names_change_of_refs(workspace, environment, result, index, branch):
+@then(parsers.parse('every record on stdout names the change by the "id" of the record {index:d}'))
+def records_name_change_by_record(result, index):
+    records = printed_records(result)
+    named = [record["change"]["id"] for record in records]
+    assert named == [records[index - 1]["id"]] * len(records), result.stdout
+
+
+@then(parsers.re(rf'the {KIND} record (?P<index>\d+) names its change by its own "id"'), converters={"index": int})
+def record_names_change_by_itself(result, kind, index):
+    record = telemetry_record(result, index, kind)
+    assert record["change"]["id"] == record["id"], record
+
+
+@then(parsers.parse('stdout does not contain the name of the change in the refs of aoni on the branch "{branch}"'))
+def change_not_named_as_refs(workspace, environment, result, branch):
     """Reads <change> from refs/aoni/changes/<branch>/<change>/, whose refs are of one change."""
     prefix = f"refs/aoni/changes/{branch}/"
     refs = subprocess.run(
@@ -460,7 +473,7 @@ def record_names_change_of_refs(workspace, environment, result, index, branch):
         text=True,
     ).stdout.split()
     (change,) = {ref.removeprefix(prefix).split("/")[0] for ref in refs}
-    assert telemetry_record(result, index)["change"] == {"branch": branch, "id": change}, result.stdout
+    assert change not in result.stdout, result.stdout
 
 
 @then(parsers.parse('the telemetry record {index:d} is of the check "{check}" at "{transition}"'))

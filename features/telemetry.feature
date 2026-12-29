@@ -43,14 +43,16 @@ Feature: Handing out the telemetry of the repository
   - "outcome": how the command of the check ended
   - "duration-ms": how long the check took, in whole milliseconds
 
-  The "id" of a change is the name aoni gives it in its refs,
-  refs/aoni/changes/<branch>/<change>/ (docs/requirements.md), and tells
-  apart the changes that took the same branch name one after another. It
-  comes from the creation of the branch in the local repository, so
-  another clone does not know it. The "branch" is what another clone and
-  GitHub know the change by, and the time of a record tells which change
-  of that name it was, so the records about a change can be put together
-  wherever each was made.
+  The "id" of a change is the "id" of the first record that was made of it
+  here, of whichever kind. It tells apart the changes that took the same
+  branch name one after another, stays the same for every record of the
+  change, and tells nothing of who made it. It is not the name of the
+  change in the refs of aoni, which comes from the creation of its branch
+  and so from the name and the address of whoever created it. Another
+  clone gives the change another "id". The "branch" is what another clone
+  and GitHub know the change by, and the time of a record tells which
+  change of that name it was, so the records about a change can be put
+  together wherever each was made.
 
   The "outcome" is what the check did, whichever rules judge it: {"exit"}
   with the exit code of the shell that ran its command, or {"signal"} with
@@ -278,8 +280,7 @@ Feature: Handing out the telemetry of the repository
   - "recorded-at": when aoni review recorded the review in the ledger, by
     the clock of the machine and written as "started-at" is
   - "review": the number of the review in the change, counted from 0, as in
-    its ref, refs/aoni/changes/<branch>/<change>/reviews/<review>
-    (review.feature)
+    its ref, whose name ends in "/reviews/<review>" (review.feature)
   - "policies": the ids of the policies marked for review, those whose
     findings aoni review accepts, as it reads them when it records the
     review and in the order aoni next gives them, [] when there are none.
@@ -966,8 +967,8 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 2 names a change of the branch "add-greeting"
     And the telemetry records 1 and 2 name different changes
 
-  @sha:692ce11b32b1
-  Scenario: A record names its change as the refs of aoni do
+  @skip
+  Scenario: Every record of a change names it by the id of its first record, and not as the refs of aoni do
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And a check "lint" that exits 0
@@ -976,7 +977,22 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And stdout holds 1 telemetry record
-    And the telemetry record 1 names the change of the refs of aoni on the branch "add-greeting"
+    And every record on stdout names the change by the "id" of the record 1
+    And stdout does not contain the name of the change in the refs of aoni on the branch "add-greeting"
+
+  @skip
+  Scenario: Each change is named by the id of its own first record, as it was before the next change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And what "aoni telemetry" prints has been noted
+    And the agent has run "git switch -q -c add-farewell"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout starts with what was noted
+    And the states recorded are "Scoping", "Editing" and "Scoping"
+    And the state-entry record 1 names its change by its own "id"
+    And the state-entry record 3 names its change by its own "id"
 
   @sha:f1411dac9c13
   Scenario: A repository with no record prints nothing
