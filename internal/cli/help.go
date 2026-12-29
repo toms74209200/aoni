@@ -22,9 +22,10 @@ const helpText = `Usage: aoni <command> [args]
   aoni approve                Record a human's approval of the tree
   aoni policies               Print policies (JSON via policies --json)
   aoni telemetry              Print the runs of the checks, the states the
-                              changes entered, the tokens they used and
-                              their reviews with what became of the
-                              findings as JSON Lines
+                              changes entered, the tokens they used, their
+                              reviews with what became of the findings and
+                              the entries of the threads of HumanReview as
+                              JSON Lines
   aoni init                   Write the recommended settings into .shampoo/ (JSON stdin)
   aoni version                Print the version (also -v, --version)
   aoni help                   Print what commands do (also -h, --help)
