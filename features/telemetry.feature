@@ -1054,7 +1054,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 3 tells no time of entry
     And the state-entry record 3 was seen while the agent ran the command
 
-  @skip
   @sha:83e3f389be89
   Scenario: The tokens a stop reads are a record of their state, their model and who used them
     Given a git repository on the branch "add-greeting"
@@ -1072,7 +1071,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "model" "claude-opus-4-5"
     And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "used-by" "agent"
 
-  @skip
   @sha:0961e80bdce3
   Scenario: Each stop records the tokens added since the stop before
     Given a git repository on the branch "add-greeting"
@@ -1089,7 +1087,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage records 1 and 2 have different ids
     And the token-usage records 1 and 2 name the same change
 
-  @skip
   @sha:9c7b5fee8bb9
   Scenario: A stop that reads no new tokens leaves no record
     Given a git repository on the branch "add-greeting"
@@ -1103,7 +1100,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 token-usage record
     And stdout is what was noted
 
-  @skip
   @sha:22f8f369526d
   Scenario: The messages of one state, one model and one user are one record
     Given a git repository on the branch "add-greeting"
@@ -1116,7 +1112,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 token-usage record
     And the token-usage record 1 holds 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
-  @skip
   @sha:24933953ed5a
   Scenario: The tokens of each model are a record
     Given a git repository on the branch "add-greeting"
@@ -1130,7 +1125,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "model" "claude-opus-4-5"
     And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has the "model" "claude-haiku-4-5"
 
-  @skip
   @sha:af23092b10b1
   Scenario: The tokens of the subagents are a record apart from those of the agent
     Given a git repository on the branch "add-greeting"
@@ -1145,7 +1139,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "used-by" "agent"
     And the token-usage record of 110 input, 220 cache creation, 330 cache read and 440 output tokens has the "used-by" "subagent"
 
-  @skip
   @sha:e99687377164
   Scenario: Tokens are of the state they were used in, not of the one the stop finds
     Given a git repository on the branch "add-greeting"
@@ -1163,7 +1156,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has the "state" "AgentReview"
     And the token-usage record of 100 input, 200 cache creation, 300 cache read and 400 output tokens has the "state" "HumanReview"
 
-  @skip
   @sha:896363f2b5d7
   Scenario: Tokens used before the first command on the change are of the Scoping it started in
     Given a git repository on the branch "add-greeting"
@@ -1176,7 +1168,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
     And the token-usage record 1 has the "state" "Scoping"
 
-  @skip
   @sha:29da721859a1
   Scenario: A message written on several lines is of the state it was in at the last of them
     Given a git repository on the branch "add-greeting"
@@ -1190,7 +1181,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
     And the token-usage record 1 has the "state" "Editing"
 
-  @skip
   @sha:b3f91f3a1116
   Scenario: Tokens used before the branch was created tell no state
     Given a git repository on the branch "add-greeting"
@@ -1204,7 +1194,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
     And the token-usage record 1 names a change of the branch "add-greeting"
 
-  @skip
   @sha:780f565de8b2
   Scenario: Tokens used around a commit that voids the approval tell no state
     Given a git repository on the branch "add-greeting"
@@ -1221,7 +1210,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
     And the token-usage record 1 has no "state"
 
-  @skip
   @sha:80dc3e9bb161
   Scenario: Tokens used where a stop cannot tell PR from Editing tell no state
     Given a git repository on the branch "add-greeting"
@@ -1239,7 +1227,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
     And the token-usage record 1 has no "state"
 
-  @skip
   @sha:87ab99a577aa
   Scenario: Tokens of a message that tells no time tell no state
     Given a git repository on the branch "add-greeting"
@@ -1253,7 +1240,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "state" "Editing"
     And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has no "state"
 
-  @skip
   @sha:e91ddd112bd4
   Scenario Outline: Tokens of a message that names no model are recorded without one
     Given a git repository on the branch "add-greeting"
@@ -1272,7 +1258,6 @@ Feature: Handing out the telemetry of the repository
       | with no model           |
       | whose model is a number |
 
-  @skip
   @sha:aa9b8e3d3473
   Scenario: A message that used no tokens leaves no record
     Given a git repository on the branch "add-greeting"
@@ -1285,7 +1270,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 token-usage record
     And the token-usage record 1 has the "model" "claude-opus-4-5"
 
-  @skip
   @sha:993b1ef004ba
   Scenario: A record tells the parts of the tokens that the transcript tells
     Given a git repository on the branch "add-greeting"
@@ -1302,7 +1286,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 2 holds 110 input, 220 cache creation, 330 cache read and 440 output tokens
     And the token-usage record 2 has the parts {"cache-creation-5m": 5, "cache-creation-1h": 215, "thinking": 162}
 
-  @skip
   @sha:93deace454ba
   Scenario: A part that one message of a record does not tell is left out
     Given a git repository on the branch "add-greeting"
@@ -1316,7 +1299,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 11 input, 22 cache creation, 33 cache read and 44 output tokens
     And the token-usage record 1 has the parts {"cache-creation-5m": 6, "cache-creation-1h": 16}
 
-  @skip
   @sha:edd8331cf3be
   Scenario: The records of a change add up to the tokens of its stops in the ledger
     Given a git repository on the branch "add-greeting"
@@ -1334,7 +1316,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage records add up to 111 input, 222 cache creation, 333 cache read and 444 output tokens
     And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
 
-  @skip
   @sha:e9be206638a5
   Scenario Outline: Tokens a stop reads where no change is are in no record
     Given <place>
@@ -1349,7 +1330,6 @@ Feature: Handing out the telemetry of the repository
       | a clone of a repository whose default branch is "main" |
       | a git repository on a detached HEAD                    |
 
-  @skip
   @sha:9f1b00941371
   Scenario: The tokens are of the change of the branch the stop is on
     Given a git repository on the branch "add-greeting"
@@ -1367,7 +1347,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 2 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
     And the token-usage record 2 has the "state" "Scoping"
 
-  @skip
   @sha:435cb9bc8d4e
   Scenario Outline: Tokens are recorded whatever the guard of the stop comes to
     Given a git repository on the branch "add-greeting"
@@ -1386,7 +1365,6 @@ Feature: Handing out the telemetry of the repository
       | 1    |
       | 2    |
 
-  @skip
   @sha:b0e83e614969
   Scenario: The tokens of a stop come among the other records by when the stop read them
     Given a git repository on the branch "add-greeting"
@@ -1399,7 +1377,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds the records "state-entry", "state-entry", "token-usage", "check-run" and "state-entry" in this order
     And every record on stdout names the same change
 
-  @skip
   @sha:d762f0ed3860
   Scenario: Nothing people wrote in a session is in a record
     Given a git repository on the branch "add-greeting"
@@ -1415,7 +1392,6 @@ Feature: Handing out the telemetry of the repository
     And stdout does not contain "release-notes"
     And stdout does not contain "Write the release notes"
 
-  @skip
   @sha:6903238c2673
   Scenario: A stop that cannot read a transcript leaves its tokens to the record of the next stop
     Given a git repository on the branch "add-greeting"
@@ -1429,7 +1405,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 token-usage record
     And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
 
-  @skip
   @sha:537667136086
   Scenario: A failure to record tokens is in the report of the hook, which sends the change on as without it
     Given a git repository on the branch "add-greeting"
@@ -1445,7 +1420,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is JSON without "systemMessage"
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:d652a68b7918
   Scenario: Tokens that could not be recorded stay in the ledger and in no record
     Given a git repository on the branch "add-greeting"

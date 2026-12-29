@@ -63,10 +63,54 @@ func TestOffsetsRead(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, moved := tt.offsets.Read(tt.transcripts)
+			got, _, moved := tt.offsets.Read(NamedTranscript{}, tt.transcripts)
 
 			if got != tt.want || !reflect.DeepEqual(moved, tt.wantMoved) {
 				t.Errorf("Read() = %v, %v, want %v, %v", got, moved, tt.want, tt.wantMoved)
+			}
+		})
+	}
+}
+
+func TestOffsetsReadUses(t *testing.T) {
+	tests := []struct {
+		name        string
+		session     NamedTranscript
+		transcripts Transcripts
+		want        []Use
+	}{
+		{name: "when Read with a message that tells its time, its model and its parts then returns its use with them", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"timestamp":"2026-12-29T01:02:03.456Z","message":{"id":"msg_1","model":"claude-opus-4-5","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":2},"output_tokens_details":{"thinking_tokens":3}}}}
+`)}, want: []Use{{At: new(Instant(1798506123456)), Model: NamedModel{Name: "claude-opus-4-5"}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}, Parts: Parts{CacheCreation5m: new(Tally(0)), CacheCreation1h: new(Tally(2)), Thinking: new(Tally(3))}}}},
+		{name: "when Read with a message that tells its tokens alone then returns its use without the rest", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"message":{"id":"msg_1","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+`)}, want: []Use{{Model: UnnamedModel{}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}},
+		{name: "when Read with a time, a model and parts of other types than expected then returns the use without them", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"timestamp":1798506123456,"message":{"id":"msg_1","model":5,"usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4,"cache_creation":{"ephemeral_5m_input_tokens":"2","ephemeral_1h_input_tokens":1.5},"output_tokens_details":[3]}}}
+`)}, want: []Use{{Model: UnnamedModel{}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}},
+		{name: "when Read with one part of another type than expected then returns the use with the other parts", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"timestamp":"yesterday","message":{"id":"msg_1","model":"","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4,"cache_creation":{"ephemeral_5m_input_tokens":-1,"ephemeral_1h_input_tokens":2},"output_tokens_details":null}}}
+`)}, want: []Use{{Model: UnnamedModel{}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}, Parts: Parts{CacheCreation1h: new(Tally(2))}}}},
+		{name: "when Read with a message written on two lines around another one then returns one use of its last line before that of the other", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"timestamp":"2026-12-29T01:02:03.456Z","message":{"id":"msg_1","model":"a","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+{"message":{"id":"msg_2","model":"b","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+{"timestamp":"2026-12-29T01:02:04+00:00","message":{"id":"msg_1","model":"c","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+`)}, want: []Use{{At: new(Instant(1798506124000)), Model: NamedModel{Name: "c"}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, {Model: NamedModel{Name: "b"}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}},
+		{name: "when Read with a message whose last line used no tokens then returns no use", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t.jsonl": []byte(`{"message":{"id":"msg_1","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+{"message":{"id":"msg_1","model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}
+`)}, want: nil},
+		{name: "when Read with a transcript of the session and one of a subagent then returns the uses of the agent before those of the subagent", session: NamedTranscript{Path: "/t.jsonl"}, transcripts: Transcripts{"/t/subagents/agent-1.jsonl": []byte(`{"message":{"id":"msg_1","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+`), "/t.jsonl": []byte(`{"message":{"id":"msg_1","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":4}}}
+`)}, want: []Use{{Model: UnnamedModel{}, UsedBy: "agent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, {Model: UnnamedModel{}, UsedBy: "subagent", Tokens: Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tokens, got, _ := Offsets{}.Read(tt.session, tt.transcripts)
+
+			var sum Tokens
+			for _, use := range got {
+				sum.Input += use.Tokens.Input
+				sum.CacheCreation += use.Tokens.CacheCreation
+				sum.CacheRead += use.Tokens.CacheRead
+				sum.Output += use.Tokens.Output
+			}
+			if !reflect.DeepEqual(got, tt.want) || sum != tokens {
+				t.Errorf("Read() = %+v adding up to %v, want %+v adding up to %v", got, sum, tt.want, tokens)
 			}
 		})
 	}
@@ -78,7 +122,7 @@ func TestOffsetsReadProperty(t *testing.T) {
 		property any
 	}{
 		{name: "when Read with the offset of any other transcript then returns it kept", property: func(path string, other string, at uint16, transcript []byte) bool {
-			_, moved := Offsets{other: Offset(at)}.Read(Transcripts{path: transcript})
+			_, _, moved := Offsets{other: Offset(at)}.Read(NamedTranscript{Path: path}, Transcripts{path: transcript})
 			return path == other || moved[other] == Offset(at)
 		}},
 	}
