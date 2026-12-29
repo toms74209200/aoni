@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/quick"
+	"time"
 )
 
 func TestParseRunsProperties(t *testing.T) {
@@ -153,6 +155,30 @@ func TestMisbehave(t *testing.T) {
 
 			if !misbehaved || got.Err.Error() != tt.want {
 				t.Errorf("got %#v, want Misbehaved with %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseExited(t *testing.T) {
+	tests := []struct {
+		name   string
+		status syscall.WaitStatus
+		want   Exited
+	}{
+		{name: "when ParseExited with a shell that exited 0 then returns the code 0 with no signal", status: 0, want: Exited{Code: 0, end: ShellExited{Code: 0}}},
+		{name: "when ParseExited with a shell that exited 3 then returns the code 3 with no signal", status: 3 << 8, want: Exited{Code: 3, end: ShellExited{Code: 3}}},
+		{name: "when ParseExited with a shell killed by the first signal then returns the signal with no exit code", status: 1, want: Exited{Code: -1, end: ShellKilled{Signal: syscall.SIGHUP}}},
+		{name: "when ParseExited with a shell killed by a signal then returns the signal with no exit code", status: 9, want: Exited{Code: -1, end: ShellKilled{Signal: syscall.SIGKILL}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			property := func(output []byte, took time.Duration) bool {
+				tt.want.Output, tt.want.Took = output, took
+				return reflect.DeepEqual(ParseExited(tt.status, output, took), tt.want)
+			}
+			if err := quick.Check(property, nil); err != nil {
+				t.Error(err)
 			}
 		})
 	}

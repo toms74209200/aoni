@@ -5,6 +5,8 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"syscall"
 	"testing"
 	"time"
 
@@ -51,6 +53,28 @@ func TestRun(t *testing.T) {
 			}
 			if string(got.Output) != tt.want {
 				t.Errorf("Run() output = %q, want %q", got.Output, tt.want)
+			}
+		})
+	}
+}
+
+func TestRunSignal(t *testing.T) {
+	tests := []struct {
+		name    string
+		command change.Command
+		want    syscall.WaitStatus
+	}{
+		{name: "when Run with a command that kills its shell then returns the signal with no exit code", command: "kill -9 $$", want: 9},
+		{name: "when Run with a command that fails then returns its exit code with no signal", command: "exit 3", want: 3 << 8},
+		{name: "when Run with a command that succeeds then returns the exit code zero with no signal", command: "true", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Run(t.TempDir(), tt.command)
+
+			want := change.ParseExited(tt.want, got.Output, got.Took)
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+v, %v, want %+v, <nil>", got, err, want)
 			}
 		})
 	}
