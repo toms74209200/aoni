@@ -73,11 +73,11 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - Work on the change until its done-when holds, in commits that follow the agreed commit plan; when fixing commits already on the branch (from review or a failed check), follow Fixing commits. The edit hook checks each edit.
 - If `findings` is present, the latest review sent the change back with `must` findings. Handle every `must` finding by its `id`:
   - Fix the code or commit so its `policy` holds, or
-  - Dispute it if you disagree that the change violates `policy`:
+  - Dispute it if you disagree that the change violates `policy`, or if it is on a commit message that cannot be changed (see Fixing commits):
     ```sh
     echo '{"reason": "..."}' | aoni review --dispute <id>
     ```
-    The next review keeps or withdraws it. A finding can be disputed only once; a finding listed with `"kept": true` was kept after a dispute and must be fixed.
+    The next review keeps or withdraws it. A finding can be disputed only once; a finding listed with `"kept": true` was kept after a dispute and must be fixed, unless it is on a commit message that cannot be changed (then use `aoni ask`; see Fixing commits).
 - If a review changes a recorded decision, such as the approach, raise it with `aoni ask` before making the fix (see Asking a human), even if the human already stated it in a thread. The answer is recorded as a decision alongside the Scoping decisions, and the pull request body states it.
 - Commit, then declare the work done:
   ```sh
@@ -109,7 +109,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 - The review is recorded, and its `task`, `imo`, and `nit` findings await settlement. Settle every one by `id`:
   - Accept a `task` finding: add the task to the task source first, then run `aoni review --resolve <id> accepted`.
   - Accept an `imo` or `nit` finding: make and commit the change first (following Fixing commits), then run `aoni review --resolve <id> accepted`.
-  - Decline: run `aoni review --resolve <id> declined`, only when you judge the finding unnecessary.
+  - Decline: run `aoni review --resolve <id> declined`, only when you judge the finding unnecessary or it is on a commit message that cannot be changed (see Fixing commits).
   - An `imo` finding that would change a recorded decision has not been agreed on: do not implement it in AgentReview. Decline it, or, to leave it to the human, file it as a task and accept it.
   - To leave a `task` finding to the human, accept it: the task you file is where the human decides it, so the record does not read as your own judgment against it. Do not use `aoni ask`: it is refused in AgentReview.
 - Squash any `fixup!` or `squash!` commits before resolving the last finding (see Fixing commits); if one remains when the change would move to PR, `aoni review --resolve` exits 1 and names it.
@@ -197,8 +197,21 @@ The change stays in Asking until the human answers (see `Asking`).
   ```sh
   git -c sequence.editor=: -c core.editor=: rebase -i --autosquash $(git merge-base HEAD <default-branch>)
   ```
-  Use the branch's creation commit (`merge-base`), never `<default-branch>` itself: rebasing onto a moved default branch changes the tree and voids the review or approval.
+  Use the branch's creation commit (`merge-base`), never `<default-branch>` itself: rebasing onto a moved default branch changes the tree and voids the review or approval. Before every rebase (autosquash or your own todo list), note `<head>` with `git rev-parse HEAD`. If a rebase stops, restore the branch with `git rebase --abort`. After it finishes, check the tree with `git diff --quiet <head> HEAD` (exits `0`); if the tree differs, restore the branch with `git reset --hard <head>` (everything is committed, so nothing is lost).
+  - **Rebase with your own todo list:** write `<todo-file>`, an absolute path outside the work tree, from `git log --reverse --format='pick %h' $(git merge-base HEAD <default-branch>)..HEAD` (an omitted commit is dropped without warning), apply any number of these edits in one run, and rebase:
+    - Fold a commit into another (any subject, anywhere on the branch): move its line to right after the other's and change `pick` to `fixup`. Do so for every `fixup!` commit on the branch: this rebase does not autosquash.
+    - Change a commit's message: add `exec git commit --amend -F <message-file>` after its line, with `<message-file>` outside the work tree too (the commit-message hook runs on it; if it refuses the message, the rebase stops).
+    ```sh
+    git -c sequence.editor="cp <todo-file>" -c core.editor=: rebase -i $(git merge-base HEAD <default-branch>)
+    ```
+  - **Cases that use it:**
+    - **If the autosquash stops on a conflict** (a later commit on the branch changed the same lines as the fix), run `git rebase --abort` (leaving the `fixup!` commit on `<head>`), then fold the `fixup!` commit into the latest commit on the branch that changed those lines. If that conflicts too, run `git rebase --abort`, then keep the fix as a commit of its own: leave its `pick` where it is and change its message to an ordinary one.
+    - **If a finding is on the message of an unpushed commit** (`--fixup` keeps it as it is), change the message.
+    - **If the commit-message hook refuses `fixup!`** (`git commit --fixup=<commit>` fails), never skip the hook (`--no-verify`). Commit the fix with an ordinary message and fold it.
 - **Once the branch has been pushed**, commit fixes as ordinary commits. Never create `fixup!` or `squash!` commits and never rebase: aoni blocks moving to PR while one is on the branch, and rewriting pushed commits would require a force push.
+  - **If a finding is on a commit message:**
+    - If it is on the latest commit and that commit is not pushed itself, change its message: `git commit --amend -m "<message>"`.
+    - Otherwise, the message cannot be changed. Decline an `imo`, `nit`, or `task` finding on it: `aoni review --resolve <id> declined`. Dispute a `must` finding with that reason: `echo '{"reason": "..."}' | aoni review --dispute <id>`. If the next review keeps it (`"kept": true`), ask the human with `aoni ask` how to go on (see Asking a human).
 
 ## Writing a policy
 
