@@ -47,6 +47,7 @@ Shift left is the axis of the design. What needs deciding is agreed between huma
 - All merged code has been reviewed and approved by a human.
 - In code review, the agent does not simply give in to human comments; it argues its case with grounds.
 - Findings that only humans caught are tallied and fed back into checks and policies.
+- What the workflow costs and what it catches can be analyzed across people and machines, so that an organization can see what to improve.
 
 ### 3.2 Non-Goals
 
@@ -54,6 +55,7 @@ Shift left is the axis of the design. What needs deciding is agreed between huma
 - **Division of roles across multiple agents**: aoni does not organize agents by role.
 - **Task and pull request size, and the definition of done**: these belong to people and organizations. aoni takes no part in them.
 - **The form of HumanReview**: how the change is shown to the human — as a diff viewer, a generated HTML page, a Claude artifact, a Claude project or anything else — is the project's choice. aoni neither builds nor serves it.
+- **Judging the numbers**: aoni does not judge them; it records and hands out what it measured. What is too slow, too costly or worth changing is the organization's to decide.
 
 ## 4. Design
 
@@ -63,6 +65,7 @@ aoni is a CLI that holds the state and the telemetry of each change. The agent (
 
 - **CLI**: determines the current state from the ledger and git, and tells the agent what to do next. It enforces human gates and checks through hooks.
 - **Ledger**: records kept under `.git`. It holds the state, decisions, review rounds and threads, and budget consumption.
+- **Telemetry**: the records of what aoni measured, kept for analysis (4.8). The state of a change is never determined from it.
 
 ### 4.2 Terminology
 
@@ -125,7 +128,7 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 1. **The authoring agent does not decide what has not been agreed.** When a design decision not agreed in Scoping comes up during Editing, the agent enters Asking and stops. What counts as a decision is whatever the policies do not settle.
 2. **Decisions are recorded.** What is agreed in Scoping and Asking is kept in the ledger as decisions. HumanReview shows them beside the change.
 3. **Approval is bound to a tree hash.** On approval, the hash of the tree of the branch head is recorded. Approval comes from HumanReview, or from AgentReview when the change does not require human review (4.7). Any change to that tree voids the approval (invariant 4); a rewrite of history that leaves the tree unchanged, such as an autosquash, preserves the approval.
-   - **What enforces it.** aoni reads the state from the tree of the branch head at every command, not from a hook. Whatever moves that tree away from the approved one — a commit, or a pull of one pushed from elsewhere — sends the change back to Editing, its approval void, until the tree is the approved one again. While a commit of the pull request comes after the branch head, the change stays in Editing until the branch takes it in.
+   - **What enforces it.** aoni reads the state from the tree of the branch head at every command, not from a hook. Whatever moves that tree away from the approved one — a commit, or a pull of one pushed from elsewhere — sends the change back to Editing, its approval void, until the tree is the approved one again.
    - **Outside the approval.** A change in the index or the working tree that is not committed is not in the approval, and is not pushed on approval.
    - **A fix after the push.** A fix for CI, a conflict or a requested reviewer is an ordinary commit: a `fixup!` or `squash!` commit blocks approval until it is autosquashed, and an autosquash after the push would need a force push. The fix goes through AgentReview again, as invariant 4 says.
 4. **Any change after approval voids the approval.** If the code changes to fix CI, resolve a conflict or answer a requested reviewer, the change goes back through AgentReview, where aoni decides again from its new diff whether it requires human review; in HumanReview only the interdiff from the last approved tree is shown. A rebase that changes nothing does not need another review.
@@ -195,6 +198,17 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 - **Rules guard themselves.** Changes to the rules, the checks and CI (`.shampoo/**`, `.github/**`) are `always`, so nothing loosens what is checked without a human.
 - **Measured.** When a change is merged, aoni records with its measures how it was approved: by a human, or with HumanReview skipped under the rules it names. The ratio of skipped changes, and the reverts and follow-up fixes for them, are read from these records. Whether a change skipped HumanReview is telemetry, not history: its commits carry no mark of it. For a later audit, the pull request keeps the decisions and the approval beside the diff, written in prose for its reader, so a skipped change leaves the same page as any other.
 
+### 4.8 Telemetry
+
+The purpose of telemetry is analysis. The questions it is to answer are where the policies have holes, where work waits, where tokens go, which checks earn their cost, and whether a change to the process helped.
+
+- A telemetry record states something that has happened, and never changes. The same record received twice counts once.
+- People, agents and CI each record independently; none waits for another. Everyone who holds the same records reads the same result, whatever order the records arrived in. It is not promised that everyone holds the latest records at every moment.
+- Records about the same change can be put together, wherever each was made.
+- Sharing telemetry is the project's choice and is off by default. Whoever can read the repository can read what is shared.
+- Shared telemetry holds only counts, times, classifications, and the names of what they are about, such as a change, a policy, a rule or a check. It never holds what people said, neither the conversation nor a summary of it. What is learned from a conversation reaches others as a change to a check or a policy, which is reviewed like any other change.
+- Old records are archived, not lost.
+
 ## 5. Alternatives Considered
 
 | Alternative | Adopted | Reason |
@@ -205,6 +219,9 @@ The check `dependency-bump` reads the lock file's diff and exits 1 on a major bu
 | Have the agent decide which changes skip human review | No | The agent that wrote the change would judge its own risk. The rules and the diff decide instead (4.7) |
 | Skip AgentReview and have only humans review | No | Code no agent has reviewed is low in quality and wastes human time |
 | Have humans review on the pull request in place of HumanReview | No | Decisions drift to after the code is written. With approval placed before the pull request, merging can be automated. Any reviewers a project requests on the pull request provide an additional review outside the change's lifecycle (invariant 6) |
+| Share the database file itself | No | Two copies written independently cannot be merged by git |
+| Collect the records in an issue or a pull request | No | These are not a place to store records, and concurrent writes can lose some |
+| Share an AI-written summary of the conversations | No | A summary loses information, and nothing guarantees that it holds nothing sensitive |
 
 ## 6. Open Questions
 

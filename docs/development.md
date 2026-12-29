@@ -127,6 +127,7 @@ Each workflow is triggered by the changes it checks, as in earlier repositories:
 | `on-pullrequest-go.yml` | Go-related or workflow files change (its `paths`) | Build; apply formatters and commit the result, then lint and rule checks; small, medium and acceptance tests; coverage and pure-code baseline |
 | `on-pullrequest-python.yml` | Acceptance tests or workflow files change | Acceptance tests |
 | `on-pullrequest-features.yml` | Feature specs change | Scenario annotations statically, then records and commits missing `@sha` tags and verifies the result (§6) |
+| `on-pullrequest-release.yml` | The modules, the telemetry store or the release workflows change | That the binary of each platform builds, runs and passes the tests of the store |
 
 The `job-*.yml` workflows hold the steps, and the `on-*.yml` workflows decide when they run.
 
