@@ -12,6 +12,11 @@ import (
 )
 
 const selectRecords = `SELECT json_group_array(json(record) ORDER BY happened_at_ms, after_check_run, after_state_entry, after_token_usage, after_review_act, thread_entry) FROM (
+SELECT json_set(record, '$.change', first_value(record ->> 'id') OVER (
+	PARTITION BY record ->> 'branch', record ->> 'change'
+	ORDER BY after_check_run, after_state_entry, after_token_usage, after_review_act, thread_entry
+)) AS record, happened_at_ms, after_check_run, after_state_entry, after_token_usage, after_review_act, thread_entry
+FROM (
 	SELECT json_object('id', id, 'branch', branch, 'change', change, 'check_run', json_object(
 		'started_at_ms', started_at_ms,
 		'check_name', check_name,
@@ -62,7 +67,7 @@ const selectRecords = `SELECT json_group_array(json(record) ORDER BY happened_at
 		'thread', thread,
 		'entry', json(entry)
 	)), recorded_at_ms, after_check_run, after_state_entry, after_token_usage, after_review_act, rowid FROM thread_entries
-)`
+))`
 
 func Read(commonDir string) change.LedgerRead {
 	path := filepath.Join(commonDir, "aoni", "telemetry.db")
