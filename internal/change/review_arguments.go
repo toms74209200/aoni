@@ -74,10 +74,12 @@ func ParseReviewArguments(args []string) (ReviewArguments, error) {
 		return DisputeFinding{ID: found}, nil
 	case given["reply"] && (*resolve || flags.NArg() > 0):
 		return nil, UsageError{errors.New("usage: aoni review --reply <thread>: a thread is needed, and nothing more")}
-	case given["reply"] && reply < 1:
-		return nil, fmt.Errorf("the thread %d names no thread: threads count from 1", reply)
 	case given["reply"]:
-		return ReplyInThread{Thread: ThreadID(reply)}, nil
+		thread, err := parseThreadID(reply)
+		if err != nil {
+			return nil, err
+		}
+		return ReplyInThread{Thread: thread}, nil
 	case !*resolve && flags.NArg() == 0:
 		return ReadFindings{}, nil
 	case !*resolve:
