@@ -2,6 +2,7 @@ package change
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"syscall"
 )
@@ -43,9 +44,41 @@ type TokenUsageRecord struct {
 	Parts  Parts      `json:"parts,omitzero"`
 }
 
-func (CheckRunRecord) telemetryRecord()   {}
-func (StateEntryRecord) telemetryRecord() {}
-func (TokenUsageRecord) telemetryRecord() {}
+type AgentReviewRecord struct {
+	ID         string           `json:"id"`
+	Type       string           `json:"type"`
+	Change     ChangeName       `json:"change"`
+	RecordedAt Instant          `json:"recorded-at"`
+	Review     ReviewIndex      `json:"review"`
+	Policies   *[]PolicyID      `json:"policies,omitempty"`
+	Findings   []FindingOutline `json:"findings"`
+}
+
+type FindingSettlementRecord struct {
+	ID         string      `json:"id"`
+	Type       string      `json:"type"`
+	Change     ChangeName  `json:"change"`
+	RecordedAt Instant     `json:"recorded-at"`
+	Review     ReviewIndex `json:"review"`
+	Finding    FindingID   `json:"finding"`
+	Resolution Settlement  `json:"resolution"`
+}
+
+type FindingDisputeRecord struct {
+	ID         string      `json:"id"`
+	Type       string      `json:"type"`
+	Change     ChangeName  `json:"change"`
+	RecordedAt Instant     `json:"recorded-at"`
+	Review     ReviewIndex `json:"review"`
+	Finding    FindingID   `json:"finding"`
+}
+
+func (CheckRunRecord) telemetryRecord()          {}
+func (StateEntryRecord) telemetryRecord()        {}
+func (TokenUsageRecord) telemetryRecord()        {}
+func (AgentReviewRecord) telemetryRecord()       {}
+func (FindingSettlementRecord) telemetryRecord() {}
+func (FindingDisputeRecord) telemetryRecord()    {}
 
 func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 	switch r := read.(type) {
@@ -77,6 +110,23 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 				Tokens Tokens  `json:"tokens"`
 				Parts  Parts   `json:"parts"`
 			} `json:"token_usage"`
+			AgentReview *struct {
+				RecordedAt Instant            `json:"recorded_at_ms"`
+				Review     int                `json:"review"`
+				Policies   *[]string          `json:"policies"`
+				Findings   *[]json.RawMessage `json:"findings"`
+			} `json:"agent_review"`
+			FindingSettlement *struct {
+				RecordedAt Instant `json:"recorded_at_ms"`
+				Review     int     `json:"review"`
+				Finding    int     `json:"finding"`
+				Resolution string  `json:"resolution"`
+			} `json:"finding_settlement"`
+			FindingDispute *struct {
+				RecordedAt Instant `json:"recorded_at_ms"`
+				Review     int     `json:"review"`
+				Finding    int     `json:"finding"`
+			} `json:"finding_dispute"`
 		}
 		if err := json.Unmarshal(r.Content, &rows); err != nil {
 			return nil, fmt.Errorf("the telemetry is broken: its records are not a list of rows: %w", err)
@@ -107,8 +157,55 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 					return nil, fmt.Errorf("the telemetry is broken: the tokens %q were used by %q, neither the agent nor a subagent", row.ID, usage.UsedBy)
 				}
 				records = append(records, TokenUsageRecord{ID: row.ID, Type: "token-usage", Change: of, SeenAt: usage.SeenAt, State: usage.State, Model: usage.Model, UsedBy: usage.UsedBy, Tokens: usage.Tokens, Parts: usage.Parts})
+			case row.AgentReview != nil:
+				reviewed := row.AgentReview
+				review, err := parseReviewIndex(reviewed.Review)
+				if err != nil {
+					return nil, fmt.Errorf("the telemetry is broken: the review %q: %w", row.ID, err)
+				}
+				if reviewed.Findings == nil {
+					return nil, fmt.Errorf("the telemetry is broken: the review %q does not tell its findings", row.ID)
+				}
+				var policies *[]PolicyID
+				if reviewed.Policies != nil {
+					marked := make([]PolicyID, 0, len(*reviewed.Policies))
+					for _, name := range *reviewed.Policies {
+						policy, err := parsePolicyID(name)
+						if err != nil {
+							return nil, fmt.Errorf("the telemetry is broken: the review %q: %q is no policy: %w", row.ID, name, err)
+						}
+						marked = append(marked, policy)
+					}
+					policies = &marked
+				}
+				findings := make([]FindingOutline, 0, len(*reviewed.Findings))
+				for _, finding := range *reviewed.Findings {
+					outline, err := ParseFindingOutline(finding)
+					if err != nil {
+						return nil, fmt.Errorf("the telemetry is broken: the review %q: %w", row.ID, err)
+					}
+					findings = append(findings, outline)
+				}
+				records = append(records, AgentReviewRecord{ID: row.ID, Type: "agent-review", Change: of, RecordedAt: reviewed.RecordedAt, Review: review, Policies: policies, Findings: findings})
+			case row.FindingSettlement != nil:
+				settled := row.FindingSettlement
+				review, reviewErr := parseReviewIndex(settled.Review)
+				finding, findingErr := parseFindingID(settled.Finding)
+				settlement, settlementErr := parseSettlement(settled.Resolution)
+				if err := errors.Join(reviewErr, findingErr, settlementErr); err != nil {
+					return nil, fmt.Errorf("the telemetry is broken: the settlement %q: %w", row.ID, err)
+				}
+				records = append(records, FindingSettlementRecord{ID: row.ID, Type: "finding-settlement", Change: of, RecordedAt: settled.RecordedAt, Review: review, Finding: finding, Resolution: settlement})
+			case row.FindingDispute != nil:
+				disputed := row.FindingDispute
+				review, reviewErr := parseReviewIndex(disputed.Review)
+				finding, findingErr := parseFindingID(disputed.Finding)
+				if err := errors.Join(reviewErr, findingErr); err != nil {
+					return nil, fmt.Errorf("the telemetry is broken: the dispute %q: %w", row.ID, err)
+				}
+				records = append(records, FindingDisputeRecord{ID: row.ID, Type: "finding-dispute", Change: of, RecordedAt: disputed.RecordedAt, Review: review, Finding: finding})
 			default:
-				return nil, fmt.Errorf("the telemetry is broken: the record %q is neither a run of a check, nor a change entering a state, nor tokens used", row.ID)
+				return nil, fmt.Errorf("the telemetry is broken: the record %q is of no kind aoni records", row.ID)
 			}
 		}
 		return records, nil
@@ -116,4 +213,11 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 		return nil, fmt.Errorf("cannot read the telemetry: %w", r.Err)
 	}
 	return nil, fmt.Errorf("the telemetry was not read: %v", read)
+}
+
+func parseReviewIndex(index int) (ReviewIndex, error) {
+	if index < 0 {
+		return 0, fmt.Errorf("the index %d is of no review: the reviews of a change count from 0", index)
+	}
+	return ReviewIndex(index), nil
 }
