@@ -3786,6 +3786,47 @@ func TestRunWithFailingStdio(t *testing.T) {
 	}
 }
 
+func TestRunSetupWithFailingStdio(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        []string
+		root        string
+		policies    []change.PolicyFile
+		stdin       io.Reader
+		stdout      io.Writer
+		stderr      io.Writer
+		want        int
+		wantErr     string
+		wantSettled bool
+	}{
+		{name: "when Run with policies and an invalid stdout then returns 2 with the write error", args: []string{"policies"}, root: "/repo", stdin: strings.NewReader(""), stdout: (*os.File)(nil), stderr: io.Discard, want: 2, wantErr: "cannot write the policies: invalid argument", wantSettled: false},
+		{name: "when Run with init and an invalid stdin then returns 2 with the read error writing no setting", args: []string{"init"}, root: "/repo", stdin: (*os.File)(nil), stdout: io.Discard, stderr: io.Discard, want: 2, wantErr: "cannot read the input of init: invalid argument", wantSettled: false},
+		{name: "when Run with init and an invalid stdout then returns 2 with the write error after the settings", args: []string{"init"}, root: "/repo", stdin: strings.NewReader(""), stdout: (*os.File)(nil), stderr: io.Discard, want: 2, wantErr: "cannot write the report of init: invalid argument", wantSettled: true},
+		{name: "when Run with init and an invalid stderr for the notice of no policy marked for review then returns 2 with the write error after the settings", args: []string{"init"}, root: "/repo", policies: []change.PolicyFile{{Name: "naming", Content: []byte("text = \"Name things.\"\n")}}, stdin: strings.NewReader(""), stdout: io.Discard, stderr: (*os.File)(nil), want: 2, wantErr: "cannot write the notice of no policy marked for review: invalid argument", wantSettled: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			topLevel := func() (string, error) {
+				return tt.root, nil
+			}
+			readPolicies := func(string) ([]change.PolicyFile, error) {
+				return tt.policies, nil
+			}
+			settled := false
+			writeSetting := func(root string, _ change.Setting) change.SettingWriting {
+				settled = root == tt.root
+				return change.SettingKept{Path: root}
+			}
+
+			got, err := Run(tt.args, nil, nil, nil, topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, tt.stderr)
+
+			if got != tt.want || fmt.Sprint(err) != tt.wantErr || settled != tt.wantSettled {
+				t.Errorf("got %d, %v, settings written %v, want %d, %s, settings written %v", got, err, settled, tt.want, tt.wantErr, tt.wantSettled)
+			}
+		})
+	}
+}
+
 func TestRunGuardTaskLeavingNoDeclaration(t *testing.T) {
 	tests := []struct {
 		name          string
