@@ -78,7 +78,9 @@ Feature: Tokens a change used
   recorded in its ledger, as an object of "input", "cache-creation",
   "cache-read" and "output", the names shampoo gives them in the
   statistics of a merged task. A change none of whose stops named a
-  transcript has no "tokens", as in shampoo. No command shows the tokens
+  transcript has no "tokens", as in shampoo. aoni telemetry hands out the
+  tokens of each stop, by the state they were used in, the model and who
+  used them (telemetry.feature). No other command shows the tokens
   earlier: shampoo shows them only in the statistics of a merged task, so
   the record of the merged change is the smallest place both have. The
   tokens themselves are recorded, not measured: no limit is drawn on

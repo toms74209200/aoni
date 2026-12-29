@@ -7,16 +7,30 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import REPO_ROOT, creation
+from conftest import (
+    REPO_ROOT,
+    SESSION,
+    USAGE,
+    creation,
+    message,
+    run_with_input,
+    stop_input,
+    subagents_path,
+    transcript_path,
+)
 
 scenarios(str(REPO_ROOT / "features" / "telemetry.feature"))
 
 SQLITE_HEADER = b"SQLite format 3\0"
 
 
-RECORD_TYPES = {"telemetry": "check-run", "state-entry": "state-entry"}
+RECORD_TYPES = {"telemetry": "check-run", "state-entry": "state-entry", "token-usage": "token-usage"}
 
-KIND = r"(?P<kind>telemetry|state-entry)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage)"
+
+COUNTS = USAGE.replace("?P<", "?P<of_")
+
+TOKEN_RECORD_OF = f"the token-usage record of {COUNTS}"
 
 
 def printed_records(result):
@@ -56,6 +70,113 @@ def aoni_has_run(aoni_binary, workspace, environment, arguments):
         text=True,
     )
     return before, datetime.now(timezone.utc)
+
+
+@given(parsers.parse('the agent has run "aoni {arguments}" with the transcript'), target_fixture="ran")
+def aoni_has_run_with_transcript(aoni_binary, workspace, environment, arguments):
+    """Runs aoni with the input of a stop, whatever it answers, and gives the times just before and just after the run."""
+    before = datetime.now(timezone.utc)
+    run_with_input(aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace)))
+    return before, datetime.now(timezone.utc)
+
+
+@when(parsers.parse('the agent runs "aoni {arguments}" with the transcript'), target_fixture="result")
+def run_with_transcript(aoni_binary, workspace, environment, arguments):
+    return run_with_input(
+        aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace))
+    )
+
+
+def add_message(path, entry):
+    """Adds the line of the message to the transcript at path, which starts as a session does when it is not there yet."""
+    if not path.exists():
+        path.write_text(SESSION.read_text())
+    with path.open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
+@given(parsers.re(r'the transcript adds a message of the model "(?P<model>[^"]+)" using ' + USAGE))
+def transcript_adds_message_of_model(workspace, model, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["model"] = model
+    add_message(transcript_path(workspace), entry)
+
+
+@given(parsers.re("the transcript adds a message with no model using " + USAGE))
+def transcript_adds_message_without_model(workspace, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    del entry["message"]["model"]
+    add_message(transcript_path(workspace), entry)
+
+
+@given(parsers.re("the transcript adds a message whose model is a number using " + USAGE))
+def transcript_adds_message_of_number_model(workspace, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["model"] = 45
+    add_message(transcript_path(workspace), entry)
+
+
+@given(parsers.re("the transcript adds a message that tells no time using " + USAGE))
+def transcript_adds_message_without_time(workspace, input, creation, read, output):
+    entry = json.loads(message(input, creation, read, output))
+    del entry["timestamp"]
+    add_message(transcript_path(workspace), entry)
+
+
+@given(
+    parsers.re(
+        r'a transcript with a message written before the branch "(?P<branch>[^"]+)" was created using '
+        + USAGE.replace("?P<creation>", "?P<cached>")
+    )
+)
+def transcript_with_message_before_branch(workspace, environment, branch, input, cached, read, output):
+    """Writes the message with the time a second before the creation of the branch, to the second, as git keeps it."""
+    created, _ = creation(workspace, environment, branch)
+    entry = json.loads(message(input, cached, read, output))
+    before = datetime.fromtimestamp(int(created.split()[0]) - 1, timezone.utc)
+    entry["timestamp"] = before.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    add_message(transcript_path(workspace), entry)
+
+
+@given(
+    parsers.re(
+        r"(?:a transcript with|the transcript adds) a message using "
+        + USAGE
+        + r", of which (?P<short>\d+) cache creation for 5 minutes(?:, (?P<long>\d+) cache creation for an hour and (?P<thinking>\d+) thinking| and (?P<long_alone>\d+) cache creation for an hour)"
+    )
+)
+def transcript_with_parts(workspace, input, creation, read, output, short, long, thinking, long_alone):
+    """Writes the parts of the usage where Claude Code does, the thinking left out when the step names none."""
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["usage"]["cache_creation"] = {
+        "ephemeral_5m_input_tokens": int(short),
+        "ephemeral_1h_input_tokens": int(long or long_alone),
+    }
+    if thinking is not None:
+        entry["message"]["usage"]["output_tokens_details"] = {"thinking_tokens": int(thinking)}
+    add_message(transcript_path(workspace), entry)
+
+
+@given(parsers.re("another subagent transcript with a message using " + USAGE))
+def another_subagent_transcript(workspace, input, creation, read, output):
+    (subagents_path(workspace) / "agent-b8c7a6f5e4d3c2b1a.jsonl").write_text(message(input, creation, read, output))
+
+
+@given(
+    parsers.re(
+        r'a transcript of a subagent of the type "(?P<kind>[^"]+)" described as "(?P<description>[^"]+)" with a message using '
+        + USAGE
+    )
+)
+def subagent_transcript_of_type(workspace, kind, description, input, creation, read, output):
+    """Writes the type on the line of the message, and both in the file Claude Code keeps beside the transcript of the subagent."""
+    entry = json.loads(message(input, creation, read, output))
+    entry["attributionAgent"] = kind
+    subagents_path(workspace).mkdir(parents=True)
+    (subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.jsonl").write_text(json.dumps(entry) + "\n")
+    (subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.meta.json").write_text(
+        json.dumps({"agentType": kind, "description": description})
+    )
 
 
 @given(parsers.parse('the agent has run "git {arguments}"'))
@@ -313,10 +434,13 @@ def records_all_name_same_change(result):
     assert changes and all(change == changes[0] for change in changes), changes
 
 
-@then(parsers.parse("the state-entry record {index:d} was seen while the agent ran the command"))
-def state_seen_during_run(result, index, ran):
+@then(
+    parsers.re(r"the (?P<kind>state-entry|token-usage) record (?P<index>\d+) was seen while the agent ran the command"),
+    converters={"index": int},
+)
+def record_seen_during_run(result, kind, index, ran):
     """A time to the millisecond may fall up to a millisecond before the time it was taken at."""
-    record = telemetry_record(result, index, "state-entry")
+    record = telemetry_record(result, index, kind)
     before, after = ran
     assert before - timedelta(milliseconds=1) <= time_of(record, "seen-at") <= after, (before, record, after)
 
@@ -363,3 +487,62 @@ def state_tells_no_entry(result, index):
 def states_in_a_row_differ(result):
     states = [record["state"] for record in telemetry_records(result, "state-entry")]
     assert all(former != latter for former, latter in zip(states, states[1:])), states
+
+
+def tokens_of(input, creation, read, output):
+    """Gives the counts of a step as "tokens" has them."""
+    return {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}
+
+
+def token_record_of(result, *counts):
+    """Gives the one token-usage record that holds the counts."""
+    (record,) = [record for record in telemetry_records(result, "token-usage") if record["tokens"] == tokens_of(*counts)]
+    return record
+
+
+@then(parsers.re(r"the token-usage record (?P<index>\d+) holds " + USAGE), converters={"index": int})
+def token_record_holds(result, index, input, creation, read, output):
+    record = telemetry_record(result, index, "token-usage")
+    assert record["tokens"] == tokens_of(input, creation, read, output), record
+
+
+@then(parsers.re(r'the token-usage record (?P<index>\d+) has the "(?P<key>state|model)" "(?P<value>[^"]+)"'), converters={"index": int})
+def token_record_has(result, index, key, value):
+    record = telemetry_record(result, index, "token-usage")
+    assert record.get(key) == value, record
+
+
+@then(parsers.re(TOKEN_RECORD_OF + r' has the "(?P<key>state|model|used-by)" "(?P<value>[^"]+)"'))
+def token_record_of_counts_has(result, of_input, of_creation, of_read, of_output, key, value):
+    record = token_record_of(result, of_input, of_creation, of_read, of_output)
+    assert record.get(key) == value, record
+
+
+@then(parsers.re(r'the token-usage record (?P<index>\d+) has no "(?P<key>state|parts)"'), converters={"index": int})
+def token_record_has_no(result, index, key):
+    record = telemetry_record(result, index, "token-usage")
+    assert key not in record, record
+
+
+@then(parsers.re(TOKEN_RECORD_OF + r' has no "(?P<key>state|model)"'))
+def token_record_of_counts_has_no(result, of_input, of_creation, of_read, of_output, key):
+    record = token_record_of(result, of_input, of_creation, of_read, of_output)
+    assert key not in record, record
+
+
+@then(parsers.re(r"the token-usage record (?P<index>\d+) has the parts (?P<parts>\{.+\})"), converters={"index": int})
+def token_record_has_parts(result, index, parts):
+    record = telemetry_record(result, index, "token-usage")
+    assert record.get("parts") == json.loads(parts), record
+
+
+@then(parsers.re("the token-usage records add up to " + USAGE))
+def token_records_add_up(result, input, creation, read, output):
+    want = tokens_of(input, creation, read, output)
+    records = telemetry_records(result, "token-usage")
+    assert {key: sum(record["tokens"][key] for record in records) for key in want} == want, result.stdout
+
+
+@then(parsers.parse('stdout does not contain "{text}"'))
+def stdout_does_not_contain(result, text):
+    assert text not in result.stdout, result.stdout

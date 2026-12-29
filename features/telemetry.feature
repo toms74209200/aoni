@@ -160,12 +160,13 @@ Feature: Handing out the telemetry of the repository
   record it. Two records in a row of a change that name the same state are
   therefore one entry.
 
-  aoni reads the last record of a change only to tell whether the state it
-  found is a new one. The state itself never comes from there: with the
-  records lost, broken or wrong, every command on a change finds the same
-  state and does the same. The measures of a merged change, "lead-time"
-  and "stuck" among them, stay as measure.feature states them, from the
-  ledger and git.
+  aoni reads the last record of a change to tell whether the state it
+  found is a new one, and the records of its states to tell which of
+  them tokens were used in, as below, and for nothing else. The state
+  itself never comes from there: with the records lost, broken or wrong,
+  every command on a change finds the same state and does the same. The
+  measures of a merged change, "lead-time" and "stuck" among them, stay
+  as measure.feature states them, from the ledger and git.
 
   A failure to record a state, or to read the last record, is told on
   stderr and changes nothing else, as with a run of a check: neither the
@@ -175,9 +176,101 @@ Feature: Handing out the telemetry of the repository
   records it, with no "entered-at" unless it is the Scoping the change has
   not left since it started.
 
+  The third kind of record is the tokens a change used: where they go is
+  read from the state they were used in, the model, and whether the agent
+  of the session or a subagent of it used them (#785). A record of them
+  is:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "token-usage"
+  - "seen-at": when the stop that recorded the tokens read them, by the
+    clock of the machine and written as "started-at" is. Among the records
+    of every kind, one of tokens comes by it
+  - "state": the state the change was in when the tokens were used, named
+    as in a record of a state, left out when aoni does not know it
+  - "model": the model, as the transcript names it, left out when it names
+    none
+  - "used-by": "agent" for tokens in the transcript of the session and
+    "subagent" for those in the transcript of a subagent
+  - "tokens": how many, under the names the measures of a merged change
+    give them (token-usage.feature): {"input", "cache-creation",
+    "cache-read", "output"}
+  - "parts": how many of those tokens are of a kind the transcript tells
+    apart within one of the four: "cache-creation-5m" and
+    "cache-creation-1h", the cache creation by how long the cache is kept,
+    and "thinking", the output that is the thinking of the model. They are
+    counted in "tokens" already. One the transcript does not tell for
+    every message of the record is left out, and so is "parts" with none
+
+  aoni hook task records at a stop, in the telemetry too, the tokens it
+  records in the ledger of the change (token-usage.feature): the same
+  tokens for the same change, whatever the guard comes to after it.
+  Those of one state, one model and one "used-by" are one record, so a
+  stop leaves a record for each of these it read tokens of. A message
+  that used none leaves none, such as those Claude Code writes itself
+  under the model "<synthetic>". The records of a change therefore add
+  up to what its stops recorded in the ledger, and a token a stop has
+  read is in no record of a later one, however often the transcript is
+  read. What the ledger counts again, such as a message written again
+  after a stop, or a transcript that a stop in another working tree had
+  read, is in the records again too. The "tokens" of a merged change
+  stay as token-usage.feature states them, from the ledger, and hold
+  what the stops until its merge recorded.
+
+  A stop sees the tokens only after they were used, and the change may
+  have entered several states since the stop before. The "state" is
+  therefore not the one the stop finds, but the one the change was in when
+  the message was written: Claude Code writes that time on the line of the
+  message, by the clock of the machine, and the records of the states tell
+  the state at that time. A message on several lines is of the time and
+  the model of the last of them, as its tokens are. The change was in the
+  state of a record from its "entered-at" or, without it, its "seen-at",
+  until the "entered-at" of its next state, or until the stop when that is
+  the last record and the stop finds the change in that state. In every
+  other case the record of the tokens has no "state":
+  - The message was written before the first of these times: before the
+    branch was created, or before a command saw the change.
+  - It was written after the "seen-at" of a record and before that of the
+    next, which has no "entered-at": the change left the one state for the
+    other at some time between the two.
+  - It was written after the last record, and the stop cannot tell the
+    state, such as PR from the Editing that the checks on GitHub send an
+    approved change back to.
+  - Its line tells no time.
+  A state the change entered and left between two commands is in no
+  record. Tokens used in it are told as those of the state before it when
+  the change came back to that one, and tell no state when the next record
+  has no "entered-at".
+
+  The "change" is that of the branch the stop is on, as in the ledger, and
+  it can be wrong for some of the tokens. A stop counts for its change all
+  that the session and its subagents used since the stop before it in the
+  same working tree, on another branch, in another working tree or where
+  no change was as well, and a record does not tell those from the rest.
+  What was used before the branch was created has no "state", but so has
+  what else is listed above. What a stop reads where no change is, is in
+  no record, and what was used after the last stop on a branch is counted
+  by the next stop, for the change of its branch.
+
+  A record of tokens has no text of a transcript, and neither the type nor
+  the name nor the description of a subagent: a project names its types,
+  and whoever starts a subagent writes the rest. So the records do not
+  tell a reviewer from another subagent, nor how many subagents used the
+  tokens. Nearest to the cost of the reviews is what subagents used in
+  AgentReview, and any other subagent at work then is in it.
+
+  A stop that fails to read a transcript or to record its tokens in the
+  ledger (token-usage.feature) leaves no record of them. A failure to
+  record them in the telemetry, or to read the records of the states for
+  it, is told in the "report" of the hook and changes nothing else, as
+  above: neither its answer, nor the state of the change, nor the ledger.
+  No later stop reads those tokens again, so they are in no record, and
+  the records of the change add up to less than its ledger, as do those of
+  a change under way before its tokens were recorded here.
+
   The scenarios below count and number the records of each kind apart: a
-  "telemetry record" is one of a run of a check, and a "state-entry
-  record" one of a change entering a state.
+  "telemetry record" is one of a run of a check, a "state-entry record"
+  one of a change entering a state, and a "token-usage record" one of
+  tokens used.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -960,3 +1053,387 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing" and "AgentReview"
     And the state-entry record 3 tells no time of entry
     And the state-entry record 3 was seen while the agent ran the command
+
+  @skip
+  Scenario: The tokens a stop reads are a record of their state, their model and who used them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has run "aoni hook task" with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 has the keys "id", "type", "change", "seen-at", "state", "model", "used-by" and "tokens" alone
+    And the token-usage record 1 names a change of the branch "add-greeting"
+    And the token-usage record 1 was seen while the agent ran the command
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "state" "Editing"
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "model" "claude-opus-4-5"
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "used-by" "agent"
+
+  @skip
+  Scenario: Each stop records the tokens added since the stop before
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 2 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the token-usage records 1 and 2 have different ids
+    And the token-usage records 1 and 2 name the same change
+
+  @skip
+  Scenario: A stop that reads no new tokens leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And what "aoni telemetry" prints has been noted
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And stdout is what was noted
+
+  @skip
+  Scenario: The messages of one state, one model and one user are one record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  Scenario: The tokens of each model are a record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message of the model "claude-haiku-4-5" using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "model" "claude-opus-4-5"
+    And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has the "model" "claude-haiku-4-5"
+
+  @skip
+  Scenario: The tokens of the subagents are a record apart from those of the agent
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And another subagent transcript with a message using 100 input, 200 cache creation, 300 cache read and 400 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "used-by" "agent"
+    And the token-usage record of 110 input, 220 cache creation, 330 cache read and 440 output tokens has the "used-by" "subagent"
+
+  @skip
+  Scenario: Tokens are of the state they were used in, not of the one the stop finds
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a subagent transcript with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the review has found no findings
+    And the transcript adds a message using 100 input, 200 cache creation, 300 cache read and 400 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 token-usage records
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "state" "AgentReview"
+    And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has the "state" "AgentReview"
+    And the token-usage record of 100 input, 200 cache creation, 300 cache read and 400 output tokens has the "state" "HumanReview"
+
+  @skip
+  Scenario: Tokens used before the first command on the change are of the Scoping it started in
+    Given a git repository on the branch "add-greeting"
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the scope of the change has been agreed
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 1 has the "state" "Scoping"
+
+  @skip
+  Scenario: A message written on several lines is of the state it was in at the last of them
+    Given a git repository on the branch "add-greeting"
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the scope of the change has been agreed
+    And the transcript writes the message again using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the token-usage record 1 has the "state" "Editing"
+
+  @skip
+  Scenario: Tokens used before the branch was created tell no state
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message written before the branch "add-greeting" was created using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 has the keys "id", "type", "change", "seen-at", "model", "used-by" and "tokens" alone
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 1 names a change of the branch "add-greeting"
+
+  @skip
+  Scenario: Tokens used around a commit that voids the approval tell no state
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And "greeting.txt" changed and committed on the branch
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 1 has no "state"
+
+  @skip
+  Scenario: Tokens used where a stop cannot tell PR from Editing tell no state
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 1 has no "state"
+
+  @skip
+  Scenario: Tokens of a message that tells no time tell no state
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message that tells no time using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "state" "Editing"
+    And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has no "state"
+
+  @skip
+  Scenario Outline: Tokens of a message that names no model are recorded without one
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message <naming> using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record of 1 input, 2 cache creation, 3 cache read and 4 output tokens has the "model" "claude-opus-4-5"
+    And the token-usage record of 10 input, 20 cache creation, 30 cache read and 40 output tokens has no "model"
+
+    Examples:
+      | naming                  |
+      | with no model           |
+      | whose model is a number |
+
+  @skip
+  Scenario: A message that used no tokens leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the transcript adds a message of the model "<synthetic>" using 0 input, 0 cache creation, 0 cache read and 0 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 has the "model" "claude-opus-4-5"
+
+  @skip
+  Scenario: A record tells the parts of the tokens that the transcript tells
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens, of which 5 cache creation for 5 minutes, 15 cache creation for an hour and 12 thinking
+    And the transcript adds a message using 100 input, 200 cache creation, 300 cache read and 400 output tokens, of which 0 cache creation for 5 minutes, 200 cache creation for an hour and 150 thinking
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record 1 has no "parts"
+    And the token-usage record 2 holds 110 input, 220 cache creation, 330 cache read and 440 output tokens
+    And the token-usage record 2 has the parts {"cache-creation-5m": 5, "cache-creation-1h": 215, "thinking": 162}
+
+  @skip
+  Scenario: A part that one message of a record does not tell is left out
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens, of which 1 cache creation for 5 minutes, 1 cache creation for an hour and 2 thinking
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens, of which 5 cache creation for 5 minutes and 15 cache creation for an hour
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 11 input, 22 cache creation, 33 cache read and 44 output tokens
+    And the token-usage record 1 has the parts {"cache-creation-5m": 6, "cache-creation-1h": 16}
+
+  @skip
+  Scenario: The records of a change add up to the tokens of its stops in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the transcript writes the message again using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And a subagent transcript with a message using 100 input, 200 cache creation, 300 cache read and 400 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 token-usage records
+    And the token-usage records add up to 111 input, 222 cache creation, 333 cache read and 444 output tokens
+    And the measures recorded for the change "add-greeting" hold 111 input, 222 cache creation, 333 cache read and 444 output tokens
+
+  @skip
+  Scenario Outline: Tokens a stop reads where no change is are in no record
+    Given <place>
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has run "aoni hook task" with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is empty
+
+    Examples:
+      | place                                                  |
+      | a clone of a repository whose default branch is "main" |
+      | a git repository on a detached HEAD                    |
+
+  @skip
+  Scenario: The tokens are of the change of the branch the stop is on
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    And the agent has run "git switch -c add-farewell master"
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And the token-usage record 1 names a change of the branch "add-greeting"
+    And the token-usage record 2 names a change of the branch "add-farewell"
+    And the token-usage record 2 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the token-usage record 2 has the "state" "Scoping"
+
+  @skip
+  Scenario Outline: Tokens are recorded whatever the guard of the stop comes to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits <code>
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has run "aoni hook task" with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the token-usage record 1 has the "state" "Editing"
+
+    Examples:
+      | code |
+      | 1    |
+      | 2    |
+
+  @skip
+  Scenario: The tokens of a stop come among the other records by when the stop read them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "state-entry", "token-usage", "check-run" and "state-entry" in this order
+    And every record on stdout names the same change
+
+  @skip
+  Scenario: Nothing people wrote in a session is in a record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And a transcript of a subagent of the type "release-notes" described as "Write the release notes" with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 token-usage records
+    And stdout does not contain "Greet the user by name"
+    And stdout does not contain "Done."
+    And stdout does not contain "release-notes"
+    And stdout does not contain "Write the release notes"
+
+  @skip
+  Scenario: A stop that cannot read a transcript leaves its tokens to the record of the next stop
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the agent has stopped with a subagent transcript that cannot be read
+    And the subagent transcript has been removed
+    And the agent has stopped with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 1 input, 2 cache creation, 3 cache read and 4 output tokens
+
+  @skip
+  Scenario: A failure to record tokens is in the report of the hook, which sends the change on as without it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni hook task" with the transcript
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON whose "report" contains "tokens"
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "reason" is "aoni guard task passed and the change is in AgentReview; run aoni next for what to do there"
+    And stdout is JSON without "systemMessage"
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: Tokens that could not be recorded stay in the ledger and in no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 1 input, 2 cache creation, 3 cache read and 4 output tokens
+    And the telemetry can no longer be read or written
+    And the agent has stopped with the transcript
+    And the telemetry can be read and written again
+    And the transcript adds a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the agent has stopped with the transcript
+    And the change has come to an open pull request
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 token-usage record
+    And the token-usage record 1 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
