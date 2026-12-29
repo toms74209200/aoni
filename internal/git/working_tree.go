@@ -20,10 +20,15 @@ func WorkingTree() (string, error) {
 	gitPath.Stderr = os.Stderr
 	own, err := gitPath.Output()
 	if err == nil {
+		path := strings.TrimSuffix(string(own), "\n")
+		var written fs.FileInfo
+		written, err = os.Stat(path)
 		var content []byte
-		content, err = os.ReadFile(strings.TrimSuffix(string(own), "\n"))
 		if err == nil {
-			err = os.WriteFile(file, content, 0o600)
+			content, err = os.ReadFile(path)
+		}
+		if err == nil {
+			err = errors.Join(os.WriteFile(file, content, 0o600), os.Chtimes(file, written.ModTime(), written.ModTime()))
 		} else if errors.Is(err, fs.ErrNotExist) {
 			err = nil
 		}
