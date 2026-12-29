@@ -56,7 +56,7 @@ stateDiagram-v2
 curl -fsSL https://raw.githubusercontent.com/toms74209200/aoni/master/install.sh | bash
 ```
 
-This installs the binary to `~/.local/bin/aoni` and the skills from the same release to `~/.claude/skills/` (set `INSTALL_DIR` and `SKILLS_DIR` to change the directories). It overwrites only the skills aoni installs. To build from source instead, run `go install github.com/toms74209200/aoni@latest`.
+This installs the binary to `~/.local/bin/aoni` and the skills from the same release to `~/.claude/skills/` (set `INSTALL_DIR` and `SKILLS_DIR` to change the directories). It overwrites only the skills aoni installs. To build from source instead, run `go install github.com/toms74209200/aoni@latest`, which needs a C compiler.
 
 Make sure `aoni` is on your `PATH`.
 

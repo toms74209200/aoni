@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ func TestRecordCheckRun(t *testing.T) {
 	tests := []struct {
 		name   string
 		driver string
+		scheme string
 		dir    string
 		path   string
 		before string
@@ -28,22 +30,22 @@ func TestRecordCheckRun(t *testing.T) {
 		query  string
 		want   string
 	}{
-		{name: "when RecordCheckRun with a run in a repository without a database then returns no error with the run in a row", driver: "sqlite3", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with a run in a repository without a database then returns no error with the run in a row", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
 			{Change: change.ChangeName{Branch: "add-greeting", ID: "c0"}, Started: time.UnixMilli(1798506123456), Check: "lint", Transition: "edit", End: change.ShellExited{Code: 1}, Took: 1500 * time.Microsecond},
 		}, query: "SELECT json_array(branch, change, started_at_ms, check_name, transition, ended_by, code, duration_ms) FROM check_runs", want: `["add-greeting","c0",1798506123456,"lint","edit","exit",1,1]`},
-		{name: "when RecordCheckRun with a run a signal ended then returns no error with the signal in the row", driver: "sqlite3", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with a run a signal ended then returns no error with the signal in the row", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
 			{Check: "lint", End: change.ShellKilled{Signal: 9}},
 		}, query: "SELECT json_array(ended_by, code) FROM check_runs", want: `["signal",9]`},
-		{name: "when RecordCheckRun with the same run twice then returns no error with a row and an id for each", driver: "sqlite3", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with the same run twice then returns no error with a row and an id for each", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", runs: []change.CheckRun{
 			{Check: "lint", End: change.ShellKilled{Signal: 9}}, {Check: "lint", End: change.ShellKilled{Signal: 9}},
 		}, query: "SELECT json_array(count(*), count(DISTINCT id), min(length(id)) > 20) FROM check_runs", want: "[2,2,1]"},
-		{name: "when RecordCheckRun with a git directory whose path reads as a URI with options then returns no error with the run in a row", driver: "sqlite3", dir: "file:a?mode=ro#b%20c", path: "aoni/telemetry.db", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with a git directory whose path reads as a URI with options then returns no error with the run in a row", driver: "sqlite3", scheme: "file", dir: "file:a?mode=ro#b%20c", path: "aoni/telemetry.db", runs: []change.CheckRun{
 			{Check: "it's \"lint\"", End: change.ShellExited{Code: 0}},
 		}, query: "SELECT check_name FROM check_runs", want: "it's \"lint\""},
-		{name: "when RecordCheckRun with a database holding another kind of record then returns no error with both kept", driver: "sqlite3", dir: ".git", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT; INSERT INTO tokens VALUES ('A1')", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with a database holding another kind of record then returns no error with both kept", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT; INSERT INTO tokens VALUES ('A1')", runs: []change.CheckRun{
 			{Check: "lint", End: change.ShellExited{Code: 0}},
 		}, query: "SELECT json_array((SELECT count(*) FROM tokens), (SELECT count(*) FROM check_runs))", want: "[1,1]"},
-		{name: "when RecordCheckRun with a database left in the WAL mode then returns no error with the database back on the rollback journal", driver: "sqlite3", dir: ".git", path: "aoni/telemetry.db", before: "PRAGMA journal_mode = WAL", runs: []change.CheckRun{
+		{name: "when RecordCheckRun with a database left in the WAL mode then returns no error with the database back on the rollback journal", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "PRAGMA journal_mode = WAL", runs: []change.CheckRun{
 			{Check: "lint", End: change.ShellExited{Code: 0}},
 		}, query: "PRAGMA journal_mode", want: "delete"},
 	}
@@ -51,10 +53,11 @@ func TestRecordCheckRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			common := filepath.Join(t.TempDir(), tt.dir)
 			path := filepath.Join(common, tt.path)
+			uri := (&url.URL{Scheme: tt.scheme, OmitHost: true, Path: path}).String()
 			if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
 				t.Fatal(err)
 			}
-			db, err := sql.Open(tt.driver, path)
+			db, err := sql.Open(tt.driver, uri)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +73,7 @@ func TestRecordCheckRun(t *testing.T) {
 				recordErr = errors.Join(recordErr, RecordCheckRun(common, run))
 			}
 
-			db, err = sql.Open(tt.driver, path)
+			db, err = sql.Open(tt.driver, uri)
 			if err != nil {
 				t.Fatal(err)
 			}

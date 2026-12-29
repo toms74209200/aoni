@@ -5,19 +5,16 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
-	"time"
 
-	"github.com/ncruces/go-sqlite3"
-	"github.com/ncruces/go-sqlite3/driver"
+	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
 
 const (
-	busyTimeout = 5 * time.Second
-
 	createCheckRuns = `CREATE TABLE IF NOT EXISTS %s.check_runs (
 	id TEXT NOT NULL PRIMARY KEY,
 	branch TEXT NOT NULL,
@@ -59,13 +56,11 @@ func RecordCheckRun(commonDir string, run change.CheckRun) error {
 	default:
 		return fmt.Errorf("the end of the shell was not told: %v", end)
 	}
-	db, err := driver.Open(filepath.Join(commonDir, "aoni", "telemetry.db"), func(connection *sqlite3.Conn) error {
-		return errors.Join(connection.BusyTimeout(busyTimeout), connection.Exec("PRAGMA journal_mode = DELETE; "+fmt.Sprintf(createCheckRuns, "main")))
-	})
+	db, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: filepath.Join(commonDir, "aoni", "telemetry.db"), RawQuery: "_busy_timeout=5000&_journal_mode=DELETE"}).String())
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(insertCheckRun, rand.Text(), run.Change.Branch, run.Change.ID, run.Started.UnixMilli(), run.Check, string(run.Transition), string(endedBy), code, run.Took.Milliseconds())
+	_, err = db.Exec(fmt.Sprintf(createCheckRuns, "main")+"; "+insertCheckRun, rand.Text(), run.Change.Branch, run.Change.ID, run.Started.UnixMilli(), run.Check, string(run.Transition), string(endedBy), code, run.Took.Milliseconds())
 	return errors.Join(err, db.Close())
 }
 
@@ -73,12 +68,12 @@ func ReadCheckRuns(commonDir string) change.LedgerRead {
 	path := filepath.Join(commonDir, "aoni", "telemetry.db")
 	_, err := os.Stat(path)
 	return change.ParseTelemetryRead(err, func() (*sql.DB, error) {
-		return driver.Open(path, func(connection *sqlite3.Conn) error {
-			return errors.Join(connection.BusyTimeout(busyTimeout), connection.Exec("ATTACH ':memory:' AS none; "+fmt.Sprintf(createCheckRuns, "none")))
-		})
+		return sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: "_busy_timeout=5000"}).String())
 	}, func(db *sql.DB) ([]byte, error) {
 		var rows []byte
-		err := db.QueryRow(selectCheckRuns).Scan(&rows)
-		return rows, errors.Join(err, db.Close())
+		db.SetMaxOpenConns(1)
+		_, err := db.Exec("ATTACH ':memory:' AS none; " + fmt.Sprintf(createCheckRuns, "none"))
+		err = errors.Join(err, db.QueryRow(selectCheckRuns).Scan(&rows), db.Close())
+		return rows, err
 	})
 }
