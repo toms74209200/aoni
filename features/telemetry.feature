@@ -486,12 +486,115 @@ Feature: Handing out the telemetry of the repository
   recorded with "untold-policy" as "unread", and why is told on stderr.
   aoni reads these records only to hand them out.
 
+  The eighth kind of record is a run of a workflow of CI: how much of the
+  wait in PR is CI, which workflows fail, and what fails there though it
+  passed on the machine (#804). A run started again on GitHub keeps its
+  number, and each start is an attempt of its own, so a record is of one
+  attempt, once it is complete:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "workflow-run"
+  - "seen-at": when the aoni next that recorded the attempt read it, by the
+    clock of the machine and written as "started-at" of a check is
+  - "workflow": the name of the workflow, as aoni next gives it in its
+    "failures" (next.feature)
+  - "event": what started the run, in the word of GitHub, such as
+    "pull_request", "push" or "workflow_dispatch"
+  - "run": the number GitHub names the run by, its "databaseId", which no
+    other run has
+  - "conclusion": how the attempt ended, in the word of GitHub, such as
+    "success", "failure" or "cancelled"
+  - "created-at": when the run was first made, its "createdAt", which stays
+    when the run is started again
+  - "started-at": when the attempt started, its "startedAt", which GitHub
+    sets anew each time the run is started again. The attempt may still
+    have waited for a runner after it
+  - "updated-at": when GitHub had last updated the run, its "updatedAt".
+    GitHub gives no time of the end here, and the attempt ended no later
+    than this
+  The last three are by the clock of GitHub, to the second, and written as
+  the others are.
+
+  aoni next records the attempts from the runs it reads in PR for its
+  decision (next.feature), at each check of a wait too, and asks GitHub for
+  nothing more. Each complete attempt of a workflow expected is a record,
+  whether or not it is of the run that counts, on any commit of the pull
+  request, those before and after the branch head among them. So it is
+  whatever aoni next comes to after reading the runs, such as a failure to
+  read the reviews or to merge. These leave none:
+  - A run whose conclusion is "action_required", as that of a commit CI
+    pushed may be: it waits for approval and has not run.
+  - A run of a workflow that is not expected: the change does not wait for
+    it.
+  - A run on a commit that is not of the pull request, as an earlier change
+    of the same branch name leaves: aoni cannot tell whose it is.
+
+  An attempt aoni has recorded leaves no further record, however often aoni
+  next reads it. Another clone makes a record of its own of the same
+  attempt, and so may a machine and a container that share the repository,
+  as above. "run" and "started-at" name one attempt wherever the records
+  are put together, so those with the same two count once, as the one with
+  the earliest "seen-at".
+
+  Among the records of every kind, one of these comes by its "seen-at", and
+  an aoni next leaves those of the runs it read before that of the state it
+  found.
+
+  The counts are worked out from these records and those of the states and
+  the checks:
+  - An attempt took the time from its "started-at" to its "updated-at", the
+    wait for a runner among it.
+  - The attempts that failed are those whose "conclusion" is none of
+    "success", "neutral" and "skipped", as aoni next counts them.
+  - How long a workflow took and how often it failed can be told by the
+    "event" too. A workflow on both push and pull_request runs twice on one
+    commit, as two runs of one name. Both ran and took time, so both count.
+  - A run was started again at least as many times as it has records with a
+    "started-at" later than its "created-at", also where the attempts before
+    are in no record. This rests on the first attempt of a run starting at
+    its "created-at", as in every run looked at, though GitHub does not
+    promise it.
+  - The CI of a change ran while at least one of its attempts did, so the
+    time that several ran at once counts once. The part of it in PR is what
+    falls within the times the change was in PR, as closely as the records
+    of the states tell them. Those are by the clock of the machine, so the
+    part is off by as much as the two clocks differ, which the records do
+    not tell.
+  - What failed though it passed on the machine is an attempt that failed,
+    beside the last run of each check of the change at "task" before it
+    started, compared across the two clocks as well. Which check does what
+    a workflow does is the project's to know.
+
+  The records do not tell:
+  - An attempt aoni next never read complete. GitHub lists a run with its
+    latest attempt alone, so one started again before aoni next read it is
+    in no record, and nothing tells how many were. Nor is one that ended
+    after the last reading, as when the pull request was merged on GitHub
+    and aoni next reads its runs no more, one whose commit a force push took
+    from the pull request before, or one past the 200 runs gh lists. The
+    attempts recorded are therefore the fewest there were.
+  - What failed in a run: neither the job nor the step.
+  - Which commit it ran on, and so whether CI had pushed it. The commit and
+    the URL, which holds the name of the repository, are left out, as no
+    count needs them.
+  - Who started a run again, or why.
+
+  The runs of a change under way before they were recorded here are
+  recorded once an aoni next reads them, as any others.
+
+  A failure to record an attempt, or to tell whether it is recorded, is
+  told on stderr, which names the workflow, and changes nothing else, as
+  above: neither the exit code of aoni next, nor what it prints on stdout,
+  nor the ledger, nor the state of the change. A later aoni next that reads
+  the attempt records it. aoni reads these records only to tell which
+  attempts it has recorded, and to hand them out.
+
   The scenarios below count and number the records of each kind apart: a
   "telemetry record" is one of a run of a check, a "state-entry record"
   one of a change entering a state, a "token-usage record" one of tokens
   used, an "agent-review record" one of a review, a "finding-settlement
   record" one of a settlement, a "finding-dispute record" one of a dispute,
-  and a "thread-entry record" one of an entry of a thread.
+  a "thread-entry record" one of an entry of a thread, and a "workflow-run
+  record" one of an attempt of a run of a workflow.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -2404,3 +2507,427 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 2 thread-entry records
     And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
     And the thread-entry record 2 is the resolution 3 of the thread 1 of the review 0
+
+  @skip
+  @sha:bb33f72b300f
+  Scenario: An attempt of a run of a workflow is a record of how it ended and when
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 50000000001 on the branch head
+    And the run 50000000001 started at "2026-12-29T01:02:03Z" and was last updated at "2026-12-29T01:14:33Z"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 workflow-run record
+    And the workflow-run record 1 has the keys "id", "type", "change", "seen-at", "workflow", "event", "run", "conclusion", "created-at", "started-at" and "updated-at" alone
+    And every record on stdout names the same change
+    And the workflow-run record 1 was seen while the agent ran the command
+    And the workflow-run record 1 was created at "2026-12-29T01:02:03.000Z", started at "2026-12-29T01:02:03.000Z" and was last updated at "2026-12-29T01:14:33.000Z"
+    And the attempts recorded are:
+      | workflow | run         | conclusion |
+      | build    | 50000000001 | failure    |
+
+  @skip
+  @sha:a1b0cd8ba4fb
+  Scenario Outline: How an attempt ended is told in the word of GitHub
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "<conclusion>" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion   |
+      | build    | 1   | <conclusion> |
+
+    Examples:
+      | conclusion      |
+      | success         |
+      | neutral         |
+      | skipped         |
+      | cancelled       |
+      | timed_out       |
+      | startup_failure |
+
+  @skip
+  @sha:279b4f5aeb59
+  Scenario Outline: A run that has not run to its end leaves no record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "test" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "test" <state> in the run 2 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+
+    Examples:
+      | state                           |
+      | is running                      |
+      | has concluded "action_required" |
+
+  @skip
+  @sha:12249e010f6c
+  Scenario: An attempt read again leaves no further record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    And what "aoni telemetry" prints has been noted
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is what was noted
+    And stdout holds 1 workflow-run record
+
+  @skip
+  @sha:f3a39e1f54c0
+  Scenario: A wait records each run when it first reads it complete
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "test" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And the workflow "test" is running in the run 2 on the branch head for the first 2 times gh lists it, then has concluded "success"
+    And the intervals of the wait are scaled by 0.001
+    And the agent has run "aoni next --wait"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+      | test     | 2   | success    |
+    And the run 1 was seen before the run 2
+
+  @skip
+  @sha:c9b788217e27
+  Scenario: Each attempt of a run started again is a record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    And the run 1 has been started again and has concluded "success"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+      | build    | 1   | success    |
+    And the workflow-run records 1 and 2 have different ids
+
+  @skip
+  @sha:7d42033cd609
+  Scenario: The next attempt of a run started again before aoni next read it tells when the run was created
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the run 1 started at "2026-12-29T01:02:03Z" and was last updated at "2026-12-29T01:14:33Z"
+    And the run 1 has been started again and has concluded "success"
+    And the run 1 started at "2026-12-29T02:10:05Z" and was last updated at "2026-12-29T02:11:45Z"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+    And the workflow-run record 1 was created at "2026-12-29T01:02:03.000Z", started at "2026-12-29T02:10:05.000Z" and was last updated at "2026-12-29T02:11:45.000Z"
+
+  @skip
+  @sha:3c21246767c3
+  Scenario: A run that a later one of its workflow took the place of is a record too
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the commit before the branch head
+    And the workflow "build" has concluded "success" in the run 2 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+      | build    | 2   | success    |
+
+  @skip
+  @sha:12991e4b63d7
+  Scenario: A run on a commit pushed after the branch head is a record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open with a commit after the branch head
+    And the workflow "build" has concluded "success" in the run 1 on the last commit of the pull request
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+
+  @skip
+  @sha:cca600acd83d
+  Scenario: A run on a commit outside the pull request leaves no record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on a commit outside the pull request
+    And the workflow "build" has concluded "success" in the run 2 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 2   | success    |
+
+  @skip
+  @sha:5457f7977b49
+  Scenario: The runs of a workflow that a push and a pull request each started are told apart by their event
+    Given a git repository on the branch "add-greeting"
+    And a workflow file "build.yml" committed on the branch with
+      """
+      name: build
+      on: [push, pull_request]
+      """
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" has concluded "success" in the run 2 on the branch head
+    And the event "push" started the run 2
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | event        | run | conclusion |
+      | build    | pull_request | 1   | failure    |
+      | build    | push         | 2   | success    |
+
+  @skip
+  @sha:c9a1c6aff189
+  Scenario: A run of a workflow that is not expected leaves no record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "deploy" on pushes committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "deploy" has concluded "failure" in the run 1 on the branch head
+    And the workflow "build" has concluded "success" in the run 2 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 2   | success    |
+
+  @skip
+  @sha:604c0f1426e3
+  Scenario: The runs come before the state aoni next found from them
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "state-entry", "workflow-run" and "state-entry" in this order
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Editing"
+
+  @skip
+  @sha:94867e705c74
+  Scenario Outline: The runs are recorded whatever aoni next comes to after reading them
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And <failure>
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+
+    Examples:
+      | failure                                    |
+      | the "gh api" command fails for the reviews |
+      | the "gh pr merge" command fails            |
+
+  @skip
+  @sha:92481fd5404d
+  Scenario: A run that ended after the last reading of a pull request merged on GitHub is in no record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And a workflow "test" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And the workflow "test" is running in the run 2 on the branch head for the first 1 times gh lists it, then has concluded "success"
+    And the agent has run "aoni next"
+    And the pull request has been merged on GitHub
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+
+  @skip
+  @sha:5f2dbbd475aa
+  Scenario: Recording the runs asks GitHub for nothing more than the decision does
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 workflow-run record
+    And aoni has asked gh for the pull requests, the runs and the reviews alone, once each
+
+  @skip
+  @sha:e026ef1b2844
+  Scenario: A failure to record a run changes nothing aoni next prints on stdout
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And what "aoni next" prints has been noted
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is what was noted
+    And stderr contains "build"
+
+  @skip
+  @sha:7406f256bbec
+  Scenario: A failure to record a run changes neither the merge of the change nor its measures in the ledger
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "success" in the run 1 on the branch head
+    And the run 1 started at "2026-12-29T01:02:03Z" and was last updated at "2026-12-29T01:14:33Z"
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stderr contains "build"
+    And the measures recorded for the change "add-greeting" hold "ci-time" at 12
+    And "aoni next" reports the state "Merged"
+
+  @skip
+  @sha:61f8ab83cbe6
+  Scenario: A run that could not be recorded is recorded by a later aoni next
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the telemetry can no longer be read or written
+    And the agent has run "aoni next"
+    And the telemetry can be read and written again
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the attempts recorded are:
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+    And the workflow-run record 1 was seen while the agent ran the command

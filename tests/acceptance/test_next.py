@@ -11,18 +11,13 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import (
     REPO_ROOT,
-    RUN_COMMIT,
     WORKFLOW_JOBS,
-    add_fake_run,
     changed_files,
     commit,
     commit_workflow,
-    fail_fake_pr_merge,
-    fail_fake_reviews,
     fail_fake_run_list,
     fake_merges,
     pull_request,
-    run,
     run_commit,
     write_fake_gh,
 )
@@ -186,20 +181,6 @@ def approval_in_old_layout(workspace, environment):
     (directory / "approvals").rmdir()
 
 
-@given(parsers.parse('the pull request of the branch "{branch}" is open with a commit after the branch head'))
-def pull_request_open_after_head(fake_gh, workspace, environment, branch):
-    after = subprocess.run(
-        ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Pushed from elsewhere"],
-        cwd=workspace,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    commits = [commit(workspace, environment), commit(workspace, environment, after)]
-    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
-
-
 @given(
     parsers.parse(
         'the pull request of the branch "{branch}" is open with a commit after the branch head that changes the tree'
@@ -326,11 +307,6 @@ def review_dismissed(fake_gh, reviewer):
     (fake_gh / "github.json").write_text(json.dumps(github))
 
 
-@given('the "gh api" command fails for the reviews')
-def gh_api_reviews_fails(fake_gh):
-    fail_fake_reviews(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/pulls/1/reviews)")
-
-
 @when("the agent merges the base of the pull request into the branch")
 def base_merged_in(fake_gh, workspace, environment):
     """Commits a file on the base, then merges the base into the branch, as resolving a conflict with it does."""
@@ -412,25 +388,9 @@ def workflow_without_name(workspace, environment, file):
     commit_workflow(workspace, environment, file, f"on:\n  pull_request:\n{WORKFLOW_JOBS}")
 
 
-@given(parsers.parse('a workflow "{name}" on pushes committed on the branch'))
-def workflow_on_pushes(workspace, environment, name):
-    commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  push:\n{WORKFLOW_JOBS}")
-
-
-@given(parsers.parse('a workflow file "{file}" committed on the branch with'))
-def workflow_file(workspace, environment, file, docstring):
-    commit_workflow(workspace, environment, file, f"{docstring}\n{WORKFLOW_JOBS}")
-
-
 @given(parsers.parse('a workflow file "{file}" that is not YAML committed on the branch'))
 def workflow_not_yaml(workspace, environment, file):
     commit_workflow(workspace, environment, file, "name: [\n")
-
-
-@given(parsers.re(rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT}'))
-def workflow_running(fake_gh, workspace, environment, workflow, number, on):
-    sha = run_commit(fake_gh, workspace, environment, on)
-    add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "in_progress", ""))
 
 
 GO_DURATION = re.compile(r"(?<![\w.])(?:\d+(?:\.\d+)?(?:h|ms|us|µs|ns|m|s))+(?!\w)")
@@ -517,11 +477,6 @@ def pull_request_commit_aged(fake_gh, which, minutes):
 def stderr_names_last_commit_date(fake_gh, result):
     (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
     assert pull_request["commits"][-1]["committedDate"] in result.stderr
-
-
-@given('the "gh pr merge" command fails')
-def gh_pr_merge_fails(fake_gh):
-    fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
 
 
 @then(parsers.parse('aoni has run "gh pr merge {arguments}" once'))

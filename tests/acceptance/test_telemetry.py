@@ -13,6 +13,7 @@ from conftest import (
     SESSION,
     USAGE,
     creation,
+    fake_calls,
     mark_for_review,
     message,
     must_of_the_round,
@@ -36,9 +37,10 @@ RECORD_TYPES = {
     "finding-settlement": "finding-settlement",
     "finding-dispute": "finding-dispute",
     "thread-entry": "thread-entry",
+    "workflow-run": "workflow-run",
 }
 
-KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry|workflow-run)"
 
 COUNTS = USAGE.replace("?P<", "?P<of_")
 
@@ -522,7 +524,7 @@ def records_all_name_same_change(result):
 
 
 @then(
-    parsers.re(r"the (?P<kind>state-entry|token-usage) record (?P<index>\d+) was seen while the agent ran the command"),
+    parsers.re(r"the (?P<kind>state-entry|token-usage|workflow-run) record (?P<index>\d+) was seen while the agent ran the command"),
     converters={"index": int},
 )
 def record_seen_during_run(result, kind, index, ran):
@@ -712,6 +714,75 @@ def record_gives_classification(result, index, classification):
     """Compares what the record has of the classification, so that a key the entry did not give fails too."""
     record = telemetry_record(result, index, "thread-entry")
     assert {key: record[key] for key in CLASSIFICATION if key in record} == json.loads(classification), record
+
+
+def update_run(fake_gh, number, change):
+    """Applies change to the run number the fake gh lists, as GitHub would give it from then on."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (run,) = [run for run in github["runs"] if run["databaseId"] == number]
+    change(run)
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given(parsers.parse('the run {number:d} started at "{started}" and was last updated at "{updated}"'))
+def run_started_at(fake_gh, number, started, updated):
+    """Times the latest attempt of the run. A run is created when its first attempt starts, and stays created then."""
+
+    def timed(run):
+        if run["createdAt"] == run["startedAt"]:
+            run["createdAt"] = started
+        run.update({"startedAt": started, "updatedAt": updated})
+
+    update_run(fake_gh, number, timed)
+
+
+@given(parsers.parse('the event "{event}" started the run {number:d}'))
+def run_started_by(fake_gh, number, event):
+    update_run(fake_gh, number, lambda run: run.update({"event": event}))
+
+
+@given(parsers.parse('the run {number:d} has been started again and has concluded "{conclusion}"'))
+def run_started_again(fake_gh, number, conclusion):
+    """Makes gh list the run with its next attempt alone, started a minute after the one before ended and updated a minute later."""
+
+    def started_again(run):
+        started = datetime.fromisoformat(run["updatedAt"]) + timedelta(minutes=1)
+        updated = started + timedelta(minutes=1)
+        times = {"startedAt": started, "updatedAt": updated}
+        run.update({key: time.strftime("%Y-%m-%dT%H:%M:%SZ") for key, time in times.items()}, conclusion=conclusion)
+
+    update_run(fake_gh, number, started_again)
+
+
+@then("the attempts recorded are:")
+def attempts_recorded(result, datatable):
+    """Compares every workflow-run record, in any order, as gh lists the runs read at once in an order of its own."""
+    keys, *rows = datatable
+    records = [[record[key] for key in keys] for record in telemetry_records(result, "workflow-run")]
+    want = [[int(cell) if key == "run" else cell for key, cell in zip(keys, row)] for row in rows]
+    assert sorted(records) == sorted(want), result.stdout
+
+
+@then(
+    parsers.parse(
+        'the workflow-run record {index:d} was created at "{created}", started at "{started}" and was last updated at "{updated}"'
+    )
+)
+def attempt_timed(result, index, created, started, updated):
+    record = telemetry_record(result, index, "workflow-run")
+    assert (record["created-at"], record["started-at"], record["updated-at"]) == (created, started, updated), record
+
+
+@then(parsers.parse("the run {first:d} was seen before the run {second:d}"))
+def run_seen_before(result, first, second):
+    seen = {record["run"]: time_of(record, "seen-at") for record in telemetry_records(result, "workflow-run")}
+    assert seen[first] < seen[second], seen
+
+
+@then("aoni has asked gh for the pull requests, the runs and the reviews alone, once each")
+def gh_asked_for_decision_alone(fake_gh):
+    calls = [call[:2] if call[0] != "api" else call[-1:] for call in fake_calls(fake_gh)]
+    assert calls == [["pr", "list"], ["run", "list"], ["repos/{owner}/{repo}/pulls/1/reviews"]], calls
 
 
 @then(parsers.parse('stdout does not contain "{text}"'))
