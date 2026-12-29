@@ -1560,7 +1560,6 @@ Feature: Handing out the telemetry of the repository
     And the token-usage record 1 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
 
-  @skip
   @sha:0b6f5b9ee2f9
   Scenario: A review that found nothing is a record with no finding
     Given a git repository on the branch "add-greeting"
@@ -1577,7 +1576,6 @@ Feature: Handing out the telemetry of the repository
     And the agent-review record 1 is of the review 0
     And the agent-review record 1 has the findings []
 
-  @skip
   @sha:46e7fdab0e1d
   Scenario: A review is one record of the severity of each finding and the policy of a must finding, with nothing else of them
     Given a git repository on the branch "add-greeting"
@@ -1590,7 +1588,6 @@ Feature: Handing out the telemetry of the repository
     And the agent-review record 1 has the policies ["functions", "tests"]
     And the agent-review record 1 has the findings [{"id": 1, "severity": "must", "policy": "tests"}, {"id": 2, "severity": "must", "policy": "functions"}, {"id": 3, "severity": "task"}, {"id": 4, "severity": "imo"}, {"id": 5, "severity": "nit"}]
 
-  @skip
   @sha:db40b1e6aae0
   Scenario: The record of a review names every policy marked for review, though none brought a finding
     Given a git repository on the branch "add-greeting"
@@ -1606,7 +1603,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 agent-review record
     And the agent-review record 1 has the policies ["functions", "tests"]
 
-  @skip
   @sha:5e0e1e58b8c2
   Scenario: The policies are those marked at the review, none when the last was unmarked after the prompt
     Given a git repository on the branch "add-greeting"
@@ -1621,7 +1617,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 agent-review record
     And the agent-review record 1 has the policies []
 
-  @skip
   @sha:9e2037c54450
   Scenario: A review with no must finding whose policies cannot be read is recorded without them
     Given a git repository on the branch "add-greeting"
@@ -1634,7 +1629,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 agent-review record
     And the agent-review record 1 has the keys "id", "type", "change", "recorded-at", "review" and "findings" alone
 
-  @skip
   @sha:90f5eb5bd68b
   Scenario: Policies that cannot be read change neither the exit code of a review with no must finding nor the state of the change
     Given a git repository on the branch "add-greeting"
@@ -1647,7 +1641,6 @@ Feature: Handing out the telemetry of the repository
     And stderr contains "policies"
     And "aoni next" reports the state "HumanReview"
 
-  @skip
   @sha:7f07fa7519cf
   Scenario: A review that takes the place of the latest one is a record beside it
     Given a git repository on the branch "add-greeting"
@@ -1667,7 +1660,6 @@ Feature: Handing out the telemetry of the repository
     And the agent-review records 1 and 2 name the same change
     And stdout holds 1 finding-settlement record
 
-  @skip
   @sha:246311ccb233
   Scenario: A must finding left unfixed names the finding of the review before that it repeats
     Given a git repository on the branch "add-greeting"
@@ -1681,7 +1673,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 2 agent-review records
     And the agent-review record 2 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 2}]
 
-  @skip
   @sha:4b71fa9768c0
   Scenario: A must finding kept after a dispute is told from one left unfixed
     Given a git repository on the branch "add-greeting"
@@ -1695,7 +1686,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 2 agent-review records
     And the agent-review record 2 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 2, "kept": true}]
 
-  @skip
   @sha:f152ab42b6d8
   Scenario: A must finding kept after a dispute is kept in each review that repeats it
     Given a git repository on the branch "add-greeting"
@@ -1709,7 +1699,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 3 agent-review records
     And the agent-review record 3 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 1, "kept": true}]
 
-  @skip
   @sha:15123f503963
   Scenario: A review that moves the change to Stuck is a record
     Given a git repository on the branch "add-greeting"
@@ -1720,7 +1709,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 2 agent-review records
     And the agent-review record 2 is of the review 1
 
-  @skip
   @sha:28fd1d412c01
   Scenario: A review whose tree git could not keep is a record, as it is in the ledger
     Given a git repository on the branch "add-greeting"
@@ -1734,7 +1722,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 2 agent-review records
     And the agent-review record 2 is of the review 1
 
-  @skip
   @sha:6058dd631b81
   Scenario Outline: The settlement of a finding is a record that names the finding and its review
     Given a git repository on the branch "add-greeting"
@@ -1759,7 +1746,6 @@ Feature: Handing out the telemetry of the repository
       | accepted   |
       | declined   |
 
-  @skip
   @sha:ff4c8a1a706c
   Scenario: Each settlement of a finding settled again is a record
     Given a git repository on the branch "add-greeting"
@@ -1776,7 +1762,6 @@ Feature: Handing out the telemetry of the repository
     And the finding-settlement record 2 is of the finding 1 of the review 0
     And the finding-settlement record 2 has the resolution "declined"
 
-  @skip
   @sha:28a5b937bde8
   Scenario: The dispute of a finding is a record that names the finding and its review, without the reason
     Given a git repository on the branch "add-greeting"
@@ -1795,7 +1780,6 @@ Feature: Handing out the telemetry of the repository
     And the finding-dispute record 1 was recorded while the agent ran the command
     And the finding-dispute record 1 is of the finding 2 of the review 1
 
-  @skip
   @sha:b3c07442d6ba
   Scenario: A must finding gone from the next review after its dispute leaves no record of why
     Given a git repository on the branch "add-greeting"
@@ -1811,7 +1795,6 @@ Feature: Handing out the telemetry of the repository
     And every record on stdout names the same change
     And the agent-review record 2 has the findings []
 
-  @skip
   @sha:9075156cb921
   Scenario: A review is recorded when it is in the ledger, not when aoni review starts
     Given a git repository with "go.sum" committed on the branch "master"
@@ -1827,7 +1810,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 agent-review record
     And the agent-review record 1 was recorded at least 1000 milliseconds after the agent started the command
 
-  @skip
   @sha:99e834d7f0ce
   Scenario: The settlement of a finding comes after the state the command found and before the one it moved the change to
     Given a git repository on the branch "add-greeting"
@@ -1840,7 +1822,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds the records "state-entry", "finding-settlement" and "state-entry" in this order
 
-  @skip
   @sha:b87dd06b5e6c
   Scenario Outline: What aoni review refuses in AgentReview leaves no record
     Given a git repository on the branch "add-greeting"
@@ -1860,7 +1841,6 @@ Feature: Handing out the telemetry of the repository
       | review --resolve 3 accepted | {}                                                  |
       | review --dispute 1          | {"reason": "greet parses the name into a greeting"} |
 
-  @skip
   @sha:c0e65213cac0
   Scenario Outline: What aoni review refuses in Editing leaves no record
     Given a git repository on the branch "add-greeting"
@@ -1881,7 +1861,6 @@ Feature: Handing out the telemetry of the repository
       | review --resolve 2 accepted | {}                                   |
       | review --dispute 1          | {"reason": "greet is a deep module"} |
 
-  @skip
   @sha:c09c56a0e62c
   Scenario: Filing the task of a thread of HumanReview is no settlement of a finding
     Given a git repository on the branch "add-greeting"
@@ -1899,7 +1878,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 finding-settlement record
     And the finding-settlement record 1 has the resolution "declined"
 
-  @skip
   @sha:5418994ac373
   Scenario: The settlement of a finding whose review is in no record names it all the same
     Given a git repository on the branch "add-greeting"
@@ -1914,7 +1892,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 finding-settlement record
     And the finding-settlement record 1 is of the finding 2 of the review 0
 
-  @skip
   @sha:5ebaed30dc3c
   Scenario: A must finding whose dispute is in no record is told as kept
     Given a git repository on the branch "add-greeting"
@@ -1931,7 +1908,6 @@ Feature: Handing out the telemetry of the repository
     And the agent-review record 1 is of the review 1
     And the agent-review record 1 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 1, "kept": true}]
 
-  @skip
   @sha:d09c759889d5
   Scenario Outline: A failure to record a review changes neither the exit code nor the state of the change
     Given a git repository on the branch "add-greeting"
@@ -1949,7 +1925,6 @@ Feature: Handing out the telemetry of the repository
       | {"findings": []}                                                         | HumanReview |
       | {"findings": [{"severity": "nit", "fix": "Spell greeting in the help"}]} | AgentReview |
 
-  @skip
   @sha:3c57f52c0fc3
   Scenario: A failure to record a settlement changes neither the exit code nor the settlement in the ledger
     Given a git repository on the branch "add-greeting"
@@ -1964,7 +1939,6 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" reports the state "AgentReview"
     And "aoni next" lists the imo finding with id 1 settled as declined
 
-  @skip
   @sha:5befab52dd3f
   Scenario: A failure to record a dispute changes neither the exit code nor the dispute in the ledger
     Given a git repository on the branch "add-greeting"
@@ -1979,7 +1953,6 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" reports the state "Editing"
     And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
 
-  @skip
   @sha:74d9c6b577b7
   Scenario: A review that could not be recorded is in no record later
     Given a git repository on the branch "add-greeting"

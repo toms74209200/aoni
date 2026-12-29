@@ -1,6 +1,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -50,8 +51,9 @@ var policyID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 func ParsePolicies(files []PolicyFile) (Policies, error) {
 	policies := Policies{}
 	for _, file := range files {
-		if !policyID.MatchString(file.Name) {
-			return nil, fmt.Errorf(".shampoo/policies/%s.toml is named by no id of a policy: an id is words of lowercase letters and digits joined by single hyphens", file.Name)
+		id, err := parsePolicyID(file.Name)
+		if err != nil {
+			return nil, fmt.Errorf(".shampoo/policies/%s.toml is named by no id of a policy: %w", file.Name, err)
 		}
 		var fields struct {
 			Text    string `toml:"text"`
@@ -73,9 +75,16 @@ func ParsePolicies(files []PolicyFile) (Policies, error) {
 		if given := strings.TrimSpace(fields.Example); given != "" {
 			example = GivenExample(given)
 		}
-		policies = append(policies, Policy{ID: PolicyID(file.Name), Text: text, Example: example, Review: fields.Review})
+		policies = append(policies, Policy{ID: id, Text: text, Example: example, Review: fields.Review})
 	}
 	return policies, nil
+}
+
+func parsePolicyID(name string) (PolicyID, error) {
+	if !policyID.MatchString(name) {
+		return "", errors.New("an id is words of lowercase letters and digits joined by single hyphens")
+	}
+	return PolicyID(name), nil
 }
 
 func (p Policies) Text() string {
