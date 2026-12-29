@@ -90,11 +90,13 @@ func TestReadCheckRuns(t *testing.T) {
 	tests := []struct {
 		name   string
 		driver string
+		scheme string
+		dir    string
 		path   string
 		before string
 		want   change.LedgerRead
 	}{
-		{name: "when ReadCheckRuns with runs recorded out of order then returns them oldest first with those of the same time as recorded", driver: "sqlite3", path: "aoni/telemetry.db", before: `CREATE TABLE check_runs (
+		{name: "when ReadCheckRuns with runs recorded out of order then returns them oldest first with those of the same time as recorded", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: `CREATE TABLE check_runs (
 	id TEXT NOT NULL PRIMARY KEY,
 	branch TEXT NOT NULL,
 	change TEXT NOT NULL,
@@ -106,17 +108,19 @@ func TestReadCheckRuns(t *testing.T) {
 	duration_ms INTEGER NOT NULL
 ) STRICT;
 INSERT INTO check_runs VALUES ('D4', 'b', 'c0', 2000, 'late', 'task', 'exit', 0, 5), ('C3', 'b', 'c0', 1000, 'same', 'task', 'signal', 9, 5), ('B2', 'b', 'c0', 1000, 'same', 'task', 'exit', 1, 5), ('A1', 'b', 'c0', 0, 'early', 'edit', 'exit', 0, 5)`, want: change.Present{Content: []byte(`[{"id":"A1","branch":"b","change":"c0","started_at_ms":0,"check_name":"early","transition":"edit","ended_by":"exit","code":0,"duration_ms":5},{"id":"C3","branch":"b","change":"c0","started_at_ms":1000,"check_name":"same","transition":"task","ended_by":"signal","code":9,"duration_ms":5},{"id":"B2","branch":"b","change":"c0","started_at_ms":1000,"check_name":"same","transition":"task","ended_by":"exit","code":1,"duration_ms":5},{"id":"D4","branch":"b","change":"c0","started_at_ms":2000,"check_name":"late","transition":"task","ended_by":"exit","code":0,"duration_ms":5}]`)}},
-		{name: "when ReadCheckRuns with a database nothing was written to yet then returns no row leaving the file as it was", driver: "sqlite3", path: "aoni/telemetry.db", before: "SELECT 1", want: change.Present{Content: []byte("[]")}},
-		{name: "when ReadCheckRuns with a database holding another kind of record alone then returns no row leaving the file as it was", driver: "sqlite3", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT; INSERT INTO tokens VALUES ('A1')", want: change.Present{Content: []byte("[]")}},
+		{name: "when ReadCheckRuns with a database nothing was written to yet then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "SELECT 1", want: change.Present{Content: []byte("[]")}},
+		{name: "when ReadCheckRuns with a database holding another kind of record alone then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT; INSERT INTO tokens VALUES ('A1')", want: change.Present{Content: []byte("[]")}},
+		{name: "when ReadCheckRuns with a git directory whose path reads as a URI with options then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: "file:a?mode=ro#b%20c", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT", want: change.Present{Content: []byte("[]")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			common := t.TempDir()
+			common := filepath.Join(t.TempDir(), tt.dir)
 			path := filepath.Join(common, tt.path)
+			uri := (&url.URL{Scheme: tt.scheme, OmitHost: true, Path: path}).String()
 			if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
 				t.Fatal(err)
 			}
-			db, err := sql.Open(tt.driver, path)
+			db, err := sql.Open(tt.driver, uri)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -155,9 +159,10 @@ func TestCheckRunsWithoutDatabase(t *testing.T) {
 		{name: "when ReadCheckRuns with a directory in the place of the database then returns Unreadable", dirs: []string{"aoni/telemetry.db"}, act: func(common string) any {
 			return reflect.TypeOf(ReadCheckRuns(common))
 		}, want: reflect.TypeOf(change.Unreadable{})},
-		{name: "when ReadCheckRuns with a file that is no database then returns Unreadable", dirs: []string{"aoni"}, files: map[string]string{"aoni/telemetry.db": "not a database"}, act: func(common string) any {
-			return reflect.TypeOf(ReadCheckRuns(common))
-		}, want: reflect.TypeOf(change.Unreadable{})},
+		{name: "when ReadCheckRuns with a file that is no database then returns Unreadable with the reason once", dirs: []string{"aoni"}, files: map[string]string{"aoni/telemetry.db": "not a database"}, act: func(common string) any {
+			read := ReadCheckRuns(common)
+			return []any{reflect.TypeOf(read), fmt.Sprint(read)}
+		}, want: []any{reflect.TypeOf(change.Unreadable{}), "{file is not a database}"}},
 		{name: "when ReadCheckRuns with a file in the place of the directory of aoni then returns Unreadable", files: map[string]string{"aoni": ""}, act: func(common string) any {
 			return reflect.TypeOf(ReadCheckRuns(common))
 		}, want: reflect.TypeOf(change.Unreadable{})},

@@ -73,7 +73,9 @@ func ReadCheckRuns(commonDir string) change.LedgerRead {
 		var rows []byte
 		db.SetMaxOpenConns(1)
 		_, err := db.Exec("ATTACH ':memory:' AS none; " + fmt.Sprintf(createCheckRuns, "none"))
-		err = errors.Join(err, db.QueryRow(selectCheckRuns).Scan(&rows), db.Close())
-		return rows, err
+		if err == nil {
+			err = db.QueryRow(selectCheckRuns).Scan(&rows)
+		}
+		return rows, errors.Join(err, db.Close())
 	})
 }
