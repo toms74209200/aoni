@@ -16,14 +16,14 @@ Feature: Printing what the commands do
 
   The help names every command aoni has, each as it is typed: aoni next,
   agree, ask, answer, guard task, guard edit, hook task, hook edit,
-  review, approve, policies, telemetry, telemetry sync, init and version,
-  and aoni help itself, as shampoo's help names each of shampoo's commands,
-  `shampoo version` among them. aoni version (version.feature) and aoni init
-  (init.feature) are commands too, so the help names them. The scenarios
-  check that each command is named, and fix nothing else of the text:
-  what each line says of its command, the order and the layout are the
-  implementation's, as shampoo's help.feature fixes no more than the
-  commands named.
+  review, approve, policies, telemetry, telemetry sync, telemetry archive,
+  init and version, and aoni help itself, as shampoo's help names each of
+  shampoo's commands, `shampoo version` among them. aoni version
+  (version.feature) and aoni init (init.feature) are commands too, so the
+  help names them. The scenarios check that each command is named, and fix
+  nothing else of the text: what each line says of its command, the order
+  and the layout are the implementation's, as shampoo's help.feature fixes
+  no more than the commands named.
 
   The help also names the flags of aoni next, --wait and --timeout
   (next.feature), as it names the flags of aoni review: an agent learns
@@ -98,6 +98,13 @@ Feature: Printing what the commands do
     When the agent runs "aoni help"
     Then the exit code is 0
     And stdout contains "aoni telemetry sync"
+
+  @skip
+  Scenario: The help names the command that archives the telemetry
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni help"
+    Then the exit code is 0
+    And stdout contains "aoni telemetry archive"
 
   @sha:dac2f3fd5999
   Scenario: An unknown command is a usage error
