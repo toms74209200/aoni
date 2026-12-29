@@ -92,6 +92,7 @@ Feature: Printing what the commands do
     And stdout contains "--timeout"
 
   @skip
+  @sha:d3f02aa34776
   Scenario: The help names the command that shares the telemetry
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni help"
