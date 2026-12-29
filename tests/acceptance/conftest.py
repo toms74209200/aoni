@@ -2,6 +2,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -1953,3 +1954,122 @@ def recorded_tokens(workspace, environment, branch, input, creation, read, outpu
     want = {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}
     record = recorded(workspace, environment, branch)
     assert record.get("tokens") == want, record
+
+
+NAMES = r'(?P<names>"[^"]+"(?:, "[^"]+")*(?: and "[^"]+")?)'
+
+
+SQLITE_HEADER = b"SQLite format 3\0"
+
+
+def printed_records(result):
+    """Gives every record on stdout, JSON Lines whose every line is one object and ends with a line break."""
+    assert result.stdout == "" or result.stdout.endswith("\n"), result.stdout
+    records = [json.loads(line) for line in result.stdout.splitlines()]
+    assert all(isinstance(record, dict) for record in records), result.stdout
+    return records
+
+
+@given(parsers.parse('the agent has run "aoni {arguments}"'), target_fixture="ran")
+def aoni_has_run(aoni_binary, workspace, environment, arguments):
+    """Runs aoni with no input, whatever it exits with, and gives the times just before and just after the run."""
+    before = datetime.now(timezone.utc)
+    subprocess.run(
+        [str(aoni_binary), *arguments.split()],
+        cwd=workspace,
+        env=environment,
+        input="",
+        capture_output=True,
+        text=True,
+    )
+    return before, datetime.now(timezone.utc)
+
+
+@given(parsers.parse('the agent has run "aoni {arguments}" with the input {given_input}'), target_fixture="ran")
+def aoni_has_run_with_input(aoni_binary, workspace, environment, arguments, given_input):
+    """Runs aoni with the input, whatever it exits with, and gives the times just before and just after the run."""
+    before = datetime.now(timezone.utc)
+    run_with_input(aoni_binary, workspace, environment, arguments.split(), given_input)
+    return before, datetime.now(timezone.utc)
+
+
+@given(parsers.parse('the agent has run "git {arguments}"'))
+def git_has_run(workspace, environment, arguments):
+    subprocess.run(
+        ["git", *shlex.split(arguments)], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    )
+
+
+def git_common_dir(workspace, environment):
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return Path(common)
+
+
+def telemetry_files(workspace, environment):
+    """Gives the path of the one SQLite database under the git common directory and its files, found by its header, not its name."""
+    files = [path for path in git_common_dir(workspace, environment).rglob("*") if path.is_file()]
+    (database,) = [path for path in files if path.read_bytes().startswith(SQLITE_HEADER)]
+    return database, list(database.parent.glob(f"{database.name}*"))
+
+
+@given("the telemetry can no longer be read or written", target_fixture="kept_telemetry")
+def telemetry_broken(workspace, environment):
+    """Puts a directory in place of the database of the telemetry, and gives the contents of its files by their paths."""
+    database, files = telemetry_files(workspace, environment)
+    kept = {path: path.read_bytes() for path in files}
+    for path in files:
+        path.unlink()
+    database.mkdir()
+    return kept
+
+
+def second_worktree(workspace, environment):
+    """Adds a worktree of the branch checked out in the workspace, and gives its directory."""
+    worktree = workspace.parent / "worktree"
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "--force", str(worktree), branch],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+    )
+    return worktree
+
+
+def run_next_at_once(aoni_binary, environment, directories, times):
+    """Starts aoni next as many times in each of the directories before waiting for any of the runs."""
+    started = [
+        subprocess.Popen(
+            [str(aoni_binary), "next"],
+            cwd=directory,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(times)
+        for directory in directories
+    ]
+    ended = [(process.communicate(timeout=60)[1], process.returncode) for process in started]
+    assert ended == [("", 0)] * len(started), ended
+
+
+@given(parsers.parse('"aoni next" has been run {times:d} times at the same time in each of two worktrees'))
+def next_has_run_at_the_same_time(aoni_binary, workspace, environment, times):
+    run_next_at_once(aoni_binary, environment, (workspace, second_worktree(workspace, environment)), times)
+
+
+@then(parsers.parse('stdout does not contain "{text}"'))
+def stdout_does_not_contain(result, text):
+    assert text not in result.stdout, result.stdout

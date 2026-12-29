@@ -13,15 +13,18 @@ Feature: Handing out the telemetry of the repository
   as guard.feature states them, and no telemetry record stands in for one.
 
   aoni telemetry prints every record of the repository on stdout, one JSON
-  object a line, and exits 0. The records belong to the repository, not to
-  a change or a working tree, so it prints the same ones on any branch, on
-  the default branch and on a detached HEAD, in any state and in every
-  worktree. They come oldest first, by when what they state happened, and
-  those of the same time in the order they were recorded. With no record
-  it prints nothing and exits 0: nothing measured is no failure. When the
-  records cannot be read it exits 2 with nothing on stdout and the reason
-  on stderr, as any failure of aoni itself (docs/requirements.md). It
-  takes no argument, changes nothing, and reaches no network.
+  object a line, and exits 0: those made here and, where the project shares
+  its telemetry, those received from other clones (telemetry-share.feature).
+  The records belong to the repository, not to a change or a working tree,
+  so it prints the same ones on any branch, on the default branch and on a
+  detached HEAD, in any state and in every worktree. They come oldest first,
+  by when what they state happened, and those of the same time in the order
+  they were recorded. How those of several clones come then is in
+  telemetry-share.feature. With no record it prints nothing and exits 0:
+  nothing measured is no failure. When the records cannot be read it exits
+  2 with nothing on stdout and the reason on stderr, as any failure of aoni
+  itself (docs/requirements.md). It takes no argument, changes nothing, and
+  reaches no network.
 
   A record states something that has happened, so it never changes, and it
   has an "id" of its own, so that the same record received twice counts
@@ -818,7 +821,8 @@ Feature: Handing out the telemetry of the repository
   version, a scenario that names the records in their order tells of those
   of the version only where it names one.
 
-  Telemetry stays on the machine: nothing here sends it anywhere.
+  Telemetry stays on the machine unless the project shares it
+  (telemetry-share.feature): nothing here sends it anywhere.
 
   @sha:e280ae88d815
   Scenario Outline: A run of a check is one record, whichever command runs it

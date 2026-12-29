@@ -16,9 +16,9 @@ Feature: Printing what the commands do
 
   The help names every command aoni has, each as it is typed: aoni next,
   agree, ask, answer, guard task, guard edit, hook task, hook edit,
-  review, approve, policies, telemetry, init and version, and aoni help
-  itself, as shampoo's help names each of shampoo's commands, `shampoo
-  version` among them. aoni version (version.feature) and aoni init
+  review, approve, policies, telemetry, telemetry sync, init and version,
+  and aoni help itself, as shampoo's help names each of shampoo's commands,
+  `shampoo version` among them. aoni version (version.feature) and aoni init
   (init.feature) are commands too, so the help names them. The scenarios
   check that each command is named, and fix nothing else of the text:
   what each line says of its command, the order and the layout are the
@@ -90,6 +90,14 @@ Feature: Printing what the commands do
     Then the exit code is 0
     And stdout contains "--wait"
     And stdout contains "--timeout"
+
+  @skip
+  @sha:d3f02aa34776
+  Scenario: The help names the command that shares the telemetry
+    Given a git repository on the branch "add-greeting"
+    When the agent runs "aoni help"
+    Then the exit code is 0
+    And stdout contains "aoni telemetry sync"
 
   @sha:dac2f3fd5999
   Scenario: An unknown command is a usage error
