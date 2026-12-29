@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"reflect"
 	"slices"
@@ -1561,6 +1562,24 @@ func TestRun(t *testing.T) {
 				return states[rounds-1], nil
 			}
 		}(), now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, lookupEnv: func(string) (string, bool) { return "", false }, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil, wantSlept: []time.Duration{15 * time.Second}, wantStderr: "waiting for the expected workflows that have not completed: build; checking again in 15s\n"},
+		{name: "when Run with next --wait in PR with a workflow to wait for and an invalid stderr then returns 2 with the write error before any wait", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, approvedOnTrunk: func() func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error) {
+			rounds := 0
+			return func(_ string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
+				states := []change.State{change.PR{Approval: approval, Action: change.Wait{For: change.ChecksPending{First: "build"}}}, change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}
+				rounds++
+				return states[rounds-1], nil
+			}
+		}(), now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, lookupEnv: func(string) (string, bool) { return "", false }, stderr: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write what aoni waits for: invalid argument"), wantLedger: nil},
 		{name: "when Run with next --wait with a scale of the intervals that is no number then returns 2 with the scale named", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3720,6 +3739,24 @@ func TestRunWithFailingStdio(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the review: invalid argument")},
+		{name: "when Run with next --wait and an invalid stdout then returns 2 with the write error", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Absent{}
+		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, stdin: strings.NewReader(""), stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the state: invalid argument")},
+		{name: "when Run with next --wait and decisions that cannot be read then returns 2 with the read error", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Unreadable{Err: errors.New("permission denied")}
+		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, stdin: strings.NewReader(""), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the ledger: permission denied")},
 		{name: "when Run with help and an invalid stdout then returns 2 with the write error", args: []string{"help"}, stdin: strings.NewReader(""), stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the help: invalid argument")},
 		{name: "when Run with version and an invalid stdout then returns 2 with the write error", args: []string{"version"}, stdin: strings.NewReader(""), stdout: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write the version: invalid argument")},
 	}
@@ -3777,7 +3814,11 @@ func TestRunWithFailingStdio(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			lookupEnv := func(string) (value string, set bool) {
+				return value, set
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
