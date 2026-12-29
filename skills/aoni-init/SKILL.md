@@ -94,7 +94,7 @@ git switch -c <branch>
 
 The setup is a change like any other: it is scoped before anything is written. Run `aoni next`; the new branch is a change in Scoping.
 
-Propose the scope of the setup to the human in a single message: the scope (the rules and checks from Step 2, the policies, and the agents whose hooks you will wire), the done-when (such as `aoni guard task` exiting `0`), the approach, and the commit plan. Include your questions in the same message, each paired with a concrete recommendation. Do not ask about conventions the repositories already establish. Ask the human only when:
+Propose the scope of the setup to the human in a single message: the scope (the rules and checks from Step 2, the policies, and the agents whose hooks you will wire), the done-when (such as `aoni guard task` exiting `0`), the approach, the commit plan, why this setup, and what else was considered and why not. Include your questions in the same message, each paired with a concrete recommendation. Do not ask about conventions the repositories already establish. Ask the human only when:
 
 - Multiple valid choices remain open, or
 - Setup would change `.github/workflows/` or how pull requests merge.
