@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import shlex
@@ -12,6 +13,7 @@ from conftest import (
     REPO_ROOT,
     SESSION,
     USAGE,
+    build_release,
     creation,
     fake_calls,
     mark_for_review,
@@ -40,9 +42,10 @@ RECORD_TYPES = {
     "thread-entry": "thread-entry",
     "workflow-run": "workflow-run",
     "change-merge": "change-merge",
+    "process-version": "process-version",
 }
 
-KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry|workflow-run|change-merge)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry|workflow-run|change-merge|process-version)"
 
 COUNTS = USAGE.replace("?P<", "?P<of_")
 
@@ -532,7 +535,11 @@ def states_recorded(result, names):
 
 @then(parsers.re(rf"stdout holds the records {NAMES} in this order"))
 def stdout_holds_types(result, names):
-    assert [record["type"] for record in printed_records(result)] == re.findall(r'"([^"]+)"', names), result.stdout
+    """Compares the kinds of the records, those of the version of the process left out unless the step names one."""
+    want = re.findall(r'"([^"]+)"', names)
+    left_out = {"process-version"} - set(want)
+    types = [record["type"] for record in printed_records(result)]
+    assert [kind for kind in types if kind not in left_out] == want, result.stdout
 
 
 @then("every record on stdout names the same change")
@@ -542,7 +549,7 @@ def records_all_name_same_change(result):
 
 
 @then(
-    parsers.re(r"the (?P<kind>state-entry|token-usage|workflow-run|change-merge) record (?P<index>\d+) was seen while the agent ran the command"),
+    parsers.re(r"the (?P<kind>state-entry|token-usage|workflow-run|change-merge|process-version) record (?P<index>\d+) was seen while the agent ran the command"),
     converters={"index": int},
 )
 def record_seen_during_run(result, kind, index, ran):
@@ -867,6 +874,106 @@ def merge_was_reviewed(result, index, count, reviewed):
 def gh_run_alone(fake_gh, names):
     calls = [" ".join(["gh", *(call[:1] if call[0] == "api" else call[:2])]) for call in fake_calls(fake_gh)]
     assert calls == re.findall(r'"([^"]+)"', names), calls
+
+
+PROCESS_PARTS = {"rule": "rules", "check": "checks", "policy": "policies"}
+
+
+def version_of(record):
+    """Gives what the record tells of the version of the process, without what tells the record and the change."""
+    return {key: record[key] for key in ("aoni", "settings", *PROCESS_PARTS.values()) if key in record}
+
+
+def digest(path):
+    """Gives the first 16 hexadecimal digits of the SHA-256 of the content of the file, with each CR LF as LF."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
+
+
+@then(parsers.parse("the process-version record {index:d} tells the version of the files in the working tree"))
+def version_is_of_working_tree(workspace, result, index):
+    configuration = workspace / ".shampoo"
+    want = {
+        part: {path.stem: digest(path) for path in (configuration / part).glob("*.toml")}
+        for part in PROCESS_PARTS.values()
+    }
+    if (configuration / "settings.toml").exists():
+        want["settings"] = digest(configuration / "settings.toml")
+    record = telemetry_record(result, index, "process-version")
+    assert {key: value for key, value in version_of(record).items() if key != "aoni"} == want, record
+
+
+@then(
+    parsers.re(
+        r'the process-version record (?P<index>\d+) has the "(?P<key>aoni|settings|rules|checks|policies)" (?P<value>.+)'
+    ),
+    converters={"index": int},
+)
+def version_has(result, index, key, value):
+    record = telemetry_record(result, index, "process-version")
+    assert key in record and record[key] == json.loads(value), record
+
+
+@then(
+    parsers.re(
+        r"the process-version records (?P<first>\d+) and (?P<second>\d+) differ in the "
+        r'(?:(?P<part>rule|check|policy) "(?P<name>[^"]+)"|(?P<key>aoni|settings)) alone'
+    ),
+    converters={"first": int, "second": int},
+)
+def versions_differ_in(result, first, second, part, name, key):
+    """Compares the two records file by file, a file only one of them tells being one they differ in."""
+
+    def files(record):
+        version = version_of(record)
+        named = {(kind, file): told for kind in PROCESS_PARTS.values() for file, told in version.pop(kind).items()}
+        return {**version, **named}
+
+    former, latter = [files(telemetry_record(result, index, "process-version")) for index in (first, second)]
+    differing = {file for file in {**former, **latter} if former.get(file) != latter.get(file)}
+    assert differing == {key or (PROCESS_PARTS[part], name)}, (former, latter)
+
+
+@then(parsers.parse("the process-version records {first:d} and {second:d} tell the same version"))
+def versions_are_same(result, first, second):
+    former, latter = [version_of(telemetry_record(result, index, "process-version")) for index in (first, second)]
+    assert former == latter, (former, latter)
+
+
+@given(parsers.parse('the release "{tag}" of aoni has run "{arguments}"'))
+def release_has_run(tmp_path, workspace, environment, tag, arguments):
+    aoni_has_run(build_release(tmp_path, tag), workspace, environment, arguments)
+
+
+@given(parsers.parse('git ignores "{pattern}"'))
+def git_ignores(workspace, environment, pattern):
+    """Tells git in the clone alone, so that no file of the working tree says so."""
+    (git_common_dir(workspace, environment) / "info" / "exclude").write_text(f"{pattern}\n")
+
+
+@then(parsers.parse('"aoni {arguments}" run again tells nothing on stderr'))
+def tells_nothing_again(aoni_binary, workspace, environment, arguments):
+    again = subprocess.run(
+        [str(aoni_binary), *arguments.split()], cwd=workspace, env=environment, capture_output=True, text=True
+    )
+    assert again.stderr == "", again.stderr
+
+
+@given(parsers.parse('the agent has run "aoni next --wait", and the policy "{name}" was written once it waited'))
+def policy_written_during_wait(aoni_binary, workspace, environment, name):
+    """Writes the policy when aoni next has told on stderr that it waits, before the next check of the wait."""
+    waiting = subprocess.Popen(
+        [str(aoni_binary), "next", "--wait"],
+        cwd=workspace,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    waiting.stderr.readline()
+    policy(workspace, name, "")
+    _, errors = waiting.communicate(timeout=60)
+    assert waiting.returncode == 0, errors
 
 
 @then(parsers.parse('stdout does not contain "{text}"'))
