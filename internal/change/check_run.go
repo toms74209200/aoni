@@ -39,6 +39,10 @@ type CheckRunRecord struct {
 	DurationMS int64      `json:"duration-ms"`
 }
 
+func ParseCheckRun(of ChangeName, check string, transition Transition, exited Exited) CheckRun {
+	return CheckRun{Change: of, Started: exited.Started, Check: check, Transition: transition, End: exited.end, Took: exited.Took}
+}
+
 func ParseCheckRuns(read LedgerRead) ([]CheckRunRecord, error) {
 	switch r := read.(type) {
 	case Absent:
