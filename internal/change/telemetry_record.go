@@ -31,8 +31,21 @@ type StateEntryRecord struct {
 	EnteredAt *Instant   `json:"entered-at,omitempty"`
 }
 
+type TokenUsageRecord struct {
+	ID     string     `json:"id"`
+	Type   string     `json:"type"`
+	Change ChangeName `json:"change"`
+	SeenAt Instant    `json:"seen-at"`
+	State  *string    `json:"state,omitempty"`
+	Model  *string    `json:"model,omitempty"`
+	UsedBy UsedBy     `json:"used-by"`
+	Tokens Tokens     `json:"tokens"`
+	Parts  Parts      `json:"parts,omitzero"`
+}
+
 func (CheckRunRecord) telemetryRecord()   {}
 func (StateEntryRecord) telemetryRecord() {}
+func (TokenUsageRecord) telemetryRecord() {}
 
 func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 	switch r := read.(type) {
@@ -56,6 +69,14 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 				SeenAt    Instant  `json:"seen_at_ms"`
 				EnteredAt *Instant `json:"entered_at_ms"`
 			} `json:"state_entry"`
+			TokenUsage *struct {
+				SeenAt Instant `json:"seen_at_ms"`
+				State  *string `json:"state"`
+				Model  *string `json:"model"`
+				UsedBy UsedBy  `json:"used_by"`
+				Tokens Tokens  `json:"tokens"`
+				Parts  Parts   `json:"parts"`
+			} `json:"token_usage"`
 		}
 		if err := json.Unmarshal(r.Content, &rows); err != nil {
 			return nil, fmt.Errorf("the telemetry is broken: its records are not a list of rows: %w", err)
@@ -78,8 +99,16 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 				records = append(records, CheckRunRecord{ID: row.ID, Type: "check-run", Change: of, StartedAt: run.StartedAt, Check: run.Check, Transition: run.Transition, Outcome: end, DurationMS: run.DurationMS})
 			case row.StateEntry != nil:
 				records = append(records, StateEntryRecord{ID: row.ID, Type: "state-entry", Change: of, State: row.StateEntry.State, SeenAt: row.StateEntry.SeenAt, EnteredAt: row.StateEntry.EnteredAt})
+			case row.TokenUsage != nil:
+				usage := row.TokenUsage
+				switch usage.UsedBy {
+				case UsedByAgent, UsedBySubagent:
+				default:
+					return nil, fmt.Errorf("the telemetry is broken: the tokens %q were used by %q, neither the agent nor a subagent", row.ID, usage.UsedBy)
+				}
+				records = append(records, TokenUsageRecord{ID: row.ID, Type: "token-usage", Change: of, SeenAt: usage.SeenAt, State: usage.State, Model: usage.Model, UsedBy: usage.UsedBy, Tokens: usage.Tokens, Parts: usage.Parts})
 			default:
-				return nil, fmt.Errorf("the telemetry is broken: the record %q is neither a run of a check nor a change entering a state", row.ID)
+				return nil, fmt.Errorf("the telemetry is broken: the record %q is neither a run of a check, nor a change entering a state, nor tokens used", row.ID)
 			}
 		}
 		return records, nil
