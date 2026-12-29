@@ -40,7 +40,7 @@ Inspect the target repository first, then any reference repository the human pro
 - `.github/workflows/` and how pull requests are checked and merged
 - Commit message conventions (`git log`, commit hooks, or CI checks)
 
-If a reference repository already uses aoni or shampoo, copy and adapt its `.shampoo/` rules, checks, and policies into the target repository first — `aoni init` preserves all existing files.
+If a reference repository already uses aoni or shampoo, copy and adapt its `.shampoo/` rules, checks, and policies into the target repository first — `aoni init` preserves all existing files. When adapting a policy, follow "Writing a policy" in the `aoni-start` skill.
 
 ## 2. Prepare the check commands
 
@@ -115,6 +115,7 @@ echo '{"checks": {"lint": {"command": "...", "exceptions": "..."}, "small-tests"
 
 - Writes the recommended policies to `.shampoo/policies/<id>.toml`, each marked for review (`review = true`), and writes `.shampoo/rules/<rule>.toml` and `.shampoo/checks/<rule>.toml` for each check given. If views are provided, it writes them to `.shampoo/settings.toml` as `[[state-machine.human-review.views]]` in order; if none are provided, it does not create `settings.toml`. It does not overwrite existing files, so add views to an existing `settings.toml` manually. It writes nothing outside `.shampoo/` and does **not** modify agent configuration files; wire hooks in Step 6.
 - Prints `{"written": [...], "kept": [...]}` on stdout and exits `0`.
+- To write a policy of the project's own beside the recommended ones, or to change one, follow "Writing a policy" in the `aoni-start` skill.
 - With no input or `{}`, it writes only the recommended policies.
 - It exits `2`, writes nothing, and explains why on stderr for any of the following: non-JSON input; an unknown key (including `tasks`); a value of the wrong type; a rule that is not recommended; a check with a missing or empty `command`; a `size` other than `small`, `medium`, or `large`; `exceptions` on a rule other than `lint`; an `exceptions` file outside the repository; a view with a `show` other than the four allowed values, an unknown key, or more than one of `paths`, `changed-lines`, and `when`; or an existing policy it cannot read. Fix the input or the policy and run `aoni init` again.
 - If stderr warns that no policy is marked for review, AgentReview has no policy to review the change against. Leave it that way only if the project intends this; otherwise set `review = true` in a policy under `.shampoo/policies/`.
