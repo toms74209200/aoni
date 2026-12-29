@@ -967,7 +967,6 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 2 names a change of the branch "add-greeting"
     And the telemetry records 1 and 2 name different changes
 
-  @skip
   @sha:63e87c794a3b
   Scenario: Every record of a change names it by the id of its first record, and not as the refs of aoni do
     Given a git repository on the branch "add-greeting"
@@ -981,7 +980,6 @@ Feature: Handing out the telemetry of the repository
     And every record on stdout names the change by the "id" of the record 1
     And stdout does not contain the name of the change in the refs of aoni on the branch "add-greeting"
 
-  @skip
   @sha:d2f9f9d398f1
   Scenario: Each change is named by the id of its own first record, as it was before the next change
     Given a git repository on the branch "add-greeting"
