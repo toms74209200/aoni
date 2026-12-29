@@ -3541,6 +3541,7 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 has 2 lines added and 1 deleted
 
   @skip
+  @sha:bb2e83363ec8
   Scenario: The process a change is worked under is a record of the version of each of its files
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -3567,6 +3568,7 @@ Feature: Handing out the telemetry of the repository
     And aoni has run no "gh"
 
   @skip
+  @sha:1c4a17124667
   Scenario Outline: The first command on a change records the version it finds, whatever it exits with
     Given a git repository on the branch "add-greeting"
     And a policy "naming"
@@ -3595,6 +3597,7 @@ Feature: Handing out the telemetry of the repository
       | approve                     |
 
   @skip
+  @sha:db8b5933ebc1
   Scenario: A project with no file of the process has a version too
     Given a git repository on the branch "add-greeting"
     And the agent has run "aoni next"
@@ -3607,6 +3610,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 1 has the "policies" {}
 
   @skip
+  @sha:acaac4b89223
   Scenario Outline: A file of the process changed in the middle of a change is a record of the version from then on
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line max-reviews = 3
@@ -3635,6 +3639,7 @@ Feature: Handing out the telemetry of the repository
       | the settings file deleted from the working tree    | settings        |
 
   @skip
+  @sha:a5acbe8bf01d
   Scenario: Another version of aoni is another version of the process
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3646,6 +3651,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 2 has the "aoni" "1.2.3"
 
   @skip
+  @sha:bbe9463b5340
   Scenario: A version the change was under before is a record again
     Given a git repository on the branch "add-greeting"
     And a policy "naming"
@@ -3662,6 +3668,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version records 1 and 3 tell the same version
 
   @skip
+  @sha:1b0e30977488
   Scenario Outline: What is no file of the process leaves no further record when it changes
     Given a git repository on the branch "add-greeting"
     And a check "lint" that exits 0
@@ -3682,6 +3689,7 @@ Feature: Handing out the telemetry of the repository
       | .shampoo/policies/old/tests.toml |
 
   @skip
+  @sha:ebfdc89eee3a
   Scenario: A file of the process git ignores is of the version as any other
     Given a git repository on the branch "add-greeting"
     And git ignores ".shampoo/policies/"
@@ -3693,6 +3701,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 1 has the "policies" {"naming": "3218acf57e578d8a"}
 
   @skip
+  @sha:8083c01887a2
   Scenario Outline: Files committed and checked out anew are the same version, whatever git makes of them
     Given a git repository on the branch "add-greeting"
     And a policy "naming"
@@ -3714,6 +3723,7 @@ Feature: Handing out the telemetry of the repository
       | update-index --chmod=+x .shampoo/policies/naming.toml |
 
   @skip
+  @sha:d8e35648db50
   Scenario Outline: A file that is not TOML is of the version as any other
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line max-reviews = 3
@@ -3737,6 +3747,7 @@ Feature: Handing out the telemetry of the repository
       | policies/naming | policy "naming" |
 
   @skip
+  @sha:3b6f09a874a6
   Scenario: A file aoni cannot read is told by its name, without a digest
     Given a git repository on the branch "add-greeting"
     And a policy "naming"
@@ -3749,6 +3760,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 1 has the "policies" {"errors": null, "naming": "3218acf57e578d8a"}
 
   @skip
+  @sha:9d21227a028b
   Scenario: A directory of the process aoni cannot list tells no name
     Given a git repository on the branch "add-greeting"
     And ".shampoo/policies" changed in the working tree
@@ -3760,6 +3772,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 1 has the "checks" {}
 
   @skip
+  @sha:f698d576b448
   Scenario: A file aoni cannot read is told on stderr once, and changes nothing else
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3771,6 +3784,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni guard edit" run again tells nothing on stderr
 
   @skip
+  @sha:1908aa468686
   Scenario: A command leaves the version before its other records
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3781,6 +3795,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds the records "process-version", "state-entry", "state-entry", "process-version", "check-run" and "state-entry" in this order
 
   @skip
+  @sha:b2cf1011db71
   Scenario: The tokens a stop reads come before the version it finds
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3792,6 +3807,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds the records "process-version", "state-entry", "state-entry", "token-usage", "process-version", "check-run" and "state-entry" in this order
 
   @skip
+  @sha:6645b97e69bd
   Scenario: The version is recorded where the state cannot be told
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3808,6 +3824,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version record 3 was seen while the agent ran the command
 
   @skip
+  @sha:6f006c0316be
   Scenario: A wait records a version that comes while it waits
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -3826,6 +3843,7 @@ Feature: Handing out the telemetry of the repository
     And the process-version records 2 and 3 differ in the policy "naming" alone
 
   @skip
+  @sha:409ab8351eef
   Scenario Outline: The version is recorded for each change, though it is the same
     Given a git repository on the branch "add-greeting"
     And a policy "naming"
@@ -3844,6 +3862,7 @@ Feature: Handing out the telemetry of the repository
       | the branch "add-greeting" has been deleted and created again from the same commit a day later |
 
   @skip
+  @sha:07c7d83d32ad
   Scenario: A version that several commands find at the same time is one record
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line max-reviews = 3
@@ -3853,6 +3872,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 process-version record
 
   @skip
+  @sha:bf5cf41eb1f1
   Scenario: Nothing the files of the process say is in a record
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with the line max-reviews = 3
@@ -3869,6 +3889,7 @@ Feature: Handing out the telemetry of the repository
     And stdout does not contain "The policy naming."
 
   @skip
+  @sha:57565eac9c23
   Scenario Outline: A failure to record the version changes neither the exit code nor the state of the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3886,6 +3907,7 @@ Feature: Handing out the telemetry of the repository
       | approve    | 1    | Editing     |
 
   @skip
+  @sha:a1e1c15d774c
   Scenario: A failure to record the version changes nothing aoni next prints on stdout
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3897,6 +3919,7 @@ Feature: Handing out the telemetry of the repository
     And stderr contains "version of the process"
 
   @skip
+  @sha:40f3305528eb
   Scenario: A failure to record the version is in the report of the hook, which answers as without it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -3909,6 +3932,7 @@ Feature: Handing out the telemetry of the repository
     And stdout is JSON without "systemMessage"
 
   @skip
+  @sha:dbb7b9610fbb
   Scenario: A version that could not be recorded is recorded by a later command
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
