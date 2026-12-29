@@ -56,7 +56,7 @@ func RecordCheckRun(commonDir string, run change.CheckRun) error {
 	default:
 		return fmt.Errorf("the end of the shell was not told: %v", end)
 	}
-	db, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: filepath.Join(commonDir, "aoni", "telemetry.db"), RawQuery: "_busy_timeout=5000&_journal_mode=DELETE"}).String())
+	db, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: filepath.Join(commonDir, "aoni", "telemetry.db"), RawQuery: "_busy_timeout=5000&_journal_mode=DELETE&_synchronous=FULL"}).String())
 	if err != nil {
 		return err
 	}
