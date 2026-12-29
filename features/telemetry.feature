@@ -85,6 +85,7 @@ Feature: Handing out the telemetry of the repository
   Telemetry stays on the machine: nothing here sends it anywhere.
 
   @skip
+  @sha:e280ae88d815
   Scenario Outline: A run of a check is one record, whichever command runs it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -110,6 +111,7 @@ Feature: Handing out the telemetry of the repository
       | hook task  | task       |
 
   @skip
+  @sha:16dd3972332a
   Scenario: A record tells when the check started and how long it took
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -122,6 +124,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 took at least 1000 milliseconds and no longer than the guard
 
   @skip
+  @sha:985bd0059d4a
   Scenario Outline: The outcome of a run is how the command of the check ended
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -141,6 +144,7 @@ Feature: Handing out the telemetry of the repository
       | kill -9 $$      | {"signal": 9} |
 
   @skip
+  @sha:d76780fa7b01
   Scenario: A run judged by several rules is one record of what the check did
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -155,6 +159,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 has the outcome {"exit": 1}
 
   @skip
+  @sha:6c6e737a0093
   Scenario: The records are printed oldest first
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -173,6 +178,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry records 1 and 2 name the same change
 
   @skip
+  @sha:65744688f57b
   Scenario: A record stays as it was after later runs
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -186,6 +192,7 @@ Feature: Handing out the telemetry of the repository
     And stdout starts with what was noted
 
   @skip
+  @sha:1e571705f3f1
   Scenario Outline: The records are printed on any branch
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -205,6 +212,7 @@ Feature: Handing out the telemetry of the repository
       | --detach               |
 
   @skip
+  @sha:afba6b4a1751
   Scenario: The records are printed in every worktree
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -216,6 +224,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 names a change of the branch "add-greeting"
 
   @skip
+  @sha:30a7fe786eff
   Scenario: The records of two changes of the same branch name name two changes
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -232,6 +241,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry records 1 and 2 name different changes
 
   @skip
+  @sha:692ce11b32b1
   Scenario: A record names its change as the refs of aoni do
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -244,6 +254,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 names the change of the refs of aoni on the branch "add-greeting"
 
   @skip
+  @sha:f1411dac9c13
   Scenario: A repository with no record prints nothing
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni telemetry"
@@ -252,6 +263,7 @@ Feature: Handing out the telemetry of the repository
     And stderr is empty
 
   @skip
+  @sha:1244eb131e2b
   Scenario: A guard that runs no check leaves no record
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -264,6 +276,7 @@ Feature: Handing out the telemetry of the repository
     And stderr is empty
 
   @skip
+  @sha:354afd56c4f7
   Scenario: A skipped check leaves no record
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -276,6 +289,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 is of the check "lint" at "task"
 
   @skip
+  @sha:de65703bbdfe
   Scenario: An edit answered with the report of an unchanged tree leaves no record
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -289,6 +303,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 telemetry record
 
   @skip
+  @sha:3892dea5ae34
   Scenario: The cost check, which aoni next runs, leaves no record
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -310,6 +325,7 @@ Feature: Handing out the telemetry of the repository
     And the check "costly" has run once
 
   @skip
+  @sha:d9622ab898fd
   Scenario: A check that ran before aoni failed itself leaves its record
     Given a git repository on the branch "add-greeting"
     And a settings file committed on the branch with
@@ -328,6 +344,7 @@ Feature: Handing out the telemetry of the repository
     And the telemetry record 1 has the outcome {"exit": 1}
 
   @skip
+  @sha:d1cec4243caa
   Scenario: Records that cannot be read are aoni's own failure
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -340,6 +357,7 @@ Feature: Handing out the telemetry of the repository
     And stderr contains "telemetry"
 
   @skip
+  @sha:5f0cb4b63107
   Scenario Outline: A failure to record changes neither the exit code nor the state of the change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -366,6 +384,7 @@ Feature: Handing out the telemetry of the repository
       | task       | 2    | Editing     |
 
   @skip
+  @sha:cac78a4eecf7
   Scenario: A failure to record leaves the count of the failed runs as it is
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
@@ -384,6 +403,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" reports the state "Stuck"
 
   @skip
+  @sha:94670e234e77
   Scenario: A failure to record is in the report of the hook, which answers as without it
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
