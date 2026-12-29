@@ -1,0 +1,5 @@
+rule = "scripts/test-acceptance.sh does not start while it runs in the same working tree, exits 2 then and names the process that started it, exits 2 and says so when it cannot lock, starts after a run that ended or was killed and beside a run in another working tree, and exits 1 when the scenarios fail (scripts/test-test-acceptance.sh)."
+check = "test-acceptance-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/test-acceptance.sh", "scripts/test-test-acceptance.sh"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }
