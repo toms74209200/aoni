@@ -73,12 +73,23 @@ type FindingDisputeRecord struct {
 	Finding    FindingID   `json:"finding"`
 }
 
+type ThreadEntryRecord struct {
+	ID         string      `json:"id"`
+	Type       string      `json:"type"`
+	Change     ChangeName  `json:"change"`
+	RecordedAt Instant     `json:"recorded-at"`
+	Review     ReviewIndex `json:"review"`
+	Thread     ThreadID    `json:"thread"`
+	EntryFields
+}
+
 func (CheckRunRecord) telemetryRecord()          {}
 func (StateEntryRecord) telemetryRecord()        {}
 func (TokenUsageRecord) telemetryRecord()        {}
 func (AgentReviewRecord) telemetryRecord()       {}
 func (FindingSettlementRecord) telemetryRecord() {}
 func (FindingDisputeRecord) telemetryRecord()    {}
+func (ThreadEntryRecord) telemetryRecord()       {}
 
 func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 	switch r := read.(type) {
@@ -127,6 +138,12 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 				Review     int     `json:"review"`
 				Finding    int     `json:"finding"`
 			} `json:"finding_dispute"`
+			ThreadEntry *struct {
+				RecordedAt Instant         `json:"recorded_at_ms"`
+				Review     int             `json:"review"`
+				Thread     int             `json:"thread"`
+				Entry      json.RawMessage `json:"entry"`
+			} `json:"thread_entry"`
 		}
 		if err := json.Unmarshal(r.Content, &rows); err != nil {
 			return nil, fmt.Errorf("the telemetry is broken: its records are not a list of rows: %w", err)
@@ -204,6 +221,15 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 					return nil, fmt.Errorf("the telemetry is broken: the dispute %q: %w", row.ID, err)
 				}
 				records = append(records, FindingDisputeRecord{ID: row.ID, Type: "finding-dispute", Change: of, RecordedAt: disputed.RecordedAt, Review: review, Finding: finding})
+			case row.ThreadEntry != nil:
+				said := row.ThreadEntry
+				review, reviewErr := parseReviewIndex(said.Review)
+				thread, threadErr := parseThreadID(said.Thread)
+				entry, entryErr := ParseEntryOutline(said.Entry)
+				if err := errors.Join(reviewErr, threadErr, entryErr); err != nil {
+					return nil, fmt.Errorf("the telemetry is broken: the entry %q of a thread: %w", row.ID, err)
+				}
+				records = append(records, ThreadEntryRecord{ID: row.ID, Type: "thread-entry", Change: of, RecordedAt: said.RecordedAt, Review: review, Thread: thread, EntryFields: entry.Fields()})
 			default:
 				return nil, fmt.Errorf("the telemetry is broken: the record %q is of no kind aoni records", row.ID)
 			}

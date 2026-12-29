@@ -467,6 +467,13 @@ func recordedThreadsOf(review ReviewIndex, opened Count, comment func(ThreadID) 
 	return threads, nil
 }
 
+func parseThreadID(id int) (ThreadID, error) {
+	if id < 1 {
+		return 0, fmt.Errorf("the thread %d names no thread: threads count from 1", id)
+	}
+	return ThreadID(id), nil
+}
+
 func ParseComment(input []byte) (Comment, error) {
 	fields, err := parseFields("comment", input)
 	if err != nil {
