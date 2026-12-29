@@ -1619,19 +1619,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					switch n := gathering.Policies().(type) {
 					case change.Unnamed:
 					case change.Named:
-						root, err := topLevel()
-						if err != nil {
-							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
+						switch p := change.ParsePolicyReading(topLevel, readPolicies).(type) {
+						case change.PoliciesRead:
+							violations = append(violations, p.Policies.Judge(n)...)
+						case change.PoliciesUnread:
+							return 2, p.Err
 						}
-						files, err := readPolicies(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read the policies: %w", err)
-						}
-						policies, err := change.ParsePolicies(files)
-						if err != nil {
-							return 2, err
-						}
-						violations = append(violations, policies.Judge(n)...)
 					}
 					places := gathering.Places()
 					written, err := writtenByChange(created, places)
