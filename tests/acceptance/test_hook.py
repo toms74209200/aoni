@@ -55,8 +55,3 @@ def run_aoni_with_stop_input(aoni_binary, workspace, environment, arguments):
 def stdout_json_field_is_other_field(result, key, other):
     answer = json.loads(result.stdout)
     assert answer[key] == answer[other], result.stdout
-
-
-@then(parsers.parse('stdout is JSON whose "{key}" contains "{text}"'))
-def stdout_json_field_contains(result, key, text):
-    assert text in json.loads(result.stdout)[key], result.stdout

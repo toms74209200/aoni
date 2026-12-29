@@ -869,6 +869,13 @@ def check_that_needs_both_and_records(workspace, name, first, second):
     configuration.write_text(f'command = "echo {name} >> .git/checks-ran"\nneeds = {json.dumps([first, second])}\n')
 
 
+@given(parsers.parse('a check "{name}" whose command is "{command}"'))
+def check_with_command(workspace, name, command):
+    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(f"command = {json.dumps(command)}\n")
+
+
 @given(parsers.parse('a check "{name}" that exits {code:d}'))
 def check_that_exits(workspace, name, code):
     script = workspace / "scripts" / f"{name}.sh"
@@ -933,6 +940,23 @@ def rule_with_counts(workspace, rule, transition, check, counts):
         f"transitions = [{json.dumps(transition)}]\n"
         f"judge = {TASK_FAILURE_JUDGE}\n"
         f"{counts}\n"
+    )
+
+
+@given(
+    parsers.re(
+        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
+        r' whose judge prints "(?P<output>[^"]+)" and exits (?P<code>\d+)'
+    )
+)
+def rule_with_judge_command(workspace, rule, transition, check, output, code):
+    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
+    configuration.parent.mkdir(parents=True, exist_ok=True)
+    configuration.write_text(
+        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
+        f"check = {json.dumps(check)}\n"
+        f"transitions = [{json.dumps(transition)}]\n"
+        f"judge = {{ command = {json.dumps(f'echo {output}; exit {code}')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
     )
 
 
@@ -1391,6 +1415,11 @@ def next_lists_no_open_thread(aoni_binary, workspace, environment):
 @then(parsers.parse('stdout is JSON whose "{key}" is "{value}"'))
 def stdout_json_field_is(result, key, value):
     assert json.loads(result.stdout)[key] == value
+
+
+@then(parsers.parse('stdout is JSON whose "{key}" contains "{text}"'))
+def stdout_json_field_contains(result, key, text):
+    assert text in json.loads(result.stdout)[key], result.stdout
 
 
 @then(parsers.parse('stdout is JSON whose "{key}" is'))

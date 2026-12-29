@@ -29,13 +29,6 @@ def check_with_malformed_configuration(workspace, name, malformation):
     configuration.write_text(MALFORMED_CONFIGURATIONS[malformation].format(command=f"scripts/{name}.sh"))
 
 
-@given(parsers.parse('a check "{name}" whose command is "{command}"'))
-def check_with_command(workspace, name, command):
-    configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(f"command = {json.dumps(command)}\n")
-
-
 @given(parsers.parse('a check "{name}" whose command does not exist'))
 def check_whose_command_does_not_exist(workspace, name):
     configuration = workspace / ".shampoo" / "checks" / f"{name}.toml"
@@ -104,23 +97,6 @@ def working_tree_committed(workspace, environment, branch):
         ["commit", "-q", "-m", "Commit the working tree"],
     ):
         subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
-
-
-@given(
-    parsers.re(
-        r'a rule "(?P<rule>[^"]+)" guarding (?P<transition>edit|task) with check "(?P<check>[^"]+)"'
-        r' whose judge prints "(?P<output>[^"]+)" and exits (?P<code>\d+)'
-    )
-)
-def rule_with_judge_command(workspace, rule, transition, check, output, code):
-    configuration = workspace / ".shampoo" / "rules" / f"{rule}.toml"
-    configuration.parent.mkdir(parents=True, exist_ok=True)
-    configuration.write_text(
-        f"rule = {json.dumps(f'The judge of the check {check} passes.')}\n"
-        f"check = {json.dumps(check)}\n"
-        f"transitions = [{json.dumps(transition)}]\n"
-        f"judge = {{ command = {json.dumps(f'echo {output}; exit {code}')}, exit = {{ 1 = \"task-failure\", other = \"workflow-failure\" }} }}\n"
-    )
 
 
 @given(
