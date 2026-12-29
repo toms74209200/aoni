@@ -4,6 +4,20 @@ set -u
 root=$(git rev-parse --show-toplevel) || exit 2
 cd "$root" || exit 2
 mkdir -p "$root/out" || exit 2
+exec 9>>"$root/out/acceptance.lock" || exit 2
+flock -n -E 75 9
+case $? in
+0) ;;
+75)
+	echo "test-acceptance: the scenarios started by the process $(cat out/acceptance.lock) still run in this working tree; shampoo guard task runs them too" >&2
+	exit 2
+	;;
+*)
+	echo "test-acceptance: cannot lock out/acceptance.lock" >&2
+	exit 2
+	;;
+esac
+echo $$ >out/acceptance.lock || exit 2
 cover=$(mktemp -d) || exit 2
 bin=$(mktemp -d) || { rm -rf "$cover"; exit 2; }
 trap 'rm -rf "$cover" "$bin"' EXIT
