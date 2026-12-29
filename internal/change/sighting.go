@@ -47,8 +47,8 @@ func (m Moved) Entries(*string) ([]StateEntry, error) {
 	return []StateEntry{{State: string(name), Seen: m.At, Entered: &m.At}}, nil
 }
 
-func ParseFound(standing State, decision Decision, created Known, seen time.Time) []Sighting {
-	found := Found{State: standing, Seen: Instant(seen.UnixMilli())}
+func ParseFound(decision Decision, created Known, seen time.Time) []Sighting {
+	found := Found{State: PR{}, Seen: Instant(seen.UnixMilli())}
 	switch d := decision.(type) {
 	case Settled:
 		found.State = d.State

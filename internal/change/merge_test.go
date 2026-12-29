@@ -245,10 +245,13 @@ func TestDecisionSettle(t *testing.T) {
 		want        func(Approval) State
 		wantErr     string
 		wantMerged  []any
+		wantMoved   func(Approval) []Sighting
 	}{
 		{name: "when Settle with a settled state then returns it reading no settings", decision: func(approval Approval) Decision { return Settled{State: PR{Approval: approval, Action: OpenPR{}}} }, settingsErr: errors.New("permission denied"), want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
 		{name: "when Settle with a PR not told from Editing then returns it reading no settings", decision: func(approval Approval) Decision { return Untold{PR: PR{Approval: approval, Action: OpenPR{}}} }, settingsErr: errors.New("permission denied"), want: func(approval Approval) State { return PR{Approval: approval, Action: OpenPR{}} }, wantErr: `<nil>`},
-		{name: "when Settle with a merge then returns Merged having merged the pull request by the method of the settings", decision: func(approval Approval) Decision { return MergeNow{Number: 7, Merged: Merged{By: approval.By}} }, settings: Settings{Merge: SquashMerge{}}, want: func(approval Approval) State { return Merged{By: approval.By} }, wantErr: `<nil>`, wantMerged: []any{PullRequestNumber(7), SquashMerge{}}},
+		{name: "when Settle with a merge then returns Merged having merged the pull request by the method of the settings with the move once merged", decision: func(approval Approval) Decision { return MergeNow{Number: 7, Merged: Merged{By: approval.By}} }, settings: Settings{Merge: SquashMerge{}}, now: time.UnixMilli(1700000000123), want: func(approval Approval) State { return Merged{By: approval.By} }, wantErr: `<nil>`, wantMerged: []any{PullRequestNumber(7), SquashMerge{}}, wantMoved: func(approval Approval) []Sighting {
+			return []Sighting{Moved{State: Merged{By: approval.By}, At: 1700000000123}}
+		}},
 		{name: "when Settle with a merge and settings that cannot be read then returns their error merging nothing", decision: func(approval Approval) Decision { return MergeNow{Number: 7, Merged: Merged{By: approval.By}} }, settingsErr: errors.New("permission denied"), want: func(Approval) State { return nil }, wantErr: `permission denied`},
 		{name: "when Settle with a merge that fails then returns an error naming the pull request", decision: func(approval Approval) Decision { return MergeNow{Number: 7, Merged: Merged{By: approval.By}} }, settings: Settings{Merge: MergeCommit{}}, mergeErr: errors.New("exit status 1"), want: func(Approval) State { return nil }, wantErr: `cannot merge the pull request 7: exit status 1`, wantMerged: []any{PullRequestNumber(7), MergeCommit{}}},
 		{name: "when Settle with a wait and settings that cannot be read then returns their error", decision: func(approval Approval) Decision {
@@ -275,14 +278,19 @@ func TestDecisionSettle(t *testing.T) {
 				approval := Approval{Tree: tree, By: ApprovedByHuman{}}
 				var merged []any
 
-				got, err := tt.decision(approval).Settle(tt.branch, func() (Settings, error) {
+				wantMoved := []Sighting(nil)
+				if tt.wantMoved != nil {
+					wantMoved = tt.wantMoved(approval)
+				}
+
+				got, moved, err := tt.decision(approval).Settle(tt.branch, func() (Settings, error) {
 					return tt.settings, tt.settingsErr
 				}, func() time.Time { return tt.now }, func(pullRequest PullRequestNumber, method MergeMethod) error {
 					merged = append(merged, pullRequest, method)
 					return tt.mergeErr
 				})
 
-				return reflect.DeepEqual(got, tt.want(approval)) && fmt.Sprint(err) == tt.wantErr && reflect.DeepEqual(merged, tt.wantMerged)
+				return reflect.DeepEqual(got, tt.want(approval)) && fmt.Sprint(err) == tt.wantErr && reflect.DeepEqual(merged, tt.wantMerged) && reflect.DeepEqual(moved, wantMoved)
 			}
 
 			err := quick.Check(property, nil)

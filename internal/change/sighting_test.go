@@ -14,41 +14,40 @@ import (
 func TestParseFound(t *testing.T) {
 	tests := []struct {
 		name     string
-		standing State
 		decision Decision
 		created  Known
 		want     func(Instant) []Sighting
 	}{
-		{name: "when ParseFound with a Scoping not left since the change started then returns it entered at the creation of the branch", standing: Scoping{Agreeing: FirstScope{}}, decision: Settled{State: Scoping{Agreeing: FirstScope{}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with a Scoping not left since the change started then returns it entered at the creation of the branch", decision: Settled{State: Scoping{Agreeing: FirstScope{}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Scoping{Agreeing: FirstScope{}}, Seen: seen, Entered: new(Instant(1700000000000))}}
 		}},
-		{name: "when ParseFound with a Scoping the change came back to from a question then returns it with no time of entry", standing: Scoping{Next: 1, Agreeing: FirstScope{}}, decision: Settled{State: Scoping{Next: 1, Agreeing: FirstScope{}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with a Scoping the change came back to from a question then returns it with no time of entry", decision: Settled{State: Scoping{Next: 1, Agreeing: FirstScope{}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Scoping{Next: 1, Agreeing: FirstScope{}}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a Scoping a human sent the change back to then returns it with no time of entry", standing: Scoping{Agreeing: Rescoped{Direction: 0}}, decision: Settled{State: Scoping{Agreeing: Rescoped{Direction: 0}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with a Scoping a human sent the change back to then returns it with no time of entry", decision: Settled{State: Scoping{Agreeing: Rescoped{Direction: 0}}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Scoping{Agreeing: Rescoped{Direction: 0}}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a state other than Scoping then returns it with no time of entry", standing: Editing{}, decision: Settled{State: Editing{}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with a state other than Scoping then returns it with no time of entry", decision: Settled{State: Editing{}}, created: Known{At: 1700000000}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Editing{}, Seen: seen}}
 		}},
-		{name: "when ParseFound with an approved change GitHub sent back then returns the state it was sent back to", standing: PR{Action: OpenPR{}}, decision: Settled{State: Failing{Fault: Conflicted{Base: "master"}}}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with an approved change GitHub sent back then returns the state it was sent back to", decision: Settled{State: Failing{Fault: Conflicted{Base: "master"}}}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Failing{Fault: Conflicted{Base: "master"}}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a pull request found merged then returns Merged with no time of entry", standing: PR{Action: OpenPR{}}, decision: Settled{State: Merged{}}, want: func(seen Instant) []Sighting {
+		{name: "when ParseFound with a pull request found merged then returns Merged with no time of entry", decision: Settled{State: Merged{}}, want: func(seen Instant) []Sighting {
 			return []Sighting{Found{State: Merged{}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a pull request to merge now then returns the PR it is still in", standing: PR{Action: OpenPR{}}, decision: MergeNow{Number: 7}, want: func(seen Instant) []Sighting {
-			return []Sighting{Found{State: PR{Action: OpenPR{}}, Seen: seen}}
+		{name: "when ParseFound with a pull request to merge now then returns the PR it is still in", decision: MergeNow{Number: 7}, want: func(seen Instant) []Sighting {
+			return []Sighting{Found{State: PR{}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a pull request to wait for then returns PR", standing: PR{Action: OpenPR{}}, decision: Waiting{For: MergeUnknown{}}, want: func(seen Instant) []Sighting {
-			return []Sighting{Found{State: PR{Action: OpenPR{}}, Seen: seen}}
+		{name: "when ParseFound with a pull request to wait for then returns PR", decision: Waiting{For: MergeUnknown{}}, want: func(seen Instant) []Sighting {
+			return []Sighting{Found{State: PR{}, Seen: seen}}
 		}},
-		{name: "when ParseFound with a PR not told from Editing then returns nothing", standing: PR{Action: OpenPR{}}, decision: Untold{PR: PR{Action: OpenPR{}}}, want: func(Instant) []Sighting { return nil }},
+		{name: "when ParseFound with a PR not told from Editing then returns nothing", decision: Untold{PR: PR{Action: OpenPR{}}}, want: func(Instant) []Sighting { return nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			property := func(seen Instant) bool {
-				return reflect.DeepEqual(ParseFound(tt.standing, tt.decision, tt.created, time.UnixMilli(int64(seen))), tt.want(seen))
+				return reflect.DeepEqual(ParseFound(tt.decision, tt.created, time.UnixMilli(int64(seen))), tt.want(seen))
 			}
 			if err := quick.Check(property, nil); err != nil {
 				t.Error(err)
