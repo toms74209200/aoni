@@ -3786,6 +3786,125 @@ func TestRunWithFailingStdio(t *testing.T) {
 	}
 }
 
+func TestRunGuardTaskLeavingNoDeclaration(t *testing.T) {
+	tests := []struct {
+		name          string
+		args          []string
+		of            change.ChangeName
+		decisions     string
+		tree          string
+		diff          string
+		checks        []change.CheckFile
+		rules         []change.RuleFile
+		exited        change.Exited
+		settings      string
+		failures      change.Count
+		ruleRecording change.Recording
+		stderr        io.Writer
+		want          int
+		wantErr       string
+		wantRecorded  []any
+	}{
+		{name: "when Run with guard task and a rule at its budget that stderr cannot take then returns 2 with the write error declaring nothing", args: []string{"guard", "task"}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"lint\"\n")}}, rules: []change.RuleFile{{Name: "coverage", Content: []byte("check = \"lint\"\ntransitions = [\"task\"]\njudge = { exit = { 3 = \"budget\", other = \"workflow-failure\" } }\nbudget = { violations = 1, runs = 20 }\n")}}, exited: change.Exited{Code: 3}, failures: change.Counted{}, ruleRecording: change.Recorded{}, stderr: (*os.File)(nil), want: 2, wantErr: "cannot report the budget of a rule: invalid argument", wantRecorded: []any{change.TransitionRun{Transition: "task", Rules: change.RuleRun{"coverage": change.RuleViolated{}}}}},
+		{name: "when Run with guard task and a check at the budget of its time that stderr cannot take then returns 2 with the write error declaring nothing", args: []string{"guard", "task"}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"lint\"\nsize = \"small\"\n")}}, exited: change.Exited{Took: 2 * time.Second}, settings: "test-sizes.small.max-seconds = 1\ntime-budget.budget = { violations = 1, runs = 20 }\n", failures: change.Counted{}, ruleRecording: change.Recorded{}, stderr: (*os.File)(nil), want: 2, wantErr: "cannot report the budget of a time budget: invalid argument", wantRecorded: []any{change.Overruns{"lint": true}}},
+		{name: "when Run with guard task and a failing check and failed runs that cannot be counted then returns 2 with the failure of the check and the error", args: []string{"guard", "task"}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"lint\"\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO")}, failures: change.Uncountable{Err: errors.New("permission denied")}, ruleRecording: change.Recorded{}, stderr: io.Discard, want: 2, wantErr: "the check \"lint\" failed:\nfound TODO\nwarning: no rule is set for the check \"lint\"\ncannot count the failed runs in the ledger: permission denied"},
+		{name: "when Run with guard task and a failing check and a rule run that cannot be recorded then returns 2 with the failure of the check and the error charging no failed run", args: []string{"guard", "task"}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", diff: "main.go\x00", checks: []change.CheckFile{{Name: "lint", Content: []byte("command = \"lint\"\n")}}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"task\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO")}, failures: change.Counted{}, ruleRecording: change.RecordFailed{Err: errors.New("disk full")}, stderr: io.Discard, want: 2, wantErr: "the check \"lint\" exited 1, which the judge of the rule \"no-todo\" maps to task-failure, so it failed:\nfound TODO\ncannot record the violations and the workflow failures of the rules: disk full", wantRecorded: []any{change.TransitionRun{Transition: "task", Rules: change.RuleRun{"no-todo": change.RuleViolated{}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			none := func() change.Count {
+				return change.Counted{}
+			}
+			var recorded []any
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Name: tt.of.ID,
+					Hold: func() change.Holding {
+						return change.Held{Release: func() error {
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return change.Present{Content: []byte(tt.decisions)}
+					},
+					LegacyDone: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked:    none,
+					Answered: none,
+					Stopped:  none,
+					Directed: none,
+					Rounds:   none,
+					Reviewed: none,
+					RuleRuns: ledger.RuleRuns{
+						Count: func(change.NextDirection) change.Count {
+							return change.Counted{}
+						},
+						Record: func(_ change.NextDirection, _ change.RuleRunIndex, run change.TransitionRun) change.Recording {
+							recorded = append(recorded, run)
+							return tt.ruleRecording
+						},
+					},
+					Timings: func(change.NextDirection) change.Count {
+						return change.Counted{}
+					},
+					Time: func(_ change.NextDirection, _ change.TimingIndex, overruns change.Overruns) change.Recording {
+						recorded = append(recorded, overruns)
+						return change.Recorded{}
+					},
+					Declare: func(round change.Round) change.Recording {
+						recorded = append(recorded, round)
+						return change.Recorded{}
+					},
+					Failures: func(change.Round, change.NextDirection) change.Count {
+						return tt.failures
+					},
+					Fail: func(_ change.Round, _ change.NextDirection, failure change.FailedRun) change.Recording {
+						recorded = append(recorded, failure)
+						return change.Recorded{}
+					},
+				}
+			}
+			head := func() (change.Branches, error) {
+				return change.Branches{Current: tt.of.Branch}, nil
+			}
+			commonDir := func() (string, error) {
+				return tt.name, nil
+			}
+			creation := func(string) (change.Creation, error) {
+				return change.Known{}, nil
+			}
+			tree := func() (string, error) {
+				return tt.tree, nil
+			}
+			readSettings := func(string) ([]byte, error) {
+				return []byte(tt.settings), nil
+			}
+			readChecks := func(string) ([]change.CheckFile, error) {
+				return tt.checks, nil
+			}
+			readRules := func(string) ([]change.RuleFile, error) {
+				return tt.rules, nil
+			}
+			changed := func(change.Known, change.Tree) (string, error) {
+				return tt.diff, nil
+			}
+			runCheck := func(string, change.Command) (change.Exited, error) {
+				return tt.exited, nil
+			}
+			recordCheckRun := func(string, change.CheckRun) error {
+				return nil
+			}
+
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, tt.stderr)
+
+			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(recorded, tt.wantRecorded) {
+				t.Errorf("got %d, %q, recorded %v, want %d, %q, recorded %v", got, fmt.Sprint(err), recorded, tt.want, tt.wantErr, tt.wantRecorded)
+			}
+		})
+	}
+}
+
 func TestRunHoldingTheLedger(t *testing.T) {
 	tests := []struct {
 		name       string
