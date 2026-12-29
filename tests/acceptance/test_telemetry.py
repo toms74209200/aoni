@@ -334,7 +334,18 @@ def telemetry_lost(workspace, environment):
     )
 )
 def next_run_at_the_same_time(aoni_binary, workspace, environment, trips, times):
-    """Starts every run of a move before waiting for any, half of them in a second worktree of the same branch."""
+    """Runs aoni next at the same time after each move, half of the runs in a second worktree of the same branch."""
+    worktree = second_worktree(workspace, environment)
+    leave = ["commit", "-q", "-a", "-m", "Change greeting again"]
+    come_back = ["reset", "-q", "--hard", "HEAD~"]
+    for move in [leave, come_back] * trips:
+        (workspace / "greeting").write_text("third\n")
+        subprocess.run(["git", *move], cwd=workspace, env=environment, check=True, capture_output=True)
+        run_next_at_once(aoni_binary, environment, (workspace, worktree), times)
+
+
+def second_worktree(workspace, environment):
+    """Adds a worktree of the branch checked out in the workspace, and gives its directory."""
     worktree = workspace.parent / "worktree"
     branch = subprocess.run(
         ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
@@ -346,26 +357,26 @@ def next_run_at_the_same_time(aoni_binary, workspace, environment, trips, times)
         check=True,
         capture_output=True,
     )
-    leave = ["commit", "-q", "-a", "-m", "Change greeting again"]
-    come_back = ["reset", "-q", "--hard", "HEAD~"]
-    for move in [leave, come_back] * trips:
-        (workspace / "greeting").write_text("third\n")
-        subprocess.run(["git", *move], cwd=workspace, env=environment, check=True, capture_output=True)
-        started = [
-            subprocess.Popen(
-                [str(aoni_binary), "next"],
-                cwd=directory,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            for _ in range(times)
-            for directory in (workspace, worktree)
-        ]
-        ended = [(process.communicate(timeout=60)[1], process.returncode) for process in started]
-        assert ended == [("", 0)] * len(started), ended
+    return worktree
+
+
+def run_next_at_once(aoni_binary, environment, directories, times):
+    """Starts aoni next as many times in each of the directories before waiting for any of the runs."""
+    started = [
+        subprocess.Popen(
+            [str(aoni_binary), "next"],
+            cwd=directory,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(times)
+        for directory in directories
+    ]
+    ended = [(process.communicate(timeout=60)[1], process.returncode) for process in started]
+    assert ended == [("", 0)] * len(started), ended
 
 
 @when('the agent runs "aoni telemetry" in another worktree', target_fixture="result")
