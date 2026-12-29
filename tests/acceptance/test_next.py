@@ -18,7 +18,6 @@ from conftest import (
     fail_fake_run_list,
     fake_merges,
     pull_request,
-    run_commit,
     write_fake_gh,
 )
 
@@ -265,37 +264,6 @@ def pull_request_opened_by(fake_gh, login):
 @given(parsers.parse('a review is requested on the pull request of the bot "{login}"'))
 def review_requested_of_bot(fake_gh, login):
     """Leaves the requests gh gives as they were: gh lists no bot in "reviewRequests", as GitHub's Copilot shows."""
-
-
-@given(
-    parsers.re(
-        r'(?P<bot>the bot )?"(?P<reviewer>[^"]+)" has (?P<review>approved|requested changes on|commented on) '
-        r"(?P<revision>the branch head|the commit before the branch head|the last commit of the pull request) on the pull request"
-        r'(?: with "(?P<body>[^"]*)")?'
-    )
-)
-def reviewed(fake_gh, workspace, environment, bot, reviewer, review, revision, body):
-    """Makes gh give the review after the others of the pull request, given on the commit, as the REST API gives it.
-
-    A bot's login ends in "[bot]" there, and its "type" is "Bot".
-    """
-    state = {"approved": "APPROVED", "requested changes on": "CHANGES_REQUESTED", "commented on": "COMMENTED"}[review]
-    oid = run_commit(fake_gh, workspace, environment, revision)
-    user = {"login": f"{reviewer}[bot]", "type": "Bot"} if bot else {"login": reviewer, "type": "User"}
-    github = json.loads((fake_gh / "github.json").read_text())
-    (pull_request,) = github["pull_requests"]
-    pull_request["reviews"].append(
-        {
-            "id": len(pull_request["reviews"]) + 1,
-            "user": user,
-            "body": body or "",
-            "state": state,
-            "submitted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "commit_id": oid,
-            "author_association": "NONE" if bot else "MEMBER",
-        }
-    )
-    (fake_gh / "github.json").write_text(json.dumps(github))
 
 
 @given(parsers.parse('the latest review of "{reviewer}" on the pull request has been dismissed'))
