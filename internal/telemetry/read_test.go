@@ -1,0 +1,126 @@
+//go:build medium
+
+package telemetry
+
+import (
+	"bytes"
+	"database/sql"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/toms74209200/aoni/internal/change"
+)
+
+func TestRead(t *testing.T) {
+	tests := []struct {
+		name   string
+		driver string
+		scheme string
+		dir    string
+		path   string
+		before string
+		want   change.LedgerRead
+	}{
+		{name: "when Read with runs recorded out of order then returns them oldest first with those of the same time as recorded", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: `CREATE TABLE check_runs (
+	id TEXT NOT NULL PRIMARY KEY,
+	branch TEXT NOT NULL,
+	change TEXT NOT NULL,
+	started_at_ms INTEGER NOT NULL,
+	check_name TEXT NOT NULL,
+	transition TEXT NOT NULL,
+	ended_by TEXT NOT NULL CHECK (ended_by IN ('exit', 'signal')),
+	code INTEGER NOT NULL,
+	duration_ms INTEGER NOT NULL
+) STRICT;
+INSERT INTO check_runs VALUES ('D4', 'b', 'c0', 2000, 'late', 'task', 'exit', 0, 5), ('C3', 'b', 'c0', 1000, 'same', 'task', 'signal', 9, 5), ('B2', 'b', 'c0', 1000, 'same', 'task', 'exit', 1, 5), ('A1', 'b', 'c0', 0, 'early', 'edit', 'exit', 0, 5)`, want: change.Present{Content: []byte(`[{"id":"A1","branch":"b","change":"c0","check_run":{"started_at_ms":0,"check_name":"early","transition":"edit","ended_by":"exit","code":0,"duration_ms":5}},{"id":"C3","branch":"b","change":"c0","check_run":{"started_at_ms":1000,"check_name":"same","transition":"task","ended_by":"signal","code":9,"duration_ms":5}},{"id":"B2","branch":"b","change":"c0","check_run":{"started_at_ms":1000,"check_name":"same","transition":"task","ended_by":"exit","code":1,"duration_ms":5}},{"id":"D4","branch":"b","change":"c0","check_run":{"started_at_ms":2000,"check_name":"late","transition":"task","ended_by":"exit","code":0,"duration_ms":5}}]`)}},
+		{name: "when Read with states in a database without runs then returns them oldest first with the time of entry null when it is not known", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: `CREATE TABLE state_entries (id TEXT NOT NULL PRIMARY KEY, branch TEXT NOT NULL, change TEXT NOT NULL, state TEXT NOT NULL, seen_at_ms INTEGER NOT NULL, entered_at_ms INTEGER, after_check_run INTEGER NOT NULL) STRICT;
+INSERT INTO state_entries VALUES ('B2', 'b', 'c0', 'Editing', 2000, 2000, 0), ('A1', 'b', 'c0', 'PR', 1000, NULL, 0)`, want: change.Present{Content: []byte(`[{"id":"A1","branch":"b","change":"c0","state_entry":{"state":"PR","seen_at_ms":1000,"entered_at_ms":null}},{"id":"B2","branch":"b","change":"c0","state_entry":{"state":"Editing","seen_at_ms":2000,"entered_at_ms":2000}}]`)}},
+		{name: "when Read with states recorded between runs of the same time then returns both kinds as recorded", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: `CREATE TABLE check_runs (id TEXT NOT NULL PRIMARY KEY, branch TEXT NOT NULL, change TEXT NOT NULL, started_at_ms INTEGER NOT NULL, check_name TEXT NOT NULL, transition TEXT NOT NULL, ended_by TEXT NOT NULL, code INTEGER NOT NULL, duration_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE state_entries (id TEXT NOT NULL PRIMARY KEY, branch TEXT NOT NULL, change TEXT NOT NULL, state TEXT NOT NULL, seen_at_ms INTEGER NOT NULL, entered_at_ms INTEGER, after_check_run INTEGER NOT NULL) STRICT;
+INSERT INTO check_runs VALUES ('Z1', 'b', 'c0', 1000, 'lint', 'edit', 'exit', 0, 5), ('X3', 'b', 'c0', 1000, 'lint', 'edit', 'exit', 0, 5);
+INSERT INTO state_entries VALUES ('Y2', 'b', 'c0', 'Editing', 1000, NULL, 1), ('W4', 'b', 'c0', 'Stuck', 1000, 1000, 2), ('A0', 'b', 'c0', 'Scoping', 1000, 0, 0)`, want: change.Present{Content: []byte(`[{"id":"A0","branch":"b","change":"c0","state_entry":{"state":"Scoping","seen_at_ms":1000,"entered_at_ms":0}},{"id":"Z1","branch":"b","change":"c0","check_run":{"started_at_ms":1000,"check_name":"lint","transition":"edit","ended_by":"exit","code":0,"duration_ms":5}},{"id":"Y2","branch":"b","change":"c0","state_entry":{"state":"Editing","seen_at_ms":1000,"entered_at_ms":null}},{"id":"X3","branch":"b","change":"c0","check_run":{"started_at_ms":1000,"check_name":"lint","transition":"edit","ended_by":"exit","code":0,"duration_ms":5}},{"id":"W4","branch":"b","change":"c0","state_entry":{"state":"Stuck","seen_at_ms":1000,"entered_at_ms":1000}}]`)}},
+		{name: "when Read with a database nothing was written to yet then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "SELECT 1", want: change.Present{Content: []byte("[]")}},
+		{name: "when Read with a database holding another kind of record alone then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT; INSERT INTO tokens VALUES ('A1')", want: change.Present{Content: []byte("[]")}},
+		{name: "when Read with a git directory whose path reads as a URI with options then returns no row leaving the file as it was", driver: "sqlite3", scheme: "file", dir: "file:a?mode=ro#b%20c", path: "aoni/telemetry.db", before: "CREATE TABLE tokens (id TEXT NOT NULL PRIMARY KEY) STRICT", want: change.Present{Content: []byte("[]")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			common := filepath.Join(t.TempDir(), tt.dir)
+			path := filepath.Join(common, tt.path)
+			uri := (&url.URL{Scheme: tt.scheme, OmitHost: true, Path: path}).String()
+			if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open(tt.driver, uri)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(tt.before); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := Read(common)
+
+			after, err := os.ReadFile(path)
+			if err != nil || !reflect.DeepEqual(got, tt.want) || !bytes.Equal(after, before) {
+				t.Errorf("got %s, file read %v, unchanged %v, want %s, <nil>, true", got, err, bytes.Equal(after, before), tt.want)
+			}
+		})
+	}
+}
+
+func TestReadWithoutDatabase(t *testing.T) {
+	tests := []struct {
+		name  string
+		dirs  []string
+		files map[string]string
+		act   func(common string) any
+		want  any
+	}{
+		{name: "when Read with no database then returns Absent leaving none", act: func(common string) any {
+			return []any{Read(common), Read(common)}
+		}, want: []any{change.Absent{}, change.Absent{}}},
+		{name: "when Read with a directory in the place of the database then returns Unreadable", dirs: []string{"aoni/telemetry.db"}, act: func(common string) any {
+			return reflect.TypeOf(Read(common))
+		}, want: reflect.TypeOf(change.Unreadable{})},
+		{name: "when Read with a file that is no database then returns Unreadable with the reason once", dirs: []string{"aoni"}, files: map[string]string{"aoni/telemetry.db": "not a database"}, act: func(common string) any {
+			read := Read(common)
+			return []any{reflect.TypeOf(read), fmt.Sprint(read)}
+		}, want: []any{reflect.TypeOf(change.Unreadable{}), "{file is not a database}"}},
+		{name: "when Read with a file in the place of the directory of aoni then returns Unreadable", files: map[string]string{"aoni": ""}, act: func(common string) any {
+			return reflect.TypeOf(Read(common))
+		}, want: reflect.TypeOf(change.Unreadable{})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			common := t.TempDir()
+			for _, dir := range tt.dirs {
+				if err := os.MkdirAll(filepath.Join(common, dir), os.ModePerm); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for path, content := range tt.files {
+				if err := os.WriteFile(filepath.Join(common, path), []byte(content), os.ModePerm); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			got := tt.act(common)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

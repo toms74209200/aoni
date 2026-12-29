@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"path/filepath"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -29,18 +28,6 @@ const (
 
 	insertCheckRun = `INSERT INTO check_runs (id, branch, change, started_at_ms, check_name, transition, ended_by, code, duration_ms)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-
-	selectCheckRuns = `SELECT json_group_array(json_object(
-	'id', id,
-	'branch', branch,
-	'change', change,
-	'started_at_ms', started_at_ms,
-	'check_name', check_name,
-	'transition', transition,
-	'ended_by', ended_by,
-	'code', code,
-	'duration_ms', duration_ms
-) ORDER BY started_at_ms, rowid) FROM check_runs`
 )
 
 func RecordCheckRun(commonDir string, run change.CheckRun) error {
@@ -62,20 +49,4 @@ func RecordCheckRun(commonDir string, run change.CheckRun) error {
 	}
 	_, err = db.Exec(fmt.Sprintf(createCheckRuns, "main")+"; "+insertCheckRun, rand.Text(), run.Change.Branch, run.Change.ID, run.Started.UnixMilli(), run.Check, string(run.Transition), string(endedBy), code, run.Took.Milliseconds())
 	return errors.Join(err, db.Close())
-}
-
-func ReadCheckRuns(commonDir string) change.LedgerRead {
-	path := filepath.Join(commonDir, "aoni", "telemetry.db")
-	_, err := os.Stat(path)
-	return change.ParseTelemetryRead(err, func() (*sql.DB, error) {
-		return sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: "_busy_timeout=5000"}).String())
-	}, func(db *sql.DB) ([]byte, error) {
-		var rows []byte
-		db.SetMaxOpenConns(1)
-		_, err := db.Exec("ATTACH ':memory:' AS none; " + fmt.Sprintf(createCheckRuns, "none"))
-		if err == nil {
-			err = db.QueryRow(selectCheckRuns).Scan(&rows)
-		}
-		return rows, errors.Join(err, db.Close())
-	})
 }
