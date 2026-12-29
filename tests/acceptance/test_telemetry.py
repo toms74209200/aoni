@@ -729,9 +729,9 @@ def run_started_at(fake_gh, number, started, updated):
     """Times the latest attempt of the run. A run is created when its first attempt starts, and stays created then."""
 
     def timed(run):
-        run.update({"startedAt": started, "updatedAt": updated})
-        if run["attempt"] == 1:
+        if run["createdAt"] == run["startedAt"]:
             run["createdAt"] = started
+        run.update({"startedAt": started, "updatedAt": updated})
 
     update_run(fake_gh, number, timed)
 
@@ -743,10 +743,13 @@ def run_started_by(fake_gh, number, event):
 
 @given(parsers.parse('the run {number:d} has been started again and has concluded "{conclusion}"'))
 def run_started_again(fake_gh, number, conclusion):
-    """Makes gh list the run with its next attempt alone, started when the one before had ended, as GitHub does."""
+    """Makes gh list the run with its next attempt alone, started a minute after the one before ended and updated a minute later."""
 
     def started_again(run):
-        run.update({"attempt": run["attempt"] + 1, "startedAt": run["updatedAt"], "conclusion": conclusion})
+        started = datetime.fromisoformat(run["updatedAt"]) + timedelta(minutes=1)
+        updated = started + timedelta(minutes=1)
+        times = {"startedAt": started, "updatedAt": updated}
+        run.update({key: time.strftime("%Y-%m-%dT%H:%M:%SZ") for key, time in times.items()}, conclusion=conclusion)
 
     update_run(fake_gh, number, started_again)
 
@@ -756,14 +759,18 @@ def attempts_recorded(result, datatable):
     """Compares every workflow-run record, in any order, as gh lists the runs read at once in an order of its own."""
     keys, *rows = datatable
     records = [[record[key] for key in keys] for record in telemetry_records(result, "workflow-run")]
-    want = [[int(cell) if key in ("run", "attempt") else cell for key, cell in zip(keys, row)] for row in rows]
+    want = [[int(cell) if key == "run" else cell for key, cell in zip(keys, row)] for row in rows]
     assert sorted(records) == sorted(want), result.stdout
 
 
-@then(parsers.parse('the workflow-run record {index:d} started at "{started}" and was last updated at "{updated}"'))
-def attempt_started_at(result, index, started, updated):
+@then(
+    parsers.parse(
+        'the workflow-run record {index:d} was created at "{created}", started at "{started}" and was last updated at "{updated}"'
+    )
+)
+def attempt_timed(result, index, created, started, updated):
     record = telemetry_record(result, index, "workflow-run")
-    assert (record["started-at"], record["updated-at"]) == (started, updated), record
+    assert (record["created-at"], record["started-at"], record["updated-at"]) == (created, started, updated), record
 
 
 @then(parsers.parse("the run {first:d} was seen before the run {second:d}"))

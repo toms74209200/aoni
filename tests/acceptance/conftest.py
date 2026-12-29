@@ -167,7 +167,7 @@ if arguments[:2] == ["pr", "list"] and options.get("--state") == "all" and "--js
 elif arguments[:2] == ["run", "list"] and "--branch" in options and "--json" in options:
     if GITHUB["run_failure"] and GITHUB["run_lists"] >= GITHUB["run_failure_after"]:
         sys.exit(GITHUB["run_failure"])
-    known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "startedAt", "updatedAt", "databaseId", "attempt", "event"}}
+    known = {{"workflowName", "headBranch", "headSha", "status", "conclusion", "url", "createdAt", "startedAt", "updatedAt", "databaseId", "event"}}
     GITHUB["run_lists"] += 1
     (Path(__file__).parent / "github.json").write_text(json.dumps(GITHUB))
     runs = [
@@ -240,7 +240,7 @@ def add_fake_run(directory, run):
     github = json.loads((directory / "github.json").read_text())
     created = datetime.fromtimestamp(time.time() + len(github["runs"]), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     timed = {"createdAt": created, "updatedAt": created, **run}
-    github["runs"].append({"startedAt": timed["createdAt"], "attempt": 1, "event": "pull_request", **timed})
+    github["runs"].append({"startedAt": timed["createdAt"], "event": "pull_request", **timed})
     (directory / "github.json").write_text(json.dumps(github))
 
 

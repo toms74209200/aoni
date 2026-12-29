@@ -489,8 +489,8 @@ Feature: Handing out the telemetry of the repository
   The eighth kind of record is a run of a workflow of CI: how much of the
   wait in PR is CI, which workflows fail, and what fails there though it
   passed on the machine (#804). A run started again on GitHub keeps its
-  number and is its next attempt, so a record is of one attempt, once it is
-  complete:
+  number, and each start is an attempt of its own, so a record is of one
+  attempt, once it is complete:
   - "id" and "change": as in a record of a run of a check
   - "type": "workflow-run"
   - "seen-at": when the aoni next that recorded the attempt read it, by the
@@ -501,15 +501,17 @@ Feature: Handing out the telemetry of the repository
     "pull_request", "push" or "workflow_dispatch"
   - "run": the number GitHub names the run by, its "databaseId", which no
     other run has
-  - "attempt": which attempt of the run it is, counted from 1
   - "conclusion": how the attempt ended, in the word of GitHub, such as
     "success", "failure" or "cancelled"
-  - "started-at": when the attempt started, its "startedAt", from which it
-    may still have waited for a runner
+  - "created-at": when the run was first made, its "createdAt", which stays
+    when the run is started again
+  - "started-at": when the attempt started, its "startedAt", which GitHub
+    sets anew each time the run is started again. The attempt may still
+    have waited for a runner after it
   - "updated-at": when GitHub had last updated the run, its "updatedAt".
     GitHub gives no time of the end here, and the attempt ended no later
     than this
-  The last two are by the clock of GitHub, to the second, and written as
+  The last three are by the clock of GitHub, to the second, and written as
   the others are.
 
   aoni next records the attempts from the runs it reads in PR for its
@@ -529,9 +531,9 @@ Feature: Handing out the telemetry of the repository
   An attempt aoni has recorded leaves no further record, however often aoni
   next reads it. Another clone makes a record of its own of the same
   attempt, and so may a machine and a container that share the repository,
-  as above. "run" and "attempt" name one attempt wherever the records are
-  put together, so those with the same two count once, as the one with the
-  earliest "seen-at".
+  as above. "run" and "started-at" name one attempt wherever the records
+  are put together, so those with the same two count once, as the one with
+  the earliest "seen-at".
 
   Among the records of every kind, one of these comes by its "seen-at", and
   an aoni next leaves those of the runs it read before that of the state it
@@ -546,8 +548,11 @@ Feature: Handing out the telemetry of the repository
   - How long a workflow took and how often it failed can be told by the
     "event" too. A workflow on both push and pull_request runs twice on one
     commit, as two runs of one name. Both ran and took time, so both count.
-  - A run was started again one time fewer than its highest "attempt", also
-    where the attempts before are in no record.
+  - A run was started again at least as many times as it has records with a
+    "started-at" later than its "created-at", also where the attempts before
+    are in no record. This rests on the first attempt of a run starting at
+    its "created-at", as in every run looked at, though GitHub does not
+    promise it.
   - The CI of a change ran while at least one of its attempts did, so the
     time that several ran at once counts once. The part of it in PR is what
     falls within the times the change was in PR, as closely as the records
@@ -562,12 +567,11 @@ Feature: Handing out the telemetry of the repository
   The records do not tell:
   - An attempt aoni next never read complete. GitHub lists a run with its
     latest attempt alone, so one started again before aoni next read it is
-    in no record, and only the number of the next one tells there was one.
-    Nor is one that ended after the last reading, as when the pull request
-    was merged on GitHub and aoni next reads its runs no more, one whose
-    commit a force push took from the pull request before, or one past the
-    200 runs gh lists. The attempts recorded are therefore the fewest there
-    were.
+    in no record, and nothing tells how many were. Nor is one that ended
+    after the last reading, as when the pull request was merged on GitHub
+    and aoni next reads its runs no more, one whose commit a force push took
+    from the pull request before, or one past the 200 runs gh lists. The
+    attempts recorded are therefore the fewest there were.
   - What failed in a run: neither the job nor the step.
   - Which commit it ran on, and so whether CI had pushed it. The commit and
     the URL, which holds the name of the repository, are left out, as no
@@ -2541,13 +2545,13 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stderr is empty
     And stdout holds 1 workflow-run record
-    And the workflow-run record 1 has the keys "id", "type", "change", "seen-at", "workflow", "event", "run", "attempt", "conclusion", "started-at" and "updated-at" alone
+    And the workflow-run record 1 has the keys "id", "type", "change", "seen-at", "workflow", "event", "run", "conclusion", "created-at", "started-at" and "updated-at" alone
     And every record on stdout names the same change
     And the workflow-run record 1 was seen while the agent ran the command
-    And the workflow-run record 1 started at "2026-12-29T01:02:03.000Z" and was last updated at "2026-12-29T01:14:33.000Z"
+    And the workflow-run record 1 was created at "2026-12-29T01:02:03.000Z", started at "2026-12-29T01:02:03.000Z" and was last updated at "2026-12-29T01:14:33.000Z"
     And the attempts recorded are:
-      | workflow | run         | attempt | conclusion |
-      | build    | 50000000001 | 1       | failure    |
+      | workflow | run         | conclusion |
+      | build    | 50000000001 | failure    |
 
   @skip
   @sha:a368626398aa
@@ -2565,8 +2569,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion   |
-      | build    | 1   | 1       | <conclusion> |
+      | workflow | run | conclusion   |
+      | build    | 1   | <conclusion> |
 
     Examples:
       | conclusion      |
@@ -2595,8 +2599,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | failure    |
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
 
     Examples:
       | state                           |
@@ -2642,9 +2646,9 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | success    |
-      | test     | 2   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+      | test     | 2   | success    |
     And the run 1 was seen before the run 2
 
   @skip
@@ -2665,14 +2669,14 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | failure    |
-      | build    | 1   | 2       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+      | build    | 1   | success    |
     And the workflow-run records 1 and 2 have different ids
 
   @skip
   @sha:d2afe7c05bde
-  Scenario: An attempt started again before aoni next read it is in no record
+  Scenario: The next attempt of a run started again before aoni next read it tells when the run was created
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
     And the scope of the change has been agreed
@@ -2689,9 +2693,9 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 2       | success    |
-    And the workflow-run record 1 started at "2026-12-29T02:10:05.000Z" and was last updated at "2026-12-29T02:11:45.000Z"
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
+    And the workflow-run record 1 was created at "2026-12-29T01:02:03.000Z", started at "2026-12-29T02:10:05.000Z" and was last updated at "2026-12-29T02:11:45.000Z"
 
   @skip
   @sha:843b47e7e673
@@ -2710,9 +2714,9 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | failure    |
-      | build    | 2   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
+      | build    | 2   | success    |
 
   @skip
   @sha:2c4fd32e3d72
@@ -2730,8 +2734,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
 
   @skip
   @sha:c2026b78979c
@@ -2750,8 +2754,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 2   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 2   | success    |
 
   @skip
   @sha:2c926c0278ed
@@ -2775,9 +2779,9 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | event        | run | attempt | conclusion |
-      | build    | pull_request | 1   | 1       | failure    |
-      | build    | push         | 2   | 1       | success    |
+      | workflow | event        | run | conclusion |
+      | build    | pull_request | 1   | failure    |
+      | build    | push         | 2   | success    |
 
   @skip
   @sha:0b8b2d11999d
@@ -2797,8 +2801,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 2   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 2   | success    |
 
   @skip
   @sha:604c0f1426e3
@@ -2835,8 +2839,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
 
     Examples:
       | failure                                    |
@@ -2863,8 +2867,8 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | success    |
+      | workflow | run | conclusion |
+      | build    | 1   | success    |
 
   @skip
   @sha:5f2dbbd475aa
@@ -2943,6 +2947,6 @@ Feature: Handing out the telemetry of the repository
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And the attempts recorded are:
-      | workflow | run | attempt | conclusion |
-      | build    | 1   | 1       | failure    |
+      | workflow | run | conclusion |
+      | build    | 1   | failure    |
     And the workflow-run record 1 was seen while the agent ran the command
