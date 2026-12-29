@@ -1702,10 +1702,11 @@ def subagent_transcript_path(workspace):
 
 
 def message(input, creation, read, output):
-    """Gives one line of an assistant message using the tokens given, as Claude Code writes it."""
+    """Gives one line of an assistant message using the tokens given, as Claude Code writes it now."""
     entry = {
         "type": "assistant",
         "uuid": secrets.token_hex(16),
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "message": {
             "id": f"msg_{secrets.token_hex(12)}",
             "type": "message",
