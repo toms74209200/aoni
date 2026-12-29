@@ -588,13 +588,112 @@ Feature: Handing out the telemetry of the repository
   the attempt records it. aoni reads these records only to tell which
   attempts it has recorded, and to hand them out.
 
+  The ninth kind of record is the merge of a change: how large the change
+  was and how it was approved, so that the tokens, the time and the findings
+  the other records tell of it can be set against its size (#810). A record
+  of it is:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "change-merge"
+  - "seen-at": when the aoni next that recorded the merge had merged the
+    change or found it merged, by the clock of the machine and written as
+    "started-at" of a check is
+  - "pull-request": the number of the pull request on GitHub, its "number"
+  - "changed-lines": the lines the change added and those it deleted, as
+    {"added", "deleted"}, from the tree of the commit the branch was created
+    from to the tree of the branch head, as "git diff --numstat" counts
+    them. The two add up to the "changed-lines" of the measures
+    (measure.feature)
+  - "approval": how the change was approved in aoni, in the shape of the
+    measures: {"by": "human"}, or {"by": "rule", "rules"} with the names of
+    the rules that let it skip HumanReview. "rules" is left out when the
+    ledger names none, and "approval" when it does not tell who approved
+  - "opened-at": when the pull request was opened, its "createdAt"
+  - "reviewers": how many reviewers aoni next waited for on the pull request
+    (next.feature), each of whom had approved it when aoni next merged it, 0
+    when it had none. Left out when this aoni next found the change merged,
+    as it then reads no reviews
+  - "reviewed-at": when the last of the approvals of these reviewers was
+    given, its "submitted_at", left out when there is none
+  "opened-at" and "reviewed-at" are by the clock of GitHub, to the second,
+  and written as the others are.
+
+  aoni next records the merge once it has merged the pull request or found
+  it merged on GitHub, at a check of a wait too, whatever aoni next comes
+  to after that, such as measures it cannot record, a cost check that
+  misbehaves or refs it cannot delete. It asks GitHub for nothing more
+  than it does without the record, and the size needs none of the refs it
+  deletes. These leave no record:
+  - A change that was abandoned.
+  - A pull request merged on GitHub while its change is not approved in
+    aoni, as aoni does not find that change Merged.
+  - Any other command that finds the pull request merged, as aoni guard task
+    may: it does not read the number.
+
+  A merge aoni has recorded leaves no further record, however often aoni
+  next finds it. Another clone where the change was approved too makes a
+  record of its own of the same merge, and so may a machine and a
+  container that share the repository, as above. "pull-request" names one
+  merge wherever the records of a repository of GitHub are put together,
+  so those with the same one count once: as the one that has "reviewers",
+  which only the aoni next that merged the pull request leaves, and as the
+  one with the earliest "seen-at" when none has them. The changes they
+  name are then one change, known to each clone by an "id" of its own.
+
+  A merge that could not be recorded, or that was made before merges were
+  recorded here, is recorded by a later aoni next that finds the change
+  Merged. Its "seen-at" is then only the latest the merge can have been, and
+  it has no "reviewers". When no aoni next finds it any more, as when its
+  branch is gone, it is in no record, and aoni does not make one up from the
+  measures in the ledger.
+
+  Among the records of every kind, one of these comes by its "seen-at", and
+  an aoni next leaves it after that of the state Merged.
+
+  The counts are worked out from these records and those of the same
+  "change" of the other kinds:
+  - The size of a change is its "added" and "deleted" together, and its
+    tokens, its reviews, their findings and its runs of checks are set
+    against that.
+  - The time a change took is from the "entered-at" of the Scoping it
+    started in to its entry of Merged, as closely as the records of the
+    states tell that.
+  - The changes no human approved are those approved by "rule" with 0
+    "reviewers". Without "reviewers" it is not known whether somebody
+    approved the change on GitHub.
+  - The reviewers took the time from "opened-at" to "reviewed-at". What the
+    change waited for them alone is from the last "updated-at" of its runs
+    of CI to "reviewed-at", where that is later. All three are by the clock
+    of GitHub.
+
+  The records do not tell:
+  - A merge no aoni next found. A change with no record of its merge may be
+    under way or abandoned, or merged without a record.
+  - When a pull request was merged on GitHub, and by whom. The entry of
+    Merged has no "entered-at" then, and "seen-at" may be days later.
+  - Which of the lines the change wrote itself. The lines of a base taken
+    into the branch, by a merge or a rebase, count as its own, and so do
+    those a tool generated. A branch made from one already on GitHub counts
+    only what came after it was made, and a commit of the pull request after
+    the branch head, as CI may push, counts in none. A binary file and a
+    file only renamed count no line.
+  - Which files the change touched, and what it is about: neither the title
+    nor the commits, nor the names of who approved it.
+  - Whether a later change reverted it or fixed it.
+
+  A failure to record a merge, or to tell whether it is recorded, is told on
+  stderr, which names the pull request by its number, and changes nothing
+  else, as above: neither the exit code of aoni next, nor what it prints on
+  stdout, nor the ledger, nor the state of the change. aoni reads these
+  records only to tell which merges it has recorded, and to hand them out.
+
   The scenarios below count and number the records of each kind apart: a
   "telemetry record" is one of a run of a check, a "state-entry record"
   one of a change entering a state, a "token-usage record" one of tokens
   used, an "agent-review record" one of a review, a "finding-settlement
   record" one of a settlement, a "finding-dispute record" one of a dispute,
-  a "thread-entry record" one of an entry of a thread, and a "workflow-run
-  record" one of an attempt of a run of a workflow.
+  a "thread-entry record" one of an entry of a thread, a "workflow-run
+  record" one of an attempt of a run of a workflow, and a "change-merge
+  record" one of the merge of a change.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -2931,3 +3030,390 @@ Feature: Handing out the telemetry of the repository
       | workflow | run | conclusion |
       | build    | 1   | failure    |
     And the workflow-run record 1 was seen while the agent ran the command
+
+  @skip
+  @sha:91309a4b96a1
+  Scenario: A merge is a record of the size of the change, its approval and its pull request
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request is the number 4711 on GitHub
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "approval", "opened-at" and "reviewers" alone
+    And every record on stdout names the same change
+    And the change-merge record 1 was seen while the agent ran the command
+    And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
+    And the change-merge record 1 has 2 lines added and 1 deleted
+    And the change-merge record 1 has the approval {"by": "human"}
+    And the change-merge record 1 has 0 reviewers
+
+  @skip
+  @sha:90613dfe17d5
+  Scenario: A pull request merged on GitHub is a record that tells of no reviewer
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request is the number 4711 on GitHub
+    And "alice" has approved the branch head on the pull request
+    And the pull request has been merged on GitHub
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "approval" and "opened-at" alone
+    And the change-merge record 1 was seen while the agent ran the command
+    And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
+    And the change-merge record 1 has 2 lines added and 1 deleted
+
+  @skip
+  @sha:01dd0128fc57
+  Scenario: The lines are those between the start and the head of the branch, as the measures count them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "farewell.txt" changed and committed on the branch
+    And the last commit on the branch has been reverted
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "git rm -q greeting"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the change-merge record 1 has 2 lines added and 1 deleted
+    And the measures recorded for the change "add-greeting" hold "changed-lines" at 3
+
+  @skip
+  @sha:b884eb079d4a
+  Scenario: The merge of a change that skipped HumanReview names the rules that approved it
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the pull request of the branch "update-dependencies" is open
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the change-merge record 1 has the approval {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
+
+  @skip
+  @sha:aa4656503e61
+  Scenario: An approval by the rules recorded without "rules" is told with no rule named
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval by the rules without "rules"
+    And the pull request of the branch "update-dependencies" is open
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the change-merge record 1 has the approval {"by": "rule"}
+
+  @skip
+  @sha:1e96fd6dd179
+  Scenario: An approval recorded without "by" is not told
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "lock-files" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the ledger holds the approval without "by"
+    And the pull request of the branch "update-dependencies" is open
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "opened-at" and "reviewers" alone
+
+  @skip
+  @sha:3d3d6674af6d
+  Scenario: The reviewers who approved on GitHub are counted once each, with the time of the last approval
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And "alice" has approved the branch head on the pull request
+    And "bob" has approved the branch head on the pull request
+    And "alice" has approved the branch head on the pull request
+    And "bob" has commented on the branch head on the pull request
+    And the reviews on the pull request were given at "2026-12-29T01:02:03Z", "2026-12-29T02:03:04Z", "2026-12-29T03:04:05Z" and "2026-12-29T04:05:06Z"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "approval", "opened-at", "reviewers" and "reviewed-at" alone
+    And the change-merge record 1 has 2 reviewers, the last of whom approved at "2026-12-29T03:04:05.000Z"
+
+  @skip
+  @sha:6d01e2c0bccc
+  Scenario: The merge comes after the state it moved the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "state-entry", "state-entry" and "change-merge" in this order
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Merged"
+
+  @skip
+  @sha:10f58aeec6e2
+  Scenario: A merge found again leaves no further record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "aoni next"
+    And what "aoni telemetry" prints has been noted
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is what was noted
+    And stdout holds 1 change-merge record
+
+  @skip
+  @sha:fe7e8d1af0d9
+  Scenario: A merge that several aoni next find at the same time is one record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    And "aoni next" has been run 3 times at the same time in each of two worktrees
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+
+  @skip
+  @sha:d94a4cf3637c
+  Scenario: The merge of each change is a record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "aoni next"
+    And the agent has run "git switch -q -c add-farewell"
+    And the scope of the change has been agreed
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-farewell" is open
+    And the pull request is the number 4712 on GitHub
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 change-merge records
+    And the change-merge records 1 and 2 have different ids
+    And the change-merge records 1 and 2 name different changes
+    And the change-merge record 2 is of the pull request 4712, opened when GitHub tells
+    And the change-merge record 2 has 1 lines added and 0 deleted
+
+  @skip
+  @sha:9daa333ccdc1
+  Scenario Outline: A change that aoni next does not find Merged leaves no record of a merge
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "aoni next"
+    And the agent has run "git switch -q -c add-farewell"
+    And the scope of the change has been agreed
+    And "farewell.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And <end>
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 names a change of the branch "add-greeting"
+
+    Examples:
+      | end                                                           |
+      | the human's choice to abandon has been recorded               |
+      | the pull request of the branch "add-farewell" has been merged |
+
+  @skip
+  @sha:750155385435
+  Scenario: A merge that a wait comes to is a record
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request is the number 4711 on GitHub
+    And "alice" has approved the branch head on the pull request
+    And the workflow "build" is running in the run 1 on the branch head for the first 2 times gh lists it, then has concluded "success"
+    And the intervals of the wait are scaled by 0.001
+    And the agent has run "aoni next --wait"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 was seen while the agent ran the command
+    And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
+    And the change-merge record 1 has 1 reviewers
+
+  @skip
+  @sha:3a3284d6866d
+  Scenario: A merge that GitHub refused is recorded once the pull request is merged
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the "gh pr merge" command fails
+    And the agent has run "aoni next"
+    And the pull request has been merged on GitHub
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 was seen while the agent ran the command
+
+  @skip
+  @sha:20b0bcb11c1f
+  Scenario: A merge that another command finds is recorded by the next aoni next
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    And the agent has run "aoni guard task"
+    And what "aoni telemetry" prints has been noted
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout starts with what was noted
+    And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "state-entry", "state-entry" and "change-merge" in this order
+
+  @skip
+  @sha:9aabfab68eed
+  Scenario: A merge is recorded though aoni next fails after it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the measures of the merged changes can no longer be read
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+
+  @skip
+  @sha:d579b2039987
+  Scenario Outline: Recording a merge asks GitHub for nothing more than the state does
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" <state>
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And aoni has run <calls> alone, in this order
+
+    Examples:
+      | state           | calls                                                    |
+      | is open         | "gh pr list", "gh run list", "gh api" and "gh pr merge" |
+      | has been merged | "gh pr list"                                             |
+
+  @skip
+  @sha:54834f3f7acb
+  Scenario: A failure to record a merge changes neither the merge nor the measures in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request is the number 4711 on GitHub
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is JSON whose "state" is "Merged"
+    And stdout is JSON whose "action" is "merged"
+    And stderr contains "4711"
+    And the measures recorded for the change "add-greeting" hold "changed-lines" at 3
+    And "aoni next" reports the state "Merged"
+
+  @skip
+  @sha:8042c8ae159b
+  Scenario: A merge that could not be recorded is recorded by a later aoni next, which reads no reviews
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the pull request is the number 4711 on GitHub
+    And "alice" has approved the branch head on the pull request
+    And the telemetry can no longer be read or written
+    And the agent has run "aoni next"
+    And the telemetry can be read and written again
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 change-merge record
+    And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "approval" and "opened-at" alone
+    And the change-merge record 1 was seen while the agent ran the command
+    And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
+    And the change-merge record 1 has 2 lines added and 1 deleted
