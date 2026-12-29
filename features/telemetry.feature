@@ -309,9 +309,9 @@ Feature: Handing out the telemetry of the repository
 
   Among the records of every kind, one of these comes by its
   "recorded-at". A command that also records states, as above, leaves the
-  record of the state it found first, then that of the review or the
-  settlement, and then that of the state it moved the change to. A dispute
-  moves the change to no state.
+  record of the state it found, then that of the review or the settlement,
+  and then that of the state it moved the change to. A dispute moves the
+  change to no state.
 
   Every review, settlement and dispute that aoni review records in the
   ledger is a record, whatever aoni review comes to after it, such as a
@@ -686,14 +686,136 @@ Feature: Handing out the telemetry of the repository
   stdout, nor the ledger, nor the state of the change. aoni reads these
   records only to tell which merges it has recorded, and to hand them out.
 
+  The tenth kind of record is the version of the process a change is worked
+  under: its rules, checks, policies and settings, and aoni itself, so that
+  the changes before and after the process changed can be told apart and
+  what the other records tell of them compared (#812). A record of it is:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "process-version"
+  - "seen-at": when the command that recorded the version read the files,
+    by the clock of the machine and written as "started-at" of a check is
+  - "aoni": the version of the aoni that ran, as aoni version prints it
+    (version.feature)
+  - "settings": the digest of .shampoo/settings.toml, left out when there
+    is no such file
+  - "rules", "checks" and "policies": the digest of each rule, check and
+    policy by its name, its file in .shampoo/rules/, .shampoo/checks/ or
+    .shampoo/policies/ without ".toml", as {"<name>": "<digest>"}, {} when
+    there are none
+
+  A digest tells one content of a file from another and nothing of what it
+  says: the first 16 hexadecimal digits, in lower case, of the SHA-256 of
+  the content, with each CR LF counted as LF. Nothing else of the file
+  counts, neither its mode nor its times nor the name git gives its object.
+  The files of one commit therefore have the same digests in every clone,
+  on any operating system, with the line endings git writes in either, and
+  whether the repository names its objects by SHA-1 or by SHA-256. Only a
+  clone that reads another content makes them differ: one that runs a
+  filter of git on them, or that checks out a symbolic link as a plain
+  file with the path in it.
+
+  The version is that of the files in the working tree the command runs in,
+  which aoni acts on, and not that of a commit. A change to a file counts
+  before it is committed, and a file git ignores or does not track counts
+  as any other, as aoni reads it too. What aoni does not read of .shampoo/
+  is not of the version, such as a file whose name does not end in ".toml"
+  or one in a directory below these.
+
+  Two versions are the same when "aoni", "settings", "rules", "checks" and
+  "policies" are, in whatever order the files were listed. A version has no
+  other name.
+
+  The commands that record a state, as above, record the version too: at
+  each check of a wait, whatever they exit with, and also where they cannot
+  tell the state. Each reads the files before it records anything else but
+  the tokens of a stop, and leaves a record when the last one of the change
+  tells another version, or when there is none. So a change has a record of
+  the version its first command found, and another each time a command
+  finds that the version is no longer that of the record before: by an edit
+  in the working tree, a commit, a base taken into the branch or another
+  aoni. A version the change was under before is a record again, and so is
+  one that another change has a record of, as each record is of one change.
+  A command that finds the version as it was leaves none. Where commands
+  cannot wait for each other, as above, each may record it, and two records
+  in a row of a change that tell the same version are one.
+
+  A file that aoni cannot read, such as one it has no right to, has null in
+  the place of its digest, and a directory that it cannot list has null in
+  the place of its names. The command that records this tells why on
+  stderr, and a later one that finds it so again tells nothing. A file that
+  aoni reads and cannot use, such as one that is not TOML, has a digest as
+  any other.
+
+  Among the records of every kind, one of these comes by its "seen-at", and
+  a command leaves it before the others it leaves, but for those of the
+  tokens a stop read, which come before it.
+
+  What is asked of the versions is worked out from these records and those
+  of the same "change" of the other kinds:
+  - A run of a check, a state, a review or any other record of a change is
+    of the version in the last record of these before it. The tokens of a
+    stop were used before the stop, so when the next record is of another
+    version, some of them may have been used under that one.
+  - Two versions differ in the names that only one of them has and in those
+    whose digests differ. A file given another name is one name gone and
+    one new, with the same digest.
+  - The changes worked under one version alone are those whose records all
+    tell it. A change with several was under each from its record to the
+    next.
+  - The changes before and after one policy changed are told apart by the
+    digest of that policy alone, whatever else differs between their
+    versions, and so are those of a rule or a check.
+
+  The records do not tell:
+  - What a file says, or what changed in it. Whoever has the repository can
+    work out the digests of the files of a commit, and so find a version
+    that was committed. One that never was is found nowhere.
+  - Whether a difference matters: a comment or a space makes another
+    digest. Nor does the same digest tell that a file works alike in two
+    clones, as a command on several lines may not with other line endings.
+  - What a check runs. A script, a tool or a dependency that the command of
+    a check or of a judge uses is outside these files, so a check whose
+    script changed has the digest it had, and what it finds may differ all
+    the same.
+  - What else guides the work: .shampoo/tasks.md, the workflows of CI, the
+    hooks of git, and the instructions, the skills and the settings of the
+    agent.
+  - When a version came. It was after the record of the one before, and no
+    later than its own "seen-at". A version that came and went between two
+    commands is in no record, and a file changed while a command runs may
+    be used by it before a record tells so.
+  - Whether the agent had read the policies as they were then: one it was
+    given at the start of its session may have changed since.
+  - Who changed the process, why, and whether it was reviewed.
+  - One build of aoni from another when neither is a release, as both are
+    "dev".
+
+  The version of a change under way before versions were recorded here is
+  recorded by the next command, and what it was until then is in no record.
+
+  To record the version asks GitHub for nothing. Every command that records
+  it takes longer by the time to read the files and to compare them with
+  the last record, and none runs a check, a judge or git for it.
+
+  A failure to record the version, or to read the last record, is told on
+  stderr, which names the version of the process, and changes nothing else,
+  as above: neither the exit code of the command, nor what it prints on
+  stdout, nor the ledger, nor the state of the change. The "report" of a
+  hook has it. The next command that can record leaves the record, of the
+  version it then finds. aoni reads these records only to tell whether the
+  version it found is another one, and to hand them out.
+
   The scenarios below count and number the records of each kind apart: a
   "telemetry record" is one of a run of a check, a "state-entry record"
   one of a change entering a state, a "token-usage record" one of tokens
   used, an "agent-review record" one of a review, a "finding-settlement
   record" one of a settlement, a "finding-dispute record" one of a dispute,
   a "thread-entry record" one of an entry of a thread, a "workflow-run
-  record" one of an attempt of a run of a workflow, and a "change-merge
-  record" one of the merge of a change.
+  record" one of an attempt of a run of a workflow, a "change-merge
+  record" one of the merge of a change, and a "process-version record" one
+  of the version of the process. As any command may leave a record of the
+  version, a scenario that names the records in their order tells of those
+  of the version only where it names one.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -3417,3 +3539,386 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 was seen while the agent ran the command
     And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
     And the change-merge record 1 has 2 lines added and 1 deleted
+
+  @skip
+  Scenario: The process a change is worked under is a record of the version of each of its files
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with
+      """
+      [state-machine.review]
+      max-reviews = 3
+      """
+    And a check "lint" that exits 0
+    And a check "test" that exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And a policy "naming" for review
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 process-version record
+    And the process-version record 1 has the keys "id", "type", "change", "seen-at", "aoni", "settings", "rules", "checks" and "policies" alone
+    And the process-version record 1 names a change of the branch "add-greeting"
+    And every record on stdout names the same change
+    And the process-version record 1 was seen while the agent ran the command
+    And the process-version record 1 tells the version of the files in the working tree
+    And the process-version record 1 has the "aoni" "dev"
+    And the process-version record 1 has the "settings" "be9898673da104de"
+    And aoni has run no "gh"
+
+  @skip
+  Scenario Outline: The first command on a change records the version it finds, whatever it exits with
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming"
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 process-version record
+    And the process-version record 1 was seen while the agent ran the command
+    And the process-version record 1 has the "policies" {"naming": "3218acf57e578d8a"}
+
+    Examples:
+      | command                     |
+      | next                        |
+      | agree                       |
+      | ask                         |
+      | answer                      |
+      | guard edit                  |
+      | guard task                  |
+      | hook edit                   |
+      | hook task                   |
+      | review                      |
+      | review --resolve 1 accepted |
+      | review --reply 1            |
+      | review --dispute 1          |
+      | approve                     |
+
+  @skip
+  Scenario: A project with no file of the process has a version too
+    Given a git repository on the branch "add-greeting"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+    And the process-version record 1 has the keys "id", "type", "change", "seen-at", "aoni", "rules", "checks" and "policies" alone
+    And the process-version record 1 has the "rules" {}
+    And the process-version record 1 has the "checks" {}
+    And the process-version record 1 has the "policies" {}
+
+  @skip
+  Scenario Outline: A file of the process changed in the middle of a change is a record of the version from then on
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line max-reviews = 3
+    And a check "lint" that exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And <change>
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 process-version records
+    And the process-version records 1 and 2 have different ids
+    And the process-version records 1 and 2 name the same change
+    And the process-version records 1 and 2 differ in the <difference> alone
+    And the process-version record 2 was seen while the agent ran the command
+    And the process-version record 2 tells the version of the files in the working tree
+
+    Examples:
+      | change                                             | difference      |
+      | a policy "naming" for review                       | policy "naming" |
+      | a policy "errors"                                  | policy "errors" |
+      | a check "lint" whose command is "true"             | check "lint"    |
+      | a rule "no-todo" guarding task with check "lint"   | rule "no-todo"  |
+      | the agent has run "git clean -q -f .shampoo/rules" | rule "no-todo"  |
+      | the settings file deleted from the working tree    | settings        |
+
+  @skip
+  Scenario: Another version of aoni is another version of the process
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the release "1.2.3" of aoni has run "guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 process-version records
+    And the process-version records 1 and 2 differ in the aoni alone
+    And the process-version record 2 has the "aoni" "1.2.3"
+
+  @skip
+  Scenario: A version the change was under before is a record again
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And a policy "naming" for review
+    And the agent has run "aoni guard edit"
+    And a policy "naming"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 process-version records
+    And the process-version records 1 and 2 differ in the policy "naming" alone
+    And the process-version records 1 and 3 have different ids
+    And the process-version records 1 and 3 tell the same version
+
+  @skip
+  Scenario Outline: What is no file of the process leaves no further record when it changes
+    Given a git repository on the branch "add-greeting"
+    And a check "lint" that exits 0
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And "<file>" changed in the working tree
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+
+    Examples:
+      | file                             |
+      | main.go                          |
+      | scripts/lint.sh                  |
+      | .shampoo/tasks.md                |
+      | .shampoo/policies/README.md      |
+      | .shampoo/policies/old/tests.toml |
+
+  @skip
+  Scenario: A file of the process git ignores is of the version as any other
+    Given a git repository on the branch "add-greeting"
+    And git ignores ".shampoo/policies/"
+    And a policy "naming"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+    And the process-version record 1 has the "policies" {"naming": "3218acf57e578d8a"}
+
+  @skip
+  Scenario Outline: Files committed and checked out anew are the same version, whatever git makes of them
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And the agent has run "git add .shampoo"
+    And the agent has run "git <setting>"
+    And the agent has run "git commit -q -m Policy"
+    And the agent has run "git rm -q -r -f .shampoo"
+    And the agent has run "git reset -q --hard"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+
+    Examples:
+      | setting                                               |
+      | config core.autocrlf false                            |
+      | config core.autocrlf true                             |
+      | update-index --chmod=+x .shampoo/policies/naming.toml |
+
+  @skip
+  Scenario Outline: A file that is not TOML is of the version as any other
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line max-reviews = 3
+    And a check "lint" that exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And ".shampoo/<file>.toml" changed in the working tree
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 process-version records
+    And the process-version records 1 and 2 differ in the <difference> alone
+    And the process-version record 2 tells the version of the files in the working tree
+
+    Examples:
+      | file            | difference      |
+      | settings        | settings        |
+      | rules/no-todo   | rule "no-todo"  |
+      | checks/lint     | check "lint"    |
+      | policies/naming | policy "naming" |
+
+  @skip
+  Scenario: A file aoni cannot read is told by its name, without a digest
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming"
+    And ".shampoo/policies/errors.toml/text" changed in the working tree
+    And the agent has run "aoni guard edit"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+    And the process-version record 1 has the "policies" {"errors": null, "naming": "3218acf57e578d8a"}
+
+  @skip
+  Scenario: A directory of the process aoni cannot list tells no name
+    Given a git repository on the branch "add-greeting"
+    And ".shampoo/policies" changed in the working tree
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+    And the process-version record 1 has the "policies" null
+    And the process-version record 1 has the "checks" {}
+
+  @skip
+  Scenario: A file aoni cannot read is told on stderr once, and changes nothing else
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And ".shampoo/policies/errors.toml/text" changed in the working tree
+    When the agent runs "aoni guard edit"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "errors.toml"
+    And "aoni guard edit" run again tells nothing on stderr
+
+  @skip
+  Scenario: A command leaves the version before its other records
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that exits 0
+    And the agent has run "aoni guard task"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "process-version", "state-entry", "state-entry", "process-version", "check-run" and "state-entry" in this order
+
+  @skip
+  Scenario: The tokens a stop reads come before the version it finds
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a transcript with a message using 10 input, 20 cache creation, 30 cache read and 40 output tokens
+    And a check "lint" that exits 0
+    And the agent has run "aoni hook task" with the transcript
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "process-version", "state-entry", "state-entry", "token-usage", "process-version", "check-run" and "state-entry" in this order
+
+  @skip
+  Scenario: The version is recorded where the state cannot be told
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And a policy "naming"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview" and "PR"
+    And stdout holds 3 process-version records
+    And the process-version records 2 and 3 differ in the policy "naming" alone
+    And the process-version record 3 was seen while the agent ran the command
+
+  @skip
+  Scenario: A wait records a version that comes while it waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" is running in the run 1 on the branch head for the first 2 times gh lists it, then has concluded "failure"
+    And the intervals of the wait are scaled by 0.02
+    And the agent has run "aoni next --wait", and the policy "naming" was written once it waited
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 process-version records
+    And the process-version records 2 and 3 differ in the policy "naming" alone
+
+  @skip
+  Scenario Outline: The version is recorded for each change, though it is the same
+    Given a git repository on the branch "add-greeting"
+    And a policy "naming"
+    And the scope of the change has been agreed
+    And <change>
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 process-version records
+    And the process-version records 1 and 2 name different changes
+    And the process-version records 1 and 2 tell the same version
+
+    Examples:
+      | change                                                                                        |
+      | the agent has run "git switch -q -c add-farewell"                                             |
+      | the branch "add-greeting" has been deleted and created again from the same commit a day later |
+
+  @skip
+  Scenario: A version that several commands find at the same time is one record
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line max-reviews = 3
+    And "aoni next" has been run 3 times at the same time in each of two worktrees
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+
+  @skip
+  Scenario: Nothing the files of the process say is in a record
+    Given a git repository on the branch "add-greeting"
+    And a settings file committed on the branch with the line max-reviews = 3
+    And a check "lint" that exits 0
+    And a rule "no-todo" guarding edit with check "lint"
+    And a policy "naming"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 process-version record
+    And stdout does not contain "max-reviews"
+    And stdout does not contain "scripts/lint.sh"
+    And stdout does not contain "The check lint passes."
+    And stdout does not contain "The policy naming."
+
+  @skip
+  Scenario Outline: A failure to record the version changes neither the exit code nor the state of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni <command>"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "version of the process"
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | command    | code | state       |
+      | guard edit | 0    | Editing     |
+      | guard task | 0    | AgentReview |
+      | approve    | 1    | Editing     |
+
+  @skip
+  Scenario: A failure to record the version changes nothing aoni next prints on stdout
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And what "aoni next" prints has been noted
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is what was noted
+    And stderr contains "version of the process"
+
+  @skip
+  Scenario: A failure to record the version is in the report of the hook, which answers as without it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni hook edit"
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON whose "report" contains "version of the process"
+    And stdout is JSON without "decision"
+    And stdout is JSON without "systemMessage"
+
+  @skip
+  Scenario: A version that could not be recorded is recorded by a later command
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a policy "naming"
+    And the telemetry can no longer be read or written
+    And the agent has run "aoni guard edit"
+    And the telemetry can be read and written again
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 process-version records
+    And the process-version records 1 and 2 differ in the policy "naming" alone
+    And the process-version record 2 was seen while the agent ran the command
