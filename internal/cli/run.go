@@ -17,7 +17,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.State, error), readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordCheckRun func(string, change.CheckRun) error, clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.State, error), readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordCheckRun func(string, change.CheckRun) error, readCheckRuns func(string) change.LedgerRead, clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	commonDir = sync.OnceValues(commonDir)
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -139,7 +139,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		var written strings.Builder
 		code, err := hook.spend()
 		if err == nil {
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, writtenSince, runCheck, runCostCheck, recordCheckRun, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, writtenSince, runCheck, runCostCheck, recordCheckRun, readCheckRuns, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 		}
 		report := written.String()
 		var answer hookAnswer
@@ -211,6 +211,23 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		if err := write(policies.Text()); err != nil {
 			return 2, fmt.Errorf("cannot write the policies: %w", err)
+		}
+		return 0, nil
+	}
+	if strings.Join(asked, " ") == "telemetry" {
+		dir, err := commonDir()
+		if err != nil {
+			return 2, fmt.Errorf("cannot find the git directory: %w", err)
+		}
+		records, err := change.ParseCheckRuns(readCheckRuns(dir))
+		if err != nil {
+			return 2, err
+		}
+		lines := json.NewEncoder(stdout)
+		for _, record := range records {
+			if err := lines.Encode(record); err != nil {
+				return 2, fmt.Errorf("cannot write the telemetry: %w", err)
+			}
 		}
 		return 0, nil
 	}
@@ -1849,7 +1866,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 	}
 	if !known {
-		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|init|version|help")
+		return 2, errors.New("usage: aoni next|agree|ask|answer|guard task|guard edit|hook task|hook edit|review|approve|policies|telemetry|init|version|help")
 	}
 	_, code, err := settle(name, command)
 	return code, err

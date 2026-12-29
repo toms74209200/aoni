@@ -149,10 +149,50 @@ func TestRunRecordingCheckRuns(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(runs, tt.wantRuns) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, runs %+v, stderr %q, stdout %q, want %d, %s, runs %+v, stderr %q, stdout %q", got, err, runs, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantRuns, tt.wantStderr, tt.wantStdout)
+			}
+		})
+	}
+}
+
+func TestRunTelemetry(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		dir        string
+		dirErr     error
+		read       map[string]change.LedgerRead
+		stdout     io.Writer
+		want       int
+		wantErr    string
+		wantStdout string
+		wantStderr string
+	}{
+		{name: "when Run with telemetry then returns 0 printing each record as one JSON line in the order read", args: []string{"telemetry"}, dir: "/repo/.git", read: map[string]change.LedgerRead{"/repo/.git": change.Present{Content: []byte(`[{"id":"B2","branch":"add-greeting","change":"c0","started_at_ms":1798506123456,"check_name":"lint","transition":"edit","ended_by":"exit","code":0,"duration_ms":12},{"id":"A1","branch":"add-greeting","change":"c0","started_at_ms":1798506124000,"check_name":"test","transition":"task","ended_by":"signal","code":9,"duration_ms":0}]`)}}, want: 0, wantErr: "<nil>", wantStdout: `{"id":"B2","type":"check-run","change":{"branch":"add-greeting","id":"c0"},"started-at":"2026-12-29T01:02:03.456Z","check":"lint","transition":"edit","outcome":{"exit":0},"duration-ms":12}
+{"id":"A1","type":"check-run","change":{"branch":"add-greeting","id":"c0"},"started-at":"2026-12-29T01:02:04.000Z","check":"test","transition":"task","outcome":{"signal":9},"duration-ms":0}
+`},
+		{name: "when Run with telemetry and no record then returns 0 printing nothing", args: []string{"telemetry"}, dir: "/repo/.git", read: map[string]change.LedgerRead{"/repo/.git": change.Absent{}}, want: 0, wantErr: "<nil>"},
+		{name: "when Run with telemetry that cannot be read then returns 2 with the read error printing nothing", args: []string{"telemetry"}, dir: "/repo/.git", read: map[string]change.LedgerRead{"/repo/.git": change.Unreadable{Err: errors.New("disk failure")}}, want: 2, wantErr: "cannot read the telemetry: disk failure"},
+		{name: "when Run with telemetry outside a repository then returns 2 with the error of git", args: []string{"telemetry"}, dirErr: errors.New("exit status 128"), want: 2, wantErr: "cannot find the git directory: exit status 128"},
+		{name: "when Run with telemetry and an invalid stdout then returns 2 with the write error", args: []string{"telemetry"}, dir: "/repo/.git", read: map[string]change.LedgerRead{"/repo/.git": change.Present{Content: []byte(`[{"id":"A1","ended_by":"exit","code":0}]`)}}, stdout: (*os.File)(nil), want: 2, wantErr: "cannot write the telemetry: invalid argument"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			commonDir := func() (string, error) {
+				return tt.dir, tt.dirErr
+			}
+			readCheckRuns := func(dir string) change.LedgerRead {
+				return tt.read[dir]
+			}
+			var stdout, stderr bytes.Buffer
+
+			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readCheckRuns, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+
+			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
+				t.Errorf("got %d, %v, %q, stderr %q, want %d, %s, %q, stderr %q", got, err, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr)
 			}
 		})
 	}
