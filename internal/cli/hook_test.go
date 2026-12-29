@@ -196,7 +196,7 @@ func TestRunHook(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -214,9 +214,15 @@ const (
 	moveStep
 	releaseStep
 	spendStep
+	traceStep
 )
 
 func TestRunHookTokens(t *testing.T) {
+	type traced struct {
+		dir     string
+		of      change.ChangeName
+		reading change.TokenReading
+	}
 	tests := []struct {
 		name          string
 		args          []string
@@ -232,6 +238,8 @@ func TestRunHookTokens(t *testing.T) {
 		commonDir     func() (string, error)
 		creation      func(string) (change.Creation, error)
 		spending      change.Recording
+		now           time.Time
+		traceErr      error
 		want          int
 		wantStdout    string
 		wantErr       error
@@ -241,6 +249,7 @@ func TestRunHookTokens(t *testing.T) {
 		wantOffsetsAt []string
 		wantLedgerAt  [][]string
 		wantSteps     []hookStep
+		wantTraced    []traced
 	}{
 		{name: "when Run with hook task on a change named by a stop that names a transcript then returns 0 recording the tokens of its ended lines and moving the offset past them", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
@@ -254,7 +263,51 @@ func TestRunHookTokens(t *testing.T) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
-		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep}},
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantRead: []string{"/home/agent/transcript.jsonl"}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/home/agent/transcript.jsonl": 132}}, wantOffsetsAt: []string{"/repo/.git/worktrees/add-greeting"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}, now: time.UnixMilli(1700000000000), wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep, traceStep}, wantTraced: []traced{{dir: "/repo/.git", of: change.ChangeName{Branch: "add-greeting", ID: "0000"}, reading: change.TokenReading{Seen: 1700000000000, Uses: []change.Use{{Model: change.UnnamedModel{}, UsedBy: "agent", Tokens: change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}, Sightings: []change.Sighting{change.Found{State: change.Scoping{Agreeing: change.FirstScope{}}, Seen: 1700000000000, Entered: new(change.Instant(0))}}}}}},
+		{name: "when Run with hook task whose tokens cannot be recorded in the telemetry then returns 0 as without the failure telling it in the report", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n")}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, now: time.UnixMilli(1700000000000), want: 0, wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}, traceErr: errors.New("disk full"), wantStdout: "{\"code\":1,\"report\":\"cannot record the tokens of the stop in the telemetry, which changes nothing else: disk full\\nError: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"cannot record the tokens of the stop in the telemetry, which changes nothing else: disk full\\nError: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/t.jsonl": 132}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep, traceStep}, wantTraced: []traced{{dir: "/repo/.git", of: change.ChangeName{Branch: "add-greeting", ID: "0000"}, reading: change.TokenReading{Seen: 1700000000000, Uses: []change.Use{{Model: change.UnnamedModel{}, UsedBy: "agent", Tokens: change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}, Sightings: []change.Sighting{change.Found{State: change.Scoping{Agreeing: change.FirstScope{}}, Seen: 1700000000000, Entered: new(change.Instant(0))}}}}}},
+		{name: "when Run with hook task on a change by a stop that read no new tokens then returns 0 leaving the telemetry alone", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{}\n")}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, offsets: change.Absent{}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, now: time.UnixMilli(1700000000000), want: 0, wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}, traceErr: errors.New("disk full"), wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-greeting", "0000"}}, wantSpent: []change.Tokens{{}}, wantMoved: []change.Offsets{{"/t.jsonl": 3}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep}},
+		{name: "when Run with hook task on a branch another one replaces before the guard then returns 0 recording the tokens without the state found of the other change", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: []byte("{\"message\":{\"id\":\"msg_1\",\"usage\":{\"input_tokens\":1,\"cache_creation_input_tokens\":2,\"cache_read_input_tokens\":3,\"output_tokens\":4}}}\n")}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, offsets: change.Absent{}, head: func() func() (change.Branches, error) {
+			branches := []string{"add-greeting", "add-farewell"}
+			return func() (change.Branches, error) {
+				current := branches[0]
+				branches = branches[1:]
+				return change.Branches{Current: current}, nil
+			}
+		}(), commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, now: time.UnixMilli(1700000000000), want: 0, wantRead: []string{"/t.jsonl"}, wantOffsetsAt: []string{"/repo/.git"}, wantStdout: "{\"code\":1,\"report\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\",\"systemMessage\":\"Error: the scope of this change is not agreed; aoni guard task leaves Editing only\\n\"}\n", wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}, {"/repo/.git", "add-farewell", "0000"}}, wantSpent: []change.Tokens{{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}, wantMoved: []change.Offsets{{"/t.jsonl": 132}}, wantSteps: []hookStep{holdStep, transcriptStep, readStep, moveStep, releaseStep, spendStep, traceStep}, wantTraced: []traced{{dir: "/repo/.git", of: change.ChangeName{Branch: "add-greeting", ID: "0000"}, reading: change.TokenReading{Seen: 1700000000000, Uses: []change.Use{{Model: change.UnnamedModel{}, UsedBy: "agent", Tokens: change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}}}}}}},
 		{name: "when Run with hook task on the default branch named by a stop that names a transcript then returns 0 moving the offset and recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -451,6 +504,7 @@ func TestRunHookTokens(t *testing.T) {
 			var ledgerAt [][]string
 			var spent []change.Tokens
 			var moved []change.Offsets
+			var told []traced
 			readTranscript := func(path string) (change.Transcripts, error) {
 				steps = append(steps, transcriptStep)
 				read = append(read, path)
@@ -483,6 +537,7 @@ func TestRunHookTokens(t *testing.T) {
 			open := func(dir string, branch string, created change.Known) ledger.Ledger {
 				ledgerAt = append(ledgerAt, []string{dir, branch, created.Entry})
 				return ledger.Ledger{
+					Name: created.Entry,
 					Spend: func(tokens change.Tokens) change.Recording {
 						steps = append(steps, spendStep)
 						spent = append(spent, tokens)
@@ -528,12 +583,20 @@ func TestRunHookTokens(t *testing.T) {
 					},
 				}
 			}
+			recordTokens := func(dir string, of change.ChangeName, reading change.TokenReading) error {
+				steps = append(steps, traceStep)
+				told = append(told, traced{dir: dir, of: of, reading: reading})
+				return tt.traceErr
+			}
+			now := func() time.Time {
+				return tt.now
+			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, recordTokens, nil, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) || !reflect.DeepEqual(steps, tt.wantSteps) {
-				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, steps, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt, tt.wantSteps)
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) || !reflect.DeepEqual(steps, tt.wantSteps) || !reflect.DeepEqual(told, tt.wantTraced) {
+				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, traced %+v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, traced %+v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, steps, told, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt, tt.wantSteps, tt.wantTraced)
 			}
 		})
 	}
