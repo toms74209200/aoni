@@ -173,9 +173,9 @@ func TestParseExited(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			property := func(output []byte, took time.Duration) bool {
-				tt.want.Output, tt.want.Took = output, took
-				return reflect.DeepEqual(ParseExited(tt.status, output, took), tt.want)
+			property := func(output []byte, started int64, took time.Duration) bool {
+				tt.want.Output, tt.want.Started, tt.want.Took = output, time.UnixMilli(started), took
+				return reflect.DeepEqual(ParseExited(tt.status, output, time.UnixMilli(started), took), tt.want)
 			}
 			if err := quick.Check(property, nil); err != nil {
 				t.Error(err)
