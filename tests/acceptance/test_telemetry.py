@@ -22,6 +22,7 @@ from conftest import (
     stop_input,
     subagents_path,
     transcript_path,
+    update_pull_request,
 )
 
 scenarios(str(REPO_ROOT / "features" / "telemetry.feature"))
@@ -38,9 +39,10 @@ RECORD_TYPES = {
     "finding-dispute": "finding-dispute",
     "thread-entry": "thread-entry",
     "workflow-run": "workflow-run",
+    "change-merge": "change-merge",
 }
 
-KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry|workflow-run)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry|workflow-run|change-merge)"
 
 COUNTS = USAGE.replace("?P<", "?P<of_")
 
@@ -379,6 +381,11 @@ def run_next_at_once(aoni_binary, environment, directories, times):
     assert ended == [("", 0)] * len(started), ended
 
 
+@given(parsers.parse('"aoni next" has been run {times:d} times at the same time in each of two worktrees'))
+def next_has_run_at_the_same_time(aoni_binary, workspace, environment, times):
+    run_next_at_once(aoni_binary, environment, (workspace, second_worktree(workspace, environment)), times)
+
+
 @when('the agent runs "aoni telemetry" in another worktree', target_fixture="result")
 def telemetry_in_another_worktree(aoni_binary, workspace, environment):
     worktree = workspace.parent / "worktree"
@@ -535,7 +542,7 @@ def records_all_name_same_change(result):
 
 
 @then(
-    parsers.re(r"the (?P<kind>state-entry|token-usage|workflow-run) record (?P<index>\d+) was seen while the agent ran the command"),
+    parsers.re(r"the (?P<kind>state-entry|token-usage|workflow-run|change-merge) record (?P<index>\d+) was seen while the agent ran the command"),
     converters={"index": int},
 )
 def record_seen_during_run(result, kind, index, ran):
@@ -794,6 +801,72 @@ def run_seen_before(result, first, second):
 def gh_asked_for_decision_alone(fake_gh):
     calls = [call[:2] if call[0] != "api" else call[-1:] for call in fake_calls(fake_gh)]
     assert calls == [["pr", "list"], ["run", "list"], ["repos/{owner}/{repo}/pulls/1/reviews"]], calls
+
+
+@given(parsers.parse("the pull request is the number {number:d} on GitHub"))
+def pull_request_numbered(fake_gh, number):
+    update_pull_request(fake_gh, lambda pr: pr.update({"number": number}))
+
+
+@given(parsers.re(r'the reviews on the pull request were given at (?P<times>"[^"]+"(?:, "[^"]+")* and "[^"]+")'))
+def reviews_given_at(fake_gh, times):
+    """Times every review of the pull request, in the order they were given."""
+
+    def timed(pr):
+        for review, time in zip(pr["reviews"], re.findall(r'"([^"]+)"', times), strict=True):
+            review["submitted_at"] = time
+
+    update_pull_request(fake_gh, timed)
+
+
+@given("the measures of the merged changes can no longer be read")
+def measures_broken(workspace, environment):
+    """Puts a file in place of the directory of the statistics records, before a change is merged."""
+    (git_common_dir(workspace, environment) / "aoni" / "statistics").touch(exist_ok=False)
+
+
+@then(
+    parsers.parse("the change-merge record {index:d} is of the pull request {number:d}, opened when GitHub tells")
+)
+def merge_is_of_pull_request(fake_gh, result, index, number):
+    record = telemetry_record(result, index, "change-merge")
+    (pr,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+    opened = pr["createdAt"].replace("Z", ".000Z")
+    assert (record["pull-request"], record["opened-at"]) == (number, opened), record
+
+
+@then(parsers.parse("the change-merge record {index:d} has {added:d} lines added and {deleted:d} deleted"))
+def merge_has_lines(result, index, added, deleted):
+    record = telemetry_record(result, index, "change-merge")
+    assert record["changed-lines"] == {"added": added, "deleted": deleted}, record
+
+
+@then(parsers.parse("the change-merge record {index:d} has the approval {approval}"))
+def merge_has_approval(result, index, approval):
+    record = telemetry_record(result, index, "change-merge")
+    assert record["approval"] == json.loads(approval), record
+
+
+@then(parsers.parse("the change-merge record {index:d} has {count:d} reviewers"))
+def merge_has_reviewers(result, index, count):
+    record = telemetry_record(result, index, "change-merge")
+    assert record["reviewers"] == count, record
+
+
+@then(
+    parsers.parse(
+        'the change-merge record {index:d} has {count:d} reviewers, the last of whom approved at "{reviewed}"'
+    )
+)
+def merge_was_reviewed(result, index, count, reviewed):
+    record = telemetry_record(result, index, "change-merge")
+    assert (record["reviewers"], record["reviewed-at"]) == (count, reviewed), record
+
+
+@then(parsers.re(rf"aoni has run {NAMES} alone, in this order"))
+def gh_run_alone(fake_gh, names):
+    calls = [" ".join(["gh", *(call[:1] if call[0] == "api" else call[:2])]) for call in fake_calls(fake_gh)]
+    assert calls == re.findall(r'"([^"]+)"', names), calls
 
 
 @then(parsers.parse('stdout does not contain "{text}"'))
