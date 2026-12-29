@@ -153,7 +153,7 @@ func TestRunRecordingCheckRuns(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(runs, tt.wantRuns) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, runs %+v, stderr %q, stdout %q, want %d, %s, runs %+v, stderr %q, stdout %q", got, err, runs, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantRuns, tt.wantStderr, tt.wantStdout)
@@ -291,9 +291,9 @@ func TestRunRecordingStates(t *testing.T) {
 			}
 			nextDecision, stopDeciding := iter.Pull(slices.Values(tt.approved))
 			defer stopDeciding()
-			approvedOnTrunk := func(string, change.Known, change.Approval) (change.Decision, error) {
+			approvedOnTrunk := func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error) {
 				decision, _ := nextDecision()
-				return decision, tt.approvedErr
+				return decision, change.NoAttempts{}, tt.approvedErr
 			}
 			alreadyOnTrunk := func(string, change.Known, change.PR) (change.Decision, error) {
 				return tt.already, nil
@@ -331,7 +331,7 @@ func TestRunRecordingStates(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, nil, nil, nil, changedLines, nil, nil, nil, nil, nil, nil, recordState, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, nil, nil, nil, changedLines, nil, nil, nil, nil, nil, nil, recordState, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(sightings, tt.wantSighting) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, sightings %+v, stderr %q, stdout %q, want %d, %s, sightings %+v, stderr %q, stdout %q", got, err, sightings, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSighting, tt.wantStderr, tt.wantStdout)
@@ -372,7 +372,7 @@ func TestRunTelemetry(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %v, %q, stderr %q, want %d, %s, %q, stderr %q", got, err, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr)
@@ -591,7 +591,7 @@ func TestRunRecordingReviewActs(t *testing.T) {
 			readRules := func(string) ([]change.RuleFile, error) { return nil, nil }
 			var stdout, stderr bytes.Buffer
 
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, writtenByChange, writtenSince, nil, nil, nil, recordState, nil, recordReviewAct, nil, nil, nil, nil, readPolicies, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, writtenByChange, writtenSince, nil, nil, nil, recordState, nil, recordReviewAct, nil, nil, nil, nil, nil, readPolicies, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
@@ -783,7 +783,176 @@ func TestRunRecordingThreadEntries(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, recordState, nil, nil, recordThreadEntry, nil, nil, nil, readPolicies, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, recordState, nil, nil, recordThreadEntry, nil, nil, nil, nil, readPolicies, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+
+			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
+				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
+			}
+		})
+	}
+}
+
+func TestRunRecordingWorkflowRuns(t *testing.T) {
+	type look struct {
+		Decision change.Decision
+		Attempts change.AttemptsRead
+		Err      error
+	}
+	type noted struct {
+		State    string
+		Attempts change.Attempts
+		Seen     change.Instant
+	}
+	tests := []struct {
+		name       string
+		of         change.ChangeName
+		start      time.Time
+		tick       time.Duration
+		args       []string
+		decisions  string
+		reviews    change.Count
+		findings   string
+		approval   string
+		tree       string
+		looks      []look
+		mergeErr   error
+		recordErr  error
+		settings   string
+		random     float64
+		stderr     io.Writer
+		want       int
+		wantErr    string
+		wantNoted  []noted
+		wantStderr string
+		wantStdout string
+	}{
+		{name: "when Run with next and an attempt then returns 0 recording it before the state found from it", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}}}, want: 0, wantErr: "<nil>", wantNoted: []noted{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Seen: 1000}, {State: "Editing", Seen: 2000}}, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next and no attempt then returns 0 recording the state alone", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.NoAttempts{}}}, want: 0, wantErr: "<nil>", wantNoted: []noted{{State: "Editing", Seen: 1000}}, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next --wait then returns 0 recording the attempts of each look before its state", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next", "--wait"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Waiting{Approval: change.Approval{By: change.ApprovedByUnknown{}}, Since: time.UnixMilli(1000), For: change.MergeUnknown{}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}}, {Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "test", Run: 2}}}}, want: 0, wantErr: "<nil>", wantNoted: []noted{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Seen: 2000}, {State: "PR", Seen: 3000}, {Attempts: change.Attempts{First: change.RunAttempt{Workflow: "test", Run: 2}}, Seen: 7000}, {State: "Editing", Seen: 8000}}, wantStderr: "waiting for GitHub to find whether the pull request conflicts; checking again in 15s\n", wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next and a failure after the runs were read then returns 2 recording the attempt", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Err: errors.New("exit status 1")}}, want: 2, wantErr: "exit status 1", wantNoted: []noted{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Seen: 1000}}},
+		{name: "when Run with next and a failed merge then returns 2 recording the attempt", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.MergeNow{Number: 7, Merged: change.Merged{By: change.ApprovedByUnknown{}}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}}}, mergeErr: errors.New("exit status 1"), want: 2, wantErr: "cannot merge the pull request 7: exit status 1", wantNoted: []noted{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Seen: 1000}, {State: "PR", Seen: 2000}}},
+		{name: "when Run with next and an attempt that cannot be recorded then returns 0 as without the failure naming the workflow on stderr", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}}}, recordErr: errors.New("disk full"), want: 0, wantErr: "<nil>", wantNoted: []noted{{State: "Editing", Seen: 2000}}, wantStderr: "cannot record the runs of the workflows [\"build\"] in the telemetry, which changes nothing else: disk full\n", wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next and attempts that gh does not tell then returns 0 as without them telling why on stderr", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.UntoldAttempts{Err: errors.New("gh does not give the number")}}}, want: 0, wantErr: "<nil>", wantNoted: []noted{{State: "Editing", Seen: 1000}}, wantStderr: "gh does not give the number\n", wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next and an attempt that cannot be recorded before a failure then returns 2 with the failure naming the workflow on stderr", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}, Err: errors.New("exit status 1")}}, recordErr: errors.New("disk full"), want: 2, wantErr: "exit status 1", wantStderr: "cannot record the runs of the workflows [\"build\"] in the telemetry, which changes nothing else: disk full\n"},
+		{name: "when Run with next and neither the telemetry nor stderr to write to then returns 2 with the write error", of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, start: time.UnixMilli(1000), tick: time.Second, args: []string{"next"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, reviews: change.Counted{Entries: 1}, findings: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", looks: []look{{Decision: change.Settled{State: change.Failing{Fault: change.Conflicted{Base: "master"}}}, Attempts: change.Attempts{First: change.RunAttempt{Workflow: "build", Run: 1}}}}, recordErr: errors.New("disk full"), stderr: (*os.File)(nil), want: 2, wantErr: "cannot report what the telemetry was left without: invalid argument", wantNoted: []noted{{State: "Editing", Seen: 2000}}, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":null,\"conflict\":{\"base\":\"master\"},\"reviews\":null,\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			none := func() change.Count {
+				return change.Counted{}
+			}
+			reviewed := func() change.Count {
+				return tt.reviews
+			}
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Name: tt.of.ID,
+					Hold: func() change.Holding {
+						return change.Held{Release: func() error {
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return change.Present{Content: []byte(tt.decisions)}
+					},
+					LegacyDone: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked:    none,
+					Answered: none,
+					Stopped:  none,
+					Directed: none,
+					Rounds:   reviewed,
+					Reviewed: reviewed,
+					Findings: func(change.ReviewIndex) change.LedgerRead {
+						return change.Present{Content: []byte(tt.findings)}
+					},
+					Resolved: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
+					Failures: func(change.Round, change.NextDirection) change.Count {
+						return change.Counted{}
+					},
+					Approval: func(change.ReviewIndex) change.LedgerRead {
+						return change.Present{Content: []byte(tt.approval)}
+					},
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
+					Disputed: func(change.ReviewIndex, change.FindingID) change.LedgerRead {
+						return change.Absent{}
+					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					Record: func(change.Decisions) change.Recording {
+						return change.Recorded{}
+					},
+					Statistics: none,
+					Measure: func(change.StatisticIndex, change.Records) change.Recording {
+						return change.Recorded{}
+					},
+					Spent: func() ([][]byte, error) {
+						return nil, nil
+					},
+				}
+			}
+			head := func() (change.Branches, error) {
+				return change.Branches{Current: tt.of.Branch}, nil
+			}
+			commonDir := func() (string, error) {
+				return tt.name, nil
+			}
+			creation := func(string) (change.Creation, error) {
+				return change.Known{}, nil
+			}
+			tree := func() (string, error) {
+				return tt.tree, nil
+			}
+			nextLook, stopLooking := iter.Pull(slices.Values(tt.looks))
+			defer stopLooking()
+			approvedOnTrunk := func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error) {
+				seen, _ := nextLook()
+				return seen.Decision, seen.Attempts, seen.Err
+			}
+			mergePullRequest := func(change.PullRequestNumber, change.MergeMethod) error {
+				return tt.mergeErr
+			}
+			readSettings := func(string) ([]byte, error) {
+				return []byte(tt.settings), nil
+			}
+			var got []noted
+			recordState := func(_ string, _ change.ChangeName, sighting change.Sighting) error {
+				entries, err := sighting.Entries(nil)
+				for _, entry := range entries {
+					got = append(got, noted{State: entry.State, Seen: entry.Seen})
+				}
+				return err
+			}
+			recordWorkflowRuns := func(dir string, of change.ChangeName, seen change.Instant, attempts change.Attempts) error {
+				if tt.recordErr == nil && dir == tt.name && of == tt.of {
+					got = append(got, noted{Attempts: attempts, Seen: seen})
+				}
+				return tt.recordErr
+			}
+			drop := func(string, string) change.Dropping {
+				return change.Dropped{}
+			}
+			clock := tt.start
+			now := func() time.Time {
+				told := clock
+				clock = clock.Add(tt.tick)
+				return told
+			}
+			random := func() float64 {
+				return tt.random
+			}
+			lookupEnv := func(string) (string, bool) {
+				return tt.settings, false
+			}
+			var stdout, stderr bytes.Buffer
+
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, nil, mergePullRequest, readSettings, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, recordState, nil, nil, nil, recordWorkflowRuns, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, nil, &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
