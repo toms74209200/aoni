@@ -21,11 +21,11 @@ type ShellEnd interface {
 }
 
 type ShellExited struct {
-	Code int
+	Code int `json:"exit"`
 }
 
 type ShellKilled struct {
-	Signal syscall.Signal
+	Signal syscall.Signal `json:"signal"`
 }
 
 func (ShellExited) shellEnd() {}

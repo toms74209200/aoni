@@ -1,2 +1,6 @@
 github.com/BurntSushi/toml parses the TOML of the task checks in .shampoo/checks (docs/requirements.md: configuration files are TOML); it has no dependencies of its own
 go.yaml.in/yaml/v3 parses the YAML of the workflows in .github/workflows, as shampoo's workflow.Parse does with the same module; it imports no other module
+github.com/ncruces/go-sqlite3 reads and writes the SQLite database of the telemetry (#777: a local embedded database); SQLite translated to Go, so the binary stays one file and builds without cgo
+github.com/ncruces/go-sqlite3-wasm/v6 holds the SQLite code itself, which go-sqlite3 calls; it imports no other module
+github.com/ncruces/julianday converts between the times of Go and the Julian days SQLite counts time in, for go-sqlite3; it imports no other module
+golang.org/x/sys makes the system calls the standard library does not offer for go-sqlite3, such as the locks on the database file; it imports no other module
