@@ -51,10 +51,10 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 `aoni next` exits 1 on the default branch and on a detached HEAD: neither represents a change. To start a change, switch to the default branch, `git pull`, and create a branch (`git switch -c <branch>`); do not take the default branch in after that until `fix-pr` reports `conflict`, and then merge it, never rebase. A branch with no recorded change starts in Scoping.
 
 ### `Scoping`
-- Agree with the human on the scope, the done-when, the approach, and the commit plan (G1).
+- Agree with the human on the scope, the done-when, the approach, the commit plan, why this scope and approach, and what else was considered and why not (G1).
 - Once the human agrees, record their decisions:
   ```sh
-  echo '{"scope": "...", "done_when": ["..."], "approach": "...", "commit_plan": ["..."]}' | aoni agree
+  echo '{"scope": "...", "done_when": ["..."], "approach": "...", "commit_plan": ["..."], "why": "...", "why_not": "..."}' | aoni agree
   ```
   - Every decision is required and must be non-empty; `done_when` and `commit_plan` are lists of strings.
   - Add `"skip_human_review": true` only when the human agreed to it. It lowers only the rules whose `human_review` is `"agreed"`.
