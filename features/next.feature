@@ -46,7 +46,8 @@ Feature: Telling the agent the state of the change
 
   Once it is pushed, aoni reads the checks of the pull request as shampoo
   does, with
-  "gh run list --branch <branch> --limit 200 --json workflowName,headSha,status,conclusion,url,createdAt,updatedAt".
+  "gh run list --branch <branch> --limit 200 --json workflowName,headSha,status,conclusion,url,createdAt,updatedAt,databaseId,attempt,startedAt,event",
+  the last four for the telemetry alone (telemetry.feature).
   The workflows expected are those of .github/workflows/*.yml and
   .github/workflows/*.yaml that run on pull_request and whose filters
   under pull_request match the pull request; a workflow without a name is
