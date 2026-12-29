@@ -8,11 +8,15 @@ from pathlib import Path
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import (
+    FINDINGS,
     REPO_ROOT,
     SESSION,
     USAGE,
     creation,
+    mark_for_review,
     message,
+    must_of_the_round,
+    run_review,
     run_with_input,
     stop_input,
     subagents_path,
@@ -24,9 +28,16 @@ scenarios(str(REPO_ROOT / "features" / "telemetry.feature"))
 SQLITE_HEADER = b"SQLite format 3\0"
 
 
-RECORD_TYPES = {"telemetry": "check-run", "state-entry": "state-entry", "token-usage": "token-usage"}
+RECORD_TYPES = {
+    "telemetry": "check-run",
+    "state-entry": "state-entry",
+    "token-usage": "token-usage",
+    "agent-review": "agent-review",
+    "finding-settlement": "finding-settlement",
+    "finding-dispute": "finding-dispute",
+}
 
-KIND = r"(?P<kind>telemetry|state-entry|token-usage)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute)"
 
 COUNTS = USAGE.replace("?P<", "?P<of_")
 
@@ -85,6 +96,77 @@ def run_with_transcript(aoni_binary, workspace, environment, arguments):
     return run_with_input(
         aoni_binary, workspace, environment, arguments.split(), stop_input(transcript_path(workspace))
     )
+
+
+@given(parsers.parse('the agent has run "aoni {arguments}" with the input {given_input}'), target_fixture="ran")
+def aoni_has_run_with_input(aoni_binary, workspace, environment, arguments, given_input):
+    """Runs aoni with the input, whatever it exits with, and gives the times just before and just after the run."""
+    before = datetime.now(timezone.utc)
+    run_with_input(aoni_binary, workspace, environment, arguments.split(), given_input)
+    return before, datetime.now(timezone.utc)
+
+
+POLICY_SHAPES = {
+    "": "",
+    " for review": "review = true\n",
+    " not for review": "review = false\n",
+    " that is not TOML": "review = true\ntext = 'unclosed\n",
+}
+
+
+@given(parsers.re(r'a policy "(?P<policy>[^"]+)"(?P<shape>| for review| not for review| that is not TOML)$'))
+def policy(workspace, policy, shape):
+    """Writes .shampoo/policies/<policy>.toml in the working tree with a text and the shape named."""
+    path = workspace / ".shampoo" / "policies" / f"{policy}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{POLICY_SHAPES[shape]}text = 'The policy {policy}.'\n")
+
+
+@given(
+    parsers.parse(
+        'the review has found a must finding of the policy "{first}", one of the policy "{second}", '
+        "a task finding, an imo finding and a nit finding"
+    )
+)
+def review_found_every_severity(aoni_binary, workspace, environment, first, second):
+    """Records a review of a finding of each severity, whose first must finding also names the places that cause it."""
+    mark_for_review(workspace, (first, second))
+    must = must_of_the_round(aoni_binary, workspace, environment)
+    findings = [
+        {**must, "policy": first, "caused_by": must["at"]},
+        {**must, "policy": second},
+        FINDINGS["task"],
+        FINDINGS["imo"],
+        FINDINGS["nit"],
+    ]
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": findings}))
+    assert result.returncode == 0, result.stderr
+
+
+@given(parsers.parse("the review has found the must finding {finding_id:d} left unfixed"))
+def review_found_left_unfixed(aoni_binary, workspace, environment, finding_id):
+    finding = {**FINDINGS["must"], "repeats": finding_id}
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": [finding]}))
+    assert result.returncode == 0, result.stderr
+
+
+@given("the review has found no findings, but git could not keep its tree")
+def review_with_tree_not_kept(aoni_binary, workspace, environment):
+    """Holds a lock file in the place of the ref of the review, the second of the change, as a git that is writing it does."""
+    kept = subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname)", "refs/aoni/changes/"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    (first,) = kept
+    lock = git_common_dir(workspace, environment) / f"{first.removesuffix('/0')}/1.lock"
+    lock.touch()
+    result = run_review(aoni_binary, workspace, environment, json.dumps({"findings": []}))
+    assert result.returncode == 2, result.stderr
+    lock.unlink()
 
 
 def add_message(path, entry):
@@ -196,8 +278,7 @@ def stdout_noted(aoni_binary, workspace, environment, arguments):
     return result.stdout
 
 
-def telemetry_files(workspace, environment):
-    """Gives the path of the one SQLite database under the git common directory and its files, found by its header, not its name."""
+def git_common_dir(workspace, environment):
     common = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=workspace,
@@ -206,7 +287,12 @@ def telemetry_files(workspace, environment):
         capture_output=True,
         text=True,
     ).stdout.strip()
-    files = [path for path in Path(common).rglob("*") if path.is_file()]
+    return Path(common)
+
+
+def telemetry_files(workspace, environment):
+    """Gives the path of the one SQLite database under the git common directory and its files, found by its header, not its name."""
+    files = [path for path in git_common_dir(workspace, environment).rglob("*") if path.is_file()]
     (database,) = [path for path in files if path.read_bytes().startswith(SQLITE_HEADER)]
     return database, list(database.parent.glob(f"{database.name}*"))
 
@@ -541,6 +627,67 @@ def token_records_add_up(result, input, creation, read, output):
     want = tokens_of(input, creation, read, output)
     records = telemetry_records(result, "token-usage")
     assert {key: sum(record["tokens"][key] for record in records) for key in want} == want, result.stdout
+
+
+@then(
+    parsers.re(
+        r"the (?P<kind>agent-review|finding-settlement|finding-dispute) record (?P<index>\d+) "
+        r"was recorded while the agent ran the command"
+    ),
+    converters={"index": int},
+)
+def record_recorded_during_run(result, kind, index, ran):
+    """A time to the millisecond may fall up to a millisecond before the time it was taken at."""
+    record = telemetry_record(result, index, kind)
+    before, after = ran
+    assert before - timedelta(milliseconds=1) <= time_of(record, "recorded-at") <= after, (before, record, after)
+
+
+@then(
+    parsers.parse(
+        "the agent-review record {index:d} was recorded at least {least:d} milliseconds after the agent started the command"
+    )
+)
+def review_recorded_after(result, index, least, ran):
+    record = telemetry_record(result, index, "agent-review")
+    before, _ = ran
+    assert time_of(record, "recorded-at") >= before + timedelta(milliseconds=least - 1), (before, record)
+
+
+@then(parsers.parse("the agent-review record {index:d} is of the review {review:d}"))
+def record_is_of_review(result, index, review):
+    record = telemetry_record(result, index, "agent-review")
+    assert record["review"] == review, record
+
+
+@then(parsers.parse("the agent-review record {index:d} has the policies {policies}"))
+def record_has_policies(result, index, policies):
+    record = telemetry_record(result, index, "agent-review")
+    assert record["policies"] == json.loads(policies), record
+
+
+@then(parsers.parse("the agent-review record {index:d} has the findings {findings}"))
+def record_has_findings(result, index, findings):
+    record = telemetry_record(result, index, "agent-review")
+    assert record["findings"] == json.loads(findings), record
+
+
+@then(
+    parsers.re(
+        r"the (?P<kind>finding-settlement|finding-dispute) record (?P<index>\d+) "
+        r"is of the finding (?P<finding>\d+) of the review (?P<review>\d+)"
+    ),
+    converters={"index": int, "finding": int, "review": int},
+)
+def record_is_of_finding(result, kind, index, finding, review):
+    record = telemetry_record(result, index, kind)
+    assert (record["review"], record["finding"]) == (review, finding), record
+
+
+@then(parsers.parse('the finding-settlement record {index:d} has the resolution "{resolution}"'))
+def record_has_resolution(result, index, resolution):
+    record = telemetry_record(result, index, "finding-settlement")
+    assert record["resolution"] == resolution, record
 
 
 @then(parsers.parse('stdout does not contain "{text}"'))
