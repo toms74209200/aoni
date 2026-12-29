@@ -240,16 +240,6 @@ def subagent_transcript_of_type(workspace, kind, description, input, creation, r
     )
 
 
-@given(parsers.parse('what "aoni {arguments}" prints has been noted'), target_fixture="noted")
-def stdout_noted(aoni_binary, workspace, environment, arguments):
-    result = subprocess.run(
-        [str(aoni_binary), *arguments.split()], cwd=workspace, env=environment, capture_output=True, text=True
-    )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout != ""
-    return result.stdout
-
-
 @given("the telemetry can be read and written again")
 def telemetry_repaired(kept_telemetry):
     """Puts the files of the telemetry back as they were in place of the directory."""
@@ -306,11 +296,6 @@ def stdout_holds_records(result, count, kind):
 @then("stdout starts with what was noted")
 def stdout_starts_with_noted(result, noted):
     assert result.stdout.startswith(noted), result.stdout
-
-
-@then("stdout is what was noted")
-def stdout_is_noted(result, noted):
-    assert result.stdout == noted, result.stdout
 
 
 @then(
