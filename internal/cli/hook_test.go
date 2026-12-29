@@ -231,7 +231,7 @@ func TestRunHookTokens(t *testing.T) {
 		transcript    func(string) (change.Transcripts, error)
 		gitDir        func() (string, error)
 		offsets       change.LedgerRead
-		holdErr       error
+		refused       []change.Holding
 		releaseErr    error
 		moveErr       error
 		head          func() (change.Branches, error)
@@ -476,13 +476,26 @@ func TestRunHookTokens(t *testing.T) {
 			return change.Transcripts{path: nil}, nil
 		}, gitDir: func() (string, error) {
 			return "/repo/.git", nil
-		}, holdErr: errors.New("no locks available"), head: func() (change.Branches, error) {
+		}, refused: []change.Holding{change.Unheld{Err: errors.New("no locks available")}}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
 			return "/repo/.git", nil
 		}, creation: func(string) (change.Creation, error) {
 			return change.Known{Entry: "0000"}, nil
 		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: cannot hold the offsets of the transcripts: no locks available\\n\",\"systemMessage\":\"Error: cannot hold the offsets of the transcripts: no locks available\\n\"}\n", wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep}},
+		{name: "when Run with hook task whose offsets are not held then returns 0 showing the failure of aoni reading and recording nothing", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
+			return fstest.MapFS{"stdin": {}}.Stat("stdin")
+		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
+			return change.Transcripts{path: nil}, nil
+		}, gitDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, refused: []change.Holding{nil}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000"}, nil
+		}, spending: change.Recorded{}, want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the offsets of the transcripts were not held: \\u003cnil\\u003e\\n\",\"systemMessage\":\"Error: the offsets of the transcripts were not held: \\u003cnil\\u003e\\n\"}\n", wantOffsetsAt: []string{"/repo/.git"}, wantLedgerAt: [][]string{{"/repo/.git", "add-greeting", "0000"}}, wantSteps: []hookStep{holdStep}},
 		{name: "when Run with hook task whose offsets cannot be released then returns 0 showing the failure of aoni recording no tokens", args: []string{"hook", "task"}, stat: func() (fs.FileInfo, error) {
 			return fstest.MapFS{"stdin": {}}.Stat("stdin")
 		}, stdin: strings.NewReader(`{"transcript_path":"/t.jsonl"}`), transcript: func(path string) (change.Transcripts, error) {
@@ -515,8 +528,8 @@ func TestRunHookTokens(t *testing.T) {
 				return ledger.Offsets{
 					Hold: func() change.Holding {
 						steps = append(steps, holdStep)
-						if tt.holdErr != nil {
-							return change.Unheld{Err: tt.holdErr}
+						for _, holding := range tt.refused {
+							return holding
 						}
 						return change.Held{Release: func() error {
 							steps = append(steps, releaseStep)
