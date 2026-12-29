@@ -100,7 +100,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					offsets, err = change.ParseOffsets(kept.Read())
 					if err == nil {
 						var moved change.Offsets
-						tokens, moved = offsets.Read(transcripts)
+						tokens, _, moved = offsets.Read(t, transcripts)
 						if moveErr := kept.Move(moved); moveErr != nil {
 							err = fmt.Errorf("cannot keep where the stop finished reading the transcript %q: %w", t.Path, moveErr)
 						}
