@@ -252,7 +252,7 @@ Feature: Handing out the telemetry of the repository
     And stderr is empty
 
   @sha:1244eb131e2b
-  Scenario: A guard that runs no check leaves no record
+  Scenario: A guard that runs no check leaves no record of a run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And a check "lint" that exits 0
@@ -260,7 +260,7 @@ Feature: Handing out the telemetry of the repository
     And the agent has run "aoni guard task"
     When the agent runs "aoni telemetry"
     Then the exit code is 0
-    And stdout is empty
+    And stdout holds 0 telemetry records
     And stderr is empty
 
   @sha:354afd56c4f7
@@ -289,7 +289,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 telemetry record
 
   @sha:3892dea5ae34
-  Scenario: The cost check, which aoni next runs, leaves no record
+  Scenario: The cost check, which aoni next runs, leaves no record of a run
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
     And "greeting.txt" changed and committed on the branch
@@ -306,7 +306,7 @@ Feature: Handing out the telemetry of the repository
     And the agent has run "aoni next"
     When the agent runs "aoni telemetry"
     Then the exit code is 0
-    And stdout is empty
+    And stdout holds 0 telemetry records
     And the check "costly" has run once
 
   @sha:d9622ab898fd

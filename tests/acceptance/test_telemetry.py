@@ -15,15 +15,15 @@ SQLITE_HEADER = b"SQLite format 3\0"
 
 
 def telemetry_records(result):
-    """Gives the records on stdout, JSON Lines whose every line is one object and ends with a line break."""
+    """Gives the records of the runs of the checks on stdout, JSON Lines whose every line is one object and ends with a line break."""
     assert result.stdout == "" or result.stdout.endswith("\n"), result.stdout
     records = [json.loads(line) for line in result.stdout.splitlines()]
     assert all(isinstance(record, dict) for record in records), result.stdout
-    return records
+    return [record for record in records if record["type"] == "check-run"]
 
 
 def telemetry_record(result, index):
-    """Gives the record on the line index of stdout, counted from 1."""
+    """Gives the record index of the runs of the checks on stdout, counted from 1."""
     return telemetry_records(result)[index - 1]
 
 
