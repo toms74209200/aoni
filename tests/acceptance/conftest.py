@@ -1525,9 +1525,42 @@ def pull_request_open_before_head(fake_gh, workspace, environment, branch):
     write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment, "HEAD~"))])
 
 
+@given(parsers.parse('the pull request of the branch "{branch}" is open with a commit after the branch head'))
+def pull_request_open_after_head(fake_gh, workspace, environment, branch):
+    after = subprocess.run(
+        ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Pushed from elsewhere"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    commits = [commit(workspace, environment), commit(workspace, environment, after)]
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", commits, files=changed_files(workspace, environment))])
+
+
 @given(parsers.parse('the branch "{branch}" has no pull request'))
 def no_pull_request(fake_gh, branch):
     write_fake_gh(fake_gh, [])
+
+
+def update_pull_request(fake_gh, change):
+    """Applies change to the one pull request the fake gh knows, as GitHub would give it from then on."""
+    github = json.loads((fake_gh / "github.json").read_text())
+    (pr,) = github["pull_requests"]
+    change(pr)
+    (fake_gh / "github.json").write_text(json.dumps(github))
+
+
+@given("the pull request has been merged on GitHub")
+def pull_request_merged_on_github(fake_gh):
+    """Makes gh give the pull request merged, as when a human merged it before aoni next."""
+
+    def merged(pr):
+        pr["state"] = "MERGED"
+        pr["mergeable"] = "UNKNOWN"
+
+    update_pull_request(fake_gh, merged)
 
 
 def tree_of(workspace, environment, revision):
@@ -1634,6 +1667,16 @@ def workflow_on_pull_requests(workspace, environment, name):
     commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  pull_request:\n{WORKFLOW_JOBS}")
 
 
+@given(parsers.parse('a workflow "{name}" on pushes committed on the branch'))
+def workflow_on_pushes(workspace, environment, name):
+    commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  push:\n{WORKFLOW_JOBS}")
+
+
+@given(parsers.parse('a workflow file "{file}" committed on the branch with'))
+def workflow_file(workspace, environment, file, docstring):
+    commit_workflow(workspace, environment, file, f"{docstring}\n{WORKFLOW_JOBS}")
+
+
 RUN_COMMIT = r"(?P<on>the branch head|the commit before the branch head|the last commit of the pull request|a commit outside the pull request)"
 
 
@@ -1681,6 +1724,12 @@ def workflow_concluded(fake_gh, workspace, environment, workflow, conclusion, nu
     add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "completed", conclusion))
 
 
+@given(parsers.re(rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT}'))
+def workflow_running(fake_gh, workspace, environment, workflow, number, on):
+    sha = run_commit(fake_gh, workspace, environment, on)
+    add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "in_progress", ""))
+
+
 @given(
     parsers.re(
         rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT} for the first '
@@ -1692,6 +1741,16 @@ def workflow_running_then_concluded(fake_gh, workspace, environment, workflow, n
     sha = run_commit(fake_gh, workspace, environment, on)
     concluded = run(workspace, environment, workflow, int(number), sha, "completed", conclusion)
     add_fake_run(fake_gh, {**concluded, "running_for": int(lists)})
+
+
+@given('the "gh api" command fails for the reviews')
+def gh_api_reviews_fails(fake_gh):
+    fail_fake_reviews(fake_gh, "HTTP 502: Bad Gateway (https://api.github.com/repos/octo/greeting/pulls/1/reviews)")
+
+
+@given('the "gh pr merge" command fails')
+def gh_pr_merge_fails(fake_gh):
+    fail_fake_pr_merge(fake_gh, "X Pull request octo/greeting#1 is not mergeable: the merge commit cannot be cleanly created.")
 
 
 @given(parsers.parse("the intervals of the wait are scaled by {scale}"))
@@ -1837,6 +1896,12 @@ def recorded(workspace, environment, branch):
     of_change = [record for record in records if record.get("change") == branch and "creation" in record]
     assert len(of_change) == 1, records
     return of_change[0]
+
+
+@then(parsers.parse('the measures recorded for the change "{branch}" hold "{measure}" at {value:d}'))
+def recorded_measure(workspace, environment, branch, measure, value):
+    record = recorded(workspace, environment, branch)
+    assert record.get(measure) == value, record
 
 
 @then(parsers.re(r'the measures recorded for the change "(?P<branch>[^"]+)" hold ' + USAGE))

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, add_fake_run, changed_files, commit, fake_calls, mark_for_review, pull_request, write_fake_gh
+from conftest import AGREED_DECISIONS, ANSWER, FINDINGS, QUESTION, REPO_ROOT, add_fake_run, changed_files, commit, fake_calls, mark_for_review, pull_request, update_pull_request, write_fake_gh
 from replay import replayed
 
 scenarios(str(REPO_ROOT / "features" / "measure.feature"))
@@ -533,14 +533,6 @@ def gh_issue_not_run(fake_gh):
     assert not [call for call in calls if call[:1] == ["issue"]], calls
 
 
-@then(parsers.parse('the measures recorded for the change "{branch}" hold "{measure}" at {value:d}'))
-def recorded_measure(workspace, environment, branch, measure, value):
-    records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
-    recorded = [record for record in records if record.get("change") == branch and "creation" in record]
-    assert len(recorded) == 1, records
-    assert recorded[0].get(measure) == value, recorded[0]
-
-
 @then(parsers.parse('the measures recorded for the change "{branch}" hold the "approval" {approval}'))
 def recorded_approval(workspace, environment, branch, approval):
     records = [json.loads(path.read_text()) for path in statistics(workspace, environment)]
@@ -678,14 +670,6 @@ def minutes_ago(minutes):
     return datetime.fromtimestamp(time.time() - float(minutes) * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def update_pull_request(fake_gh, change):
-    """Applies change to the one pull request the fake gh knows, as GitHub would give it from then on."""
-    github = json.loads((fake_gh / "github.json").read_text())
-    (pr,) = github["pull_requests"]
-    change(pr)
-    (fake_gh / "github.json").write_text(json.dumps(github))
-
-
 @given("a commit has been pushed to the pull request after the branch head")
 def commit_pushed_after_head(fake_gh, workspace, environment):
     """Makes gh give a commit after the branch head as the last of the pull request, as when CI pushes one."""
@@ -772,17 +756,6 @@ def reviewed_ago(fake_gh, workspace, environment, reviewer, review, revision, mi
         )
 
     update_pull_request(fake_gh, reviewed)
-
-
-@given("the pull request has been merged on GitHub")
-def pull_request_merged_on_github(fake_gh):
-    """Makes gh give the pull request merged, as when a human merged it before aoni next."""
-
-    def merged(pr):
-        pr["state"] = "MERGED"
-        pr["mergeable"] = "UNKNOWN"
-
-    update_pull_request(fake_gh, merged)
 
 
 @then(parsers.parse('the measures recorded for the change "{branch}" hold no "{key}"'))
