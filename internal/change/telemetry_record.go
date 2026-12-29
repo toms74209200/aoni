@@ -83,6 +83,20 @@ type ThreadEntryRecord struct {
 	EntryFields
 }
 
+type WorkflowRunRecord struct {
+	ID         string       `json:"id"`
+	Type       string       `json:"type"`
+	Change     ChangeName   `json:"change"`
+	SeenAt     Instant      `json:"seen-at"`
+	Workflow   WorkflowName `json:"workflow"`
+	Event      string       `json:"event"`
+	Run        RunID        `json:"run"`
+	Conclusion string       `json:"conclusion"`
+	CreatedAt  Instant      `json:"created-at"`
+	StartedAt  Instant      `json:"started-at"`
+	UpdatedAt  Instant      `json:"updated-at"`
+}
+
 func (CheckRunRecord) telemetryRecord()          {}
 func (StateEntryRecord) telemetryRecord()        {}
 func (TokenUsageRecord) telemetryRecord()        {}
@@ -90,6 +104,7 @@ func (AgentReviewRecord) telemetryRecord()       {}
 func (FindingSettlementRecord) telemetryRecord() {}
 func (FindingDisputeRecord) telemetryRecord()    {}
 func (ThreadEntryRecord) telemetryRecord()       {}
+func (WorkflowRunRecord) telemetryRecord()       {}
 
 func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 	switch r := read.(type) {
@@ -144,6 +159,16 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 				Thread     int             `json:"thread"`
 				Entry      json.RawMessage `json:"entry"`
 			} `json:"thread_entry"`
+			WorkflowRun *struct {
+				SeenAt     Instant      `json:"seen_at_ms"`
+				Workflow   WorkflowName `json:"workflow"`
+				Event      string       `json:"event"`
+				Run        RunID        `json:"run"`
+				Conclusion string       `json:"conclusion"`
+				CreatedAt  Instant      `json:"created_at_ms"`
+				StartedAt  Instant      `json:"started_at_ms"`
+				UpdatedAt  Instant      `json:"updated_at_ms"`
+			} `json:"workflow_run"`
 		}
 		if err := json.Unmarshal(r.Content, &rows); err != nil {
 			return nil, fmt.Errorf("the telemetry is broken: its records are not a list of rows: %w", err)
@@ -230,6 +255,9 @@ func ParseTelemetryRecords(read LedgerRead) ([]TelemetryRecord, error) {
 					return nil, fmt.Errorf("the telemetry is broken: the entry %q of a thread: %w", row.ID, err)
 				}
 				records = append(records, ThreadEntryRecord{ID: row.ID, Type: "thread-entry", Change: of, RecordedAt: said.RecordedAt, Review: review, Thread: thread, EntryFields: entry.Fields()})
+			case row.WorkflowRun != nil:
+				run := row.WorkflowRun
+				records = append(records, WorkflowRunRecord{ID: row.ID, Type: "workflow-run", Change: of, SeenAt: run.SeenAt, Workflow: run.Workflow, Event: run.Event, Run: run.Run, Conclusion: run.Conclusion, CreatedAt: run.CreatedAt, StartedAt: run.StartedAt, UpdatedAt: run.UpdatedAt})
 			default:
 				return nil, fmt.Errorf("the telemetry is broken: the record %q is of no kind aoni records", row.ID)
 			}
