@@ -3,13 +3,39 @@ package change
 import (
 	"errors"
 	"fmt"
+	"syscall"
 	"time"
 )
 
 type Exited struct {
-	Code   int
-	Output []byte
-	Took   time.Duration
+	Code    int
+	Output  []byte
+	Started time.Time
+	Took    time.Duration
+	end     ShellEnd
+}
+
+//sumtype:decl
+type ShellEnd interface {
+	shellEnd()
+}
+
+type ShellExited struct {
+	Code int `json:"exit"`
+}
+
+type ShellKilled struct {
+	Signal syscall.Signal `json:"signal"`
+}
+
+func (ShellExited) shellEnd() {}
+func (ShellKilled) shellEnd() {}
+
+func ParseExited(status syscall.WaitStatus, output []byte, started time.Time, took time.Duration) Exited {
+	if status.Signaled() {
+		return Exited{Code: status.ExitStatus(), Output: output, Started: started, Took: took, end: ShellKilled{Signal: status.Signal()}}
+	}
+	return Exited{Code: status.ExitStatus(), Output: output, Started: started, Took: took, end: ShellExited{Code: status.ExitStatus()}}
 }
 
 //sumtype:decl

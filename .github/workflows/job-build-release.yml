@@ -1,0 +1,50 @@
+name: Job - Build release binaries
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - name: aoni-linux-x86_64
+            runner: ubuntu-latest
+            ldflags: -linkmode external -extldflags "-static"
+          - name: aoni-linux-aarch64
+            runner: ubuntu-24.04-arm
+            ldflags: -linkmode external -extldflags "-static"
+          - name: aoni-macos-aarch64
+            runner: macos-latest
+            ldflags: ''
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: 1
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+      LDFLAGS: ${{ matrix.ldflags }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - name: Build binary
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          go build -trimpath -tags sqlite_omit_load_extension -ldflags="-s -w $LDFLAGS -X github.com/toms74209200/aoni/internal/cli.Version=$VERSION" -o "dist/${{ matrix.name }}" .
+      - name: Run binary
+        run: |
+          file "dist/${{ matrix.name }}"
+          "dist/${{ matrix.name }}" telemetry
+      - name: Test the telemetry store
+        run: go test -tags medium,sqlite_omit_load_extension -ldflags="$LDFLAGS" ./internal/telemetry
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}

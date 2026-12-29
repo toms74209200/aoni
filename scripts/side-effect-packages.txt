@@ -5,3 +5,4 @@ github.com/toms74209200/aoni/internal/trunk
 github.com/toms74209200/aoni/internal/ledger
 github.com/toms74209200/aoni/internal/settings
 github.com/toms74209200/aoni/internal/transcript
+github.com/toms74209200/aoni/internal/telemetry

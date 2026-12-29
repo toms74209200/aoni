@@ -3,6 +3,7 @@ package check
 import (
 	"errors"
 	"os/exec"
+	"syscall"
 	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
@@ -11,12 +12,15 @@ import (
 func Run(root string, command change.Command) (change.Exited, error) {
 	shell := exec.Command("sh", "-c", string(command))
 	shell.Dir = root
-	start := time.Now()
+	started := time.Now()
 	output, err := shell.CombinedOutput()
-	took := time.Since(start)
+	took := time.Since(started)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		return change.Exited{Code: exit.ExitCode(), Output: output, Took: took}, nil
+		return change.ParseExited(exit.Sys().(syscall.WaitStatus), output, started, took), nil
 	}
-	return change.Exited{Output: output, Took: took}, err
+	if err != nil {
+		return change.Exited{}, err
+	}
+	return change.ParseExited(0, output, started, took), nil
 }
