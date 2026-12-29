@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,10 @@ SEVERITY = r"(?P<severity>must|task|imo|nit)"
 REVIEW_POLICIES = (FINDINGS["must"]["policy"],)
 
 RULE_CHECK_EXITS = {"applies": 0, "does not apply": 1}
+
+USAGE = r"(?P<input>\d+) input, (?P<creation>\d+) cache creation, (?P<read>\d+) cache read and (?P<output>\d+) output tokens"
+
+SESSION = Path(__file__).resolve().parent / "transcripts" / "session.jsonl"
 
 UPSTREAM = "owner/aoni"
 
@@ -1680,3 +1685,148 @@ def workflow_running_then_concluded(fake_gh, workspace, environment, workflow, n
 def wait_scaled(environment, scale):
     """Gives aoni the scale in AONI_WAIT_SCALE, as given, so that a wait passes without sleeping for minutes."""
     environment["AONI_WAIT_SCALE"] = scale
+
+
+def transcript_path(workspace):
+    """Gives the transcript of the agent, outside the working tree, as Claude Code keeps it under ~/.claude/projects."""
+    return workspace.parent / "transcript.jsonl"
+
+
+def subagents_path(workspace):
+    """Gives the directory of the transcripts of the subagents, which Claude Code keeps beside the transcript, named after it without its extension."""
+    return transcript_path(workspace).with_suffix("") / "subagents"
+
+
+def subagent_transcript_path(workspace):
+    return subagents_path(workspace) / "agent-a1b2c3d4e5f6a7b8c.jsonl"
+
+
+def message(input, creation, read, output):
+    """Gives one line of an assistant message using the tokens given, as Claude Code writes it."""
+    entry = {
+        "type": "assistant",
+        "uuid": secrets.token_hex(16),
+        "message": {
+            "id": f"msg_{secrets.token_hex(12)}",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-opus-4-5",
+            "content": [{"type": "text", "text": "Done."}],
+            "usage": {
+                "input_tokens": int(input),
+                "cache_creation_input_tokens": int(creation),
+                "cache_read_input_tokens": int(read),
+                "output_tokens": int(output),
+            },
+        },
+    }
+    return json.dumps(entry) + "\n"
+
+
+def run_with_input(aoni_binary, workspace, environment, arguments, given):
+    return subprocess.run(
+        [str(aoni_binary), *arguments],
+        cwd=workspace,
+        env=environment,
+        input=given,
+        capture_output=True,
+        text=True,
+    )
+
+
+def stopped(result):
+    """Asserts that aoni hook task answered the stop, whatever its guard decided, without failing itself."""
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] != 2, result.stdout
+
+
+def stop_input(path):
+    return json.dumps(
+        {
+            "session_id": secrets.token_hex(16),
+            "transcript_path": str(path),
+            "hook_event_name": "Stop",
+            "stop_hook_active": False,
+        }
+    )
+
+
+@given(parsers.re("a transcript with a message using " + USAGE))
+def transcript_with_message(workspace, input, creation, read, output):
+    """Writes the lines of the start of a session that use no tokens, then the message."""
+    transcript_path(workspace).write_text(SESSION.read_text() + message(input, creation, read, output))
+
+
+@given(parsers.re("a subagent transcript with a message using " + USAGE))
+def subagent_transcript_with_message(workspace, input, creation, read, output):
+    subagent_transcript_path(workspace).parent.mkdir(parents=True, exist_ok=True)
+    subagent_transcript_path(workspace).write_text(message(input, creation, read, output))
+
+
+@given(parsers.re("the transcript writes the message again using " + USAGE))
+def transcript_writes_message_again(workspace, input, creation, read, output):
+    """Adds a line of the id of the last message, with its own uuid and the usage given, as Claude Code writes a later part of a message."""
+    last = json.loads(transcript_path(workspace).read_text().splitlines()[-1])
+    entry = json.loads(message(input, creation, read, output))
+    entry["message"]["id"] = last["message"]["id"]
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(json.dumps(entry) + "\n")
+
+
+@given(parsers.re("the transcript adds a message using " + USAGE))
+def transcript_adds_message(workspace, input, creation, read, output):
+    with transcript_path(workspace).open("a") as transcript:
+        transcript.write(message(input, creation, read, output))
+
+
+@given("the agent has stopped with the transcript")
+def stopped_with_transcript(aoni_binary, workspace, environment):
+    stopped(run_with_input(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace))))
+
+
+@given("the agent has stopped with a subagent transcript that cannot be read")
+def stopped_with_unreadable_subagent_transcript(aoni_binary, workspace, environment):
+    """Puts as the subagent transcript a directory, which cannot be read as a file, and asserts that the stop failed as aoni fails."""
+    subagent_transcript_path(workspace).mkdir(parents=True)
+    result = run_with_input(aoni_binary, workspace, environment, ["hook", "task"], stop_input(transcript_path(workspace)))
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["code"] == 2, result.stdout
+
+
+@given("the subagent transcript has been removed")
+def subagent_transcript_removed(workspace):
+    subagent_transcript_path(workspace).rmdir()
+
+
+@given("the change has come to an open pull request")
+def change_at_open_pull_request(aoni_binary, workspace, environment, fake_gh):
+    """Takes the change from AgentReview, where its stops left it, through a review with no findings and the approval of the human to an open pull request."""
+    assert run_with_input(aoni_binary, workspace, environment, ["review"], json.dumps({"findings": []})).returncode == 0
+    assert run_with_input(aoni_binary, workspace, environment, ["approve"], None).returncode == 0
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    write_fake_gh(fake_gh, [pull_request(branch, "OPEN", [commit(workspace, environment)], files=changed_files(workspace, environment))])
+
+
+def recorded(workspace, environment, branch):
+    """Gives the one record of the measures of the change of branch, which aoni keeps in the git common directory."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=workspace,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    records = [json.loads(path.read_text()) for path in sorted((Path(common) / "aoni" / "statistics").glob("*.json"))]
+    of_change = [record for record in records if record.get("change") == branch and "creation" in record]
+    assert len(of_change) == 1, records
+    return of_change[0]
+
+
+@then(parsers.re(r'the measures recorded for the change "(?P<branch>[^"]+)" hold ' + USAGE))
+def recorded_tokens(workspace, environment, branch, input, creation, read, output):
+    want = {"input": int(input), "cache-creation": int(creation), "cache-read": int(read), "output": int(output)}
+    record = recorded(workspace, environment, branch)
+    assert record.get("tokens") == want, record
