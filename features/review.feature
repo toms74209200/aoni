@@ -167,15 +167,15 @@ Feature: Recording the findings of AgentReview
   review before it that was disputed, or that was kept in its turn, as
   shampoo marks it. aoni knows it from what it records already, the
   "repeats" of the latest review and disputes/<review>/ of the review
-  before it, read back review by review, and records nothing more: one
-  record of each fact leaves no second one to disagree with it. A must
-  finding that repeats one left unfixed with no dispute is not kept: the
-  agent has not been heard on it, and may dispute it. aoni next lists a
-  kept must finding with "kept": true, the name and shape shampoo next
-  gives it (#119), in Editing and in AgentReview, and so in the prompt of
-  the next review, which carries the findings as "findings" lists them:
-  the agent learns from it that the finding is to be fixed, and the
-  reviewer that its dispute was settled already.
+  before it, read back review by review, and records nothing more in the
+  ledger: one record of each fact leaves no second one to disagree with
+  it. A must finding that repeats one left unfixed with no dispute is not
+  kept: the agent has not been heard on it, and may dispute it. aoni next
+  lists a kept must finding with "kept": true, the name and shape shampoo
+  next gives it (#119), in Editing and in AgentReview, and so in the
+  prompt of the next review, which carries the findings as "findings"
+  lists them: the agent learns from it that the finding is to be fixed,
+  and the reviewer that its dispute was settled already.
 
   aoni refuses a dispute as aoni review --resolve refuses a settlement,
   as the agent's error (docs/requirements.md), where shampoo exits 2: it
