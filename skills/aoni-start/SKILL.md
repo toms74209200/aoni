@@ -171,7 +171,7 @@ A hook always exits 0 and prints `{"code", "report", ...}`, where `code` is the 
 ### `review-workflow` (Merged)
 - The change is an outlier on the process measures. `outliers` lists each as `{"change", "measure", "value", "limit"}`; `must-threads`, when given, lists the `must` findings caught only by a human; `effect`, when given, shows how the latest workflow review changed the measures.
 - Switch back to the default branch, `git pull`, and create a branch for the fix (`git switch -c <branch>`).
-- Look for the special cause in the process, such as how tasks are sliced, `.shampoo/policies/`, or `.shampoo/checks/`. For each `must` thread, add or clarify a check that would have caught it, or the policy it names.
+- Look for the special cause in the process, such as how tasks are sliced, `.shampoo/policies/`, or `.shampoo/checks/`. For each `must` thread, add or clarify a check that would have caught it, clarify the policy that covers it, or add a policy when none covers it. For a policy, follow Writing a policy.
 - Take the fix through the loop like any other change: run `aoni next`.
 
 ### `Abandoned`
@@ -199,3 +199,38 @@ The change stays in Asking until the human answers (see `Asking`).
   ```
   Use the branch's creation commit (`merge-base`), never `<default-branch>` itself: rebasing onto a moved default branch changes the tree and voids the review or approval.
 - **Once the branch has been pushed**, commit fixes as ordinary commits. Never create `fixup!` or `squash!` commits and never rebase: aoni blocks moving to PR while one is on the branch, and rewriting pushed commits would require a force push.
+
+## Writing a policy
+
+A policy is a design principle that no check can decide mechanically. It lives in `.shampoo/policies/<id>.toml`.
+
+- **If a command can decide it from the files or the commits** (a banned call, a naming pattern, a size, a format), write a check with a rule, not a policy. A check costs no judgment and gives the same answer every time.
+- **If an existing policy is about the same principle** and was missed or read in two ways, change that policy. Add a policy only for a principle that none covers: two policies on one principle let the author follow one and the reviewer judge by the other.
+
+Name the file `<id>.toml`, using words of lowercase letters and digits joined by single hyphens (such as `dead-code`). Findings and the project's records name the policy by `<id>`.
+
+```toml
+text = "..."
+example = "..."
+review = true
+```
+
+- `text` (required): the principle.
+- `example` (optional): shown after `text`.
+- `review` (optional boolean): with `review = true`, the policy is given to the reviewer in AgentReview, whose `must` findings can name only such a policy. Without it, the policy guides only the agent that writes the code.
+
+Every policy, marked or not, is given to the agent that writes the code at session start, so each one costs context in every session.
+
+Write `text` so the agent that writes the code and the reviewer that judges it read it the same way — a `must` finding stops the change until it is fixed:
+
+- State one general principle. Do not describe the single file or incident that led to it (naming one file or incident catches only that one); put that case in `example` instead.
+- Say what must hold in the code, not how to feel about it, and how a violation is recognized in a diff.
+- Say where the principle stops, so cases that look alike but are fine are not reported.
+- Use no words of degree (such as "clean", "appropriate", "too long", or "where possible") without stating what decides them.
+- When giving `example`, show the violation beside the wanted form in the project's language, as short as it can be. Do not rely on an example alone: without the principle in `text`, the reader does not know which part of it matters.
+
+| Weak | Better |
+|---|---|
+| Handle errors appropriately. | Every error is handled or returned: none is ignored or only logged. Handled means that the caller gets what it was promised in spite of the error. An error that cannot happen by construction needs no handling, and the code says why. |
+
+Take a change to a policy through the loop like any other change: run `aoni next`. A human always reviews a change under `.shampoo/`.
