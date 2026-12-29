@@ -1589,3 +1589,94 @@ def prompt_has_before(result, first, second):
     prompt = json.loads(result.stdout)["prompt"]
     assert first in prompt and second in prompt, prompt
     assert prompt.index(first) < prompt.index(second), prompt
+
+
+WORKFLOW_JOBS = """jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+"""
+
+
+def commit_workflow(workspace, environment, file, content):
+    """Commits the workflow file .github/workflows/<file> on the current branch."""
+    path = workspace / ".github" / "workflows" / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    for args in (
+        ["add", "--", str(path)],
+        ["commit", "-q", "-m", f"Add the workflow {file}"],
+    ):
+        subprocess.run(["git", *args], cwd=workspace, env=environment, check=True, capture_output=True)
+
+
+@given(parsers.parse('a workflow "{name}" on pull requests committed on the branch'))
+def workflow_on_pull_requests(workspace, environment, name):
+    commit_workflow(workspace, environment, f"{name}.yml", f"name: {name}\non:\n  pull_request:\n{WORKFLOW_JOBS}")
+
+
+RUN_COMMIT = r"(?P<on>the branch head|the commit before the branch head|the last commit of the pull request|a commit outside the pull request)"
+
+
+def run_commit(fake_gh, workspace, environment, on):
+    """Gives the sha of the commit a run or a review is on, as gh gives it."""
+    if on == "the last commit of the pull request":
+        (pull_request,) = json.loads((fake_gh / "github.json").read_text())["pull_requests"]
+        return pull_request["commits"][-1]["oid"]
+    if on == "a commit outside the pull request":
+        return subprocess.run(
+            ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD~", "-m", "Pushed by an earlier change of the branch"],
+            cwd=workspace,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    revision = {"the branch head": "HEAD", "the commit before the branch head": "HEAD~"}[on]
+    return commit(workspace, environment, revision)["oid"]
+
+
+def run(workspace, environment, workflow, number, sha, status, conclusion):
+    """Makes the run number of workflow on the commit sha of the current branch, as gh run list gives it."""
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"], cwd=workspace, env=environment, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    return {
+        "databaseId": number,
+        "workflowName": workflow,
+        "headBranch": branch,
+        "headSha": sha,
+        "status": status,
+        "conclusion": conclusion,
+        "url": f"https://github.com/octo/greeting/actions/runs/{number}",
+    }
+
+
+@given(
+    parsers.re(
+        rf'the workflow "(?P<workflow>[^"]+)" has concluded "(?P<conclusion>[^"]+)" in the run (?P<number>\d+) on {RUN_COMMIT}'
+    )
+)
+def workflow_concluded(fake_gh, workspace, environment, workflow, conclusion, number, on):
+    sha = run_commit(fake_gh, workspace, environment, on)
+    add_fake_run(fake_gh, run(workspace, environment, workflow, int(number), sha, "completed", conclusion))
+
+
+@given(
+    parsers.re(
+        rf'the workflow "(?P<workflow>[^"]+)" is running in the run (?P<number>\d+) on {RUN_COMMIT} for the first '
+        r'(?P<lists>\d+) times gh lists it, then has concluded "(?P<conclusion>[^"]+)"'
+    )
+)
+def workflow_running_then_concluded(fake_gh, workspace, environment, workflow, number, on, lists, conclusion):
+    """Adds a run that gh lists in progress for the first lists answers of gh run list, and concluded from then on."""
+    sha = run_commit(fake_gh, workspace, environment, on)
+    concluded = run(workspace, environment, workflow, int(number), sha, "completed", conclusion)
+    add_fake_run(fake_gh, {**concluded, "running_for": int(lists)})
+
+
+@given(parsers.parse("the intervals of the wait are scaled by {scale}"))
+def wait_scaled(environment, scale):
+    """Gives aoni the scale in AONI_WAIT_SCALE, as given, so that a wait passes without sleeping for minutes."""
+    environment["AONI_WAIT_SCALE"] = scale
