@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -151,7 +152,7 @@ func TestRunRecordingCheckRuns(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(runs, tt.wantRuns) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, runs %+v, stderr %q, stdout %q, want %d, %s, runs %+v, stderr %q, stdout %q", got, err, runs, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantRuns, tt.wantStderr, tt.wantStdout)
@@ -329,7 +330,7 @@ func TestRunRecordingStates(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, nil, nil, nil, changedLines, nil, nil, nil, nil, nil, nil, recordState, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, nil, nil, nil, changedLines, nil, nil, nil, nil, nil, nil, recordState, nil, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(sightings, tt.wantSighting) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, sightings %+v, stderr %q, stdout %q, want %d, %s, sightings %+v, stderr %q, stdout %q", got, err, sightings, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSighting, tt.wantStderr, tt.wantStdout)
@@ -370,10 +371,229 @@ func TestRunTelemetry(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %v, %q, stderr %q, want %d, %s, %q, stderr %q", got, err, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr)
+			}
+		})
+	}
+}
+
+func TestRunRecordingReviewActs(t *testing.T) {
+	type noted struct {
+		State  string
+		Ledger string
+		Kept   change.Keeping
+		Trace  change.ReviewTrace
+		Seen   change.Instant
+	}
+	tests := []struct {
+		name       string
+		args       []string
+		stdin      string
+		rounds     change.Count
+		reviews    []string
+		disputes   map[change.FindingID]string
+		policies   []change.PolicyFile
+		readErr    error
+		recording  change.Recording
+		recordErr  error
+		keepErr    error
+		stderr     io.Writer
+		of         change.ChangeName
+		decisions  string
+		tree       string
+		settings   string
+		start      time.Time
+		tick       time.Duration
+		want       int
+		wantErr    string
+		wantNoted  []noted
+		wantStderr string
+		wantStdout string
+	}{
+		{name: "when Run with review with no findings then returns 0 recording the review between the ledger and the ref that keeps its tree", args: []string{"review"}, stdin: `{"findings": []}`, rounds: change.Counted{Entries: 1}, policies: []change.PolicyFile{{Name: "layout", Content: []byte("text = 't'\n")}, {Name: "tests", Content: []byte("review = true\ntext = 't'\n")}}, recording: change.Recorded{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Trace: change.ReviewTrace{At: 2000, Review: 0, Act: change.ReviewOutline{Policies: change.MarkedPolicies{"tests"}, Findings: []change.FindingOutline{}}}}, {Kept: change.KeepingReview{Review: 0}}, {State: "HumanReview", Seen: 3000},
+		}},
+		{name: "when Run with review with a must finding kept after a dispute then returns 0 recording what the policies it was judged by were", args: []string{"review"}, stdin: `{"findings": [{"severity": "must", "policy": "tests", "at": [{"commit": "abcdef0"}], "evidence": "e", "fix": "f", "repeats": 1}, {"severity": "nit", "fix": "f"}]}`, rounds: change.Counted{Entries: 2}, reviews: []string{`{"findings":[{"severity":"must","policy":"tests","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, disputes: map[change.FindingID]string{1: `{"reason":"r"}`}, policies: []change.PolicyFile{{Name: "tests", Content: []byte("review = true\ntext = 't'\n")}}, recording: change.Recorded{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Trace: change.ReviewTrace{At: 2000, Review: 1, Act: change.ReviewOutline{Policies: change.MarkedPolicies{"tests"}, Findings: []change.FindingOutline{change.MustOutline{ID: 1, Policy: "tests", Repeats: change.RepeatsDisputed(1)}, change.LesserOutline{ID: 2, Severity: "nit"}}}}}, {Kept: change.KeepingReview{Review: 1}}, {State: "Editing", Seen: 3000},
+		}},
+		{name: "when Run with review with no must finding and policies that cannot be read then returns 0 recording the review without them telling why on stderr", args: []string{"review"}, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, rounds: change.Counted{Entries: 1}, readErr: errors.New("permission denied"), recording: change.Recorded{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Trace: change.ReviewTrace{At: 2000, Review: 0, Act: change.ReviewOutline{Policies: change.UntoldPolicies{}, Findings: []change.FindingOutline{change.LesserOutline{ID: 1, Severity: "nit"}}}}}, {Kept: change.KeepingReview{Review: 0}},
+		}, wantStderr: "cannot record the policies of the review in the telemetry, which changes nothing else: cannot read the policies: permission denied\n"},
+		{name: "when Run with review whose tree git cannot keep then returns 2 with the review recorded", args: []string{"review"}, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, rounds: change.Counted{Entries: 1}, recording: change.Recorded{}, keepErr: errors.New("exit status 128"), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 2, wantErr: "the review is recorded in the ledger, but git cannot point a ref of aoni's own at its tree, so git gc may drop that tree: exit status 128", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Trace: change.ReviewTrace{At: 2000, Review: 0, Act: change.ReviewOutline{Policies: change.MarkedPolicies{}, Findings: []change.FindingOutline{change.LesserOutline{ID: 1, Severity: "nit"}}}}}, {Kept: change.KeepingReview{Review: 0}},
+		}},
+		{name: "when Run with review that another recorded first then returns 1 recording no review", args: []string{"review"}, stdin: `{"findings": [{"severity": "nit", "fix": "f"}]}`, rounds: change.Counted{Entries: 1}, recording: change.Preempted{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 1, wantErr: "another aoni review recorded a review of this change first; its findings stay in the ledger", wantNoted: []noted{{State: "AgentReview", Seen: 1000}}},
+		{name: "when Run with review and neither its record nor its policies to be had then returns 0 as without the failures telling both on stderr", args: []string{"review"}, stdin: `{"findings": []}`, rounds: change.Counted{Entries: 1}, readErr: errors.New("permission denied"), recording: change.Recorded{}, recordErr: errors.New("disk full"), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Kept: change.KeepingReview{Review: 0}}, {State: "HumanReview", Seen: 3000},
+		}, wantStderr: "cannot record the policies of the review in the telemetry, which changes nothing else: cannot read the policies: permission denied\ncannot record the review in the telemetry, which changes nothing else: disk full\n"},
+		{name: "when Run with review and neither the telemetry nor stderr to write to then returns 2 with the write error after the change moved", args: []string{"review"}, stdin: `{"findings": []}`, rounds: change.Counted{Entries: 1}, recording: change.Recorded{}, recordErr: errors.New("disk full"), stderr: (*os.File)(nil), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 2, wantErr: "cannot report what the telemetry was left without: invalid argument", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.ReviewRecord"}, {Kept: change.KeepingReview{Review: 0}}, {State: "HumanReview", Seen: 3000},
+		}},
+		{name: "when Run with review --resolve then returns 0 recording the settlement between the ledger and the state the change moves to", args: []string{"review", "--resolve", "1", "declined"}, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"nit","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.Resolution"}, {Trace: change.ReviewTrace{At: 2000, Review: 0, Act: change.Resolution{ID: 1, Settlement: change.Declined{}}}}, {State: "HumanReview", Seen: 3000},
+		}},
+		{name: "when Run with review --resolve and a settlement that cannot be recorded then returns 0 as without the failure telling it on stderr", args: []string{"review", "--resolve", "1", "accepted"}, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"nit","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, recordErr: errors.New("disk full"), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.Resolution"}, {State: "HumanReview", Seen: 3000},
+		}, wantStderr: "cannot record the settlement of the finding 1 in the telemetry, which changes nothing else: disk full\n"},
+		{name: "when Run with review --resolve and neither the telemetry nor stderr to write to then returns 2 with the write error after the change moved", args: []string{"review", "--resolve", "1", "accepted"}, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"nit","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, recordErr: errors.New("disk full"), stderr: (*os.File)(nil), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 2, wantErr: "cannot report the settlement left out of the telemetry: invalid argument", wantNoted: []noted{
+			{State: "AgentReview", Seen: 1000}, {Ledger: "change.Resolution"}, {State: "HumanReview", Seen: 3000},
+		}},
+		{name: "when Run with review --dispute then returns 0 recording the dispute after the ledger without its reason", args: []string{"review", "--dispute", "2"}, stdin: `{"reason": "r"}`, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"nit","fix":"f"},{"severity":"must","policy":"tests","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "Editing", Seen: 1000}, {Ledger: "change.Dispute"}, {Trace: change.ReviewTrace{At: 2000, Review: 0, Act: change.DisputedFinding{ID: 2}}},
+		}},
+		{name: "when Run with review --dispute and a dispute that cannot be recorded then returns 0 as without the failure telling it on stderr", args: []string{"review", "--dispute", "1"}, stdin: `{"reason": "r"}`, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"must","policy":"tests","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, recordErr: errors.New("disk full"), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 0, wantErr: "<nil>", wantNoted: []noted{
+			{State: "Editing", Seen: 1000}, {Ledger: "change.Dispute"},
+		}, wantStderr: "cannot record the dispute of the finding 1 in the telemetry, which changes nothing else: disk full\n"},
+		{name: "when Run with review --dispute and neither the telemetry nor stderr to write to then returns 2 with the write error", args: []string{"review", "--dispute", "1"}, stdin: `{"reason": "r"}`, rounds: change.Counted{Entries: 1}, reviews: []string{`{"findings":[{"severity":"must","policy":"tests","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}],"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`}, recording: change.Recorded{}, recordErr: errors.New("disk full"), stderr: (*os.File)(nil), of: change.ChangeName{Branch: "add-greeting", ID: "c0"}, decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", start: time.UnixMilli(1000), tick: time.Second, want: 2, wantErr: "cannot report the dispute left out of the telemetry: invalid argument", wantNoted: []noted{
+			{State: "Editing", Seen: 1000}, {Ledger: "change.Dispute"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []noted
+			none := func() change.Count {
+				return change.Counted{}
+			}
+			reviews := slices.Clone(tt.reviews)
+			resolutions := map[change.ReviewIndex][][]byte{}
+			record := func(record any, keep func([]byte)) change.Recording {
+				content, err := json.Marshal(record)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, recorded := tt.recording.(change.Recorded); recorded {
+					got = append(got, noted{Ledger: reflect.TypeOf(record).String()})
+					keep(content)
+				}
+				return tt.recording
+			}
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Name: tt.of.ID,
+					Hold: func() change.Holding {
+						return change.Held{Release: func() error {
+							return nil
+						}}
+					},
+					Read: func() change.LedgerRead {
+						return change.Present{Content: []byte(tt.decisions)}
+					},
+					LegacyDone: func() change.Declaration {
+						return change.Undeclared{}
+					},
+					Asked:    none,
+					Answered: none,
+					Stopped:  none,
+					Directed: none,
+					Rounds: func() change.Count {
+						return tt.rounds
+					},
+					Failures: func(change.Round, change.NextDirection) change.Count {
+						return change.Counted{}
+					},
+					Reviewed: func() change.Count {
+						return change.Counted{Entries: len(reviews)}
+					},
+					Findings: func(index change.ReviewIndex) change.LedgerRead {
+						return change.Present{Content: []byte(reviews[index])}
+					},
+					Resolved: func(index change.ReviewIndex) change.Count {
+						return change.Counted{Entries: len(resolutions[index])}
+					},
+					Settled: func(index change.ReviewIndex, at change.ResolutionIndex) change.LedgerRead {
+						return change.Present{Content: resolutions[index][at]}
+					},
+					Disputed: func(_ change.ReviewIndex, id change.FindingID) change.LedgerRead {
+						if dispute, disputed := tt.disputes[id]; disputed {
+							return change.Present{Content: []byte(dispute)}
+						}
+						return change.Absent{}
+					},
+					Threads: func(change.ReviewIndex) change.Count {
+						return change.Counted{}
+					},
+					Approval: func(change.ReviewIndex) change.LedgerRead {
+						return change.Absent{}
+					},
+					LegacyApproval: func() change.LedgerRead {
+						return change.Absent{}
+					},
+					Review: func(_ change.ReviewIndex, review change.ReviewRecord) change.Recording {
+						return record(review, func(content []byte) {
+							reviews = append(reviews, string(content))
+						})
+					},
+					Resolve: func(index change.ReviewIndex, _ change.ResolutionIndex, resolution change.Resolution) change.Recording {
+						return record(resolution, func(content []byte) {
+							resolutions[index] = append(resolutions[index], content)
+						})
+					},
+					Dispute: func(_ change.ReviewIndex, _ change.FindingID, dispute change.Dispute) change.Recording {
+						return record(dispute, func([]byte) {})
+					},
+				}
+			}
+			head := func() (change.Branches, error) {
+				return change.Branches{Current: tt.of.Branch}, nil
+			}
+			commonDir := func() (string, error) {
+				return tt.name, nil
+			}
+			creation := func(string) (change.Creation, error) {
+				return change.Known{}, nil
+			}
+			tree := func() (string, error) {
+				return tt.tree, nil
+			}
+			readSettings := func(string) ([]byte, error) {
+				return []byte(tt.settings), nil
+			}
+			writtenByChange := func(change.Known, change.Placement) (change.Locating, error) {
+				return change.Locating{Saw: change.Kept{Tree: change.Tree(tt.tree)}}, nil
+			}
+			writtenSince := func(change.Known, change.Kept, change.Locating) (change.Lateness, error) {
+				return change.Lateness{}, nil
+			}
+			changed := func(change.Known, change.Tree) (string, error) {
+				return tt.settings, nil
+			}
+			recordState := func(_ string, _ change.ChangeName, sighting change.Sighting) error {
+				entries, err := sighting.Entries(nil)
+				for _, entry := range entries {
+					got = append(got, noted{State: entry.State, Seen: entry.Seen})
+				}
+				return err
+			}
+			recordReviewAct := func(dir string, of change.ChangeName, trace change.ReviewTrace) error {
+				if tt.recordErr == nil && dir == tt.name && of == tt.of {
+					got = append(got, noted{Trace: trace})
+				}
+				return tt.recordErr
+			}
+			readPolicies := func(string) ([]change.PolicyFile, error) {
+				return tt.policies, tt.readErr
+			}
+			keep := func(_ string, _ string, keeping change.Keeping) error {
+				got = append(got, noted{Kept: keeping})
+				return tt.keepErr
+			}
+			clock := tt.start
+			now := func() time.Time {
+				told := clock
+				clock = clock.Add(tt.tick)
+				return told
+			}
+			readChecks := func(string) ([]change.CheckFile, error) { return nil, nil }
+			readRules := func(string) ([]change.RuleFile, error) { return nil, nil }
+			var stdout, stderr bytes.Buffer
+
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, writtenByChange, writtenSince, nil, nil, nil, recordState, nil, recordReviewAct, nil, nil, nil, readPolicies, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+
+			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
+				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
 			}
 		})
 	}
