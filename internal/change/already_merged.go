@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func ParseAlreadyMerged(branch string, created Known, pr PR, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequests func() ([]byte, error)) (State, error) {
+func ParseAlreadyMerged(branch string, created Known, pr PR, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequests func() ([]byte, error)) (Decision, error) {
 	push, err := ParsePush(branch, pushRemote, pushURL)
 	if err != nil {
 		return nil, err
@@ -43,10 +43,10 @@ func ParseAlreadyMerged(branch string, created Known, pr PR, pushRemote func() (
 		switch pullRequest.State {
 		case "OPEN", "CLOSED":
 		case "MERGED":
-			return Merged{By: pr.Approval.By}, nil
+			return Settled{State: Merged{By: pr.Approval.By}}, nil
 		default:
 			return nil, fmt.Errorf("gh gave no pull request: %q is not the state of a pull request", pullRequest.State)
 		}
 	}
-	return pr, nil
+	return Untold{PR: pr}, nil
 }

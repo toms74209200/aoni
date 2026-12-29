@@ -4,13 +4,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strconv"
-	"time"
 
 	"github.com/toms74209200/aoni/internal/change"
 )
 
-func Approved(branch string, created change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
+func Approved(branch string, created change.Known, approval change.Approval) (change.Decision, error) {
 	pushRemote := exec.Command("git", "for-each-ref", "--format=%(push:remotename)", "refs/heads/"+branch)
 	pushRemote.Stderr = os.Stderr
 	pullRequests := exec.Command("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isCrossRepository,headRepositoryOwner,headRepository,createdAt,commits,baseRefName,files,mergeable,reviewRequests,author")
@@ -21,7 +19,7 @@ func Approved(branch string, created change.Known, approval change.Approval, set
 	topLevel.Stderr = os.Stderr
 	runs := exec.Command("gh", "run", "list", "--branch", branch, "--limit", "200", "--json", "workflowName,headSha,status,conclusion,url,createdAt,updatedAt")
 	runs.Stderr = os.Stderr
-	decision, err := change.ParseMerge(branch, created, approval, pushRemote.Output, func(remote string) ([]byte, error) {
+	return change.ParseMerge(branch, created, approval, pushRemote.Output, func(remote string) ([]byte, error) {
 		url := exec.Command("git", "remote", "get-url", "--push", remote)
 		url.Stderr = os.Stderr
 		return url.Output()
@@ -29,13 +27,5 @@ func Approved(branch string, created change.Known, approval change.Approval, set
 		reviews := exec.Command("gh", "api", "--paginate", fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/reviews", pullRequest))
 		reviews.Stderr = os.Stderr
 		return reviews.Output()
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decision.Settle(branch, settings, time.Now, func(pullRequest change.PullRequestNumber, method change.MergeMethod) error {
-		merge := exec.Command("gh", "pr", "merge", strconv.Itoa(int(pullRequest)), method.Flag())
-		merge.Stderr = os.Stderr
-		return merge.Run()
 	})
 }

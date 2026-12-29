@@ -30,9 +30,14 @@ type Waiting struct {
 	For      Awaited
 }
 
+type Untold struct {
+	PR PR
+}
+
 func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
+func (Untold) decision()   {}
 
 func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), topLevel func() ([]byte, error), readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
 	push, err := ParsePush(branch, pushRemote, pushURL)
@@ -263,4 +268,8 @@ func (w Waiting) Settle(branch string, settings func() (Settings, error), now fu
 		return nil, fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(given.MaxWait)/time.Minute)
 	}
 	return PR{Approval: w.Approval, Action: Wait{For: w.For}}, nil
+}
+
+func (u Untold) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, error) {
+	return u.PR, nil
 }
