@@ -113,6 +113,17 @@ def aoni_binary(request, tmp_path_factory):
     return bin_path
 
 
+def build_release(directory, tag):
+    """Builds aoni as a release sets its version: the tag given to the linker as internal/cli.Version."""
+    binary = directory / "aoni-release"
+    subprocess.run(
+        ["go", "build", "-cover", "-ldflags", f"-X github.com/toms74209200/aoni/internal/cli.Version={tag}", "-o", str(binary), "."],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+    return binary
+
+
 @pytest.fixture(scope="session", autouse=True)
 def coverage_directory(tmp_path_factory):
     """Gives every run of the binary in the session the GOCOVERDIR the caller set, or one of the session's own."""
