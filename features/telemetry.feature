@@ -319,9 +319,10 @@ Feature: Handing out the telemetry of the repository
   place of the latest one, whose record stays with those of its
   settlements, and so is each settlement of a finding settled again, the
   last of which stands. What aoni review refuses, or cannot record in the
-  ledger, leaves no record. Neither do aoni review --reply and, in
-  HumanReview, aoni review --resolve, which files the task of a thread
-  (thread.feature) and settles no finding.
+  ledger, leaves no record. Neither does, in HumanReview, aoni review
+  --resolve, which files the task of a thread (thread.feature) and settles
+  no finding. The record aoni review --reply leaves is of another kind,
+  below.
 
   The counts are worked out from these records alone:
   - The reviews that found nothing are those whose "findings" is [].
@@ -387,12 +388,110 @@ Feature: Handing out the telemetry of the repository
   With a must finding that is aoni's own failure (review.feature), and there
   is no record. aoni reads these records only to hand them out.
 
+  The seventh kind of record is an entry of a thread of HumanReview
+  (thread.feature): what a human still finds after AgentReview, by which
+  policy, and how long the two talk about it (#795). A thread is as many
+  records as it has entries, and what it came to is worked out from them. A
+  record of an entry is:
+  - "id", "change" and "recorded-at": as in a record of a review
+  - "type": "thread-entry"
+  - "review": the number of the review the change entered the round of
+    HumanReview from, as in the record of that review. It names the round
+  - "thread": the number of the thread in the round, its "id" in aoni next
+  - "entry": the position of the entry in the thread, counted from 1
+  - "kind": "comment" for the entry that opens the thread, "reply" for one
+    of the agent, by aoni review --reply, and "answer" or "resolution" for
+    any other of the human, by aoni answer
+  - "severity" and "shift-right": as the entry gives them, each left out
+    when it gives none
+  - "policy": the policy an entry of "must" names, its file in
+    .shampoo/policies/ without ".toml", when the project has it, marked for
+    review or not
+  - "untold-policy": why the policy an entry names is not told in "policy":
+    "absent" when the project has none of that name, and "unread" when aoni
+    could not read the policies of the project
+  An entry that names a policy has one of "policy" and "untold-policy", and
+  one that names none has neither.
+
+  "change", "review" and "thread" name one thread, and "entry" orders its
+  records, wherever they are put together. Among the records of every kind,
+  one of an entry has the place that one of a review has: after the state
+  the command found, and before the one it moved the change to.
+
+  The policy a thread names is not checked (thread.feature), so it may be
+  words of the human or the agent, and even one that reads as the name of a
+  policy may be. aoni therefore records it only when it is the name of a
+  policy of the project, as aoni reads them when it records the entry. Of
+  any other the records tell only why it is left out: neither what it is,
+  nor whether two threads name the same one.
+
+  Every comment, answer, reply and resolution recorded in the ledger is a
+  record. What aoni answer and aoni review --reply refuse, or cannot record
+  in the ledger, leaves none. Nor does what is no entry of a thread: the
+  filing of its task, an approval, an abandon, and what the human answers
+  outside HumanReview.
+
+  The counts are worked out from these records and those of the states and
+  the reviews:
+  - The rounds of HumanReview are the reviews the change entered it from:
+    for each record of the change entering HumanReview, the last record of
+    a review before it. Entries from the same review are one round.
+  - The threads of a round are those the records with its "review" name. A
+    round that none of them names had no thread.
+  - A thread ended with its resolution, as the last "severity" given in it,
+    unclassified when none was, and marked shift right when the last
+    "shift-right" given is true. One with no resolution has not ended.
+  - The policy of a thread that ended as "must" is that of the entry that
+    gave this last "severity": the one in "policy", one the project does
+    not have where "untold-policy" is "absent", and one not known where it
+    is "unread". With neither key the thread named none. The "policies" of
+    the review of its round tell whether a policy was marked for review
+    then.
+  - The corrections of the agent's classification are the answers and
+    resolutions that give another "severity" or "shift-right" than the last
+    one given before in the thread, where a reply gave that one. A "must"
+    given again may change the policy, and is not one of them.
+  - The exchanges of a thread are the replies right after an entry of the
+    human, as two replies in a row answer the same one.
+  - A thread waited for the agent from each entry of the human to the next
+    entry, and for the human from each reply to the next entry. The waits of
+    threads open at the same time overlap.
+
+  The records do not tell:
+  - When the human spoke, as aoni records the words of the human when the
+    agent relays them. What the agent took to relay a comment is in no wait,
+    and what it took to relay an answer or a resolution is in the wait for
+    the human.
+  - Who ran the command. The "kind" tells whose words it said they were.
+  - Whether a thread was to be fixed, as the stance of a reply is left out.
+    That the change went back to Editing is in the records of the states.
+  - What the human or the agent wrote, or where in the change: the "answer"
+    and "grounds" of the entries and the "at" of the thread are left out.
+
+  An entry may be in no record, as when its thread was opened before the
+  threads were recorded here, and aoni does not make it up. The numbers of
+  the entries of a thread and of the threads of a round skip none, so one
+  missing below another is one with no record. What a missing entry gave is
+  not known, so only what was given after it tells how the thread ended, and
+  a wait is known only between two entries whose numbers follow each other.
+  A round none of whose entries is in a record looks like one with no
+  thread, and the rounds are counted right only where the reviews and the
+  states of the change are all in the records.
+
+  A failure to record an entry is told on stderr, which names the thread,
+  and changes nothing else, as above: neither the exit code of the command,
+  nor what it prints on stdout, nor the ledger, nor the state of the change.
+  No later command records it. When an entry names a policy and aoni cannot
+  read those of the project, as with one that is not TOML, the entry is
+  recorded with "untold-policy" as "unread", and why is told on stderr.
+  aoni reads these records only to hand them out.
+
   The scenarios below count and number the records of each kind apart: a
   "telemetry record" is one of a run of a check, a "state-entry record"
   one of a change entering a state, a "token-usage record" one of tokens
   used, an "agent-review record" one of a review, a "finding-settlement
-  record" one of a settlement, and a "finding-dispute record" one of a
-  dispute.
+  record" one of a settlement, a "finding-dispute record" one of a dispute,
+  and a "thread-entry record" one of an entry of a thread.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -1967,3 +2066,341 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds 1 agent-review record
     And the agent-review record 1 is of the review 1
+
+  @skip
+  Scenario: A comment of the human is a record that names its thread and the review of its round
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the agent has run "aoni answer" with the input {"answer": "Greet with the name given", "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1}}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 thread-entry record
+    And the thread-entry record 1 has the keys "id", "type", "change", "recorded-at", "review", "thread", "entry" and "kind" alone
+    And the thread-entry record 1 names a change of the branch "add-greeting"
+    And the thread-entry record 1 was recorded while the agent ran the command
+    And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
+
+  @skip
+  Scenario: Each entry of a thread is a record of its own
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the agent has run "aoni answer" with the input {"answer": "The first argument is what I meant", "thread": 1}
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 5 thread-entry records
+    And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
+    And the thread-entry record 2 is the reply 2 of the thread 1 of the review 0
+    And the thread-entry record 2 has the keys "id", "type", "change", "recorded-at", "review", "thread", "entry" and "kind" alone
+    And the thread-entry record 3 is the answer 3 of the thread 1 of the review 0
+    And the thread-entry record 4 is the reply 4 of the thread 1 of the review 0
+    And the thread-entry record 5 is the resolution 5 of the thread 1 of the review 0
+    And the thread-entry records 1 and 5 have different ids
+    And the thread-entry records 1 and 5 name the same change
+
+  @skip
+  Scenario: The entries of each thread are numbered apart
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 2 that takes the stance ask has been recorded
+    And the agent's reply to thread 1 that takes the stance ask has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 4 thread-entry records
+    And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
+    And the thread-entry record 2 is the comment 1 of the thread 2 of the review 0
+    And the thread-entry record 3 is the reply 2 of the thread 2 of the review 0
+    And the thread-entry record 4 is the reply 2 of the thread 1 of the review 0
+
+  @skip
+  Scenario: A round with no thread is one whose review no record of a thread names
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "Editing", "AgentReview", "HumanReview", "PR", "Editing", "AgentReview" and "HumanReview"
+    And stdout holds 3 agent-review records
+    And stdout holds 1 thread-entry record
+    And the thread-entry record 1 is the comment 1 of the thread 1 of the review 2
+
+  @skip
+  Scenario Outline: The record of a reply tells the classification it gives
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input <input>
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 thread-entry records
+    And the thread-entry record 2 was recorded while the agent ran the command
+    And the thread-entry record 2 gives the classification <classification>
+
+    Examples:
+      | input                                                                                          | classification                             |
+      | {"stance": "agree", "grounds": "Greet with the first argument", "severity": "must"}            | {"severity": "must"}                       |
+      | {"stance": "ask", "grounds": "Which name is meant?", "severity": "imo"}                        | {"severity": "imo"}                        |
+      | {"stance": "agree", "grounds": "Greet with the first argument", "severity": "nit"}             | {"severity": "nit"}                        |
+      | {"stance": "ask", "grounds": "Which name is meant?", "shift-right": true}                      | {"shift-right": true}                      |
+      | {"stance": "ask", "grounds": "Which name is meant?", "severity": "task", "shift-right": false} | {"severity": "task", "shift-right": false} |
+
+  @skip
+  Scenario: Each record tells the classification its entry gives, not the one the thread has
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input {"stance": "ask", "grounds": "Which name is meant?", "severity": "must", "shift-right": true}
+    And the agent has run "aoni answer" with the input {"answer": "The first argument is what I meant", "thread": 1, "shift-right": false}
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the agent has run "aoni answer" with the input {"answer": "Resolved", "choice": "resolve", "thread": 1, "severity": "nit"}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 5 thread-entry records
+    And the thread-entry record 2 gives the classification {"severity": "must", "shift-right": true}
+    And the thread-entry record 3 gives the classification {"shift-right": false}
+    And the thread-entry record 4 gives the classification {}
+    And the thread-entry record 5 gives the classification {"severity": "nit"}
+
+  @skip
+  Scenario Outline: A policy of the project that a thread names is in the record, marked for review or not
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And a policy "tests" for review
+    And a policy "naming" not for review
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input {"stance": "agree", "grounds": "Greet with the first argument", "severity": "must", "policy": "<policy>"}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 thread-entry records
+    And the thread-entry record 2 gives the classification {"severity": "must", "policy": "<policy>"}
+
+    Examples:
+      | policy |
+      | tests  |
+      | naming |
+
+  @skip
+  Scenario Outline: A policy the project does not have is told as absent, without what it is
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And a policy "tests" for review
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni answer" with the input {"answer": "Resolved", "choice": "resolve", "thread": 1, "severity": "must", "policy": "<policy>"}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 thread-entry records
+    And the thread-entry record 2 gives the classification {"severity": "must", "untold-policy": "absent"}
+    And stdout does not contain "<policy>"
+
+    Examples:
+      | policy                        |
+      | greetings                     |
+      | Never greet by the login name |
+
+  @skip
+  Scenario: An entry that names a policy when the policies cannot be read tells that they were not
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And a policy "tests" that is not TOML
+    And the agent has run "aoni review --reply 1" with the input {"stance": "agree", "grounds": "Greet with the first argument", "severity": "must", "policy": "tests"}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 thread-entry records
+    And the thread-entry record 2 gives the classification {"severity": "must", "untold-policy": "unread"}
+
+  @skip
+  Scenario: Policies that cannot be read change neither the exit code of a reply nor the thread
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And a policy "tests" that is not TOML
+    When the agent runs "aoni review --reply 1" with the input {"stance": "agree", "grounds": "Greet with the first argument", "severity": "must", "policy": "tests"}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "policies"
+    And "aoni next" lists thread 1 open, breaking the policy "tests"
+
+  @skip
+  Scenario: An entry comes after the state the command found and before the one it moved the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the telemetry has been lost
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "thread-entry" and "state-entry" in this order
+    And every record on stdout names the same change
+
+  @skip
+  Scenario: Nothing written in a thread is in a record, nor the place it is about
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the agent has run "aoni answer" with the input {"answer": "Greet with the name given", "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1}}
+    And the agent has run "aoni review --reply 1" with the input {"stance": "push-back", "grounds": "The scope says so"}
+    And the agent has run "aoni answer" with the input {"answer": "The login name is wrong", "thread": 1}
+    And the agent has run "aoni answer" with the input {"answer": "Leave it then", "choice": "resolve", "thread": 1}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 4 thread-entry records
+    And stdout does not contain "Greet with the name given"
+    And stdout does not contain "greeting.txt"
+    And stdout does not contain "The scope says so"
+    And stdout does not contain "The login name is wrong"
+    And stdout does not contain "Leave it then"
+
+  @skip
+  Scenario Outline: What is refused in a thread leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni <command>" with the input <input>
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 thread-entry record
+
+    Examples:
+      | command          | input                                                                       |
+      | answer           | {"answer": "Greet with the name given", "at": {"file": "greeting.txt"}}     |
+      | answer           | {"answer": "The first argument is what I meant", "thread": 2}               |
+      | answer           | {"answer": "Resolved", "choice": "resolve", "thread": 1, "policy": "tests"} |
+      | review --reply 1 | {"stance": "understood", "grounds": "Greet with the first argument"}        |
+      | review --reply 2 | {"stance": "agree", "grounds": "Greet with the first argument"}             |
+
+  @skip
+  Scenario Outline: What is no entry of a thread leaves no record of one
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input {"stance": "push-back", "grounds": "The login name is a change of its own", "severity": "<severity>"}
+    And the human's resolution of thread 1 has been recorded
+    And the agent has run "aoni <command>" with the input <input>
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 thread-entry records
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | severity | command                     | input                                               | state       |
+      | task     | review --resolve 1 accepted | {}                                                  | HumanReview |
+      | nit      | approve                     | {}                                                  | PR          |
+      | nit      | answer                      | {"answer": "Drop this change", "choice": "abandon"} | Abandoned   |
+
+  @skip
+  Scenario: An entry of a thread whose earlier entries are in no record tells its position and nothing of them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input {"stance": "push-back", "grounds": "The scope says so", "severity": "must"}
+    And the telemetry has been lost
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 thread-entry record
+    And the thread-entry record 1 is the resolution 3 of the thread 1 of the review 0
+    And the thread-entry record 1 gives the classification {}
+
+  @skip
+  Scenario: A failure to record a comment changes neither the exit code nor the thread it opens in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni answer" with the input {"answer": "Greet with the name the user gave, not the login name", "at": {"file": "greeting.txt", "side": "new", "start": 1, "end": 1}}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "thread 1"
+    And "aoni next" lists thread 1 open with the human's comment alone
+
+  @skip
+  Scenario: A failure to record a reply changes neither the exit code nor the thread in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni review --reply 1" with the input {"stance": "agree", "grounds": "Read the name from the first argument and greet with it"}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "thread 1"
+    And "aoni next" lists thread 1 open with the human's comment and the reply that takes the stance agree
+
+  @skip
+  Scenario: A failure to record a resolution changes neither the exit code nor the state it moves the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni answer" with the input {"answer": "Resolved", "choice": "resolve", "thread": 1}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "thread 1"
+    And "aoni next" reports the state "Editing"
+
+  @skip
+  Scenario: An entry that could not be recorded is in no record later
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the telemetry can no longer be read or written
+    And the agent's reply to thread 1 that takes the stance push-back has been recorded
+    And the telemetry can be read and written again
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 thread-entry records
+    And the thread-entry record 1 is the comment 1 of the thread 1 of the review 0
+    And the thread-entry record 2 is the resolution 3 of the thread 1 of the review 0
