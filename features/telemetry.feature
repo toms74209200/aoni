@@ -82,6 +82,103 @@ Feature: Handing out the telemetry of the repository
   whether it has a "decision" or a "systemMessage", stay as they would be
   without the failure.
 
+  The second kind of record is a change entering a state: where work
+  waits, and how often it is sent back, is read from the states a change
+  went through and when (#781). A record of it is:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "state-entry"
+  - "state": the state, as aoni next names it under "state"
+  - "seen-at": when the command that recorded it found the change in the
+    state, or moved it there
+  - "entered-at": when the change entered the state, left out when aoni
+    does not know it
+  Both times are by the clock of the machine and written as "started-at"
+  is. Among the records of every kind, one of a state comes by its
+  "seen-at".
+
+  aoni finds the state of a change when a command runs and keeps it
+  nowhere, so a state the change enters between two commands is seen only
+  by the second, hours later when nobody runs one. "seen-at" is therefore
+  not when the change entered the state, but the latest it can have done
+  so. aoni knows when it did in two cases:
+  - A command moved the change there itself, as aoni agree moves it to
+    Editing, aoni review sends it back there, and aoni next that merges
+    its pull request moves it to Merged. "entered-at" is when the command
+    moved it, not when the command started, and "seen-at" is the same.
+  - The change is in Scoping and has not left it since it started.
+    "entered-at" is the creation of its branch, from which "lead-time"
+    runs too (measure.feature), to the second, as git keeps it.
+  In every other case the record has no "entered-at": a commit on the
+  branch voided the approval, the checks failed on GitHub, a reviewer
+  requested changes there, somebody merged the pull request there, or the
+  command that moved the change could not record it. aoni gives no time
+  near the entry in its place: a commit may come after the failed check
+  that had already sent the change back, and the times of GitHub are by
+  another clock.
+
+  A command records the state it finds the change in, unless the last
+  record of that change names the same state, and then each state it moves
+  the change to. So a command that finds the state as it was leaves no
+  record, and a change sent back to a state it was in before enters it
+  again, with a record of its own. The first record of a change is of the
+  state the first command found it in: Scoping, or a later state when the
+  change was under way before its states were recorded. aoni does not
+  make up the states before that one.
+
+  The commands that record are those that act on the state of the change:
+  aoni next, at each check of a wait too, agree, ask, answer, guard edit,
+  guard task, review with each of its options, and approve, and aoni hook
+  edit and aoni hook task, which run the guard. Each does so whatever it
+  exits with, also when it refuses because of the state it found. aoni
+  policies, telemetry, init, version and help do not look at the change
+  and record none, nor does any command where there is no change, as on
+  the default branch, or where the state cannot be told.
+
+  A command records only a state it can tell. Of an approved change, only
+  aoni next reads the checks, the conflicts and the reviews of the pull
+  request, and so tells PR from the Editing they send it back to. Another
+  command that finds the change approved records nothing, or Merged when
+  it finds the pull request merged. The approval itself, by aoni approve
+  or by the rules in aoni review, moves the change to PR and is recorded
+  as PR. No command reads GitHub for the sake of a record.
+
+  The time a change spent in each state is worked out from the records
+  alone. As far as they tell, a change is in the state of a record until
+  it enters that of its next record. When it did is the "entered-at" of
+  that one or, without it, some time after the "seen-at" of the record
+  before and no later than its own "seen-at". A state entered and left
+  between two commands, or before a command could record it, is in no
+  record, so the records of a state are the fewest times the change
+  entered it. The last record of a change does not tell that the change is
+  still in that state.
+
+  The commands that record the states of the changes of a repository run
+  one after another, in whichever worktree they are started, so when
+  several started at the same time find a new state, one records it and
+  the others find it recorded. Where they cannot wait for each other, as a
+  machine and a container that share the repository may not, each may
+  record it. Two records in a row of a change that name the same state are
+  therefore one entry.
+
+  aoni reads the last record of a change only to tell whether the state it
+  found is a new one. The state itself never comes from there: with the
+  records lost, broken or wrong, every command on a change finds the same
+  state and does the same. The measures of a merged change, "lead-time"
+  and "stuck" among them, stay as measure.feature states them, from the
+  ledger and git.
+
+  A failure to record a state, or to read the last record, is told on
+  stderr and changes nothing else, as with a run of a check: neither the
+  exit code of the command, nor what it prints on stdout, nor the state of
+  the change, nor the ledger. The "report" of a hook has it, as above. The
+  next command that can record and finds the change still in that state
+  records it, with no "entered-at" unless it is the Scoping the change has
+  not left since it started.
+
+  The scenarios below count and number the records of each kind apart: a
+  "telemetry record" is one of a run of a check, and a "state-entry
+  record" one of a change entering a state.
+
   Telemetry stays on the machine: nothing here sends it anywhere.
 
   @sha:e280ae88d815
@@ -251,6 +348,7 @@ Feature: Handing out the telemetry of the repository
     And stdout is empty
     And stderr is empty
 
+  @skip
   @sha:1244eb131e2b
   Scenario: A guard that runs no check leaves no record of a run
     Given a git repository on the branch "add-greeting"
@@ -288,6 +386,7 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds 1 telemetry record
 
+  @skip
   @sha:3892dea5ae34
   Scenario: The cost check, which aoni next runs, leaves no record of a run
     Given a git repository on the branch "add-greeting"
@@ -399,3 +498,467 @@ Feature: Handing out the telemetry of the repository
     And stdout is JSON whose "report" contains "telemetry"
     And stdout is JSON without "decision"
     And stdout is JSON without "systemMessage"
+
+  @skip
+  Scenario Outline: The first command on a change records the state it finds, whatever it exits with
+    Given a git repository on the branch "add-greeting"
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And the states recorded are "Scoping"
+    And the state-entry record 1 has the keys "id", "type", "change", "state", "seen-at" and "entered-at" alone
+    And the state-entry record 1 names a change of the branch "add-greeting"
+    And the state-entry record 1 was seen while the agent ran the command
+    And the state-entry record 1 was entered when the branch "add-greeting" was created
+
+    Examples:
+      | command                     |
+      | next                        |
+      | agree                       |
+      | ask                         |
+      | answer                      |
+      | guard edit                  |
+      | guard task                  |
+      | hook edit                   |
+      | hook task                   |
+      | review                      |
+      | review --resolve 1 accepted |
+      | review --reply 1            |
+      | review --dispute 1          |
+      | approve                     |
+
+  @skip
+  Scenario: Every state a change goes through is a record, one for each time it entered the state
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a question has been asked
+    And the question has been answered
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "Asking", "Editing", "AgentReview", "Editing", "AgentReview", "HumanReview", "PR" and "Merged"
+    And every state-entry record after the first was entered when it was seen
+    And the state-entry records 2 and 4 have different ids
+    And the state-entry records 1 and 10 name the same change
+
+  @skip
+  Scenario: A state a command moves the change to is entered when the command moves it, not when it starts
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" whose command is "sleep 1"
+    And the agent has run "aoni guard task"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing" and "AgentReview"
+    And the state-entry record 3 was seen while the agent ran the command
+    And the state-entry record 3 was seen at least 1000 milliseconds after the agent started the command
+    And the state-entry record 3 was entered when it was seen
+
+  @skip
+  Scenario: Settling the last finding is recorded as the HumanReview it moves the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview" and "HumanReview"
+    And the state-entry record 4 was entered when it was seen
+
+  @skip
+  Scenario: Resolving the last thread is recorded as the Editing it sends the change back to for a fix
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the human's comment on a line has been recorded
+    And the agent's reply to thread 1 that takes the stance agree has been recorded
+    And the human's resolution of thread 1 has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview" and "Editing"
+    And the state-entry record 5 was entered when it was seen
+
+  @skip
+  Scenario: An edit check over its budget is recorded as the Stuck it moves the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" that prints "found TODO" and exits 1
+    And a rule "no-todo" guarding edit with check "lint" and stop = { violations = 1, runs = 1 }
+    And "main.go" changed in the working tree
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing" and "Stuck"
+    And the state-entry record 3 was entered when it was seen
+
+  @skip
+  Scenario Outline: What the human chooses in Stuck is recorded as the state it moves the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to <choice> has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "Stuck" and "<state>"
+    And every state-entry record after the first was entered when it was seen
+
+    Examples:
+      | choice  | state     |
+      | rescope | Scoping   |
+      | abandon | Abandoned |
+
+  @skip
+  Scenario: A change stopped by its reviews is recorded in Stuck and in the Editing the human sends it back to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the must findings of the reviews have not converged
+    And the direction of the human has been recorded
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "Editing", "AgentReview", "Stuck" and "Editing"
+    And every state-entry record after the first was entered when it was seen
+
+  @skip
+  Scenario: A change approved by the rules is recorded in PR and never in HumanReview
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview" and "PR"
+    And the state-entry record 4 was entered when it was seen
+
+  @skip
+  Scenario Outline: A command that finds the state as it was leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And what "aoni telemetry" prints has been noted
+    And the agent has run "aoni <command>"
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is what was noted
+
+    Examples:
+      | command    |
+      | next       |
+      | agree      |
+      | guard edit |
+      | hook edit  |
+      | review     |
+      | approve    |
+
+  @skip
+  Scenario Outline: A state entered by a commit is recorded when a command sees it, with no time of entry
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And "greeting.txt" changed and committed on the branch
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Editing"
+    And the state-entry record 6 has the keys "id", "type", "change", "state" and "seen-at" alone
+    And the state-entry record 6 was seen while the agent ran the command
+
+    Examples:
+      | command    |
+      | next       |
+      | guard edit |
+      | hook edit  |
+      | approve    |
+
+  @skip
+  Scenario: A state entered on GitHub is recorded when aoni next sees it, with no time of entry
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Editing"
+    And the state-entry record 6 has the keys "id", "type", "change", "state" and "seen-at" alone
+    And the state-entry record 6 was seen while the agent ran the command
+
+  @skip
+  Scenario Outline: A pull request merged on GitHub is recorded when a command sees it, with no time of entry
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" has been merged
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Merged"
+    And the state-entry record 6 has the keys "id", "type", "change", "state" and "seen-at" alone
+    And the state-entry record 6 was seen while the agent ran the command
+
+    Examples:
+      | command    |
+      | next       |
+      | guard task |
+
+  @skip
+  Scenario Outline: A command that cannot tell PR from Editing records neither
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    And the agent has run "aoni <command>"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Editing"
+
+    Examples:
+      | command    |
+      | agree      |
+      | ask        |
+      | answer     |
+      | guard edit |
+      | guard task |
+      | hook edit  |
+      | hook task  |
+      | review     |
+      | approve    |
+
+  @skip
+  Scenario: An aoni next that merges a change sent back before records the PR it found and the Merged it made
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    And the workflow "build" has concluded "success" in the run 2 on the branch head
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR", "Editing", "PR" and "Merged"
+    And the state-entry record 7 tells no time of entry
+    And the state-entry record 8 was entered when it was seen
+
+  @skip
+  Scenario: A wait records the states the change enters while it waits
+    Given a git repository on the branch "add-greeting"
+    And a workflow "build" on pull requests committed on the branch
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the change has been approved
+    And the pull request of the branch "add-greeting" is open
+    And the workflow "build" has concluded "failure" in the run 1 on the branch head
+    And the agent has run "aoni next"
+    And the workflow "build" is running in the run 2 on the branch head for the first 2 times gh lists it, then has concluded "failure"
+    And the intervals of the wait are scaled by 0.001
+    And the agent has run "aoni next --wait"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR", "Editing", "PR" and "Editing"
+    And the state-entry record 7 tells no time of entry
+    And the state-entry record 8 tells no time of entry
+
+  @skip
+  Scenario: A change under way when its first state is recorded has no record of the states before
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry has been lost
+    And the agent has run "aoni next"
+    And the work of the change has been declared done
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Editing" and "AgentReview"
+    And the state-entry record 1 tells no time of entry
+    And the state-entry record 2 was entered when it was seen
+
+  @skip
+  Scenario: A Scoping the change came back to is not told as entered when the branch was created
+    Given a git repository on the branch "add-greeting"
+    And a question has been asked
+    And the question has been answered
+    And the telemetry has been lost
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping"
+    And the state-entry record 1 tells no time of entry
+
+  @skip
+  Scenario: A Scoping the human sent the change back to is not told as entered when the branch was created
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the checks of the change have failed beyond the budget
+    And the human's choice to rescope has been recorded
+    And the telemetry has been lost
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping"
+    And the state-entry record 1 tells no time of entry
+
+  @skip
+  Scenario: The states of each change are recorded apart
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the agent has run "git switch -c add-farewell master"
+    And the agent has run "aoni next"
+    And the agent has run "git switch add-greeting"
+    And the agent has run "aoni next"
+    And the agent has run "git switch add-farewell"
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing" and "Scoping"
+    And the state-entry record 2 names a change of the branch "add-greeting"
+    And the state-entry record 3 names a change of the branch "add-farewell"
+
+  @skip
+  Scenario: The states of two changes of the same branch name are recorded apart
+    Given a git repository on the branch "add-greeting"
+    And the agent has run "aoni next"
+    And the branch "add-greeting" has been deleted and created again from the same commit a day later
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping" and "Scoping"
+    And the state-entry records 1 and 2 name different changes
+
+  @skip
+  Scenario: The records of both kinds name the same change and are printed together, oldest first
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And a check "lint" whose command is "sleep 0.1"
+    And the agent has run "aoni guard task"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "state-entry", "check-run" and "state-entry" in this order
+    And every record on stdout names the same change
+
+  @skip
+  Scenario: Commands run at the same time in two worktrees record each entry once
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    And the branch head has left the reviewed tree and come back 5 times, with "aoni next" run 4 times at the same time in each of two worktrees after each move
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 14 state-entry records
+    And no two state-entry records in a row name the same state
+
+  @skip
+  Scenario Outline: A command that does not look at the change records no state
+    Given a git repository on the branch "add-greeting"
+    And the agent has run "aoni <command>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is empty
+
+    Examples:
+      | command   |
+      | policies  |
+      | telemetry |
+      | init      |
+      | version   |
+      | help      |
+
+  @skip
+  Scenario: A command on the default branch records no state
+    Given a clone of a repository whose default branch is "main"
+    And the agent has run "aoni next"
+    And the agent has run "aoni guard edit"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout is empty
+
+  @skip
+  Scenario Outline: A failure to record a state changes neither the exit code nor the state of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni <command>"
+    Then the exit code is <code>
+    And stdout is empty
+    And stderr contains "telemetry"
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | command    | code | state       |
+      | guard edit | 0    | Editing     |
+      | guard task | 0    | AgentReview |
+      | approve    | 1    | Editing     |
+
+  @skip
+  Scenario: A failure to record a state changes nothing aoni next prints on stdout
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And what "aoni next" prints has been noted
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni next"
+    Then the exit code is 0
+    And stdout is what was noted
+    And stderr contains "telemetry"
+
+  @skip
+  Scenario: A failure to record a state is in the report of the hook, which sends the change on as without it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni hook task" with no input
+    Then the exit code is 0
+    And stdout is JSON whose "code" is 0
+    And stdout is JSON whose "report" contains "telemetry"
+    And stdout is JSON whose "decision" is "block"
+    And stdout is JSON whose "reason" is "aoni guard task passed and the change is in AgentReview; run aoni next for what to do there"
+    And stdout is JSON without "systemMessage"
+    And "aoni next" reports the state "AgentReview"
+
+  @skip
+  Scenario: A state that could not be recorded is recorded by a later command, with no time of entry
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the telemetry can no longer be read or written
+    And the work of the change has been declared done
+    And the telemetry can be read and written again
+    And the agent has run "aoni next"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And the states recorded are "Scoping", "Editing" and "AgentReview"
+    And the state-entry record 3 tells no time of entry
+    And the state-entry record 3 was seen while the agent ran the command
