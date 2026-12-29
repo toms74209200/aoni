@@ -23,6 +23,7 @@ from conftest import (
     remote_lines,
     run_with_input,
     scope_agreed,
+    share_as_next_clone,
     share_by_hand,
     states_of,
     sync,
@@ -93,10 +94,7 @@ def clones_synced_at_once(aoni_binary, workspace, environment, count, remote):
 
 @given(parsers.parse('a clone has shared on the remote "{remote}" the lines'))
 def lines_shared(workspace, environment, remote, docstring):
-    """Writes them to the ref of a clone of its own, clone-1 for the first and one number more for each after it."""
-    names = [ref.rpartition("/")[2] for ref in refs(bare(workspace, remote), environment)]
-    last = max((int(name.removeprefix("clone-")) for name in names if name.startswith("clone-")), default=0)
-    share_by_hand(workspace, environment, remote, f"clone-{last + 1}", f"{docstring}\n")
+    share_as_next_clone(workspace, environment, remote, [f"{docstring}\n"])
 
 
 @given(
@@ -109,7 +107,7 @@ def entry_shared_by_somebody(aoni_binary, workspace, environment, remote, branch
     last = own_records(aoni_binary, workspace, environment)[-1]
     assert last["change"]["branch"] == branch, last
     line = {"at": last["seen-at"], "seq": 1000, "record": {**last, "id": "written-by-hand", "state": state}}
-    share_by_hand(workspace, environment, remote, "somebody", json.dumps(line) + "\n")
+    share_by_hand(workspace, environment, remote, "somebody", [json.dumps(line) + "\n"])
 
 
 @given(parsers.parse('somebody has put a ref with no record in the place of each ref of telemetry on the remote "{remote}"'))

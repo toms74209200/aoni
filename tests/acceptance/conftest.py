@@ -2204,14 +2204,17 @@ def agent_commits_as(environment, name, address, zone):
     )
 
 
-def share_by_hand(workspace, environment, remote, name, content):
-    """Points a ref of telemetry on the remote at a commit whose one file has the content, written with git alone."""
+def share_by_hand(workspace, environment, remote, name, contents, month="2026-12"):
+    """Points a ref of telemetry on the remote, of the month, at a commit with a file of each content, written with git alone."""
     repository = bare(workspace, remote)
-    blob = git(repository, environment, "hash-object", "-w", "--stdin", given=content).strip()
-    day = git(repository, environment, "mktree", given=f"100644 blob {blob}\tby-hand.jsonl\n").strip()
+    entries = []
+    for number, content in enumerate(contents, start=1):
+        blob = git(repository, environment, "hash-object", "-w", "--stdin", given=content).strip()
+        entries.append(f"100644 blob {blob}\t{number:04d}.jsonl\n")
+    day = git(repository, environment, "mktree", given="".join(entries)).strip()
     root = git(repository, environment, "mktree", given=f"040000 tree {day}\t29\n").strip()
     made = git(repository, environment, "commit-tree", "-m", "Add telemetry", root).strip()
-    git(repository, environment, "update-ref", f"{SHARED}2026-12/{name}", made)
+    git(repository, environment, "update-ref", f"{SHARED}{month}/{name}", made)
 
 
 def refs(repository, environment):
@@ -2223,6 +2226,13 @@ def refs(repository, environment):
     listed = git(repository, environment, "for-each-ref", "--format=%(refname) %(objectname)")
     held = dict(line.split() for line in listed.splitlines())
     return {ref: tip for ref, tip in held.items() if ref != "refs/heads/trunk" and not ref.startswith("refs/remotes/")}
+
+
+def share_as_next_clone(workspace, environment, remote, contents, month="2026-12"):
+    """Writes a file of each content to the ref of a clone of its own, clone-1 for the first and one number more for each after it."""
+    names = [ref.rpartition("/")[2] for ref in refs(bare(workspace, remote), environment)]
+    last = max((int(name.removeprefix("clone-")) for name in names if name.startswith("clone-")), default=0)
+    share_by_hand(workspace, environment, remote, f"clone-{last + 1}", contents, month)
 
 
 @given(parsers.parse('somebody has pointed the ref "{ref}" on the remote "{remote}" at a file'))
