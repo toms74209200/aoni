@@ -267,10 +267,132 @@ Feature: Handing out the telemetry of the repository
   the records of the change add up to less than its ledger, as do those of
   a change under way before its tokens were recorded here.
 
+  Three more kinds of record are what AgentReview found and what became of
+  it: which policies bring findings, which findings are accepted, declined,
+  disputed or kept, and how many reviews find nothing (#791). A review is
+  one record with all its findings, so one that found nothing is a record
+  too. What becomes of a finding is known only later, so its settlement and
+  its dispute are records of their own. A record of a review is:
+  - "id" and "change": as in a record of a run of a check
+  - "type": "agent-review"
+  - "recorded-at": when aoni review recorded the review in the ledger, by
+    the clock of the machine and written as "started-at" is
+  - "review": the number of the review in the change, counted from 0, as in
+    its ref, refs/aoni/changes/<branch>/<change>/reviews/<review>
+    (review.feature)
+  - "policies": the ids of the policies marked for review, those whose
+    findings aoni review accepts, as it reads them when it records the
+    review and in the order aoni next gives them, [] when there are none.
+    Left out when aoni cannot read them
+  - "findings": the findings in the order of the review, [] when it found
+    none. Each has:
+    - "id": the id aoni next gives it, its position counted from 1
+    - "severity": "must", "task", "imo" or "nit"
+    - "policy": the policy a must finding names, its file in
+      .shampoo/policies/ without ".toml". A finding of another severity
+      names none and has no "policy"
+    - "repeats": the "id" of the must finding of the review before that
+      this one finds left unfixed, left out when it names none
+    - "kept": true for a must finding kept after a dispute, as aoni next
+      gives it, left out for any other
+
+  A record of a settlement, by aoni review --resolve, is:
+  - "id", "change" and "recorded-at": as in a record of a review
+  - "type": "finding-settlement"
+  - "review" and "finding": the number of the review, and the "id" of the
+    finding in it
+  - "resolution": "accepted" or "declined"
+  A record of a dispute, by aoni review --dispute, is the same without
+  "resolution", and its "type" is "finding-dispute". A change gives the
+  number of a review once, so "change", "review" and "finding" name one
+  finding wherever the records are put together.
+
+  Among the records of every kind, one of these comes by its
+  "recorded-at". A command that also records states, as above, leaves the
+  record of the state it found first, then that of the review or the
+  settlement, and then that of the state it moved the change to. A dispute
+  moves the change to no state.
+
+  Every review, settlement and dispute that aoni review records in the
+  ledger is a record, whatever aoni review comes to after it, such as a
+  failure to keep the tree of the review. So is a review that takes the
+  place of the latest one, whose record stays with those of its
+  settlements, and so is each settlement of a finding settled again, the
+  last of which stands. What aoni review refuses, or cannot record in the
+  ledger, leaves no record. Neither do aoni review --reply and, in
+  HumanReview, aoni review --resolve, which files the task of a thread
+  (thread.feature) and settles no finding.
+
+  The counts are worked out from these records alone:
+  - The reviews that found nothing are those whose "findings" is [].
+  - The reviews of a policy are those whose "policies" name it, whether or
+    not they found something by it. A policy with reviews and no finding
+    brought none in all of these reviews.
+  - The findings of a severity or a policy are those without "repeats", as
+    one with it is a finding of the review before, found again.
+  - The findings accepted and those declined are the ones the last
+    settlement of each names so. Only a task, an imo or a nit finding is
+    settled, so they are counted by severity and by no policy.
+  - The findings disputed are the ones the disputes name. Only a must
+    finding is disputed, and only once.
+  - The findings kept after a dispute are those that a finding with "kept"
+    repeats, except the ones with "kept" themselves, as a finding kept is
+    kept again in each review that repeats it.
+  - The findings left unfixed with no dispute are those that a finding with
+    "repeats" and without "kept" repeats, except the ones with "repeats"
+    themselves, which are the same finding left unfixed again.
+
+  aoni records only what it knows, and the records do not tell:
+  - Why a must finding is gone from the next review. It may be fixed, it
+    may be withdrawn after its dispute, or the reviewer may have found it
+    again without "repeats". aoni cannot tell these apart, so there is no
+    record of a finding fixed or withdrawn. Where no review came after, the
+    records do not tell whether it was fixed either.
+  - Whether the agent did what an accepted finding asks.
+  - Why a finding was not settled. One found beside a must finding cannot
+    be, and one whose review another took the place of no longer can.
+  - Whether a task, an imo or a nit finding was found before, as only a
+    must finding has "repeats".
+  - What the reviewer made of the policies. They are read when the review
+    is recorded, so one marked for review, or marked no longer, since aoni
+    next gave the prompt is told as it is at the review. Their names tell
+    neither the text a policy had then, nor that the reviewer held the
+    change against each.
+
+  Nothing of the text of a finding, of a dispute or of the change is in
+  these records: not the evidence, the fix, the title, the cases, the
+  alternative and the tradeoff of a finding, nor the reason of a dispute.
+  The places of a finding, "at" and "caused_by", are left out as well, as
+  they name files and commits of the change, so the records do not tell
+  where a finding was. A "policy" is no text of the reviewer: aoni review
+  refuses one that is not the name of a policy marked for review
+  (review.feature).
+
+  The review of a finding may be in no record, as when the change was
+  under way before its reviews were recorded here. A settlement or a
+  dispute of the finding is recorded all the same and names it, but no
+  record tells its severity or its policy, so it is in no count by them.
+  aoni does not make up the record of the review. The numbers of the
+  reviews of a change skip none, so one missing below another is a review
+  with no record. "repeats" and "kept" come from the ledger, and are right
+  also where the review before or the dispute is in no record.
+
+  A failure to record a review, a settlement or a dispute is told on
+  stderr, which names which of them it was, and changes nothing else, as
+  above: neither the exit code of aoni review, nor what it prints on
+  stdout, nor the ledger, nor the state of the change. No later command
+  records it. So it is when aoni cannot read the policies, as with one that
+  is not TOML, for a review with no must finding, which needs none of them:
+  the review is recorded without "policies", and why is told on stderr.
+  With a must finding that is aoni's own failure (review.feature), and there
+  is no record. aoni reads these records only to hand them out.
+
   The scenarios below count and number the records of each kind apart: a
   "telemetry record" is one of a run of a check, a "state-entry record"
-  one of a change entering a state, and a "token-usage record" one of
-  tokens used.
+  one of a change entering a state, a "token-usage record" one of tokens
+  used, an "agent-review record" one of a review, a "finding-settlement
+  record" one of a settlement, and a "finding-dispute record" one of a
+  dispute.
 
   Telemetry stays on the machine: nothing here sends it anywhere.
 
@@ -1437,3 +1559,411 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 token-usage record
     And the token-usage record 1 holds 10 input, 20 cache creation, 30 cache read and 40 output tokens
     And the measures recorded for the change "add-greeting" hold 11 input, 22 cache creation, 33 cache read and 44 output tokens
+
+  @skip
+  Scenario: A review that found nothing is a record with no finding
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the agent has run "aoni review" with the input {"findings": []}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 has the keys "id", "type", "change", "recorded-at", "review", "policies" and "findings" alone
+    And the agent-review record 1 names a change of the branch "add-greeting"
+    And the agent-review record 1 was recorded while the agent ran the command
+    And the agent-review record 1 is of the review 0
+    And the agent-review record 1 has the findings []
+
+  @skip
+  Scenario: A review is one record of the severity of each finding and the policy of a must finding, with nothing else of them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding of the policy "tests", one of the policy "functions", a task finding, an imo finding and a nit finding
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 has the policies ["functions", "tests"]
+    And the agent-review record 1 has the findings [{"id": 1, "severity": "must", "policy": "tests"}, {"id": 2, "severity": "must", "policy": "functions"}, {"id": 3, "severity": "task"}, {"id": 4, "severity": "imo"}, {"id": 5, "severity": "nit"}]
+
+  @skip
+  Scenario: The record of a review names every policy marked for review, though none brought a finding
+    Given a git repository on the branch "add-greeting"
+    And a policy "tests" for review
+    And a policy "naming" not for review
+    And a policy "layout"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 has the policies ["functions", "tests"]
+
+  @skip
+  Scenario: The policies are those marked at the review, none when the last was unmarked after the prompt
+    Given a git repository on the branch "add-greeting"
+    And a policy "functions" for review
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the agent has run "aoni next"
+    And a policy "functions" not for review
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 has the policies []
+
+  @skip
+  Scenario: A review with no must finding whose policies cannot be read is recorded without them
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And a policy "functions" that is not TOML
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 has the keys "id", "type", "change", "recorded-at", "review" and "findings" alone
+
+  @skip
+  Scenario: Policies that cannot be read change neither the exit code of a review with no must finding nor the state of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And a policy "functions" that is not TOML
+    When the agent runs "aoni review" with the input {"findings": []}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "policies"
+    And "aoni next" reports the state "HumanReview"
+
+  @skip
+  Scenario: A review that takes the place of the latest one is a record beside it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as accepted
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 agent-review records
+    And the agent-review record 1 is of the review 0
+    And the agent-review record 1 has the findings [{"id": 1, "severity": "imo"}, {"id": 2, "severity": "nit"}]
+    And the agent-review record 2 is of the review 1
+    And the agent-review record 2 has the findings []
+    And the agent-review records 1 and 2 have different ids
+    And the agent-review records 1 and 2 name the same change
+    And stdout holds 1 finding-settlement record
+
+  @skip
+  Scenario: A must finding left unfixed names the finding of the review before that it repeats
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding of the policy "tests", one of the policy "functions", a task finding, an imo finding and a nit finding
+    And the work of the change has been declared done
+    And the review has found the must finding 2 left unfixed
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 agent-review records
+    And the agent-review record 2 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 2}]
+
+  @skip
+  Scenario: A must finding kept after a dispute is told from one left unfixed
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding of the policy "tests", one of the policy "functions", a task finding, an imo finding and a nit finding
+    And the finding 2 has been disputed because "greet parses the name into a greeting"
+    And the finding 2 has been kept by 1 review after its dispute
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 agent-review records
+    And the agent-review record 2 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 2, "kept": true}]
+
+  @skip
+  Scenario: A must finding kept after a dispute is kept in each review that repeats it
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the finding 1 has been kept by 2 reviews after its dispute
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 3 agent-review records
+    And the agent-review record 3 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 1, "kept": true}]
+
+  @skip
+  Scenario: A review that moves the change to Stuck is a record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the must findings of the reviews have not converged
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 agent-review records
+    And the agent-review record 2 is of the review 1
+
+  @skip
+  Scenario: A review whose tree git could not keep is a record, as it is in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found no findings, but git could not keep its tree
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 agent-review records
+    And the agent-review record 2 is of the review 1
+
+  @skip
+  Scenario Outline: The settlement of a finding is a record that names the finding and its review
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the agent has run "aoni review --resolve 2 <resolution>"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 finding-settlement record
+    And the finding-settlement record 1 has the keys "id", "type", "change", "recorded-at", "review", "finding" and "resolution" alone
+    And the finding-settlement record 1 names a change of the branch "add-greeting"
+    And the finding-settlement record 1 was recorded while the agent ran the command
+    And the finding-settlement record 1 is of the finding 2 of the review 1
+    And the finding-settlement record 1 has the resolution "<resolution>"
+
+    Examples:
+      | resolution |
+      | accepted   |
+      | declined   |
+
+  @skip
+  Scenario: Each settlement of a finding settled again is a record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the finding 1 has been settled as accepted
+    And the finding 1 has been settled as declined
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 2 finding-settlement records
+    And the finding-settlement record 1 is of the finding 1 of the review 0
+    And the finding-settlement record 1 has the resolution "accepted"
+    And the finding-settlement record 2 is of the finding 1 of the review 0
+    And the finding-settlement record 2 has the resolution "declined"
+
+  @skip
+  Scenario: The dispute of a finding is a record that names the finding and its review, without the reason
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the work of the change has been declared done
+    And the review has found a must finding of the policy "tests", one of the policy "functions", a task finding, an imo finding and a nit finding
+    And the agent has run "aoni review --dispute 2" with the input {"reason": "greet parses the name into a greeting"}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stderr is empty
+    And stdout holds 1 finding-dispute record
+    And the finding-dispute record 1 has the keys "id", "type", "change", "recorded-at", "review" and "finding" alone
+    And the finding-dispute record 1 names a change of the branch "add-greeting"
+    And the finding-dispute record 1 was recorded while the agent ran the command
+    And the finding-dispute record 1 is of the finding 2 of the review 1
+
+  @skip
+  Scenario: A must finding gone from the next review after its dispute leaves no record of why
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "finding-dispute", "state-entry", "agent-review" and "state-entry" in this order
+    And every record on stdout names the same change
+    And the agent-review record 2 has the findings []
+
+  @skip
+  Scenario: A review is recorded when it is in the ledger, not when aoni review starts
+    Given a git repository with "go.sum" committed on the branch "master"
+    And a rule "dependency-updates" with human review "never" on "go.sum" that applies committed on the branch "master"
+    And the branch "update-dependencies" created from "master"
+    And the scope of the change has been agreed
+    And "go.sum" changed and committed on the branch
+    And the work of the change has been declared done
+    And a check "dependency-updates" whose command is "sleep 1"
+    And the agent has run "aoni review" with the input {"findings": []}
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 was recorded at least 1000 milliseconds after the agent started the command
+
+  @skip
+  Scenario: The settlement of a finding comes after the state the command found and before the one it moved the change to
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the telemetry has been lost
+    And the finding 1 has been settled as accepted
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds the records "state-entry", "finding-settlement" and "state-entry" in this order
+
+  @skip
+  Scenario Outline: What aoni review refuses in AgentReview leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the agent has run "aoni <command>" with the input <input>
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And stdout holds 0 finding-settlement records
+    And stdout holds 0 finding-dispute records
+
+    Examples:
+      | command                     | input                                               |
+      | review                      | {"findings": [{"severity": "nit"}]}                 |
+      | review --resolve 3 accepted | {}                                                  |
+      | review --dispute 1          | {"reason": "greet parses the name into a greeting"} |
+
+  @skip
+  Scenario Outline: What aoni review refuses in Editing leaves no record
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding and a nit finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the agent has run "aoni <command>" with the input <input>
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And stdout holds 0 finding-settlement records
+    And stdout holds 1 finding-dispute record
+
+    Examples:
+      | command                     | input                                |
+      | review                      | {"findings": []}                     |
+      | review --resolve 2 accepted | {}                                   |
+      | review --dispute 1          | {"reason": "greet is a deep module"} |
+
+  @skip
+  Scenario: Filing the task of a thread of HumanReview is no settlement of a finding
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And "greeting.txt" changed and committed on the branch
+    And the work of the change has been declared done
+    And the review has found a nit finding
+    And the finding 1 has been settled as declined
+    And the human's comment on a line has been recorded
+    And the agent has run "aoni review --reply 1" with the input {"stance": "push-back", "grounds": "The login name is a change of its own", "severity": "task"}
+    And the human's resolution of thread 1 has been recorded
+    And the agent has run "aoni review --resolve 1 accepted"
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 finding-settlement record
+    And the finding-settlement record 1 has the resolution "declined"
+
+  @skip
+  Scenario: The settlement of a finding whose review is in no record names it all the same
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the telemetry has been lost
+    And the finding 2 has been settled as declined
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 0 agent-review records
+    And stdout holds 1 finding-settlement record
+    And the finding-settlement record 1 is of the finding 2 of the review 0
+
+  @skip
+  Scenario: A must finding whose dispute is in no record is told as kept
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the finding 1 has been disputed because "greet parses the name into a greeting"
+    And the telemetry has been lost
+    And the finding 1 has been kept by 1 review after its dispute
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 0 finding-dispute records
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 is of the review 1
+    And the agent-review record 1 has the findings [{"id": 1, "severity": "must", "policy": "functions", "repeats": 1, "kept": true}]
+
+  @skip
+  Scenario Outline: A failure to record a review changes neither the exit code nor the state of the change
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni review" with the input <input>
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "review"
+    And "aoni next" reports the state "<state>"
+
+    Examples:
+      | input                                                                    | state       |
+      | {"findings": []}                                                         | HumanReview |
+      | {"findings": [{"severity": "nit", "fix": "Spell greeting in the help"}]} | AgentReview |
+
+  @skip
+  Scenario: A failure to record a settlement changes neither the exit code nor the settlement in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found an imo finding and a nit finding
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni review --resolve 1 declined"
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "settlement"
+    And "aoni next" reports the state "AgentReview"
+    And "aoni next" lists the imo finding with id 1 settled as declined
+
+  @skip
+  Scenario: A failure to record a dispute changes neither the exit code nor the dispute in the ledger
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the review has found a must finding
+    And the telemetry can no longer be read or written
+    When the agent runs "aoni review --dispute 1" with the input {"reason": "greet parses the name into a greeting"}
+    Then the exit code is 0
+    And stdout is empty
+    And stderr contains "dispute"
+    And "aoni next" reports the state "Editing"
+    And "aoni next" lists the must finding with id 1 disputed because "greet parses the name into a greeting"
+
+  @skip
+  Scenario: A review that could not be recorded is in no record later
+    Given a git repository on the branch "add-greeting"
+    And the scope of the change has been agreed
+    And the work of the change has been declared done
+    And the telemetry can no longer be read or written
+    And the review has found a must finding
+    And the telemetry can be read and written again
+    And the work of the change has been declared done
+    And the review has found no findings
+    When the agent runs "aoni telemetry"
+    Then the exit code is 0
+    And stdout holds 1 agent-review record
+    And the agent-review record 1 is of the review 1
