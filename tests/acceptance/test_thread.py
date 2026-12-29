@@ -3,7 +3,7 @@ import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import COMMENT, REPLIES, REPO_ROOT, RESOLUTION, WHITE_SPACE, open_threads, thread_of
+from conftest import COMMENT, REPLIES, REPO_ROOT, RESOLUTION, WHITE_SPACE, open_thread, open_threads, thread_of
 
 scenarios(str(REPO_ROOT / "features" / "thread.feature"))
 
@@ -85,12 +85,6 @@ def in_thread(record, thread):
 def reply_reading(severity):
     """The agent's reply that reads the thread as severity, agreeing to fix a must or a nit and pushing back otherwise."""
     return {**REPLIES[SEVERITY_STANCES.get(severity, "push-back")], "severity": severity}
-
-
-def open_thread(aoni_binary, workspace, environment, thread):
-    threads = open_threads(aoni_binary, workspace, environment)
-    assert [listed["id"] for listed in threads] == [thread], threads
-    return threads[0]
 
 
 def tasks_to_file(aoni_binary, workspace, environment):
@@ -315,13 +309,6 @@ def next_lists_comment_and_acknowledging_reply(aoni_binary, workspace, environme
 def next_lists_thread_read_as(aoni_binary, workspace, environment, thread, severity):
     listed = open_thread(aoni_binary, workspace, environment, thread)
     assert listed.get("severity") == severity, listed
-
-
-@then(parsers.parse('"aoni next" lists thread {thread:d} open, breaking the policy "{policy}"'))
-def next_lists_thread_breaking(aoni_binary, workspace, environment, thread, policy):
-    listed = open_thread(aoni_binary, workspace, environment, thread)
-    assert listed.get("severity") == "must", listed
-    assert listed.get("policy") == policy, listed
 
 
 @then(parsers.parse('"aoni next" lists thread {thread:d} open, breaking no named policy'))
