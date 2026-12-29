@@ -1352,6 +1352,12 @@ def open_threads(aoni_binary, workspace, environment):
     return json.loads(result.stdout)["threads"]
 
 
+def open_thread(aoni_binary, workspace, environment, thread):
+    threads = open_threads(aoni_binary, workspace, environment)
+    assert [listed["id"] for listed in threads] == [thread], threads
+    return threads[0]
+
+
 def thread_of(comment, thread, *entries):
     return {"id": thread, "at": comment["at"], "entries": [{"answer": comment["answer"]}, *entries]}
 
@@ -1409,6 +1415,13 @@ def next_lists_comment_alone(aoni_binary, workspace, environment, thread):
 def next_lists_comment_and_reply(aoni_binary, workspace, environment, thread, stance):
     threads = open_threads(aoni_binary, workspace, environment)
     assert threads == [thread_of(COMMENT, thread, REPLIES[stance])], threads
+
+
+@then(parsers.parse('"aoni next" lists thread {thread:d} open, breaking the policy "{policy}"'))
+def next_lists_thread_breaking(aoni_binary, workspace, environment, thread, policy):
+    listed = open_thread(aoni_binary, workspace, environment, thread)
+    assert listed.get("severity") == "must", listed
+    assert listed.get("policy") == policy, listed
 
 
 @then('"aoni next" lists no open thread')

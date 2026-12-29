@@ -35,9 +35,10 @@ RECORD_TYPES = {
     "agent-review": "agent-review",
     "finding-settlement": "finding-settlement",
     "finding-dispute": "finding-dispute",
+    "thread-entry": "thread-entry",
 }
 
-KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute)"
+KIND = r"(?P<kind>telemetry|state-entry|token-usage|agent-review|finding-settlement|finding-dispute|thread-entry)"
 
 COUNTS = USAGE.replace("?P<", "?P<of_")
 
@@ -631,7 +632,7 @@ def token_records_add_up(result, input, creation, read, output):
 
 @then(
     parsers.re(
-        r"the (?P<kind>agent-review|finding-settlement|finding-dispute) record (?P<index>\d+) "
+        r"the (?P<kind>agent-review|finding-settlement|finding-dispute|thread-entry) record (?P<index>\d+) "
         r"was recorded while the agent ran the command"
     ),
     converters={"index": int},
@@ -688,6 +689,29 @@ def record_is_of_finding(result, kind, index, finding, review):
 def record_has_resolution(result, index, resolution):
     record = telemetry_record(result, index, "finding-settlement")
     assert record["resolution"] == resolution, record
+
+
+@then(
+    parsers.re(
+        r"the thread-entry record (?P<index>\d+) is the (?P<kind>comment|answer|reply|resolution) (?P<entry>\d+) "
+        r"of the thread (?P<thread>\d+) of the review (?P<review>\d+)"
+    ),
+    converters={"index": int, "entry": int, "thread": int, "review": int},
+)
+def record_is_entry_of_thread(result, index, kind, entry, thread, review):
+    record = telemetry_record(result, index, "thread-entry")
+    named = (record["kind"], record["entry"], record["thread"], record["review"])
+    assert named == (kind, entry, thread, review), record
+
+
+CLASSIFICATION = ("severity", "policy", "untold-policy", "shift-right")
+
+
+@then(parsers.parse("the thread-entry record {index:d} gives the classification {classification}"))
+def record_gives_classification(result, index, classification):
+    """Compares what the record has of the classification, so that a key the entry did not give fails too."""
+    record = telemetry_record(result, index, "thread-entry")
+    assert {key: record[key] for key in CLASSIFICATION if key in record} == json.loads(classification), record
 
 
 @then(parsers.parse('stdout does not contain "{text}"'))
