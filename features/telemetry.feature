@@ -2524,6 +2524,7 @@ Feature: Handing out the telemetry of the repository
     And the thread-entry record 2 is the resolution 3 of the thread 1 of the review 0
 
   @skip
+  @sha:b1e32a7d04e0
   Scenario: An attempt of a run of a workflow is a record of how it ended and when
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2549,6 +2550,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 50000000001 | 1       | failure    |
 
   @skip
+  @sha:a368626398aa
   Scenario Outline: How an attempt ended is told in the word of GitHub
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2576,6 +2578,7 @@ Feature: Handing out the telemetry of the repository
       | startup_failure |
 
   @skip
+  @sha:b2cb0292c35c
   Scenario Outline: A run that has not run to its end leaves no record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2601,6 +2604,7 @@ Feature: Handing out the telemetry of the repository
       | has concluded "action_required" |
 
   @skip
+  @sha:12249e010f6c
   Scenario: An attempt read again leaves no further record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2620,6 +2624,7 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 workflow-run record
 
   @skip
+  @sha:f5de49a61263
   Scenario: A wait records each run when it first reads it complete
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2643,6 +2648,7 @@ Feature: Handing out the telemetry of the repository
     And the run 1 was seen before the run 2
 
   @skip
+  @sha:5caea67c50a0
   Scenario: Each attempt of a run started again is a record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2665,6 +2671,7 @@ Feature: Handing out the telemetry of the repository
     And the workflow-run records 1 and 2 have different ids
 
   @skip
+  @sha:d2afe7c05bde
   Scenario: An attempt started again before aoni next read it is in no record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2687,6 +2694,7 @@ Feature: Handing out the telemetry of the repository
     And the workflow-run record 1 started at "2026-12-29T02:10:05.000Z" and was last updated at "2026-12-29T02:11:45.000Z"
 
   @skip
+  @sha:843b47e7e673
   Scenario: A run that a later one of its workflow took the place of is a record too
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2707,6 +2715,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 2   | 1       | success    |
 
   @skip
+  @sha:2c4fd32e3d72
   Scenario: A run on a commit pushed after the branch head is a record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2725,6 +2734,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 1   | 1       | success    |
 
   @skip
+  @sha:c2026b78979c
   Scenario: A run on a commit outside the pull request leaves no record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2744,6 +2754,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 2   | 1       | success    |
 
   @skip
+  @sha:2c926c0278ed
   Scenario: The runs of a workflow that a push and a pull request each started are told apart by their event
     Given a git repository on the branch "add-greeting"
     And a workflow file "build.yml" committed on the branch with
@@ -2769,6 +2780,7 @@ Feature: Handing out the telemetry of the repository
       | build    | push         | 2   | 1       | success    |
 
   @skip
+  @sha:0b8b2d11999d
   Scenario: A run of a workflow that is not expected leaves no record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2789,6 +2801,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 2   | 1       | success    |
 
   @skip
+  @sha:604c0f1426e3
   Scenario: The runs come before the state aoni next found from them
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2806,6 +2819,7 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Editing"
 
   @skip
+  @sha:bb2857c2ffdd
   Scenario Outline: The runs are recorded whatever aoni next comes to after reading them
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2830,6 +2844,7 @@ Feature: Handing out the telemetry of the repository
       | the "gh pr merge" command fails            |
 
   @skip
+  @sha:34d226a692ff
   Scenario: A run that ended after the last reading of a pull request merged on GitHub is in no record
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2852,6 +2867,7 @@ Feature: Handing out the telemetry of the repository
       | build    | 1   | 1       | success    |
 
   @skip
+  @sha:5f2dbbd475aa
   Scenario: Recording the runs asks GitHub for nothing more than the decision does
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2869,6 +2885,7 @@ Feature: Handing out the telemetry of the repository
     And aoni has asked gh for the pull requests, the runs and the reviews alone, once each
 
   @skip
+  @sha:e026ef1b2844
   Scenario: A failure to record a run changes nothing aoni next prints on stdout
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2887,6 +2904,7 @@ Feature: Handing out the telemetry of the repository
     And stderr contains "build"
 
   @skip
+  @sha:7406f256bbec
   Scenario: A failure to record a run changes neither the merge of the change nor its measures in the ledger
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
@@ -2907,6 +2925,7 @@ Feature: Handing out the telemetry of the repository
     And "aoni next" reports the state "Merged"
 
   @skip
+  @sha:392eb07f1b8a
   Scenario: A run that could not be recorded is recorded by a later aoni next
     Given a git repository on the branch "add-greeting"
     And a workflow "build" on pull requests committed on the branch
