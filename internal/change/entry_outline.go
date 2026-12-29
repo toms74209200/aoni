@@ -46,6 +46,13 @@ type MustGiven struct {
 	Policy PolicyOutline
 }
 
+type ThreadTrace struct {
+	At     Instant
+	Review ReviewIndex
+	Thread ThreadID
+	Entry  EntryOutline
+}
+
 type EntryFields struct {
 	Entry        EntryPosition `json:"entry"`
 	Kind         EntryKind     `json:"kind"`
