@@ -38,8 +38,9 @@ func TestRun(t *testing.T) {
 		topLevel        func() (string, error)
 		workingTree     func() (string, error)
 		headTree        func() (string, error)
-		approvedOnTrunk func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error)
-		alreadyOnTrunk  func(string, change.Known, change.PR) (change.State, error)
+		approvedOnTrunk func(string, change.Known, change.Approval) (change.Decision, error)
+		alreadyOnTrunk  func(string, change.Known, change.PR) (change.Decision, error)
+		wantMerged      []any
 		readPolicies    func(string) ([]change.PolicyFile, error)
 		treeOf          func(change.Hash) (string, error)
 		readSettings    func(string) ([]byte, error)
@@ -713,6 +714,44 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("state-machine.human-review.guide = 1\n"), nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("[state-machine.human-review] guide of .shampoo/settings.toml is not a string"), wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview with views that are no tables then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, treeOf: func(change.Hash) (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000002", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("state-machine.human-review.views = 1\n"), nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New(".shampoo/settings.toml is not TOML in the shape of the settings, with [[state-machine.human-review.views]] an array of tables: toml: line 1 (last key \"state-machine.human-review.views\"): incompatible types: TOML value has type int64; destination has type slice"), wantLedger: nil},
+		{name: "when Run with next on a change branch in HumanReview with a view by the lines changed that git cannot count then returns 2 with the error of git", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readChecks: func(string) ([]change.CheckFile, error) {
+			return nil, nil
+		}, treeOf: func(change.Hash) (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, headTree: func() (string, error) {
+			return "0000000000000000000000000000000000000002", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[[state-machine.human-review.views]]\nshow = \"overview\"\nchanged-lines = 1\n"), nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[],"tree":"0000000000000000000000000000000000000002"}`)}}, resolved: []change.Count{change.Counted{}}, numstat: func(change.Known) (string, error) { return "", errors.New("exit status 128") }, stdin: ``, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("cannot read the lines changed since the branch was created: exit status 128"), wantLedger: nil},
 		{name: "when Run with next on a change branch in HumanReview whose settings cannot be read then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -956,6 +995,21 @@ func TestRun(t *testing.T) {
 		}, readSettings: func(string) ([]byte, error) {
 			return nil, nil
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, written: change.Extent{Lines: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("findings[0].at[0] {\"file\":\"b.go\",\"line\":1} is outside the change, which is the lines the diff from the commit the branch was created from to its head adds or removes, and the commits the branch stacked since; a must finding is placed in the change, or names in caused_by the places of the change that cause it"), wantLedger: nil},
+		{name: "when Run with review in AgentReview with a must finding whose repository root cannot be found then returns 2 recording nothing", args: []string{"review"}, readPolicies: func(string) ([]change.PolicyFile, error) {
+			return []change.PolicyFile{{Name: "p", Content: []byte("review = true\ntext = 'The policy p.'")}}, nil
+		}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, topLevel: func() (string, error) {
+			return "", errors.New("exit status 128")
+		}, readSettings: func(string) ([]byte, error) {
+			return nil, nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, written: change.Extent{Lines: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantLedger: nil},
 		{name: "when Run with review in AgentReview with a must finding on a policy not marked for review then returns 1 naming the marked policies recording nothing", args: []string{"review"}, readPolicies: func(string) ([]change.PolicyFile, error) {
 			return []change.PolicyFile{{Name: "f", Content: []byte("review = true\ntext = 'The policy f.'")}, {Name: "p", Content: []byte("text = 'The policy p.'")}}, nil
 		}, head: func() (change.Branches, error) {
@@ -1531,6 +1585,50 @@ func TestRun(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, stdin: `{"reason": "r"}`, recording: change.Recorded{}, want: 1, wantErr: errors.New("the review of this change found no must finding and it is in HumanReview; aoni review --dispute disputes a must finding in Editing only"), wantLedger: nil},
+		{name: "when Run with review --dispute in PR then returns 1 recording nothing", args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
+		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni review --dispute disputes a must finding in Editing only"), wantLedger: nil},
+		{name: "when Run with review --dispute in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
+		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni review --dispute disputes a must finding in Editing only"), wantLedger: nil},
+		{name: "when Run with review --dispute in Stuck then returns 1 recording nothing", args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 2, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the failed runs of aoni guard task in this change ran over their budget and it is in Stuck; aoni review --dispute disputes a must finding in Editing only"), wantLedger: nil},
+		{name: "when Run with review --dispute in Abandoned then returns 1 naming Abandoned recording nothing", args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, stdin: ``, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, stopped: 1, directed: 1, direction: change.Present{Content: []byte(`{"answer":"a","choice":"abandon"}`)}, stop: change.Present{Content: []byte{}}, rounds: change.Counted{}, reviewed: change.Counted{}, approval: change.Absent{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is abandoned and in Abandoned; aoni review --dispute disputes a must finding in Editing only"), wantLedger: nil},
 		{name: "when Run with next in Editing after a must finding then returns 0 with the findings of the review with their disputes and the decisions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1568,9 +1666,35 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.Wait{For: change.ChecksPending{First: "build"}}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.Wait{For: change.ChecksPending{First: "build"}}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"wait\"}\n", wantLedger: nil},
+		{name: "when Run with next in PR with no pull request then returns 0 with the action open-pr, its prompt and the decisions with who approved them as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","by":"human"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.OpenPR{}}}[branch]}, nil
+		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"open-pr\",\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"approval\":{\"by\":\"human\"}},\"prompt\":\"Write the \\\"decisions\\\" beside this prompt into the body of the pull request, in your own words, for a reader of the pull request who was not in the session: what was decided, why, and why not the alternatives. That is the agreed decisions with their \\\"why\\\" and \\\"why_not\\\", and each of the \\\"answers\\\" with its \\\"alternatives\\\" and \\\"tradeoffs\\\". State who approved the change as \\\"decisions\\\".\\\"approval\\\" tells it by its \\\"by\\\", and, for an approval by the rules, the rules its \\\"rules\\\" names; with no \\\"by\\\", the approver is not recorded. Quote no words of the human, the \\\"answer\\\" of a question among them, but state what was decided. Include nothing that only the session should see.\\n\"}\n", wantLedger: nil},
+		{name: "when Run with next in PR with no pull request and an answered question absent from the ledger then returns 2 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, question: change.Absent{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.OpenPR{}}}[branch]}, nil
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: it holds no question 0"), wantLedger: nil},
 		{name: "when Run with next --wait in PR with a workflow that fails after a wait then returns 0 with the action fix-pr as JSON after one line of the wait", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1581,12 +1705,12 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func() func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error) {
+		}, stdin: ``, approvedOnTrunk: func() func(string, change.Known, change.Approval) (change.Decision, error) {
 			rounds := 0
-			return func(_ string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
+			return func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
 				states := []change.State{change.PR{Approval: approval, Action: change.Wait{For: change.ChecksPending{First: "build"}}}, change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}
 				rounds++
-				return states[rounds-1], nil
+				return change.Settled{State: states[rounds-1]}, nil
 			}
 		}(), now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, lookupEnv: func(string) (string, bool) { return "", false }, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil, wantSlept: []time.Duration{15 * time.Second}, wantStderr: "waiting for the expected workflows that have not completed: build; checking again in 15s\n"},
 		{name: "when Run with next --wait in PR with a workflow to wait for and an invalid stderr then returns 2 with the write error before any wait", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
@@ -1599,12 +1723,12 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func() func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error) {
+		}, stdin: ``, approvedOnTrunk: func() func(string, change.Known, change.Approval) (change.Decision, error) {
 			rounds := 0
-			return func(_ string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
+			return func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
 				states := []change.State{change.PR{Approval: approval, Action: change.Wait{For: change.ChecksPending{First: "build"}}}, change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}
 				rounds++
-				return states[rounds-1], nil
+				return change.Settled{State: states[rounds-1]}, nil
 			}
 		}(), now: time.Date(2023, 11, 14, 23, 13, 20, 0, time.UTC), recording: change.Recorded{}, lookupEnv: func(string) (string, bool) { return "", false }, stderr: (*os.File)(nil), want: 2, wantErr: errors.New("cannot write what aoni waits for: invalid argument"), wantLedger: nil},
 		{name: "when Run with next --wait with a scale of the intervals that is no number then returns 2 with the scale named", args: []string{"next", "--wait"}, head: func() (change.Branches, error) {
@@ -1628,9 +1752,9 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error) {
-			return nil, errors.New("add-greeting has waited for its checks since 2023-11-14T22:13:21Z, longer than [orchestrator] max-wait-minutes (60)")
-		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("add-greeting has waited for its checks since 2023-11-14T22:13:21Z, longer than [orchestrator] max-wait-minutes (60)"), wantLedger: nil},
+		}, stdin: ``, approvedOnTrunk: func(string, change.Known, change.Approval) (change.Decision, error) {
+			return nil, errors.New("cannot read the runs of the branch: exit status 1")
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the runs of the branch: exit status 1"), wantLedger: nil},
 		{name: "when Run with next in PR and settings asked for the trunk with a maximum wait that is a float then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -1641,9 +1765,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, _ change.Approval, settings func() (change.Settings, error)) (change.State, error) {
-			_, err := settings()
-			return nil, err
+		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By}}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1659,8 +1782,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
 		{name: "when Run with next in PR that waits for a reviewer then returns 0 with the state PR, the action wait and the reviewers as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1672,8 +1795,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.AwaitingReviewers{First: "alice"}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.PR{Approval: approval, Action: change.AwaitingReviewers{First: "alice"}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"PR\",\"approval\":\"4b825dc642cb6eb9a060e54bf8d69288fbee4904\",\"action\":\"wait\",\"reviewers\":[\"alice\"]}\n", wantLedger: nil},
 		{name: "when Run with next in PR with a failed workflow and changes requested then returns 0 with the state Editing, the action fix-pr, the failures, the reviews and the decisions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1685,8 +1808,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Failing{Fault: change.Rejected{Failures: []change.Failure{{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}, Changes: change.ChangesRequested{First: change.RequestedChange{Reviewer: "alice", Body: "Greet by name"}}}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Failing{Fault: change.Rejected{Failures: []change.Failure{{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}, Changes: change.ChangesRequested{First: change.RequestedChange{Reviewer: "alice", Body: "Greet by name"}}}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"https://github.com/octo/greeting/actions/runs/1\"}],\"reviews\":[{\"reviewer\":\"alice\",\"body\":\"Greet by name\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
 		{name: "when Run with next in PR with a failed workflow and an answered question absent from the ledger then returns 2 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1698,8 +1821,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 1}, answered: change.Counted{Entries: 1}, question: change.Absent{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "https://github.com/octo/greeting/actions/runs/1"}}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: it holds no question 0"), wantLedger: nil},
 		{name: "when Run with next in PR with a pull request that conflicts with its base then returns 0 with the state Editing, the action fix-pr, the failures, the conflict and the decisions as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1711,8 +1834,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Failing{Fault: change.Conflicted{Base: "release", Failures: []change.Failure{}, Reviews: []change.RequestedChange{}}}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, _ change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Failing{Fault: change.Conflicted{Base: "release", Failures: []change.Failure{}, Reviews: []change.RequestedChange{}}}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[],\"conflict\":{\"base\":\"release\"},\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n", wantLedger: nil},
 		{name: "when Run with next in PR merged by the method of the settings then returns 0 recording the measures with the state Merged and the action merged as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1724,9 +1847,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
-			given, err := settings()
-			return map[change.MergeMethod]change.State{change.SquashMerge{}: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}[given.Merge], err
+		}, stdin: ``, wantMerged: []any{change.PullRequestNumber(7), change.SquashMerge{}}, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1744,9 +1866,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, _ change.Approval, settings func() (change.Settings, error)) (change.State, error) {
-			_, err := settings()
-			return nil, err
+		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By}}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -1762,8 +1883,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -1783,8 +1904,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"review-workflow\",\"costly\":{\"change\":\"add-greeting\",\"check\":\"costly\",\"output\":\"/repo cat \\u003crecords\\u003e\\n{\\\"change\\\":\\\"add-greeting\\\",\\\"creation\\\":\\\"0000 aoni \\\\u003caoni@example.com\\\\u003e refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD\\\",\\\"rounds\\\":1,\\\"must-findings\\\":0,\\\"failed-runs\\\":0,\\\"stuck\\\":0,\\\"questions\\\":0,\\\"changed-lines\\\":1,\\\"lead-time\\\":0,\\\"must-threads\\\":0,\\\"shift-right-threads\\\":0,\\\"approval\\\":{}}\\n\"}}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}, {"/repo/.git", "add-greeting", "1"}: change.WorkflowReview{Of: change.NamedChange{Change: "add-greeting"}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -1804,8 +1925,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -1825,8 +1946,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("the cost check \"costly\" exited 3, which is neither 0 nor 1, so it judged nothing of the change; the change stays Merged, and aoni next runs the check again once it is repaired:\n/repo cat <records>\n{\"change\":\"add-greeting\",\"creation\":\"0000 aoni \\u003caoni@example.com\\u003e refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD\",\"rounds\":1,\"must-findings\":0,\"failed-runs\":0,\"stuck\":0,\"questions\":0,\"changed-lines\":1,\"lead-time\":0,\"must-threads\":0,\"shift-right-threads\":0,\"approval\":{}}\n"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
@@ -1846,8 +1967,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot run the cost check \"costly\": no temporary directory"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
@@ -1863,8 +1984,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("[state-machine.workflow-review] cost-check \"costly\" of .shampoo/settings.toml names no check of .shampoo/checks/"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
@@ -1880,8 +2001,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the configuration of the checks: permission denied"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
@@ -1897,8 +2018,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
@@ -1912,8 +2033,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, spent: [][]byte{[]byte(`{"input":1,"cache-creation":2,"cache-read":3,"output":4}`), []byte(`{"input":10,"cache-creation":20,"cache-read":30,"output":40}`)}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1, Tokens: &change.Tokens{Input: 11, CacheCreation: 22, CacheRead: 33, Output: 44}}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -1927,8 +2048,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, spentErr: errors.New("permission denied"), numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the tokens in the ledger: permission denied"), wantLedger: nil},
@@ -1942,8 +2063,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, spent: [][]byte{[]byte(`{"input":-1}`)}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("the ledger is broken: the tokens of a stop {\"input\":-1}: the tally -1 is negative"), wantLedger: nil},
@@ -1957,8 +2078,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Uncountable{Err: errors.New("permission denied")}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot count the statistics in the ledger: permission denied"), wantLedger: nil},
 		{name: "when Run with next in Merged with 10 earlier changes and lines beyond their limit then returns 0 recording the measures and the workflow review with the action review-workflow and the outliers as JSON", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -1970,8 +2091,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 10}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "100\t0\tadd-greeting.txt\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"review-workflow\",\"outliers\":[{\"change\":\"add-greeting\",\"measure\":\"changed-lines\",\"value\":100,\"limit\":29.37686444790025}]}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "10"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 100}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}, {"/repo/.git", "add-greeting", "11"}: change.WorkflowReview{Of: change.NamedChange{Change: "add-greeting"}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -1985,8 +2106,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 10}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "10"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -2000,8 +2121,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(change.Known) (string, error) {
 			return "", errors.New("exit status 128")
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the lines changed since the branch was created: exit status 128"), wantLedger: nil},
@@ -2015,8 +2136,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni next recorded a statistic in the place of the measures of the change first; run aoni next again"), wantLedger: nil},
@@ -2030,8 +2151,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: nil, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in Merged with its measures recorded beyond a limit then returns 0 recording the workflow review with the action review-workflow as JSON", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2043,8 +2164,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"review-workflow\",\"outliers\":[{\"change\":\"add-greeting\",\"measure\":\"changed-lines\",\"value\":100,\"limit\":29.37686444790025}]}\n", wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "11"}: change.WorkflowReview{Of: change.NamedChange{Change: "add-greeting"}}}, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in Merged with a workflow review recorded after its measures then returns 0 recording nothing with the action merged as JSON", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2056,8 +2177,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 12}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantLedger: nil, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in Merged with its measures recorded after a failed workflow review beyond the budget then returns 0 recording nothing with the action hand-to-human and the review as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2069,8 +2190,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-11","creation":"11","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -2086,8 +2207,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-11","creation":"11","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -2103,13 +2224,30 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-21","creation":"21","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.workflow-review]\nmax-failed-attempts = 0\n"), nil
 		}, recording: change.Recorded{}, want: 0, wantStdout: "{\"state\":\"Merged\",\"action\":\"hand-to-human\",\"reviews\":[{\"outliers\":[{\"change\":\"add-greeting\",\"measure\":\"changed-lines\",\"value\":100,\"limit\":29.37686444790025}],\"effect\":[{\"measure\":\"rounds\",\"before\":1,\"after\":1,\"verdict\":\"unchanged\"},{\"measure\":\"must-findings\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"failed-runs\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"stuck\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"questions\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"changed-lines\",\"before\":6.46835907023554,\"after\":4.755930902871147,\"verdict\":\"unchanged\"},{\"measure\":\"lead-time\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"must-threads\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"},{\"measure\":\"shift-right-threads\",\"before\":0,\"after\":0,\"verdict\":\"unchanged\"}]}]}\n", wantErr: nil, wantLedger: nil, dropping: change.Dropped{}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
+		{name: "when Run with next in Merged with its own workflow review failed and settings that are not TOML then returns 2 recording and deleting nothing", args: []string{"next"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "e6e7", At: 1700000000}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
+		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-21","creation":"21","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[state-machine.workflow-review\n"), nil
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.workflow-review] a table: toml: line 2: expected '.' or ']' to end table name, but got '\\n' instead"), wantLedger: nil},
 		{name: "when Run with answer in Merged with the budget of failed workflow reviews spent then returns 0 recording the direction beside the measures", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2120,8 +2258,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"answer": "Cut the changes smaller"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"answer": "Cut the changes smaller"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-11","creation":"11","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -2137,8 +2275,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"answer": "Cut the changes smaller", "choice": "rescope"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"answer": "Cut the changes smaller", "choice": "rescope"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-11","creation":"11","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -2154,13 +2292,30 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"answer": "Cut the changes smaller"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"answer": "Cut the changes smaller"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 22}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-11","creation":"11","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}, change.Present{Content: []byte(`{"review":"workflow"}`)}, change.Present{Content: []byte(`{"change":"merged-12","creation":"12","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-13","creation":"13","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-14","creation":"14","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-15","creation":"15","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-16","creation":"16","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-17","creation":"17","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-18","creation":"18","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-19","creation":"19","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-20","creation":"20","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
 			return []byte("[state-machine.workflow-review\n"), nil
 		}, recording: change.Recorded{}, want: 2, wantErr: errors.New(".shampoo/settings.toml is not TOML in the shape of the settings, with [state-machine.workflow-review] a table: toml: line 2: expected '.' or ']' to end table name, but got '\\n' instead"), wantLedger: nil},
+		{name: "when Run with answer in Merged with a statistic that cannot be read then returns 2 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Start: "e6e7", At: 1700000000}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
+			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
+		}, stdin: `{"answer": "Cut the changes smaller"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
+		}, statistics: change.Counted{Entries: 1}, statistic: []change.LedgerRead{change.Unreadable{Err: errors.New("permission denied")}}, topLevel: func() (string, error) {
+			return "/repo", nil
+		}, readSettings: func(string) ([]byte, error) {
+			return []byte("[state-machine.workflow-review\n"), nil
+		}, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot read the statistic 0 in the ledger: permission denied"), wantLedger: nil},
 		{name: "when Run with next in Merged beyond a limit and a workflow review another next recorded first then returns 1", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2171,8 +2326,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}}, recording: change.Preempted{}, want: 1, wantErr: errors.New("another aoni next recorded a statistic in the place of the workflow review first; run aoni next again"), wantLedger: nil},
 		{name: "when Run with next in Merged beyond a limit and a workflow review that cannot be written then returns 2 with the write error", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2184,8 +2339,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}}, recording: change.RecordFailed{Err: fs.ErrPermission}, want: 2, wantErr: errors.New("cannot record the workflow review: permission denied"), wantLedger: nil},
 		{name: "when Run with next in Merged beyond a limit and a workflow review whose recording has no outcome then returns 2", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2197,8 +2352,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":100,"lead-time":0}`)}}, recording: nil, want: 2, wantErr: errors.New("the workflow review was not recorded: <nil>"), wantLedger: nil},
 		{name: "when Run with next in PR and a push URL that names no repository then returns 1 with its error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2210,7 +2365,7 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(string, change.Known, change.Approval, func() (change.Settings, error)) (change.State, error) {
+		}, stdin: ``, approvedOnTrunk: func(string, change.Known, change.Approval) (change.Decision, error) {
 			return nil, change.NoRepository{Remote: "origin", URL: "git@github.com:aoni.git"}
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the push URL \"git@github.com:aoni.git\" of the remote \"origin\" names no repository: its path gives no owner or no name"), wantLedger: nil},
 		{name: "when Run with agree in PR then returns 1 recording nothing", args: []string{"agree"}, head: func() (change.Branches, error) {
@@ -2223,8 +2378,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y", "why_not": "n"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y", "why_not": "n"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni agree leaves Scoping only"), wantLedger: nil},
 		{name: "when Run with agree in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"agree"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2236,8 +2391,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y", "why_not": "n"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"scope": "s", "done_when": ["d"], "approach": "a", "commit_plan": ["c"], "why": "y", "why_not": "n"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni agree leaves Scoping only"), wantLedger: nil},
 		{name: "when Run with ask in PR then returns 1 recording nothing", args: []string{"ask"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2249,8 +2404,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni ask leaves Scoping and Editing only"), wantLedger: nil},
 		{name: "when Run with ask in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"ask"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2262,8 +2417,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"decision": "d", "alternatives": "a", "tradeoffs": "t"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni ask leaves Scoping and Editing only"), wantLedger: nil},
 		{name: "when Run with answer in PR then returns 1 recording nothing", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2275,8 +2430,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"answer": "a"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, stdin: `{"answer": "a"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; no question is open; aoni answer leaves Asking, Stuck and HumanReview only"), wantLedger: nil},
 		{name: "when Run with answer in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2288,8 +2443,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"answer": "a"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"answer": "a"}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged and the budget of failed workflow reviews is not spent; no direction is open; aoni answer leaves Asking, Stuck, HumanReview and a spent budget in Merged only"), wantLedger: nil},
 		{name: "when Run with guard task in PR then returns 1 recording nothing", args: []string{"guard", "task"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2301,8 +2456,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni guard task leaves Editing only"), wantLedger: nil},
 		{name: "when Run with guard edit in PR then returns 0 reading nothing of the pull request", args: []string{"guard", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2325,8 +2480,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni guard task leaves Editing only"), wantLedger: nil},
 		{name: "when Run with review in PR then returns 1 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2338,8 +2493,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"findings": []}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, stdin: `{"findings": []}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni review leaves AgentReview only"), wantLedger: nil},
 		{name: "when Run with review in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2351,8 +2506,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: `{"findings": []}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, stdin: `{"findings": []}`, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni review leaves AgentReview only"), wantLedger: nil},
 		{name: "when Run with review --resolve in PR then returns 1 recording nothing", args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2364,8 +2519,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is approved and in PR; aoni review --resolve settles findings in AgentReview only"), wantLedger: nil},
 		{name: "when Run with review --resolve in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"review", "--resolve", "1", "accepted"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2377,8 +2532,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni review --resolve settles findings in AgentReview only"), wantLedger: nil},
 		{name: "when Run with approve in HumanReview then returns 0 recording the tree of the branch head", args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2632,8 +2787,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": pr}[branch], nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Untold{PR: map[string]change.PR{"add-greeting": pr}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the change is already approved and in PR; aoni approve leaves HumanReview only"), wantLedger: nil},
 		{name: "when Run with approve in Merged then returns 1 recording nothing", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) ([]byte, error) { return nil, nil }, args: []string{"approve"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2645,8 +2800,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch], nil
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, alreadyOnTrunk: func(branch string, _ change.Known, pr change.PR) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: pr.Approval.By}}[branch]}, nil
 		}, recording: change.Recorded{}, want: 1, wantErr: errors.New("the pull request of this change is merged; aoni approve leaves HumanReview only"), wantLedger: nil},
 		{name: "when Run with next in Stuck then returns 0 with the state Stuck and the action hand-to-human as JSON", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -2820,9 +2975,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
-			given, err := settings()
-			return map[change.MergeMethod]change.State{change.SquashMerge{}: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}[given.Merge], err
+		}, stdin: ``, wantMerged: []any{change.PullRequestNumber(7), change.SquashMerge{}}, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -2840,8 +2994,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
 		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("the change is merged, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: cannot lock ref"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, dropping: change.DropFailed{Err: errors.New("cannot lock ref")}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
@@ -2855,8 +3009,8 @@ func TestRun(t *testing.T) {
 			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
-		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval, _ func() (change.Settings, error)) (change.State, error) {
-			return map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch], nil
+		}, stdin: ``, approvedOnTrunk: func(branch string, _ change.Known, approval change.Approval) (change.Decision, error) {
+			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, nil
 		}, statistics: change.Counted{Entries: 11}, statistic: []change.LedgerRead{change.Present{Content: []byte(`{"change":"merged-1","creation":"1","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":1,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-2","creation":"2","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":2,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-3","creation":"3","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":3,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-4","creation":"4","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":4,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-5","creation":"5","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-6","creation":"6","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":6,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-7","creation":"7","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":7,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-8","creation":"8","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":8,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-9","creation":"9","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":9,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"merged-10","creation":"10","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":10,"lead-time":0}`)}, change.Present{Content: []byte(`{"change":"add-greeting","creation":"0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD","rounds":1,"must-findings":0,"failed-runs":0,"stuck":0,"questions":0,"changed-lines":5,"lead-time":0}`)}}, recording: change.Recorded{}, want: 2, wantStdout: "", wantErr: errors.New("the change is merged, but git cannot delete the refs that keep its trees; a later aoni next deletes what is left: cannot lock ref"), wantLedger: nil, dropping: change.DropFailed{Err: errors.New("cannot lock ref")}, wantDropped: []string{"add-greeting", "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}},
 		{name: "when Run with next in Abandoned with refs that git cannot delete then returns 2 with the error", args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
@@ -3349,14 +3503,26 @@ func TestRun(t *testing.T) {
 				return tt.changed(created, tree)
 			}
 
-			approvedOnTrunk := func(branch string, created change.Known, approval change.Approval, settings func() (change.Settings, error)) (change.State, error) {
+			approvedOnTrunk := func(branch string, created change.Known, approval change.Approval) (change.Decision, error) {
 				unheld = unheld || !held
-				return tt.approvedOnTrunk(branch, created, approval, settings)
+				return tt.approvedOnTrunk(branch, created, approval)
 			}
 
-			alreadyOnTrunk := func(branch string, created change.Known, pr change.PR) (change.State, error) {
+			alreadyOnTrunk := func(branch string, created change.Known, pr change.PR) (change.Decision, error) {
 				unheld = unheld || !held
 				return tt.alreadyOnTrunk(branch, created, pr)
+			}
+
+			var merged []any
+			mergePullRequest := func(pullRequest change.PullRequestNumber, method change.MergeMethod) error {
+				unheld = unheld || !held
+				merged = append(merged, pullRequest, method)
+				return nil
+			}
+
+			recordState := func(string, change.ChangeName, change.Sighting) error {
+				unheld = unheld || !held
+				return nil
 			}
 
 			readSettings := func(root string) ([]byte, error) {
@@ -3403,10 +3569,10 @@ func TestRun(t *testing.T) {
 			var buffer bytes.Buffer
 			stderr := cmp.Or[io.Writer](tt.stderr, &buffer)
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, nil, nil, nil, nil, tt.readPolicies, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, nil, recordState, nil, nil, nil, tt.readPolicies, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
-			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(slept, tt.wantSlept) || held || unheld {
-				t.Errorf("got %d, %q, %v, %v, kept %v, dropped %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, kept %v, dropped %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, kept, dropped, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantKept, tt.wantDropped, tt.wantStderr)
+			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(slept, tt.wantSlept) || !reflect.DeepEqual(merged, tt.wantMerged) || held || unheld {
+				t.Errorf("got %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, kept, dropped, merged, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantKept, tt.wantDropped, tt.wantMerged, tt.wantStderr)
 			}
 		})
 	}
@@ -3430,7 +3596,7 @@ func TestRunHelp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			unnamed := []string{}
 			for _, command := range commands {
@@ -3465,7 +3631,7 @@ func TestRunVersion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -3696,7 +3862,7 @@ func TestRunInit(t *testing.T) {
 				return tt.writeSetting(root, setting)
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
+			got, err := Run(tt.args, nil, nil, nil, tt.topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !reflect.DeepEqual(slices.Compact(roots), tt.wantRoots) {
 				t.Errorf("got %d, %q, %v, roots %q, stderr %q, want %d, %q, %s, roots %q", got, stdout.String(), err, roots, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantRoots)
@@ -3716,6 +3882,8 @@ func TestRunWithFailingStdio(t *testing.T) {
 		asked     change.Count
 		answered  change.Count
 		rounds    change.Count
+		reviewed  change.Count
+		findings  change.LedgerRead
 		stdin     io.Reader
 		stdout    io.Writer
 		want      int
@@ -3748,6 +3916,24 @@ func TestRunWithFailingStdio(t *testing.T) {
 		}, read: func(string, string, change.Known) change.LedgerRead {
 			return change.Absent{}
 		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the question: invalid argument")},
+		{name: "when Run with review --reply in HumanReview and an invalid stdin then returns 2 with the read error", args: []string{"review", "--reply", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: change.Present{Content: []byte(`{"findings":[]}`)}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the reply: invalid argument")},
+		{name: "when Run with review --dispute in Editing and an invalid stdin then returns 2 with the read error", args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
+			return change.Branches{Current: "add-greeting"}, nil
+		}, commonDir: func() (string, error) {
+			return "/repo/.git", nil
+		}, creation: func(string) (change.Creation, error) {
+			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
+		}, read: func(string, string, change.Known) change.LedgerRead {
+			return change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}
+		}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: change.Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`)}, stdin: (*os.File)(nil), stdout: io.Discard, want: 2, wantErr: errors.New("cannot read the dispute: invalid argument")},
 		{name: "when Run with answer on a change branch and an invalid stdin then returns 2 with the read error", args: []string{"answer"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3821,7 +4007,16 @@ func TestRunWithFailingStdio(t *testing.T) {
 						return tt.rounds
 					},
 					Reviewed: func() change.Count {
+						return cmp.Or[change.Count](tt.reviewed, change.Counted{})
+					},
+					Findings: func(change.ReviewIndex) change.LedgerRead {
+						return tt.findings
+					},
+					Resolved: func(change.ReviewIndex) change.Count {
 						return change.Counted{}
+					},
+					Disputed: func(change.ReviewIndex, change.FindingID) change.LedgerRead {
+						return change.Absent{}
 					},
 					LegacyApproval: func() change.LedgerRead {
 						return change.Absent{}
@@ -3845,7 +4040,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				return value, set
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -3886,7 +4081,7 @@ func TestRunSetupWithFailingStdio(t *testing.T) {
 				return change.SettingKept{Path: root}
 			}
 
-			got, err := Run(tt.args, nil, nil, nil, topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, tt.stderr)
+			got, err := Run(tt.args, nil, nil, nil, topLevel, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readPolicies, writeSetting, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.stdin, tt.stdout, tt.stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || settled != tt.wantSettled {
 				t.Errorf("got %d, %v, settings written %v, want %d, %s, settings written %v", got, err, settled, tt.want, tt.wantErr, tt.wantSettled)
@@ -4005,7 +4200,7 @@ func TestRunGuardTaskLeavingNoDeclaration(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, tt.stderr)
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, recordCheckRun, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, tt.stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(recorded, tt.wantRecorded) {
 				t.Errorf("got %d, %q, recorded %v, want %d, %q, recorded %v", got, fmt.Sprint(err), recorded, tt.want, tt.wantErr, tt.wantRecorded)
@@ -4110,7 +4305,7 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -5276,7 +5471,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(ruled) != fmt.Sprint(tt.wantRuled) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) || fmt.Sprint(cleared) != fmt.Sprint(tt.wantCleared) || stderr.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, released, run only while held", got, err, runs, declared, failed, timed, ruled, stopped, cleared, stderr.String(), held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed, tt.wantTimed, tt.wantRuled, tt.wantStopped, tt.wantCleared, tt.wantStderr)
@@ -5616,7 +5811,7 @@ func TestRunGuardTaskTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, readSettings, open, tt.readChecks, readRules, tt.changed, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || declared != tt.wantDeclared || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, declared %v, timed %v, stopped %v, want %d, %v, stderr %q, declared %v, timed %v, stopped %v", got, err, stderr.String(), declared, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantDeclared, tt.wantTimed, tt.wantStopped)
@@ -6199,7 +6394,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 				return []byte(tt.settings), tt.settingsErr
 			}
 
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, nil, readSettings, open, tt.readChecks, tt.readRules, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(ruled, tt.wantRuled) || !reflect.DeepEqual(stopped, tt.wantStopped) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(cleared, tt.wantCleared) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, released, run only while held", got, err, runs, recorded, ruled, stopped, stderr.String(), cleared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded, tt.wantRuled, tt.wantStopped, tt.wantStderr, tt.wantCleared)
@@ -6350,7 +6545,7 @@ func TestRunGuardEditTimes(t *testing.T) {
 			}
 			var stderr bytes.Buffer
 
-			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, nil, nil, nil, nil, nil, readSettings, open, readChecks, readRules, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.CheckRun) error { return nil }, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(timed, tt.wantTimed) || !reflect.DeepEqual(stopped, tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v, want %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v", got, err, stderr.String(), recorded, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantRecorded, tt.wantTimed, tt.wantStopped)
@@ -6820,7 +7015,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				return nil
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, tt.checksErr }, tt.readRules, tt.changed, nil, subjects, writtenByChange, nil, runCheck, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, tt.readSettings, open, func(string) ([]change.CheckFile, error) { return tt.checks, tt.checksErr }, tt.readRules, tt.changed, nil, subjects, writtenByChange, nil, runCheck, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, nil, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -7108,9 +7303,9 @@ func TestRunReviewBudget(t *testing.T) {
 				return tt.since[[2]change.Tree{seen.Tree, written.Saw.Tree}], tt.sinceErr
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, writtenByChange, writtenSince, nil, nil, nil, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, nil, tt.readSettings, open, nil, nil, nil, nil, nil, writtenByChange, writtenSince, nil, nil, nil, func(string, change.ChangeName, change.Sighting) error { return nil }, nil, nil, nil, func(string) ([]change.PolicyFile, error) {
 				return []change.PolicyFile{{Name: "functions", Content: []byte("review = true\ntext = 'The policy functions.'")}}, nil
-			}, nil, nil, keep, nil, nil, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
+			}, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(reviewed, tt.wantReviews) || !reflect.DeepEqual(stopped, tt.wantStop) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, released, recorded only while held", got, err, reviewed, stopped, buffer.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantReviews, tt.wantStop, tt.wantStderr, tt.wantKept)

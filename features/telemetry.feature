@@ -348,7 +348,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is empty
     And stderr is empty
 
-  @skip
   @sha:088c3647543c
   Scenario: A guard that runs no check leaves no record of a run
     Given a git repository on the branch "add-greeting"
@@ -386,7 +385,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds 1 telemetry record
 
-  @skip
   @sha:673dc7142cee
   Scenario: The cost check, which aoni next runs, leaves no record of a run
     Given a git repository on the branch "add-greeting"
@@ -499,7 +497,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is JSON without "decision"
     And stdout is JSON without "systemMessage"
 
-  @skip
   @sha:55311194aef0
   Scenario Outline: The first command on a change records the state it finds, whatever it exits with
     Given a git repository on the branch "add-greeting"
@@ -529,7 +526,6 @@ Feature: Handing out the telemetry of the repository
       | review --dispute 1          |
       | approve                     |
 
-  @skip
   @sha:18e841e73704
   Scenario: Every state a change goes through is a record, one for each time it entered the state
     Given a git repository on the branch "add-greeting"
@@ -551,7 +547,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry records 2 and 4 have different ids
     And the state-entry records 1 and 10 name the same change
 
-  @skip
   @sha:1489aace9e31
   Scenario: A state a command moves the change to is entered when the command moves it, not when it starts
     Given a git repository on the branch "add-greeting"
@@ -565,7 +560,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 3 was seen at least 1000 milliseconds after the agent started the command
     And the state-entry record 3 was entered when it was seen
 
-  @skip
   @sha:7580e6613491
   Scenario: Settling the last finding is recorded as the HumanReview it moves the change to
     Given a git repository on the branch "add-greeting"
@@ -578,7 +572,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing", "AgentReview" and "HumanReview"
     And the state-entry record 4 was entered when it was seen
 
-  @skip
   @sha:3e5721a9155d
   Scenario: Resolving the last thread is recorded as the Editing it sends the change back to for a fix
     Given a git repository on the branch "add-greeting"
@@ -594,7 +587,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview" and "Editing"
     And the state-entry record 5 was entered when it was seen
 
-  @skip
   @sha:5a15458dca16
   Scenario: An edit check over its budget is recorded as the Stuck it moves the change to
     Given a git repository on the branch "add-greeting"
@@ -608,7 +600,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing" and "Stuck"
     And the state-entry record 3 was entered when it was seen
 
-  @skip
   @sha:ddb4f9ea236a
   Scenario Outline: What the human chooses in Stuck is recorded as the state it moves the change to
     Given a git repository on the branch "add-greeting"
@@ -625,7 +616,6 @@ Feature: Handing out the telemetry of the repository
       | rescope | Scoping   |
       | abandon | Abandoned |
 
-  @skip
   @sha:89370b48f894
   Scenario: A change stopped by its reviews is recorded in Stuck and in the Editing the human sends it back to
     Given a git repository on the branch "add-greeting"
@@ -637,7 +627,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing", "AgentReview", "Editing", "AgentReview", "Stuck" and "Editing"
     And every state-entry record after the first was entered when it was seen
 
-  @skip
   @sha:aba3c85b0651
   Scenario: A change approved by the rules is recorded in PR and never in HumanReview
     Given a git repository with "go.sum" committed on the branch "master"
@@ -652,7 +641,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping", "Editing", "AgentReview" and "PR"
     And the state-entry record 4 was entered when it was seen
 
-  @skip
   @sha:a6b8ee151805
   Scenario Outline: A command that finds the state as it was leaves no record
     Given a git repository on the branch "add-greeting"
@@ -673,7 +661,6 @@ Feature: Handing out the telemetry of the repository
       | review     |
       | approve    |
 
-  @skip
   @sha:1b42bbec5c7a
   Scenario Outline: A state entered by a commit is recorded when a command sees it, with no time of entry
     Given a git repository on the branch "add-greeting"
@@ -696,7 +683,6 @@ Feature: Handing out the telemetry of the repository
       | hook edit  |
       | approve    |
 
-  @skip
   @sha:5cbd683de596
   Scenario: A state entered on GitHub is recorded when aoni next sees it, with no time of entry
     Given a git repository on the branch "add-greeting"
@@ -715,7 +701,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 6 has the keys "id", "type", "change", "state" and "seen-at" alone
     And the state-entry record 6 was seen while the agent ran the command
 
-  @skip
   @sha:ea6a069a7476
   Scenario Outline: A pull request merged on GitHub is recorded when a command sees it, with no time of entry
     Given a git repository on the branch "add-greeting"
@@ -736,7 +721,6 @@ Feature: Handing out the telemetry of the repository
       | next       |
       | guard task |
 
-  @skip
   @sha:b90971eb7331
   Scenario Outline: A command that cannot tell PR from Editing records neither
     Given a git repository on the branch "add-greeting"
@@ -767,7 +751,6 @@ Feature: Handing out the telemetry of the repository
       | review     |
       | approve    |
 
-  @skip
   @sha:a806dbf59677
   Scenario: An aoni next that merges a change sent back before records the PR it found and the Merged it made
     Given a git repository on the branch "add-greeting"
@@ -788,7 +771,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 7 tells no time of entry
     And the state-entry record 8 was entered when it was seen
 
-  @skip
   @sha:68f4d2deb31a
   Scenario: A wait records the states the change enters while it waits
     Given a git repository on the branch "add-greeting"
@@ -810,7 +792,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 7 tells no time of entry
     And the state-entry record 8 tells no time of entry
 
-  @skip
   @sha:580d86b39958
   Scenario: A change under way when its first state is recorded has no record of the states before
     Given a git repository on the branch "add-greeting"
@@ -824,7 +805,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 1 tells no time of entry
     And the state-entry record 2 was entered when it was seen
 
-  @skip
   @sha:c498f43f32b0
   Scenario: A Scoping the change came back to is not told as entered when the branch was created
     Given a git repository on the branch "add-greeting"
@@ -837,7 +817,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping"
     And the state-entry record 1 tells no time of entry
 
-  @skip
   @sha:a420c2528c54
   Scenario: A Scoping the human sent the change back to is not told as entered when the branch was created
     Given a git repository on the branch "add-greeting"
@@ -851,7 +830,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping"
     And the state-entry record 1 tells no time of entry
 
-  @skip
   @sha:949234a4eab2
   Scenario: The states of each change are recorded apart
     Given a git repository on the branch "add-greeting"
@@ -868,7 +846,6 @@ Feature: Handing out the telemetry of the repository
     And the state-entry record 2 names a change of the branch "add-greeting"
     And the state-entry record 3 names a change of the branch "add-farewell"
 
-  @skip
   @sha:ca93210a54dd
   Scenario: The states of two changes of the same branch name are recorded apart
     Given a git repository on the branch "add-greeting"
@@ -880,7 +857,6 @@ Feature: Handing out the telemetry of the repository
     And the states recorded are "Scoping" and "Scoping"
     And the state-entry records 1 and 2 name different changes
 
-  @skip
   @sha:06ad1ab1d3aa
   Scenario: The records of both kinds name the same change and are printed together, oldest first
     Given a git repository on the branch "add-greeting"
@@ -892,7 +868,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds the records "state-entry", "state-entry", "check-run" and "state-entry" in this order
     And every record on stdout names the same change
 
-  @skip
   @sha:e410b488e0b9
   Scenario: Commands run at the same time in two worktrees record each entry once
     Given a git repository on the branch "add-greeting"
@@ -905,7 +880,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 14 state-entry records
     And no two state-entry records in a row name the same state
 
-  @skip
   @sha:8cd66ddf737f
   Scenario Outline: A command that does not look at the change records no state
     Given a git repository on the branch "add-greeting"
@@ -922,7 +896,6 @@ Feature: Handing out the telemetry of the repository
       | version   |
       | help      |
 
-  @skip
   @sha:b4f61fc35257
   Scenario: A command on the default branch records no state
     Given a clone of a repository whose default branch is "main"
@@ -932,7 +905,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout is empty
 
-  @skip
   @sha:fc02afeaa334
   Scenario Outline: A failure to record a state changes neither the exit code nor the state of the change
     Given a git repository on the branch "add-greeting"
@@ -950,7 +922,6 @@ Feature: Handing out the telemetry of the repository
       | guard task | 0    | AgentReview |
       | approve    | 1    | Editing     |
 
-  @skip
   @sha:3fffeedaae2b
   Scenario: A failure to record a state changes nothing aoni next prints on stdout
     Given a git repository on the branch "add-greeting"
@@ -962,7 +933,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is what was noted
     And stderr contains "telemetry"
 
-  @skip
   @sha:99a3bf87796c
   Scenario: A failure to record a state is in the report of the hook, which sends the change on as without it
     Given a git repository on the branch "add-greeting"
@@ -977,7 +947,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is JSON without "systemMessage"
     And "aoni next" reports the state "AgentReview"
 
-  @skip
   @sha:c8d4a7851222
   Scenario: A state that could not be recorded is recorded by a later command, with no time of entry
     Given a git repository on the branch "add-greeting"

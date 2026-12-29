@@ -12,7 +12,7 @@ import (
 //sumtype:decl
 type Decision interface {
 	decision()
-	Settle(branch string, settings func() (Settings, error), now func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error)
+	Settle(branch string, settings func() (Settings, error), now func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, []Sighting, error)
 }
 
 type Settled struct {
@@ -30,9 +30,14 @@ type Waiting struct {
 	For      Awaited
 }
 
+type Untold struct {
+	PR PR
+}
+
 func (Settled) decision()  {}
 func (MergeNow) decision() {}
 func (Waiting) decision()  {}
+func (Untold) decision()   {}
 
 func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), topLevel func() ([]byte, error), readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
 	push, err := ParsePush(branch, pushRemote, pushURL)
@@ -239,28 +244,32 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 	return nil, fmt.Errorf("the checks or the reviewers of the pull request %d are in no state: %v, %v", number, checks, verdicts)
 }
 
-func (s Settled) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, error) {
-	return s.State, nil
+func (s Settled) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, []Sighting, error) {
+	return s.State, nil, nil
 }
 
-func (m MergeNow) Settle(_ string, settings func() (Settings, error), _ func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, error) {
+func (m MergeNow) Settle(_ string, settings func() (Settings, error), now func() time.Time, merge func(PullRequestNumber, MergeMethod) error) (State, []Sighting, error) {
 	given, err := settings()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := merge(m.Number, given.Merge); err != nil {
-		return nil, fmt.Errorf("cannot merge the pull request %d: %w", m.Number, err)
+		return nil, nil, fmt.Errorf("cannot merge the pull request %d: %w", m.Number, err)
 	}
-	return m.Merged, nil
+	return m.Merged, []Sighting{Moved{State: m.Merged, At: Instant(now().UnixMilli())}}, nil
 }
 
-func (w Waiting) Settle(branch string, settings func() (Settings, error), now func() time.Time, _ func(PullRequestNumber, MergeMethod) error) (State, error) {
+func (w Waiting) Settle(branch string, settings func() (Settings, error), now func() time.Time, _ func(PullRequestNumber, MergeMethod) error) (State, []Sighting, error) {
 	given, err := settings()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if now().Sub(w.Since) >= time.Duration(given.MaxWait) {
-		return nil, fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(given.MaxWait)/time.Minute)
+		return nil, nil, fmt.Errorf("%s has waited for its checks since %s, longer than [orchestrator] max-wait-minutes (%d)", branch, w.Since.Format(time.RFC3339), time.Duration(given.MaxWait)/time.Minute)
 	}
-	return PR{Approval: w.Approval, Action: Wait{For: w.For}}, nil
+	return PR{Approval: w.Approval, Action: Wait{For: w.For}}, nil, nil
+}
+
+func (u Untold) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, []Sighting, error) {
+	return u.PR, nil, nil
 }
