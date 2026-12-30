@@ -733,7 +733,7 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
-  @sha:afe7223c864e
+  @sha:6dcc618865b4
   Scenario Outline: A ref somebody else changed is left as it is, and its clone shares all its records again beside it
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
@@ -960,7 +960,7 @@ Feature: Sharing the telemetry of a project through git
     And the states recorded of the branch "add-greeting" are "Scoping", "Editing", "AgentReview" and "AgentReview"
 
   @skip
-  @sha:bbc43bd5cda8
+  @sha:dd6f5cad56ee
   Scenario Outline: A clone keeps what it received when the remote no longer has it, and receives the rest
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
@@ -996,6 +996,7 @@ Feature: Sharing the telemetry of a project through git
       | a tag of a file                         |
 
   @skip
+  @sha:6efd1172956c
   Scenario: A ref that pointed at no commit for a while is received once it points at one again
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
