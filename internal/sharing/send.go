@@ -25,7 +25,7 @@ func Send(ctx context.Context, commonDir string, remote string, since change.Ins
 		commit.Stderr = os.Stderr
 		return commit.Output()
 	}, func(refspec string) change.GitRun {
-		return overNetwork(ctx, "", "push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no", remote, refspec)
+		return overNetwork(ctx, strings.NewReader(""), "push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no", remote, refspec)
 	}, func(updates string) error {
 		note := exec.Command("git", "update-ref", "--stdin")
 		note.Stdin = strings.NewReader(updates)

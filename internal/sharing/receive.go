@@ -14,7 +14,7 @@ func Receive(ctx context.Context, commonDir string, remote string) change.Taking
 	return change.ParseTaking(remote, func() change.Holding {
 		return hold(ctx, commonDir, "receive.lock")
 	}, func(refspec string) error {
-		_, err := overNetwork(ctx, "", "fetch", "--quiet", "--prune", "--no-tags", "--no-filter", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", remote, refspec).Output()
+		_, err := overNetwork(ctx, strings.NewReader(""), "fetch", "--quiet", "--prune", "--no-tags", "--no-filter", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", remote, refspec).Output()
 		return err
 	}, func() ([]byte, error) {
 		list := exec.Command("git", "for-each-ref", "--format=%(refname) %(objecttype) %(objectname)", "refs/aoni/telemetry/", mirrored)

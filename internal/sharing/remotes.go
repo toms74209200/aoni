@@ -8,7 +8,7 @@ import (
 )
 
 func Remotes(ctx context.Context, heads change.RemoteHeads) ([]change.RemoteSharing, error) {
-	printed, err := overNetwork(ctx, heads.SettingsFiles(), "cat-file", "--batch=%(objecttype) %(objectname) %(objectsize)").Output()
+	printed, err := overNetwork(ctx, strings.NewReader(heads.SettingsFiles()), "cat-file", "--batch=%(objecttype) %(objectname) %(objectsize)").Output()
 	if err != nil {
 		return nil, err
 	}
