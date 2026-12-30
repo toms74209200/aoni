@@ -185,9 +185,11 @@ Feature: Sharing the telemetry of a project through git
   whatever git is set to prune, unless an archive that is still on a remote
   holds every line of it in the clone (telemetry-archive.feature). Of a ref
   written anew, whose last commit no longer comes after the one the clone
-  holds, it keeps what it holds, takes nothing and tells so on stderr, and
-  the rest is received. Every kind of clone receives all, a shallow one and
-  one that leaves out blobs too.
+  holds, or that points at no commit any more, such as at a file, it keeps
+  what it holds, takes nothing and names the ref on stderr, and the rest is
+  received. Once the ref points at a commit again it is received as any
+  other, also by a clone that knew it at no commit alone. Every kind of
+  clone receives all, a shallow one and one that leaves out blobs too.
 
   Turning sharing off stops the sending and the receiving once the clone has
   fetched it. What was shared stays, on the remote and in the clones, and is
@@ -732,12 +734,12 @@ Feature: Sharing the telemetry of a project through git
 
   @skip
   @sha:afe7223c864e
-  Scenario: A ref somebody else wrote anew is left as it is, and its clone shares all its records again beside it
+  Scenario Outline: A ref somebody else changed is left as it is, and its clone shares all its records again beside it
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
     And the scope of the change has been agreed
     And the agent has run "aoni telemetry sync", which passed
-    And somebody has put a ref with no record in the place of each ref of telemetry on the remote "origin"
+    And somebody has pointed each ref of telemetry on the remote "origin" at <what>
     And the telemetry on the remote "origin" has been noted
     And the work of the change has been declared done
     When the agent runs "aoni telemetry sync"
@@ -745,6 +747,12 @@ Feature: Sharing the telemetry of a project through git
     And stderr contains "refs/aoni/telemetry/"
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the refs of the telemetry noted on the remote "origin" are as they were
+
+    Examples:
+      | what                                    |
+      | a new commit with no parent and no file |
+      | a file                                  |
+      | a tag of a file                         |
 
   @skip
   @sha:042b8d736035
@@ -953,7 +961,7 @@ Feature: Sharing the telemetry of a project through git
 
   @skip
   @sha:bbc43bd5cda8
-  Scenario: A clone keeps what it received when the remote no longer has it, and receives the rest
+  Scenario Outline: A clone keeps what it received when the remote no longer has it, and receives the rest
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
     And a clone has shared on the remote "origin" the lines
@@ -965,21 +973,55 @@ Feature: Sharing the telemetry of a project through git
       {"at":"2026-12-29T01:02:03.005Z","seq":1,"record":{"id":"B","type":"state-entry"}}
       """
     And the agent has run "aoni telemetry sync", which passed
-    And the ref of the first of these clones is gone from the remote "origin", and that of the second was written anew with no record
+    And the ref of the first of these clones is gone from the remote "origin", and that of the second points at <what>
     And a clone has shared on the remote "origin" the lines
       """
       {"at":"2026-12-29T01:02:03.006Z","seq":1,"record":{"id":"C","type":"state-entry"}}
       """
     And the agent has run "git config fetch.prune true"
+    When the agent runs "aoni telemetry sync"
+    Then the exit code is 0
+    And stderr contains "refs/aoni/telemetry/2026-12/clone-2"
+    And "aoni telemetry" prints
+      """
+      {"id":"A","type":"state-entry"}
+      {"id":"B","type":"state-entry"}
+      {"id":"C","type":"state-entry"}
+      """
+
+    Examples:
+      | what                                    |
+      | a new commit with no parent and no file |
+      | a file                                  |
+      | a tag of a file                         |
+
+  @skip
+  Scenario: A ref that pointed at no commit for a while is received once it points at one again
+    Given a git repository on the branch "add-greeting"
+    And the default branch of the remote "origin" shares the telemetry since 2026-12-01
+    And another clone of the remote "origin"
+    And a clone has shared on the remote "origin" the lines
+      """
+      {"at":"2026-12-29T01:02:03.004Z","seq":1,"record":{"id":"A","type":"state-entry"}}
+      """
     And the agent has run "aoni telemetry sync", which passed
+    And somebody has pointed the ref "refs/aoni/telemetry/2026-12/clone-1" on the remote "origin" at a file
+    And the agent has run "aoni telemetry sync", which passed
+    And the other clone has run "aoni telemetry sync", which passed
+    And the ref "refs/aoni/telemetry/2026-12/clone-1" on the remote "origin" points at its commits again, with one more that adds the lines
+      """
+      {"at":"2026-12-29T01:02:03.005Z","seq":2,"record":{"id":"B","type":"state-entry"}}
+      """
+    And the agent has run "aoni telemetry sync", which passed
+    And the other clone has run "aoni telemetry sync", which passed
     When the agent runs "aoni telemetry"
     Then the exit code is 0
     And stdout is
       """
       {"id":"A","type":"state-entry"}
       {"id":"B","type":"state-entry"}
-      {"id":"C","type":"state-entry"}
       """
+    And stdout is what "aoni telemetry" prints in the other clone
 
   @skip
   @sha:3966d76d2dfc
