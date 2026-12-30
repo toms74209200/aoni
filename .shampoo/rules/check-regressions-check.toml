@@ -1,0 +1,5 @@
+rule = "scripts/check-regressions.sh runs the acceptance tests when a scenario is newly enforced or a file outside features/ changed, does not when every changed scenario stays skipped, and exits as they do (scripts/test-check-regressions.sh)."
+check = "check-regressions-check"
+transitions = ["edit", "task", "pr"]
+paths = ["scripts/brief.sh", "scripts/check-regressions.sh", "scripts/newly-enforced-scenarios.sh", "scripts/list-files.sh", "scripts/test-check-regressions.sh", "tools/scenarios/**"]
+judge = { exit = { 1 = "task-failure", other = "workflow-failure" } }

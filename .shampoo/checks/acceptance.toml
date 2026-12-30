@@ -1,2 +1,2 @@
-command = "scripts/test-acceptance.sh"
+command = "scripts/check-regressions.sh"
 size = "medium"
