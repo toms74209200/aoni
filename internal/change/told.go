@@ -13,6 +13,7 @@ type Kind string
 
 const (
 	KindStateEntry        Kind = "state-entry"
+	KindWorkflowRun       Kind = "workflow-run"
 	kindCheckRun          Kind = "check-run"
 	kindTokenUsage        Kind = "token-usage"
 	kindAgentReview       Kind = "agent-review"
@@ -76,6 +77,17 @@ type threadEntryBody struct {
 	EntryFields
 }
 
+type workflowRunBody struct {
+	SeenAt     Instant      `json:"seen-at"`
+	StartedAt  Instant      `json:"started-at"`
+	Workflow   WorkflowName `json:"workflow"`
+	Event      string       `json:"event"`
+	Run        RunID        `json:"run"`
+	Conclusion string       `json:"conclusion"`
+	CreatedAt  Instant      `json:"created-at"`
+	UpdatedAt  Instant      `json:"updated-at"`
+}
+
 func Tell(what Happening) (Told, error) {
 	var kind Kind
 	var body any
@@ -117,6 +129,8 @@ func Tell(what Happening) (Told, error) {
 		kind, body = kindFindingDispute, findingDisputeBody{RecordedAt: h.At, Review: h.Review, Finding: h.ID}
 	case ThreadTrace:
 		kind, body = kindThreadEntry, threadEntryBody{RecordedAt: h.At, Review: h.Review, Thread: h.Thread, EntryFields: h.Entry.Fields()}
+	case WorkflowRun:
+		kind, body = KindWorkflowRun, workflowRunBody{SeenAt: h.Seen, StartedAt: h.Started, Workflow: h.Workflow, Event: h.Event, Run: h.Run, Conclusion: h.Conclusion, CreatedAt: h.Created, UpdatedAt: h.Updated}
 	}
 	content, err := json.Marshal(body)
 	if err != nil {
@@ -141,6 +155,8 @@ func ParseHappening(kind Kind, body []byte) (Happening, error) {
 		return parseFindingDisputeBody(body)
 	case kindThreadEntry:
 		return parseThreadEntryBody(body)
+	case KindWorkflowRun:
+		return parseWorkflowRunBody(body)
 	}
 	return nil, fmt.Errorf("%q is no kind of what aoni records", kind)
 }
@@ -311,4 +327,28 @@ func parseThreadEntryBody(body []byte) (Happening, error) {
 		return nil, err
 	}
 	return ThreadTrace{At: *fields.RecordedAt, Review: *fields.Review, Thread: thread, Entry: entry}, nil
+}
+
+func parseWorkflowRunBody(body []byte) (Happening, error) {
+	var fields struct {
+		SeenAt     *Instant     `json:"seen-at"`
+		StartedAt  Instant      `json:"started-at"`
+		Workflow   WorkflowName `json:"workflow"`
+		Event      string       `json:"event"`
+		Run        RunID        `json:"run"`
+		Conclusion string       `json:"conclusion"`
+		CreatedAt  Instant      `json:"created-at"`
+		UpdatedAt  Instant      `json:"updated-at"`
+	}
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, err
+	}
+	if fields.SeenAt == nil {
+		return nil, errors.New("the run of a workflow does not tell when it was seen")
+	}
+	attempt, err := parseCompleteAttempt(runFields{Workflow: fields.Workflow, Event: fields.Event, Run: fields.Run, Conclusion: fields.Conclusion, Created: fields.CreatedAt, Started: fields.StartedAt, Updated: fields.UpdatedAt})
+	if err != nil {
+		return nil, err
+	}
+	return WorkflowRun{Seen: *fields.SeenAt, CompleteAttempt: attempt}, nil
 }

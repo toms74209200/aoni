@@ -9,10 +9,10 @@ func RecordingOnce(read func(string, Whose) ([]Event, error), record func(string
 		course := ParseHistory(recorded).Courses[of]
 		news := []Happening{}
 		for _, what := range seen.Happenings(course) {
-			switch course.Then(what).(type) {
+			switch telling := course.Then(what).(type) {
 			case AlreadyTold:
 			case News:
-				news = append(news, what)
+				course, news = telling.Course, append(news, what)
 			}
 		}
 		if len(news) == 0 {
