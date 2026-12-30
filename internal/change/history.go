@@ -145,9 +145,6 @@ func ParseHistory(recorded []Event) History {
 			history.Records = append(history.Records, Record{ID: event.ID, Change: name, What: event.What})
 		}
 	}
-	slices.SortStableFunc(history.Records, func(a, b Record) int {
-		return int(a.What.Happened() - b.What.Happened())
-	})
 	return history
 }
 

@@ -149,7 +149,7 @@ func TestRunRecordingCheckRuns(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: tt.rules, Checks: tt.checks, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(runs, tt.wantRuns) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, runs %+v, stderr %q, stdout %q, want %d, %s, runs %+v, stderr %q, stdout %q", got, err, runs, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantRuns, tt.wantStderr, tt.wantStdout)
@@ -349,7 +349,7 @@ func TestRunRecordingStates(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, nil, changedLines, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, nil, changedLines, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(sightings, tt.wantSighting) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, sightings %+v, stderr %q, stdout %q, want %d, %s, sightings %+v, stderr %q, stdout %q", got, err, sightings, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSighting, tt.wantStderr, tt.wantStdout)
@@ -515,7 +515,7 @@ func TestRunRecordingVersions(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, topLevel, nil, tree, approvedOnTrunk, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, nil, recordOnce, nil, nil, nil, nil, nil, nil, nil, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.tree), &stdout, &stderr)
+			got, err := Run(tt.args, head, commonDir, creation, topLevel, nil, tree, approvedOnTrunk, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, nil, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.tree), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(steps, tt.wantSteps) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, steps %+v, stderr %q, stdout %q, want %d, %s, steps %+v, stderr %q, stdout %q", got, err, steps, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSteps, tt.wantStderr, tt.wantStdout)
@@ -532,6 +532,7 @@ func TestRunTelemetry(t *testing.T) {
 		dirErr     error
 		recorded   map[string][]change.Event
 		readErr    error
+		openErr    error
 		stdout     io.Writer
 		want       int
 		wantErr    string
@@ -552,10 +553,12 @@ func TestRunTelemetry(t *testing.T) {
 		}}, want: 0, wantErr: "<nil>", wantStdout: `{"id":"A1","type":"state-entry","change":{"branch":"add-greeting","id":"A1"},"seen-at":"2026-12-29T01:02:03.456Z","state":"Editing"}
 {"id":"B2","type":"state-entry","change":{"branch":"add-greeting","id":"A1"},"seen-at":"2026-12-29T01:02:03.460Z","state":"Editing","entered-at":"2026-12-29T01:02:03.460Z"}
 `},
+		{name: "when Run with telemetry and more of its own than is held with nowhere to keep it then returns 2 with the error printing nothing", args: []string{"telemetry"}, dir: "/repo/.git", recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1", What: change.CheckRun{Check: strings.Repeat("a", 16<<20), End: change.ShellExited{}}}}}, openErr: errors.New("disk full"), want: 2, wantErr: "cannot put the telemetry in order: disk full"},
 		{name: "when Run with telemetry and no record then returns 0 printing nothing", args: []string{"telemetry"}, dir: "/repo/.git", want: 0, wantErr: "<nil>"},
 		{name: "when Run with telemetry that cannot be read then returns 2 with the read error printing nothing", args: []string{"telemetry"}, dir: "/repo/.git", readErr: errors.New("disk failure"), want: 2, wantErr: "cannot read the telemetry: disk failure"},
 		{name: "when Run with telemetry outside a repository then returns 2 with the error of git", args: []string{"telemetry"}, dirErr: errors.New("exit status 128"), want: 2, wantErr: "cannot find the git directory: exit status 128"},
 		{name: "when Run with telemetry and an invalid stdout then returns 2 with the write error", args: []string{"telemetry"}, dir: "/repo/.git", recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1", What: change.CheckRun{End: change.ShellExited{}}}}}, stdout: (*os.File)(nil), want: 2, wantErr: "cannot write the telemetry: invalid argument"},
+		{name: "when Run with telemetry of more than is written at once and an invalid stdout then returns 2 with the write error", args: []string{"telemetry"}, dir: "/repo/.git", recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1", What: change.CheckRun{Check: strings.Repeat("a", 8<<10), End: change.ShellExited{}}}}}, stdout: (*os.File)(nil), want: 2, wantErr: "cannot write the telemetry: invalid argument"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -565,9 +568,12 @@ func TestRunTelemetry(t *testing.T) {
 			readTelemetry := func(dir string, _ change.Whose) ([]change.Event, error) {
 				return tt.recorded[dir], tt.readErr
 			}
+			openUnnamed := func() (io.ReadWriteCloser, error) {
+				return nil, tt.openErr
+			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, openUnnamed, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %v, %q, stderr %q, want %d, %s, %q, stderr %q", got, err, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr)
@@ -799,7 +805,7 @@ func TestRunRecordingReviewActs(t *testing.T) {
 				}
 				return files
 			}
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, changed, nil, nil, writtenByChange, writtenSince, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, changed, nil, nil, writtenByChange, writtenSince, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
@@ -1009,7 +1015,7 @@ func TestRunRecordingThreadEntries(t *testing.T) {
 				}
 				return files
 			}
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
