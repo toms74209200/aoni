@@ -1,0 +1,35 @@
+name: Job - Newly enforced scenarios
+
+on:
+  workflow_call:
+    outputs:
+      scenarios:
+        description: 'Scenarios enforced by the pull request that its base does not enforce, empty when there is none'
+        value: ${{ jobs.list.outputs.scenarios }}
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      scenarios: ${{ steps.list.outputs.scenarios }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - name: List the scenarios the base does not enforce
+        id: list
+        run: |
+          scenarios=$(scripts/newly-enforced-scenarios.sh HEAD^1)
+          {
+            echo 'scenarios<<END_OF_SCENARIOS'
+            printf '%s\n' "$scenarios"
+            echo 'END_OF_SCENARIOS'
+          } | tee -a "$GITHUB_OUTPUT"
