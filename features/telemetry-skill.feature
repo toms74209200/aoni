@@ -25,7 +25,6 @@ Feature: Answering from the telemetry with the queries of the skill
 
   The queries need jq. Without it every scenario here fails and says so.
 
-  @skip
   @sha:63a403cb5fde
   Scenario: With no record only the query on the policies prints, a row of totals that are 0
     Given a git repository on the branch "add-greeting"
@@ -36,7 +35,6 @@ Feature: Answering from the telemetry with the queries of the skill
       """
     And every other query prints nothing
 
-  @skip
   @sha:b2a21858b306
   Scenario: The reviews, the disputes and the threads of a change are counted by policy
     Given a git repository on the branch "add-greeting"
@@ -84,7 +82,6 @@ Feature: Answering from the telemetry with the queries of the skill
       {"reviews": 5, "changes_reviewed": 1, "changes_seen_by_human": 1, "threads": 7, "shift_right": 1, "questions": 1}
       """
 
-  @skip
   @sha:ffa49bbdd8c7
   Scenario: The reviews and the threads of two changes that have the same numbers are counted apart
     Given a git repository with "greeting" committed on the branch "master"
@@ -125,7 +122,6 @@ Feature: Answering from the telemetry with the queries of the skill
       {"reviews": 4, "changes_reviewed": 2, "changes_seen_by_human": 2, "threads": 2, "shift_right": 0, "questions": 2}
       """
 
-  @skip
   @sha:ebb178719598
   Scenario: The records of the changes are counted, and where the changes waited is told
     Given a git repository with "greeting" committed on the branch "master"
@@ -210,7 +206,6 @@ Feature: Answering from the telemetry with the queries of the skill
       {"reviewers_on_github": 3, "changes": 2, "median_hours_from_opened_to_approved": 0.75}
       """
 
-  @skip
   @sha:c2c500503d99
   Scenario: The tokens, the size and the checks of the changes are told
     Given a git repository with "greeting" committed on the branch "master"
@@ -284,7 +279,6 @@ Feature: Answering from the telemetry with the queries of the skill
        "outcomes": [{"exit": 0, "runs": 6, "changes": 2}, {"signal": 9, "runs": 1, "changes": 1}]}
       """
 
-  @skip
   @sha:04209b0570c3
   Scenario: The changes before and after the process changed are told apart
     Given a git repository with "greeting" committed on the branch "master"
@@ -402,7 +396,6 @@ Feature: Answering from the telemetry with the queries of the skill
        "sent_back": {"total": 3, "median": 0, "changes": 2}}
       """
 
-  @skip
   @sha:4a04df8f1292
   Scenario Outline: A file of the process that is not there, or that aoni cannot read, has the version "none"
     Given a git repository with "greeting" committed on the branch "master"
@@ -434,7 +427,6 @@ Feature: Answering from the telemetry with the queries of the skill
       | the directory of the policies is a file         | policies/naming | 3218acf57e578d8a |
       | the settings file deleted from the working tree | settings        | 50b3895f78eebdeb |
 
-  @skip
   @sha:6f115a805357
   Scenario: What two clones each recorded of one change under an id of its own is counted once
     Given a git repository with "greeting" committed on the branch "master"
@@ -467,7 +459,6 @@ Feature: Answering from the telemetry with the queries of the skill
       {"reviewers_on_github": 1, "changes": 1, "median_hours_from_opened_to_approved": 1.5}
       """
 
-  @skip
   @sha:720f81c599b5
   Scenario: What a clone and its copy each recorded of one change under one id is told as one
     Given a git repository with "greeting" committed on the branch "master"
@@ -509,7 +500,6 @@ Feature: Answering from the telemetry with the queries of the skill
       {"reviews": 2, "changes_reviewed": 1, "changes_seen_by_human": 1, "threads": 0, "shift_right": 0, "questions": 1}
       """
 
-  @skip
   @sha:254b57a1e184
   Scenario: What was not recorded of a merged change is not made up
     Given a git repository with "greeting" committed on the branch "master"
