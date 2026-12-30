@@ -24,9 +24,12 @@ type CommitObject struct {
 
 type OtherObject struct{}
 
+type NoObject struct{}
+
 func (Blob) object()         {}
 func (CommitObject) object() {}
 func (OtherObject) object()  {}
+func (NoObject) object()     {}
 
 func ParseObjects(printed io.Reader) iter.Seq2[Object, error] {
 	return func(yield func(Object, error) bool) {
@@ -39,6 +42,12 @@ func ParseObjects(printed io.Reader) iter.Seq2[Object, error] {
 			if err != nil {
 				yield(nil, fmt.Errorf("git told an object no further than %q: %w", header, err))
 				return
+			}
+			if strings.HasSuffix(header, " missing\n") {
+				if !yield(NoObject{}, nil) {
+					return
+				}
+				continue
 			}
 			var kind, name string
 			var size int64

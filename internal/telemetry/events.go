@@ -35,6 +35,8 @@ CREATE INDEX IF NOT EXISTS events_of_process_version ON events (change) WHERE ki
 	eventRow     = `SELECT id, branch, lower(hex(change)), kind, body`
 	countEvents  = `SELECT count(*) FROM events`
 	selectEvents = eventRow + ` FROM events ORDER BY place`
+	countLatest  = `SELECT count(*) FROM (SELECT place FROM events LIMIT 1)`
+	selectLatest = eventRow + ` FROM events ORDER BY place DESC LIMIT 1`
 	countCourse  = `SELECT count(*)` + ofCourse
 	selectCourse = eventRow + ofCourse + ` ORDER BY place`
 )
@@ -91,6 +93,8 @@ func Read(commonDir string, whose change.Whose) ([]change.Event, error) {
 	case change.EveryChange:
 	case change.CourseOf:
 		counting, selecting, of = countCourse, selectCourse, []any{w.ID, w.Branch}
+	case change.LatestEvent:
+		counting, selecting = countLatest, selectLatest
 	}
 	var count int
 	if err := reading.QueryRow(counting, of...).Scan(&count); err != nil {

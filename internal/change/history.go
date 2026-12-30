@@ -67,11 +67,14 @@ type EveryChange struct{}
 
 type CourseOf ChangeName
 
+type LatestEvent struct{}
+
 func (AlreadyTold) telling() {}
 func (News) telling()        {}
 
 func (EveryChange) whose() {}
 func (CourseOf) whose()    {}
+func (LatestEvent) whose() {}
 
 func (r Record) MarshalJSON() ([]byte, error) {
 	told, err := Tell(r.What)

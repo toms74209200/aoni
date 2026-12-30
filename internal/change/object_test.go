@@ -25,7 +25,9 @@ func TestParseObjects(t *testing.T) {
 		{name: "when ParseObjects with nothing then returns nothing", failing: io.EOF, most: 9, want: []string{}},
 		{name: "when ParseObjects with objects of each kind then returns them in their order with the content of the blobs", printed: "commit c100000000000000000000000000000000000000 4\ntree\ntree t1 3\na\nb\ntag t2 1\nt\nblob b1 4\nx\ny\n\nblob b2 0\n\nblob b3 2\nzz\n", failing: io.EOF, most: 9, want: []string{"change.CommitObject {c100000000000000000000000000000000000000}\n", "change.OtherObject {}\n", "change.OtherObject {}\n", "change.Blob \"x\\ny\\n\"\n", "change.Blob \"\"\n", "change.Blob \"zz\"\n"}},
 		{name: "when ParseObjects with a taker of the first alone then returns it", printed: "blob b1 1\nx\nblob b2 1\ny\n", failing: io.EOF, most: 1, want: []string{"change.Blob \"x\"\n"}},
-		{name: "when ParseObjects with an object that is missing then returns the error after those before it", printed: "blob b1 1\nx\nb2 missing\n", failing: io.EOF, most: 9, want: []string{"change.Blob \"x\"\n", `git told no object with "b2 missing"`}},
+		{name: "when ParseObjects with an object git does not have then returns it as none between the others", printed: "blob b1 1\nx\na b:c missing\nblob b3 1\ny\n", failing: io.EOF, most: 9, want: []string{"change.Blob \"x\"\n", "change.NoObject {}\n", "change.Blob \"y\"\n"}},
+		{name: "when ParseObjects with a taker of an object git does not have alone then returns it", printed: "b2 missing\nblob b1 1\nx\n", failing: io.EOF, most: 1, want: []string{"change.NoObject {}\n"}},
+		{name: "when ParseObjects with a line that tells no object then returns the error after those before it", printed: "blob b1 1\nx\nb2 ambiguous\n", failing: io.EOF, most: 9, want: []string{"change.Blob \"x\"\n", `git told no object with "b2 ambiguous"`}},
 		{name: "when ParseObjects with a commit of no object id then returns the error after those before it", printed: "blob b1 1\nx\ncommit x1 1\nz\n", failing: io.EOF, most: 9, want: []string{"change.Blob \"x\"\n", `git told no commit: "x1" is not a hex object id of 40 or 64 digits`}},
 		{name: "when ParseObjects with a blob that ends early then returns the error after what there is of it", printed: "blob b1 3\nx\n", failing: io.EOF, most: 9, want: []string{"change.Blob \"x\\n\"\n", `git told the object "b1" in part: EOF`}},
 		{name: "when ParseObjects with a header that ends early then returns the error", printed: "blob b1", failing: io.EOF, most: 9, want: []string{`git told an object no further than "blob b1": EOF`}},
@@ -46,7 +48,7 @@ func TestParseObjects(t *testing.T) {
 						t.Error(err)
 					}
 					got = append(got, fmt.Sprintln(reflect.TypeOf(o), strconv.Quote(string(content))))
-				case CommitObject, OtherObject:
+				case CommitObject, OtherObject, NoObject:
 					got = append(got, fmt.Sprintln(reflect.TypeOf(o), o))
 				}
 				if len(got) == tt.most {
@@ -78,7 +80,7 @@ func TestParseObjectsWithoutReadingTheBlobs(t *testing.T) {
 				switch o := object.(type) {
 				case Blob:
 					got = append(got, OtherObject{})
-				case CommitObject, OtherObject:
+				case CommitObject, OtherObject, NoObject:
 					got = append(got, o)
 				}
 			}

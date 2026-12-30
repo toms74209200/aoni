@@ -62,6 +62,9 @@ func ParseReceived(list func() ([]byte, error), show func(commits string) (io.Re
 			case CommitObject:
 				unnamed = at[o.ID]
 			case OtherObject:
+			case NoObject:
+				yield(nil, errors.New("git does not have an object of what was received"))
+				return
 			case Blob:
 				lines := bufio.NewReader(o.Content)
 				for {
