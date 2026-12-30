@@ -640,9 +640,13 @@ Feature: Handing out the telemetry of the repository
     may: it does not read the number.
 
   A merge aoni has recorded leaves no further record, however often aoni
-  next finds it. Another clone where the change was approved too makes a
-  record of its own of the same merge, and so may a machine and a
-  container that share the repository, as above. "pull-request" names one
+  next finds it, and aoni telemetry prints it once, as it was recorded
+  first, also where a machine and a container that share the repository
+  both recorded it, as above. When one of them merged the pull request and
+  another recorded it as found merged first, the merge is two records: the
+  one of the merge found stays, as every record does, and only that of the
+  merge made has "reviewers". Another clone where the change was approved
+  too makes a record of its own of the same merge. "pull-request" names one
   merge wherever the records of a repository of GitHub are put together,
   so those with the same one count once: as the one that has "reviewers",
   which only the aoni next that merged the pull request leaves, and as the
