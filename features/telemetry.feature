@@ -161,19 +161,24 @@ Feature: Handing out the telemetry of the repository
   one after another, in whichever worktree they are started, so when
   several started at the same time find a new state, one records it and
   the others find it recorded. Where they cannot wait for each other, as a
-  machine and a container that share the repository may not, each may
-  record it. Two records in a row of a change that name the same state are
-  therefore one entry.
+  machine and a container that share the repository may not, several may
+  record it, and aoni telemetry prints it once, as the first of them
+  recorded it. When one of them moved the change to that state and another
+  saw it there first, the move stays a record of its own, as aoni cannot
+  tell whether the change had left the state unseen in between. Another
+  clone makes a record of its own of a state it finds the same change in.
+  So for a reader, two in a row of a change that name the same state are
+  one entry.
 
-  aoni reads the last record of a change to tell whether the state it
-  found is a new one, and the records of its states to tell which of
-  them tokens were used in, as below, and for nothing else. The state
-  itself never comes from there: with the records lost, broken or wrong,
-  every command on a change finds the same state and does the same. The
-  measures of a merged change, "lead-time" and "stuck" among them, stay
-  as measure.feature states them, from the ledger and git.
+  aoni reads the records of the states of a change to tell whether the
+  state it found is a new one and which of them tokens were used in, as
+  below, and for nothing else. The state itself never comes from there:
+  with the records lost, broken or wrong, every command on a change finds
+  the same state and does the same. The measures of a merged change,
+  "lead-time" and "stuck" among them, stay as measure.feature states them,
+  from the ledger and git.
 
-  A failure to record a state, or to read the last record, is told on
+  A failure to record a state, or to read those recorded, is told on
   stderr and changes nothing else, as with a run of a check: neither the
   exit code of the command, nor what it prints on stdout, nor the state of
   the change, nor the ledger. The "report" of a hook has it, as above. The
