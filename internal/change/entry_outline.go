@@ -56,10 +56,10 @@ type ThreadTrace struct {
 type EntryFields struct {
 	Entry        EntryPosition `json:"entry"`
 	Kind         EntryKind     `json:"kind"`
-	Severity     string        `json:"severity,omitempty"`
+	Severity     *string       `json:"severity,omitempty"`
 	ShiftRight   ShiftRight    `json:"shift-right,omitzero"`
-	Policy       PolicyID      `json:"policy,omitempty"`
-	UntoldPolicy UntoldPolicy  `json:"untold-policy,omitempty"`
+	Policy       *PolicyID     `json:"policy,omitempty"`
+	UntoldPolicy *UntoldPolicy `json:"untold-policy,omitempty"`
 }
 
 func (CommentOutline) entryOutline() {}
@@ -77,16 +77,16 @@ func (t TurnOutline) Fields() EntryFields {
 	fields := EntryFields{Entry: t.Position, Kind: EntryKind(t.Kind), ShiftRight: t.ShiftRight}
 	switch s := t.Severity.(type) {
 	case MustGiven:
-		fields.Severity = "must"
+		fields.Severity = new("must")
 		switch p := s.Policy.(type) {
 		case PolicyID:
-			fields.Policy = p
+			fields.Policy = &p
 		case UntoldPolicy:
-			fields.UntoldPolicy = p
+			fields.UntoldPolicy = &p
 		case NoPolicy:
 		}
 	case LesserSeverity:
-		fields.Severity = string(s)
+		fields.Severity = new(string(s))
 	case Unread:
 	}
 	return fields

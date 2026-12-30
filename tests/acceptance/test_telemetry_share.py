@@ -332,21 +332,24 @@ def records_of_kinds(workspace, environment, remote, names):
 def records_are_from(workspace, environment, moment):
     """Gives every time of the last hour in the telemetry that moment, as a scenario cannot wait for another day.
 
-    A time is known by its value, in milliseconds since 1970, not by the names of the tables and their columns.
+    A time is known by its value, as the records tell it, not by the names of the tables and their columns.
     """
     database, _ = telemetry_files(workspace, environment)
     now = datetime.now(timezone.utc)
-    since, until, given_time = (
-        round(at.timestamp() * 1000) for at in (now - timedelta(hours=1), now, datetime.fromisoformat(moment))
-    )
+    since, until = (f"{at:%Y-%m-%dT%H:%M:%S}.{at.microsecond // 1000:03}Z" for at in (now - timedelta(hours=1), now))
+
+    def moved(text):
+        return re.sub(r"\d{4}-\d\d-\d\dT[\d:.]+Z", lambda at: moment if since <= at[0] <= until else at[0], text)
+
     changed = 0
     store = sqlite3.connect(database)
+    store.create_function("moved", 1, moved)
     with store:
         for (table,) in store.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
             for column in [described[1] for described in store.execute(f'PRAGMA table_info("{table}")')]:
                 changed += store.execute(
-                    f'UPDATE "{table}" SET "{column}" = ? WHERE typeof("{column}") = \'integer\' AND "{column}" BETWEEN ? AND ?',
-                    (given_time, since, until),
+                    f'UPDATE "{table}" SET "{column}" = moved("{column}") '
+                    f'WHERE typeof("{column}") = \'text\' AND "{column}" <> moved("{column}")'
                 ).rowcount
     store.close()
     assert changed

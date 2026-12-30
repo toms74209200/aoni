@@ -1,0 +1,188 @@
+//go:build small
+
+package change_test
+
+import (
+	"encoding/json"
+	"encoding/json/jsontext"
+	"fmt"
+	"reflect"
+	"strconv"
+	"syscall"
+	"testing"
+	"testing/quick"
+	"time"
+
+	"github.com/toms74209200/aoni/internal/change"
+)
+
+func TestParseHappening(t *testing.T) {
+	tests := []struct {
+		name string
+		told change.Told
+		want change.Happening
+	}{
+		{name: "when ParseHappening with a run that ended by an exit then returns what Tell told", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"2026-12-29T01:02:03.456Z","check":"lint","transition":"edit","outcome":{"exit":0},"duration-ms":12}`)}, want: change.CheckRun{Started: 1798506123456, Check: "lint", Transition: "edit", End: change.ShellExited{Code: 0}, DurationMS: 12}},
+		{name: "when ParseHappening with a run that ended by a signal then returns what Tell told", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"2026-12-29T01:02:03.000Z","check":"lint","transition":"task","outcome":{"signal":9},"duration-ms":0}`)}, want: change.CheckRun{Started: 1798506123000, Check: "lint", Transition: "task", End: change.ShellKilled{Signal: 9}}},
+		{name: "when ParseHappening with a run of a check of an empty name then returns what Tell told with that name", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","check":"","transition":"task","outcome":{"exit":1},"duration-ms":0}`)}, want: change.CheckRun{Transition: "task", End: change.ShellExited{Code: 1}}},
+		{name: "when ParseHappening with a state entered at a known time then returns what Tell told with both times", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","state":"Editing","entered-at":"2026-12-29T01:02:03.000Z"}`)}, want: change.StateEntry{State: "Editing", Seen: 1798506123456, Entered: change.EnteredAt(1798506123000)}},
+		{name: "when ParseHappening with a state entered at an unknown time then returns what Tell told without that time", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","state":"Merged"}`)}, want: change.StateEntry{State: "Merged", Entered: change.OnlySeen{}}},
+		{name: "when ParseHappening with tokens with all they can tell then returns what Tell told", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","state":"AgentReview","model":"claude-opus-4-5","used-by":"subagent","tokens":{"input":1,"cache-creation":2,"cache-read":3,"output":4},"parts":{"cache-creation-5m":0,"cache-creation-1h":2,"thinking":3}}`)}, want: change.TokenUsage{Seen: 1798506123456, Attribution: change.Attribution{State: change.InState{Name: "AgentReview"}, Model: change.NamedModel{Name: "claude-opus-4-5"}, UsedBy: change.UsedBySubagent}, Tokens: change.Tokens{Input: 1, CacheCreation: 2, CacheRead: 3, Output: 4}, Parts: change.Parts{CacheCreation5m: new(change.Tally(0)), CacheCreation1h: new(change.Tally(2)), Thinking: new(change.Tally(3))}}},
+		{name: "when ParseHappening with tokens whose state, model and parts are not known then returns what Tell told without them", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","used-by":"agent","tokens":{"input":1,"cache-creation":0,"cache-read":0,"output":0}}`)}, want: change.TokenUsage{Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}, Tokens: change.Tokens{Input: 1}}},
+		{name: "when ParseHappening with tokens that tell one part then returns what Tell told with that part alone", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","used-by":"agent","tokens":{"input":1,"cache-creation":0,"cache-read":0,"output":0},"parts":{"thinking":0}}`)}, want: change.TokenUsage{Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}, Tokens: change.Tokens{Input: 1}, Parts: change.Parts{Thinking: new(change.Tally(0))}}},
+		{name: "when ParseHappening with a review with findings then returns what Tell told with what is known of each", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":2,"policies":["functions","tests"],"findings":[{"id":1,"severity":"must","policy":"tests"},{"id":2,"severity":"must","policy":"tests","repeats":3},{"id":3,"severity":"must","policy":"functions","repeats":1,"kept":true},{"id":4,"severity":"task"}]}`)}, want: change.RecordedReview{At: 1798506123456, Review: 2, Outline: change.ReviewOutline{Policies: change.MarkedPolicies{"functions", "tests"}, Findings: []change.FindingOutline{change.MustOutline{ID: 1, Policy: "tests", Repeats: change.RepeatsNothing{}}, change.MustOutline{ID: 2, Policy: "tests", Repeats: change.RepeatsUndisputed(3)}, change.MustOutline{ID: 3, Policy: "functions", Repeats: change.RepeatsDisputed(1)}, change.LesserOutline{ID: 4, Severity: "task"}}}}},
+		{name: "when ParseHappening with a review with no finding and no policy then returns what Tell told with both empty", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"policies":[],"findings":[]}`)}, want: change.RecordedReview{Outline: change.ReviewOutline{Policies: change.MarkedPolicies{}, Findings: []change.FindingOutline{}}}},
+		{name: "when ParseHappening with a review whose policies are not known then returns what Tell told without them", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"findings":[]}`)}, want: change.RecordedReview{Outline: change.ReviewOutline{Policies: change.UntoldPolicies{}, Findings: []change.FindingOutline{}}}},
+		{name: "when ParseHappening with a finding accepted then returns what Tell told", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":1,"finding":2,"resolution":"accepted"}`)}, want: change.SettledFinding{At: 1798506123456, Review: 1, Resolution: change.Resolution{ID: 2, Settlement: change.Accepted{}}}},
+		{name: "when ParseHappening with a finding declined then returns what Tell told", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":0,"finding":1,"resolution":"declined"}`)}, want: change.SettledFinding{At: 1798506123456, Review: 0, Resolution: change.Resolution{ID: 1, Settlement: change.Declined{}}}},
+		{name: "when ParseHappening with a dispute then returns what Tell told", told: change.Told{Kind: "finding-dispute", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":1,"finding":2}`)}, want: change.DisputedFinding{At: 1798506123456, Review: 1, ID: 2}},
+		{name: "when ParseHappening with a comment then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":2,"thread":3,"entry":1,"kind":"comment"}`)}, want: change.ThreadTrace{At: 1798506123456, Review: 2, Thread: 3, Entry: change.CommentOutline{}}},
+		{name: "when ParseHappening with a reply that gives a policy then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":2,"kind":"reply","severity":"must","shift-right":true,"policy":"tests"}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 2, Kind: change.TurnReply, Severity: change.MustGiven{Policy: change.PolicyID("tests")}, ShiftRight: change.ShiftedRight{}}}},
+		{name: "when ParseHappening with a resolution of a lesser severity then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":4,"kind":"resolution","severity":"nit","shift-right":false}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 4, Kind: change.TurnResolution, Severity: change.LesserSeverity("nit"), ShiftRight: change.NotShiftedRight{}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := change.ParseHappening(tt.told.Kind, tt.told.Body)
+			told, tellErr := change.Tell(tt.want)
+
+			if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(told, tt.told) || err != nil || tellErr != nil {
+				t.Errorf("got %+v, %v, told as %s, %v, want %+v, told as %s", got, err, told, tellErr, tt.want, tt.told)
+			}
+		})
+	}
+}
+
+func TestParseHappeningOfNone(t *testing.T) {
+	tests := []struct {
+		name string
+		told change.Told
+	}{
+		{name: "when ParseHappening with no JSON then returns an error", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a run of a check that is no JSON then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with tokens that is no JSON then returns an error", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a review that is no JSON then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a settlement that is no JSON then returns an error", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a dispute that is no JSON then returns an error", told: change.Told{Kind: "finding-dispute", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with an entry of a thread that is no JSON then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with no known type then returns an error", told: change.Told{Kind: "tokens", Body: jsontext.Value(`{}`)}},
+		{name: "when ParseHappening with no type then returns an error", told: change.Told{Body: jsontext.Value(`{}`)}},
+		{name: "when ParseHappening with a time that is none then returns an error", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"seen-at":"yesterday","state":"Editing"}`)}},
+		{name: "when ParseHappening with a run that does not tell how it ended then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","check":"lint","transition":"edit","duration-ms":0}`)}},
+		{name: "when ParseHappening with a run that ended by an unknown word then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","check":"lint","transition":"edit","outcome":{"timeout":5},"duration-ms":0}`)}},
+		{name: "when ParseHappening with a run that ended by an exit and a signal then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","check":"lint","transition":"edit","outcome":{"exit":0,"signal":9},"duration-ms":0}`)}},
+		{name: "when ParseHappening with a run of no check then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","transition":"edit","outcome":{"exit":0},"duration-ms":0}`)}},
+		{name: "when ParseHappening with a run at no known transition then returns an error", told: change.Told{Kind: "check-run", Body: jsontext.Value(`{"started-at":"1970-01-01T00:00:00.000Z","check":"lint","transition":"commit","outcome":{"exit":0},"duration-ms":0}`)}},
+		{name: "when ParseHappening with an entry of no state then returns an error", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a state seen at no time then returns an error", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"state":"Editing"}`)}},
+		{name: "when ParseHappening with tokens used by an unknown word then returns an error", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","used-by":"nobody","tokens":{"input":1}}`)}},
+		{name: "when ParseHappening with tokens that do not tell who used them then returns an error", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","tokens":{"input":1}}`)}},
+		{name: "when ParseHappening with tokens that tell no number then returns an error", told: change.Told{Kind: "token-usage", Body: jsontext.Value(`{"seen-at":"1970-01-01T00:00:00.000Z","used-by":"agent"}`)}},
+		{name: "when ParseHappening with a review that does not tell its findings then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"policies":[]}`)}},
+		{name: "when ParseHappening with a review whose findings are no list then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"findings":1}`)}},
+		{name: "when ParseHappening with a review with a finding of no known severity then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"findings":[{"id":1}]}`)}},
+		{name: "when ParseHappening with a review with a finding without an id then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"findings":[{"severity":"task"}]}`)}},
+		{name: "when ParseHappening with a review with a finding that repeats the finding 0 then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"findings":[{"id":1,"severity":"must","policy":"tests","repeats":0}]}`)}},
+		{name: "when ParseHappening with a review of an empty policy then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"policies":["tests",""],"findings":[]}`)}},
+		{name: "when ParseHappening with a review of a negative index then returns an error", told: change.Told{Kind: "agent-review", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":-1,"findings":[]}`)}},
+		{name: "when ParseHappening with a settlement of no known resolution then returns an error", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"finding":1,"resolution":"fixed"}`)}},
+		{name: "when ParseHappening with a settlement of the finding 0 then returns an error", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"finding":0,"resolution":"accepted"}`)}},
+		{name: "when ParseHappening with a settlement in a review of a negative index then returns an error", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":-1,"finding":1,"resolution":"accepted"}`)}},
+		{name: "when ParseHappening with a dispute of the finding 0 then returns an error", told: change.Told{Kind: "finding-dispute", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"finding":0}`)}},
+		{name: "when ParseHappening with a dispute in a review of a negative index then returns an error", told: change.Told{Kind: "finding-dispute", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":-1,"finding":1}`)}},
+		{name: "when ParseHappening with an entry of a negative review then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":-1,"thread":1,"entry":1,"kind":"comment"}`)}},
+		{name: "when ParseHappening with an entry of the thread 0 then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":0,"entry":1,"kind":"comment"}`)}},
+		{name: "when ParseHappening with an entry of an unknown kind then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":2,"kind":"filing"}`)}},
+		{name: "when ParseHappening with an entry that tells nothing of it then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1}`)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := change.ParseHappening(tt.told.Kind, tt.told.Body); got != nil || err == nil {
+				t.Errorf("got %+v, %v, want nothing and an error", got, err)
+			}
+		})
+	}
+}
+
+func TestTellLaws(t *testing.T) {
+	tests := []struct {
+		name  string
+		scale float64
+		law   any
+	}{
+		{name: "when Tell with anything the parses of aoni make then returns what ParseHappening reads back as the same", scale: 20, law: func(name string, picks [6]uint8, status uint16, id int8, at int64, seconds uint32, nanoseconds uint64, took time.Duration, tally uint32) bool {
+			names := []string{"", "tests", "unit-tests", "l\xffnt", `b"u'i\ld`, "<&>\u2028\x00", name}
+			pick := func(place int) string { return names[int(picks[place])%len(names)] }
+			clock := time.Unix(0, int64(nanoseconds>>1))
+			instant := change.Instant(clock.UnixMilli())
+			made := []change.Happening{}
+			run, err := change.ParseCheckRun(pick(1), []change.Transition{change.OnEdit, change.OnTask, change.OnPR, change.OnMilestone}[picks[2]%4], change.ParseExited(syscall.WaitStatus(status), nil, clock, took))
+			if err == nil {
+				made = append(made, run)
+			}
+			found, foundErr := change.ParseFound(change.Settled{State: []change.State{change.Scoping{Agreeing: change.FirstScope{}}, change.Merged{}}[picks[2]%2]}, change.Known{At: []int64{at, int64(seconds)}[picks[3]%2]}, clock)
+			moves, moveErr := change.ParseMoves(change.Editing{}, func() (change.State, error) { return change.AgentReview{}, nil }, clock)
+			for _, entry := range found {
+				made = append(made, change.StateEntry(entry))
+			}
+			for _, move := range moves {
+				made = append(made, move)
+			}
+			policies, policiesErr := change.ParsePolicies([]change.PolicyFile{{Name: pick(1), Content: []byte("review = true\ntext = 't'\n")}})
+			reading := []change.PolicyReading{change.PoliciesRead{Policies: policies}, change.PoliciesUnread{Err: policiesErr}}[picks[3]%2]
+			outline, outlineErr := change.ParseReviewOutline(change.Review{Findings: []change.Finding{change.Must{Policy: change.Word(pick(4)), Repeats: []change.Repetition{change.RepeatsNothing{}, change.RepeatsDisputed(1), change.RepeatsUndisputed(2)}[picks[5]%3]}, change.Task{}, change.Imo{}, change.Nit{}}}, reading)
+			resolution, resolutionErr := change.ParseResolution(fmt.Appendf(nil, `{"id":%d,"resolution":%q}`, id, []string{"accepted", "declined"}[picks[2]%2]))
+			given := change.Classification{Severity: []change.Reading{change.Unread{}, change.ReadAsMust{Policy: change.NoPolicy{}}, change.ReadAsMust{Policy: change.NamedPolicy{Name: change.Word(pick(4))}}, change.ReadAsTask{}, change.ReadAsImo{}, change.ReadAsNit{}}[picks[5]%6], ShiftRight: []change.ShiftRight{change.Unmarked{}, change.ShiftedRight{}, change.NotShiftedRight{}}[picks[2]%3]}
+			turn := change.ParseTurnOutline(change.EntryIndex(picks[2]), []change.Turn{change.Reply{Classification: given}, change.ThreadAnswer{Classification: given}, change.Resolve{Classification: given}}[picks[3]%3], func() change.PolicyReading { return reading })
+			line, lineErr := json.Marshal(map[string]any{"message": map[string]any{"id": "m", "model": pick(4), "usage": map[string]any{"input_tokens": tally, "output_tokens_details": map[string]any{"thinking_tokens": tally}}}})
+			_, uses, _ := change.Offsets{}.Read(change.NamedTranscript{Path: pick(5)}, change.Transcripts{"": append(line, '\n')})
+			made = append(made, change.TokenReading{Seen: instant, Uses: uses}.Happenings(change.Course{})...)
+			made = append(made, change.ThreadTrace{At: instant, Review: change.ReviewIndex(picks[4]), Thread: 1, Entry: change.CommentOutline{}}, change.ThreadTrace{At: instant, Thread: 1, Entry: turn})
+			if outlineErr == nil {
+				made = append(made, change.RecordedReview{At: instant, Review: change.ReviewIndex(picks[4]), Outline: outline})
+			}
+			if resolutionErr == nil {
+				made = append(made, change.SettledFinding{At: instant, Resolution: resolution}, change.DisputedFinding{At: instant, ID: resolution.ID})
+			}
+			for _, what := range made {
+				told, err := change.Tell(what)
+				got, readErr := change.ParseHappening(told.Kind, told.Body)
+				if err != nil || readErr != nil || !reflect.DeepEqual(got, what) {
+					return false
+				}
+			}
+			return lineErr == nil && moveErr == nil && (foundErr == nil || picks[3]%2 == 0)
+		}},
+		{name: "when Tell with the kinds of a course alone then returns the course that all of them give", scale: 1, law: func(picks []uint8) bool {
+			var all, ofCourse []change.Event
+			for index, pick := range picks {
+				what := []change.Happening{
+					change.StateEntry{State: "Editing", Entered: change.OnlySeen{}},
+					change.StateEntry{State: "PR", Entered: change.EnteredAt(1)},
+					change.CheckRun{Transition: change.OnEdit, End: change.ShellExited{}},
+					change.TokenUsage{Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}},
+					change.DisputedFinding{ID: 1},
+					change.SettledFinding{Resolution: change.Resolution{ID: 1, Settlement: change.Accepted{}}},
+					change.RecordedReview{Outline: change.ReviewOutline{Policies: change.UntoldPolicies{}}},
+					change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
+				}[int(pick)%8]
+				event := change.Event{ID: change.EventID(strconv.Itoa(index)), What: what}
+				told, err := change.Tell(what)
+				if err != nil {
+					return false
+				}
+				all = append(all, event)
+				if told.Kind == change.KindStateEntry {
+					ofCourse = append(ofCourse, event)
+				}
+			}
+			return reflect.DeepEqual(change.ParseHistory(all).Courses[change.ChangeName{}], change.ParseHistory(ofCourse).Courses[change.ChangeName{}])
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := quick.Check(tt.law, &quick.Config{MaxCountScale: tt.scale}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
