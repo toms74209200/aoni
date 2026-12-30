@@ -15,6 +15,7 @@ const (
 	KindStateEntry        Kind = "state-entry"
 	KindWorkflowRun       Kind = "workflow-run"
 	KindChangeMerge       Kind = "change-merge"
+	KindProcessVersion    Kind = "process-version"
 	kindCheckRun          Kind = "check-run"
 	kindTokenUsage        Kind = "token-usage"
 	kindAgentReview       Kind = "agent-review"
@@ -99,6 +100,15 @@ type changeMergeBody struct {
 	ReviewedAt   *Instant          `json:"reviewed-at,omitempty"`
 }
 
+type processVersionBody struct {
+	SeenAt   Instant          `json:"seen-at"`
+	Aoni     string           `json:"aoni"`
+	Settings SettingsDigest   `json:"settings,omitempty"`
+	Rules    DirectoryDigests `json:"rules"`
+	Checks   DirectoryDigests `json:"checks"`
+	Policies DirectoryDigests `json:"policies"`
+}
+
 func Tell(what Happening) (Told, error) {
 	var kind Kind
 	var body any
@@ -160,6 +170,14 @@ func Tell(what Happening) (Told, error) {
 			}
 		}
 		kind, body = KindChangeMerge, merge
+	case ProcessVersion:
+		version := processVersionBody{SeenAt: h.Seen, Aoni: h.Version.Aoni, Settings: h.Version.Settings, Rules: h.Version.Rules, Checks: h.Version.Checks, Policies: h.Version.Policies}
+		switch h.Version.Settings.(type) {
+		case NoSettings:
+			version.Settings = nil
+		case Digest, Undigested:
+		}
+		kind, body = KindProcessVersion, version
 	}
 	content, err := json.Marshal(body)
 	if err != nil {
@@ -188,6 +206,8 @@ func ParseHappening(kind Kind, body []byte) (Happening, error) {
 		return parseWorkflowRunBody(body)
 	case KindChangeMerge:
 		return parseChangeMergeBody(body)
+	case KindProcessVersion:
+		return parseProcessVersionBody(body)
 	}
 	return nil, fmt.Errorf("%q is no kind of what aoni records", kind)
 }
@@ -413,4 +433,63 @@ func parseChangeMergeBody(body []byte) (Happening, error) {
 		return nil, fmt.Errorf("the merge of the pull request %d does not tell both how many reviewers approved it and when the last did", merge.Number)
 	}
 	return merge, nil
+}
+
+func parseProcessVersionBody(body []byte) (Happening, error) {
+	var fields struct {
+		SeenAt   *Instant       `json:"seen-at"`
+		Aoni     *string        `json:"aoni"`
+		Settings jsontext.Value `json:"settings"`
+		Rules    jsontext.Value `json:"rules"`
+		Checks   jsontext.Value `json:"checks"`
+		Policies jsontext.Value `json:"policies"`
+	}
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, err
+	}
+	if fields.SeenAt == nil || fields.Aoni == nil {
+		return nil, errors.New("the version of the process does not tell the version of aoni and when it was seen")
+	}
+	settings := SettingsDigest(NoSettings{})
+	if fields.Settings != nil {
+		var digest *Digest
+		if err := json.Unmarshal(fields.Settings, &digest); err != nil {
+			return nil, fmt.Errorf("the version of the process does not tell its settings: %w", err)
+		}
+		settings = Undigested{}
+		if digest != nil {
+			settings = *digest
+		}
+	}
+	rules, err := parseDirectoryDigestsBody(fields.Rules)
+	if err != nil {
+		return nil, fmt.Errorf("the version of the process does not tell its rules: %w", err)
+	}
+	checks, err := parseDirectoryDigestsBody(fields.Checks)
+	if err != nil {
+		return nil, fmt.Errorf("the version of the process does not tell its checks: %w", err)
+	}
+	policies, err := parseDirectoryDigestsBody(fields.Policies)
+	if err != nil {
+		return nil, fmt.Errorf("the version of the process does not tell its policies: %w", err)
+	}
+	return ProcessVersion{Seen: *fields.SeenAt, Version: Version{Aoni: *fields.Aoni, Settings: settings, Rules: rules, Checks: checks, Policies: policies}}, nil
+}
+
+func parseDirectoryDigestsBody(body jsontext.Value) (DirectoryDigests, error) {
+	var names map[string]*Digest
+	if err := json.Unmarshal(body, &names); err != nil {
+		return nil, err
+	}
+	if names == nil {
+		return Unlistable{}, nil
+	}
+	digests := make(FileDigests, len(names))
+	for name, digest := range names {
+		digests[name] = Undigested{}
+		if digest != nil {
+			digests[name] = *digest
+		}
+	}
+	return digests, nil
 }

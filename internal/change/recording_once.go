@@ -1,23 +1,26 @@
 package change
 
-func RecordingOnce(read func(string, Whose) ([]Event, error), record func(string, ChangeName, Happening, ...Happening) error) func(string, ChangeName, Seen) error {
-	return func(dir string, of ChangeName, seen Seen) error {
+func RecordingOnce(read func(string, Whose) ([]Event, error), record func(string, ChangeName, Happening, ...Happening) error) func(string, ChangeName, Seen) (Telling, error) {
+	return func(dir string, of ChangeName, seen Seen) (Telling, error) {
 		recorded, err := read(dir, CourseOf(of))
 		if err != nil {
-			return err
+			return nil, err
 		}
-		course := ParseHistory(recorded).Courses[of]
+		told, course := Telling(AlreadyTold{}), ParseHistory(recorded).Courses[of]
 		news := []Happening{}
 		for _, what := range seen.Happenings(course) {
 			switch telling := course.Then(what).(type) {
 			case AlreadyTold:
 			case News:
-				course, news = telling.Course, append(news, what)
+				told, course, news = telling, telling.Course, append(news, what)
 			}
 		}
 		if len(news) == 0 {
-			return nil
+			return told, nil
 		}
-		return record(dir, of, news[0], news[1:]...)
+		if err := record(dir, of, news[0], news[1:]...); err != nil {
+			return nil, err
+		}
+		return told, nil
 	}
 }

@@ -30,10 +30,11 @@ type Seen interface {
 func (EnteredAt) entryTime() {}
 func (OnlySeen) entryTime()  {}
 
-func (Found) seen()        {}
-func (AttemptsSeen) seen() {}
-func (ChangeMerge) seen()  {}
-func (TokenReading) seen() {}
+func (Found) seen()          {}
+func (AttemptsSeen) seen()   {}
+func (ChangeMerge) seen()    {}
+func (TokenReading) seen()   {}
+func (ProcessVersion) seen() {}
 
 func (f Found) Happenings(Course) []Happening {
 	return []Happening{StateEntry(f)}

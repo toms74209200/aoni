@@ -27,10 +27,11 @@ const (
 	createEvents = `CREATE TABLE IF NOT EXISTS events ` + eventColumns + `;
 CREATE INDEX IF NOT EXISTS events_of_state_entry ON events (change) WHERE kind = '` + string(change.KindStateEntry) + `';
 CREATE INDEX IF NOT EXISTS events_of_workflow_run ON events (change) WHERE kind = '` + string(change.KindWorkflowRun) + `';
-CREATE INDEX IF NOT EXISTS events_of_change_merge ON events (change) WHERE kind = '` + string(change.KindChangeMerge) + `'`
+CREATE INDEX IF NOT EXISTS events_of_change_merge ON events (change) WHERE kind = '` + string(change.KindChangeMerge) + `';
+CREATE INDEX IF NOT EXISTS events_of_process_version ON events (change) WHERE kind = '` + string(change.KindProcessVersion) + `'`
 	attachNone   = `ATTACH ':memory:' AS none; CREATE TABLE none.events ` + eventColumns
 	insertEvent  = `INSERT INTO events (id, branch, change, kind, body) VALUES (?, ?, unhex(?), ?, ?)`
-	ofCourse     = ` FROM events WHERE change = unhex(?) AND branch = ? AND (kind = '` + string(change.KindStateEntry) + `' OR kind = '` + string(change.KindWorkflowRun) + `' OR kind = '` + string(change.KindChangeMerge) + `')`
+	ofCourse     = ` FROM events WHERE change = unhex(?) AND branch = ? AND (kind = '` + string(change.KindStateEntry) + `' OR kind = '` + string(change.KindWorkflowRun) + `' OR kind = '` + string(change.KindChangeMerge) + `' OR kind = '` + string(change.KindProcessVersion) + `')`
 	eventRow     = `SELECT id, branch, lower(hex(change)), kind, body`
 	countEvents  = `SELECT count(*) FROM events`
 	selectEvents = eventRow + ` FROM events ORDER BY place`

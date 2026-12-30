@@ -1033,7 +1033,7 @@ func TestRun(t *testing.T) {
 			return "", errors.New("exit status 128")
 		}, readSettings: func(string) change.SettingsReading {
 			return change.NoFile{}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, written: change.Extent{Lines: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{Entries: 0}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 0}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"nit","fix":"f"}]}`)}}, saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, written: change.Extent{Lines: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}, stdin: `{"findings": [{"severity": "must", "policy": "p", "at": [{"file": "b.go", "line": 1}], "evidence": "e", "fix": "f"}]}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantLedger: nil, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: exit status 128\n"},
 		{name: "when Run with review in AgentReview with a must finding on a policy not marked for review then returns 1 naming the marked policies recording nothing", args: []string{"review"}, readPolicies: func(string) change.DirectoryReading {
 			return change.DirectoryListed{{Name: "f", Reading: change.FileContent("review = true\ntext = 'The policy f.'")}, {Name: "p", Reading: change.FileContent("text = 'The policy p.'")}}
 		}, head: func() (change.Branches, error) {
@@ -1550,7 +1550,7 @@ func TestRun(t *testing.T) {
 			return "", errors.New("exit status 128")
 		}, readSettings: func(string) change.SettingsReading {
 			return change.NoFile{}
-		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"reason": "r"}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantLedger: nil},
+		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, approval: change.Absent{}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"},{"severity":"nit","fix":"f"}]}`)}}, stdin: `{"reason": "r"}`, recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantLedger: nil, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: exit status 128\n"},
 		{name: "when Run with review --dispute whose settings cannot be read then returns 2 recording nothing", args: []string{"review", "--dispute", "1"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -2116,7 +2116,7 @@ func TestRun(t *testing.T) {
 			return change.Settled{State: map[string]change.State{"add-greeting": change.Merged{By: approval.By}}[branch]}, change.AttemptsRead{}, nil
 		}, statistics: change.Counted{}, numstat: func(created change.Known) (string, error) {
 			return map[change.Hash]string{"e6e7": "1\t0\tgreeting.go\n"}[created.Start], nil
-		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}},
+		}, now: time.Unix(1700000000, 0), recording: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository"), wantLedger: map[[3]string]any{{"/repo/.git", "add-greeting", "0"}: change.MergedChange{Change: "add-greeting", Creation: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", Measures: change.Measures{Rounds: 1, ChangedLines: 1}, Approval: &change.RecordedApproval{By: change.ApprovedByUnknown{}}}}, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: not a git repository\n"},
 		{name: "when Run with next in Merged with no statistic and the tokens of two stops then returns 0 recording their sum with the measures of the change", topLevel: func() (string, error) { return "/repo", nil }, readSettings: func(string) change.SettingsReading { return change.NoFile{} }, args: []string{"next"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -3604,9 +3604,9 @@ func TestRun(t *testing.T) {
 				return nil
 			}
 
-			recordOnce := func(string, change.ChangeName, change.Seen) error {
+			recordOnce := func(string, change.ChangeName, change.Seen) (change.Telling, error) {
 				unheld = unheld || !held
-				return nil
+				return change.AlreadyTold{}, nil
 			}
 			recordHappening := func(string, change.ChangeName, change.Happening, ...change.Happening) error {
 				unheld = unheld || !held
@@ -3669,7 +3669,14 @@ func TestRun(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, recordHappening, recordOnce, nil, nil, nil, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, recordHappening, recordOnce, nil, nil, nil, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(slept, tt.wantSlept) || !reflect.DeepEqual(merged, tt.wantMerged) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, kept, dropped, merged, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantKept, tt.wantDropped, tt.wantMerged, tt.wantStderr)
@@ -4147,7 +4154,14 @@ func TestRunWithFailingStdio(t *testing.T) {
 				return value, set
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			readProcess := func(string) change.ProcessFiles {
+				return change.ProcessFiles{Settings: change.NoFile{}, Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -4301,7 +4315,7 @@ func TestRunGuardTaskLeavingNoDeclaration(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: tt.rules, Checks: tt.checks, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, tt.stderr)
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, tt.stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(recorded, tt.wantRecorded) {
 				t.Errorf("got %d, %q, recorded %v, want %d, %q, recorded %v", got, fmt.Sprint(err), recorded, tt.want, tt.wantErr, tt.wantRecorded)
@@ -4406,7 +4420,14 @@ func TestRunHoldingTheLedger(t *testing.T) {
 				}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			readProcess := func(string) change.ProcessFiles {
+				return change.ProcessFiles{Settings: change.NoFile{}, Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, io.Discard)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %q, %v, want %d, %q, %v", got, stdout.String(), err, tt.want, tt.wantStdout, tt.wantErr)
@@ -4731,7 +4752,7 @@ func TestRunGuardTaskChecks(t *testing.T) {
 			return "main.go\x00", nil
 		}, runCheck: func(string, change.Command) (change.Exited, error) {
 			return change.Exited{Code: 0}, nil
-		}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantDeclared: false},
+		}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantDeclared: false, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: exit status 128\n"},
 		{name: "when Run with guard task in Editing whose check configuration cannot be read then returns 2 with the read error running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -5620,7 +5641,14 @@ func TestRunGuardTaskChecks(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, workingTree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, topLevel, workingTree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || declared != tt.wantDeclared || fmt.Sprint(failed) != fmt.Sprint(tt.wantFailed) || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(ruled) != fmt.Sprint(tt.wantRuled) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) || fmt.Sprint(cleared) != fmt.Sprint(tt.wantCleared) || stderr.String() != tt.wantStderr || held || unheld {
 				t.Errorf("got %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, held after the run %v, run while not held %v, want %d, %v, runs %q, declared %v, failed %v, timed %v, ruled %v, stopped %v, cleared %q, stderr %q, released, run only while held", got, err, runs, declared, failed, timed, ruled, stopped, cleared, stderr.String(), held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantDeclared, tt.wantFailed, tt.wantTimed, tt.wantRuled, tt.wantStopped, tt.wantCleared, tt.wantStderr)
@@ -5979,7 +6007,14 @@ func TestRunGuardTaskTimes(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, tt.workingTree, nil, nil, nil, nil, readProcess, open, tt.changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run([]string{"guard", "task"}, tt.head, tt.commonDir, tt.creation, topLevel, tt.workingTree, nil, nil, nil, nil, readProcess, open, tt.changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || declared != tt.wantDeclared || fmt.Sprint(timed) != fmt.Sprint(tt.wantTimed) || fmt.Sprint(stopped) != fmt.Sprint(tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, declared %v, timed %v, stopped %v, want %d, %v, stderr %q, declared %v, timed %v, stopped %v", got, err, stderr.String(), declared, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantDeclared, tt.wantTimed, tt.wantStopped)
@@ -6405,7 +6440,7 @@ func TestRunGuardEditChecks(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, topLevel: func() (string, error) {
 			return "", errors.New("exit status 128")
-		}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantRecorded: nil},
+		}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantRuns: nil, wantRecorded: nil, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: exit status 128\n"},
 		{name: "when Run with guard edit in Editing with the checks unreadable then returns 2 running nothing", head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, commonDir: func() (string, error) {
@@ -6571,7 +6606,14 @@ func TestRunGuardEditChecks(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run([]string{"guard", "edit"}, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, clearExceptions, readExceptions, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(ruled, tt.wantRuled) || !reflect.DeepEqual(stopped, tt.wantStopped) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(cleared, tt.wantCleared) || held || unheld {
 				t.Errorf("got %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, held after the run %v, run while not held %v, want %d, %v, runs %q, recorded %#v, ruled %#v, stopped %#v, stderr %q, cleared %q, released, run only while held", got, err, runs, recorded, ruled, stopped, stderr.String(), cleared, held, unheld, tt.want, tt.wantErr, tt.wantRuns, tt.wantRecorded, tt.wantRuled, tt.wantStopped, tt.wantStderr, tt.wantCleared)
@@ -6716,7 +6758,7 @@ func TestRunGuardEditTimes(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: tt.rules, Checks: tt.checks, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
+			got, err := Run([]string{"guard", "edit"}, head, commonDir, creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), io.Discard, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(recorded, tt.wantRecorded) || !reflect.DeepEqual(timed, tt.wantTimed) || !reflect.DeepEqual(stopped, tt.wantStopped) {
 				t.Errorf("got %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v, want %d, %v, stderr %q, recorded %#v, timed %#v, stopped %#v", got, err, stderr.String(), recorded, timed, stopped, tt.want, tt.wantErr, tt.wantStderr, tt.wantRecorded, tt.wantTimed, tt.wantStopped)
@@ -6930,7 +6972,7 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, changed: func(change.Known, change.Tree) (string, error) {
 			return "go.sum\x00", nil
-		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantApproval: nil},
+		}, approving: change.Recorded{}, want: 2, wantErr: errors.New("cannot find the root of the repository: exit status 128"), wantApproval: nil, wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: exit status 128\n"},
 		{name: "when Run with review with no findings whose rule configuration cannot be read then returns 2 with the read error", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "update-dependencies"}, nil
 		}, commonDir: func() (string, error) {
@@ -7199,7 +7241,14 @@ func TestRunReviewDecidingHumanReview(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, tt.headTree, nil, nil, nil, readProcess, open, tt.changed, nil, subjects, writtenByChange, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, cmp.Or[io.Writer](tt.stderr, &stderr))
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, tt.headTree, nil, nil, nil, readProcess, open, tt.changed, nil, subjects, writtenByChange, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !maps.EqualFunc(approvals, tt.wantApproval, func(got, want change.Approval) bool { return reflect.DeepEqual(got, want) }) || fmt.Sprint(runs) != fmt.Sprint(tt.wantRuns) || stderr.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, approvals %v, runs %q, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, approvals %v, runs %q, stderr %q, kept %v, released, recorded only while held", got, err, approvals, runs, stderr.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantApproval, tt.wantRuns, tt.wantStderr, tt.wantKept)
@@ -7344,7 +7393,7 @@ func TestRunReviewBudget(t *testing.T) {
 			return change.Known{Entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD"}, nil
 		}, decisions: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, rounds: 1, saw: change.Kept{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904"}, written: change.Extent{Lines: change.Lines{{File: "a.go", Line: 1, Side: change.NewSide{}}: {}}}, stdin: `{"findings": [{"severity":"must","policy":"functions","at":[{"file":"a.go","line":1}],"evidence":"e","fix":"f"}]}`, topLevel: func() (string, error) {
 			return "", errors.New("not a git repository")
-		}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository")},
+		}, want: 2, wantErr: errors.New("cannot find the root of the repository: not a git repository"), wantStderr: "cannot record the version of the process in the telemetry, which changes nothing else: cannot find the root of the repository: not a git repository\n"},
 		{name: "when Run with review of a must finding and settings that cannot be read then returns 2 recording nothing", args: []string{"review"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting"}, nil
 		}, commonDir: func() (string, error) {
@@ -7494,7 +7543,14 @@ func TestRunReviewBudget(t *testing.T) {
 				}
 				return files
 			}
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, tt.topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, writtenByChange, writtenSince, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			if tt.topLevel != nil {
+				topLevel = tt.topLevel
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, writtenByChange, writtenSince, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, keep, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), io.Discard, stderr)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(reviewed, tt.wantReviews) || !reflect.DeepEqual(stopped, tt.wantStop) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(kept, tt.wantKept) || held || unheld {
 				t.Errorf("got %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, held after the run %v, recorded while not held %v, want %d, %v, reviewed %v, stopped %v, stderr %q, kept %v, released, recorded only while held", got, err, reviewed, stopped, buffer.String(), kept, held, unheld, tt.want, tt.wantErr, tt.wantReviews, tt.wantStop, tt.wantStderr, tt.wantKept)

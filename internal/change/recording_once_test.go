@@ -36,7 +36,7 @@ func TestRecordingOnceLaws(t *testing.T) {
 					seen.Attempts = append(seen.Attempts, change.CompleteAttempt{AttemptID: change.AttemptID{Run: change.RunID(run)}})
 					want[change.AttemptID{Run: change.RunID(run)}] = true
 				}
-				if recordOnce("", change.ChangeName{}, seen) != nil {
+				if _, err := recordOnce("", change.ChangeName{}, seen); err != nil {
 					return false
 				}
 			}
@@ -58,10 +58,12 @@ func TestRecordingOnceLaws(t *testing.T) {
 				if index == 0 || before[index-1]%3 != found%3 {
 					sightings++
 				}
-				err = errors.Join(err, recordOnce("", change.ChangeName{}, change.Found{State: change.StateName(strconv.Itoa(int(found % 3))), Seen: change.Instant(index), Entered: change.OnlySeen{}}))
+				_, recordErr := recordOnce("", change.ChangeName{}, change.Found{State: change.StateName(strconv.Itoa(int(found % 3))), Seen: change.Instant(index), Entered: change.OnlySeen{}})
+				err = errors.Join(err, recordErr)
 			}
 			for at := range times {
-				err = errors.Join(err, recordOnce("", change.ChangeName{}, change.Found{State: change.StateName(strconv.Itoa(int(state % 3))), Seen: change.Instant(at), Entered: change.OnlySeen{}}))
+				_, recordErr := recordOnce("", change.ChangeName{}, change.Found{State: change.StateName(strconv.Itoa(int(state % 3))), Seen: change.Instant(at), Entered: change.OnlySeen{}})
+				err = errors.Join(err, recordErr)
 			}
 			return err == nil && len(store) == sightings
 		}},
@@ -78,6 +80,7 @@ func TestRecordingOnceLaws(t *testing.T) {
 						change.AttemptsSeen{Attempts: []change.CompleteAttempt{{AttemptID: change.AttemptID{Run: change.RunID(run)}}}},
 						change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: change.PullRequestNumber(run), Merging: change.MergeFound{}}},
 						change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: change.PullRequestNumber(run), Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
+						change.ProcessVersion{Seen: change.Instant(run), Version: change.Version{Settings: change.Undigested{}, Rules: change.Unlistable{}, Checks: change.FileDigests{}, Policies: change.FileDigests{"naming": change.Undigested{}}}},
 					} {
 						for _, what := range seen.Happenings(course) {
 							event := change.Event{ID: change.EventID(fmt.Sprint(process, index, kind)), What: what}
@@ -112,7 +115,7 @@ func TestRecordingOnceLaws(t *testing.T) {
 					for _, tokens := range stop {
 						reading.Uses = append(reading.Uses, change.Use{Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent, Tokens: tokens})
 					}
-					if err := recordOnce("", change.ChangeName{}, reading); err != nil {
+					if _, err := recordOnce("", change.ChangeName{}, reading); err != nil {
 						return change.Tokens{Input: -1}
 					}
 				}
@@ -138,34 +141,35 @@ func TestRecordingOnceLaws(t *testing.T) {
 
 func TestRecordingOnce(t *testing.T) {
 	tests := []struct {
-		name      string
-		dir       string
-		of        change.ChangeName
-		seen      change.Seen
-		recorded  []change.Event
-		readErr   error
-		recordErr error
-		want      []change.Happening
-		wantErr   string
+		name        string
+		dir         string
+		of          change.ChangeName
+		seen        change.Seen
+		recorded    []change.Event
+		readErr     error
+		recordErr   error
+		want        []change.Happening
+		wantTelling change.Telling
+		wantErr     string
 	}{
-		{name: "when RecordingOnce with a state not seen before then returns having recorded its entry", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, recorded: []change.Event{{ID: "A1", Change: change.ChangeName{Branch: "b", ID: "c0"}, What: change.StateEntry{State: "Scoping", Entered: change.OnlySeen{}}}}, want: []change.Happening{change.StateEntry{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}}, wantErr: "<nil>"},
-		{name: "when RecordingOnce with a state seen before then returns having recorded nothing", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, recorded: []change.Event{{ID: "A1", Change: change.ChangeName{Branch: "b", ID: "c0"}, What: change.StateEntry{State: "Editing", Entered: change.OnlySeen{}}}}, recordErr: errors.New("disk full"), wantErr: "<nil>"},
+		{name: "when RecordingOnce with a state not seen before then returns having recorded its entry", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, recorded: []change.Event{{ID: "A1", Change: change.ChangeName{Branch: "b", ID: "c0"}, What: change.StateEntry{State: "Scoping", Entered: change.OnlySeen{}}}}, want: []change.Happening{change.StateEntry{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}}, wantTelling: change.News{}, wantErr: "<nil>"},
+		{name: "when RecordingOnce with a state seen before then returns having recorded nothing", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, recorded: []change.Event{{ID: "A1", Change: change.ChangeName{Branch: "b", ID: "c0"}, What: change.StateEntry{State: "Editing", Entered: change.OnlySeen{}}}}, recordErr: errors.New("disk full"), wantTelling: change.AlreadyTold{}, wantErr: "<nil>"},
 		{name: "when RecordingOnce with tokens used before a move whose state another process saw first then returns having recorded them in no state", dir: ".git", of: change.ChangeName{ID: "c0"}, seen: change.TokenReading{Seen: 20, Uses: []change.Use{{At: new(change.Instant(9)), Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, recorded: []change.Event{
 			{ID: "A1", Change: change.ChangeName{ID: "c0"}, What: change.StateEntry{State: "AgentReview", Seen: 1, Entered: change.EnteredAt(1)}},
 			{ID: "B2", Change: change.ChangeName{ID: "c0"}, What: change.StateEntry{State: "Editing", Seen: 10, Entered: change.OnlySeen{}}},
 			{ID: "C3", Change: change.ChangeName{ID: "c0"}, What: change.StateEntry{State: "Editing", Seen: 11, Entered: change.EnteredAt(11)}},
-		}, want: []change.Happening{change.TokenUsage{Seen: 20, Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, wantErr: "<nil>"},
+		}, want: []change.Happening{change.TokenUsage{Seen: 20, Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, wantTelling: change.News{}, wantErr: "<nil>"},
 		{name: "when RecordingOnce with tokens used between a sighting of a state and the move back into it then returns having recorded them in that state", dir: ".git", of: change.ChangeName{ID: "c0"}, seen: change.TokenReading{Seen: 20, Uses: []change.Use{{At: new(change.Instant(9)), Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, recorded: []change.Event{
 			{ID: "A1", Change: change.ChangeName{ID: "c0"}, What: change.StateEntry{State: "Editing", Seen: 5, Entered: change.OnlySeen{}}},
 			{ID: "B2", Change: change.ChangeName{ID: "c0"}, What: change.StateEntry{State: "Editing", Seen: 10, Entered: change.EnteredAt(10)}},
-		}, want: []change.Happening{change.TokenUsage{Seen: 20, Attribution: change.Attribution{State: change.InState{Name: "Editing"}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, wantErr: "<nil>"},
+		}, want: []change.Happening{change.TokenUsage{Seen: 20, Attribution: change.Attribution{State: change.InState{Name: "Editing"}, Model: change.UnnamedModel{}, UsedBy: change.UsedByAgent}}}, wantTelling: change.News{}, wantErr: "<nil>"},
 		{name: "when RecordingOnce with events that cannot be read then returns the error having recorded nothing", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, readErr: errors.New("disk failure"), wantErr: "disk failure"},
 		{name: "when RecordingOnce with an entry that cannot be recorded then returns the error", dir: ".git", of: change.ChangeName{Branch: "b", ID: "c0"}, seen: change.Found{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}, recordErr: errors.New("disk full"), want: []change.Happening{change.StateEntry{State: "Editing", Seen: 2, Entered: change.OnlySeen{}}}, wantErr: "disk full"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []change.Happening
-			err := change.RecordingOnce(func(dir string, whose change.Whose) ([]change.Event, error) {
+			telling, err := change.RecordingOnce(func(dir string, whose change.Whose) ([]change.Event, error) {
 				if dir != tt.dir || whose != change.Whose(change.CourseOf(tt.of)) {
 					return nil, fmt.Errorf("read %s, %v", dir, whose)
 				}
@@ -178,8 +182,8 @@ func TestRecordingOnce(t *testing.T) {
 				return tt.recordErr
 			})(tt.dir, tt.of, tt.seen)
 
-			if !reflect.DeepEqual(got, tt.want) || fmt.Sprint(err) != tt.wantErr {
-				t.Errorf("got %+v, %v, want %+v, %s", got, err, tt.want, tt.wantErr)
+			if !reflect.DeepEqual(got, tt.want) || reflect.TypeOf(telling) != reflect.TypeOf(tt.wantTelling) || fmt.Sprint(err) != tt.wantErr {
+				t.Errorf("got %+v, %T, %v, want %+v, %T, %s", got, telling, err, tt.want, tt.wantTelling, tt.wantErr)
 			}
 		})
 	}

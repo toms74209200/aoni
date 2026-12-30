@@ -45,6 +45,9 @@ func TestParseHappening(t *testing.T) {
 		{name: "when ParseHappening with a merge made with no reviewer then returns what Tell told with 0 of them", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"rule","rules":["a","b"]},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":0}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByRule{Rules: []string{"a", "b"}}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
 		{name: "when ParseHappening with a merge made with reviewers then returns what Tell told with the last approval", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"rule"},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":2,"reviewed-at":"2026-12-29T01:01:00.000Z"}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByRule{}, Merging: change.MergeMade{Approvals: change.AllApproved{Reviewers: 2, Last: 1798506060000}}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
 		{name: "when ParseHappening with a merge whose approver is not known then returns what Tell told without the approval", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z"}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByUnknown{}, Merging: change.MergeFound{}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
+		{name: "when ParseHappening with a version with files of every kind then returns what Tell told with the digest of each", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","settings":"3218acf57e578d8a","rules":{"no-todo":"3218acf57e578d8a"},"checks":{"lint":"3218acf57e578d8a","test":"3218acf57e578d8a"},"policies":{}}`)}, want: change.ProcessVersion{Seen: 1798506123456, Version: change.Version{Aoni: "1.2.3", Settings: change.Digest("3218acf57e578d8a"), Rules: change.FileDigests{"no-todo": change.Digest("3218acf57e578d8a")}, Checks: change.FileDigests{"lint": change.Digest("3218acf57e578d8a"), "test": change.Digest("3218acf57e578d8a")}, Policies: change.FileDigests{}}}},
+		{name: "when ParseHappening with a version with files and a directory that could not be read then returns what Tell told with null for each", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","settings":null,"rules":null,"checks":{},"policies":{"errors":null,"naming":"3218acf57e578d8a"}}`)}, want: change.ProcessVersion{Seen: 1798506123456, Version: change.Version{Aoni: "1.2.3", Settings: change.Undigested{}, Rules: change.Unlistable{}, Checks: change.FileDigests{}, Policies: change.FileDigests{"errors": change.Undigested{}, "naming": change.Digest("3218acf57e578d8a")}}}},
+		{name: "when ParseHappening with a version with no settings then returns what Tell told without them", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","rules":{},"checks":{},"policies":{}}`)}, want: change.ProcessVersion{Seen: 1798506123456, Version: change.Version{Aoni: "1.2.3", Settings: change.NoSettings{}, Rules: change.FileDigests{}, Checks: change.FileDigests{}, Policies: change.FileDigests{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,6 +115,15 @@ func TestParseHappeningOfNone(t *testing.T) {
 		{name: "when ParseHappening with a merge with reviewers and no time of the last approval then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":1}`)}},
 		{name: "when ParseHappening with a merge with no reviewer and a time of the last approval then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":0,"reviewed-at":"2026-12-29T01:01:00.000Z"}`)}},
 		{name: "when ParseHappening with a merge with a time of the last approval and no number of reviewers then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewed-at":"2026-12-29T01:01:00.000Z"}`)}},
+		{name: "when ParseHappening with a version that is no JSON then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a version that was not seen then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"aoni":"1.2.3","rules":{},"checks":{},"policies":{}}`)}},
+		{name: "when ParseHappening with a version of no aoni then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","rules":{},"checks":{},"policies":{}}`)}},
+		{name: "when ParseHappening with a version that does not tell its rules then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","checks":{},"policies":{}}`)}},
+		{name: "when ParseHappening with a version that does not tell its checks then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","rules":{},"policies":{}}`)}},
+		{name: "when ParseHappening with a version that does not tell its policies then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","rules":{},"checks":{}}`)}},
+		{name: "when ParseHappening with a version whose settings have no digest then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","settings":3,"rules":{},"checks":{},"policies":{}}`)}},
+		{name: "when ParseHappening with a version whose digest is too short then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","rules":{},"checks":{},"policies":{"naming":"3218"}}`)}},
+		{name: "when ParseHappening with a version whose digest is in upper case then returns an error", told: change.Told{Kind: "process-version", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","aoni":"1.2.3","settings":"3218ACF57E578D8A","rules":{},"checks":{},"policies":{}}`)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -183,6 +195,16 @@ func TestTellLaws(t *testing.T) {
 					made = append(made, change.ChangeMerge{PullRequestMerge: merge, Lines: lines})
 				}
 			}
+			files := change.DirectoryListed{{Name: "a" + pick(1), Reading: change.FileContent(name)}, {Name: "b" + pick(2), Reading: change.FileUnread{}}}
+			for _, process := range []change.ProcessFiles{
+				{Settings: change.NoFile{}, Rules: files, Checks: change.DirectoryListed{}, Policies: change.DirectoryUnlisted{}},
+				{Settings: change.FileContent(name), Rules: change.DirectoryUnlisted{}, Checks: files[:1], Policies: files},
+				{Settings: change.FileUnread{}, Rules: change.DirectoryListed{}, Checks: files, Policies: files[1:]},
+			} {
+				if version, err := change.ParseProcessVersion(strconv.Itoa(int(id)), process, instant); err == nil {
+					made = append(made, version)
+				}
+			}
 			for _, what := range made {
 				told, err := change.Tell(what)
 				got, readErr := change.ParseHappening(told.Kind, told.Body)
@@ -208,14 +230,16 @@ func TestTellLaws(t *testing.T) {
 					change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 					change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeFound{}}},
 					change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
-				}[int(pick)%12]
+					change.ProcessVersion{Version: change.Version{Aoni: "dev", Settings: change.NoSettings{}, Rules: change.FileDigests{}, Checks: change.Unlistable{}, Policies: change.FileDigests{}}},
+					change.ProcessVersion{Version: change.Version{Aoni: "1.2.3", Settings: change.NoSettings{}, Rules: change.FileDigests{}, Checks: change.Unlistable{}, Policies: change.FileDigests{}}},
+				}[int(pick)%14]
 				event := change.Event{ID: change.EventID(strconv.Itoa(index)), What: what}
 				told, err := change.Tell(what)
 				if err != nil {
 					return false
 				}
 				all = append(all, event)
-				if told.Kind == change.KindStateEntry || told.Kind == change.KindWorkflowRun || told.Kind == change.KindChangeMerge {
+				if told.Kind == change.KindStateEntry || told.Kind == change.KindWorkflowRun || told.Kind == change.KindChangeMerge || told.Kind == change.KindProcessVersion {
 					ofCourse = append(ofCourse, event)
 				}
 			}
