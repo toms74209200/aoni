@@ -10,10 +10,13 @@ import (
 	"strings"
 )
 
+type File struct {
+	Path       string
+	Annotation Annotation
+}
+
 func main() {
-	printing := len(os.Args) > 1 && os.Args[1] == "--sha"
-	writing := len(os.Args) > 1 && os.Args[1] == "--write"
-	var found, hashes []string
+	var files []File
 	paths := bufio.NewScanner(os.Stdin)
 	for paths.Scan() {
 		data, err := os.ReadFile(paths.Text())
@@ -21,34 +24,55 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
-		annotation := Annotate(paths.Text(), string(data))
-		found = append(found, annotation.Missing...)
-		hashes = append(hashes, annotation.Hashes...)
-		if !writing || !annotation.Changed {
-			continue
+		files = append(files, File{Path: paths.Text(), Annotation: Annotate(paths.Text(), string(data))})
+	}
+	if err := paths.Err(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	switch strings.Join(os.Args[1:], " ") {
+	case "":
+		var missing []string
+		for _, file := range files {
+			missing = append(missing, file.Annotation.Missing...)
 		}
-		if err := os.WriteFile(paths.Text(), []byte(annotation.Annotated), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(2)
+		if len(missing) > 0 {
+			fmt.Fprintln(os.Stderr, "a scenario without a matching @sha carries @skip (.shampoo/rules/scenario-annotations.toml):")
+			fmt.Fprintln(os.Stderr, strings.Join(missing, "\n"))
+			os.Exit(1)
 		}
-	}
-	if writing {
-		return
-	}
-	if printing {
-		fmt.Println(strings.Join(hashes, "\n"))
-		return
-	}
-	if len(found) > 0 {
-		fmt.Fprintln(os.Stderr, "a scenario without a matching @sha carries @skip (.shampoo/rules/scenario-annotations.toml):")
-		fmt.Fprintln(os.Stderr, strings.Join(found, "\n"))
-		os.Exit(1)
+	case "--sha":
+		for _, file := range files {
+			for _, hash := range file.Annotation.Hashes {
+				fmt.Println(hash)
+			}
+		}
+	case "--enforced":
+		for _, file := range files {
+			for _, enforced := range file.Annotation.Enforced {
+				fmt.Println(enforced)
+			}
+		}
+	case "--write":
+		for _, file := range files {
+			if !file.Annotation.Changed {
+				continue
+			}
+			if err := os.WriteFile(file.Path, []byte(file.Annotation.Annotated), 0o644); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(2)
+			}
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "usage: scenarios [--sha | --enforced | --write]")
+		os.Exit(2)
 	}
 }
 
 type Annotation struct {
 	Missing   []string
 	Hashes    []string
+	Enforced  []string
 	Changed   bool
 	Annotated string
 }
@@ -93,6 +117,9 @@ func Annotate(path, text string) Annotation {
 		annotation.Hashes = append(annotation.Hashes, fmt.Sprintf("%s:%d: @sha:%s", path, start, hash))
 		if !slices.Contains(tags, "@sha:"+hash) && !slices.Contains(tags, "@skip") {
 			annotation.Missing = append(annotation.Missing, fmt.Sprintf("%s:%d: %s", path, start, line))
+		}
+		if slices.Contains(tags, "@sha:"+hash) && !slices.Contains(tags, "@skip") {
+			annotation.Enforced = append(annotation.Enforced, path+": @sha:"+hash)
 		}
 		if !slices.Contains(tags, "@sha:"+hash) {
 			for _, at := range tagLines {
