@@ -73,16 +73,19 @@ Feature: Sharing the telemetry of a project through git
   file for each sending, <day>/<number>.jsonl, numbered from 0001 each day,
   such as 29/0001.jsonl. Each sending adds one commit with one file more, on
   the commit before it. The commits are by "aoni", with no address, in UTC,
-  whoever runs aoni. Each line of a file is one record, as a JSON object:
+  whoever runs aoni. The message of a commit names the file it adds and says,
+  for the clone that sent it, from which day on and through which of its
+  records the remote has them. Each line of a file is one record, as a JSON
+  object:
   - "at": the time the record comes by in aoni telemetry, written as there
   - "seq": the place of the record in the order this clone recorded its own,
     counted from 1 over every kind
   - "record": the record, as aoni telemetry prints it
 
   A reader takes every line of every file in the tree of the last commit of
-  every ref there, and needs neither the names of the files nor the commits
-  before. No branch and no tag points at them, so an ordinary clone or fetch
-  does not take them and no file of them is in a working tree.
+  every ref there, and needs neither the names of the files nor the messages
+  nor the commits before. No branch and no tag points at them, so an ordinary
+  clone or fetch does not take them and no file of them is in a working tree.
 
   aoni only adds, but for the one command that archives, aoni telemetry
   archive (telemetry-archive.feature): it deletes the ref of a month that is
