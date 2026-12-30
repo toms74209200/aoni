@@ -68,6 +68,8 @@ Run `/aoni-start` in a repository with `.shampoo/`.
 
 The agent follows the skill and drives the change through `aoni next`: it agrees on the scope with you, asks when a design choice is not agreed, has the change reviewed by another agent and then by you, and opens the pull request once the change is approved. aoni merges it when its checks pass. It stops and waits for you in Scoping, Asking, Stuck and HumanReview only.
 
+Run `/aoni-telemetry` to ask what the records of the past changes tell: where the policies have holes, where work waits, where tokens go, which checks earn their cost, and whether a change to the process helped. The agent answers from `aoni telemetry`, says what the records leave open, and proposes what to change. The queries need `jq`.
+
 ## Documentation
 
 - [Design Document](docs/design.md)

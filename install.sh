@@ -7,6 +7,7 @@ SKILLS_DIR="${SKILLS_DIR:-$HOME/.claude/skills}"
 SKILLS=(
   aoni-init
   aoni-start
+  aoni-telemetry
 )
 
 OS=$(uname -s)
