@@ -4,6 +4,7 @@ package change
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -21,9 +22,9 @@ func TestParseExchange(t *testing.T) {
 		want      string
 		wantAsked []asked
 	}{
-		{name: "when ParseExchange with no remote then returns that nobody shares", want: "change.NobodyShares"},
-		{name: "when ParseExchange with remotes that share nothing then returns that nobody shares", remotes: []RemoteSharing{{Remote: "origin", Sharing: Unshared{}}, {Remote: "fork", Sharing: Unshared{}}}, want: "change.NobodyShares"},
-		{name: "when ParseExchange with some remotes that share then returns that it was exchanged with each of them from its own day on", remotes: []RemoteSharing{{Remote: "origin", Sharing: SharedSince(1)}, {Remote: "fork", Sharing: Unshared{}}, {Remote: "upstream", Sharing: SharedSince(2)}}, want: "change.Exchanged", wantAsked: []asked{{remote: "origin", since: 1}, {remote: "upstream", since: 2}}},
+		{name: "when ParseExchange with no remote then returns that nobody shares", want: "change.NobodyShares {}"},
+		{name: "when ParseExchange with remotes that share nothing then returns that nobody shares", remotes: []RemoteSharing{{Remote: "origin", Sharing: Unshared{}}, {Remote: "fork", Sharing: Unshared{}}}, want: "change.NobodyShares {}"},
+		{name: "when ParseExchange with some remotes that share then returns that it was exchanged with each of them from its own day on", remotes: []RemoteSharing{{Remote: "origin", Sharing: SharedSince(1)}, {Remote: "fork", Sharing: Unshared{}}, {Remote: "upstream", Sharing: SharedSince(2)}}, want: "change.Exchanged {[origin upstream]}", wantAsked: []asked{{remote: "origin", since: 1}, {remote: "upstream", since: 2}}},
 		{name: "when ParseExchange with remotes that fail then returns the failure of each after the others got theirs", remotes: []RemoteSharing{{Remote: "origin", Sharing: SharingUnread{Err: errors.New("no day")}}, {Remote: "fork", Sharing: SharedSince(1)}, {Remote: "upstream", Sharing: SharedSince(2)}}, failures: map[string]error{"fork": errors.New("no route")}, want: "the remote \"origin\": no day\nthe remote \"fork\": no route", wantAsked: []asked{{remote: "fork", since: 1}, {remote: "upstream", since: 2}}},
 	}
 	for _, tt := range tests {
@@ -38,7 +39,7 @@ func TestParseExchange(t *testing.T) {
 			case ExchangeFailed:
 				got = e.Err.Error()
 			case NobodyShares, Exchanged:
-				got = reflect.TypeOf(e).String()
+				got = fmt.Sprint(reflect.TypeOf(e), e)
 			}
 			if got != tt.want || !slices.Equal(told, tt.wantAsked) {
 				t.Errorf("got %s asking %v, want %s asking %v", got, told, tt.want, tt.wantAsked)

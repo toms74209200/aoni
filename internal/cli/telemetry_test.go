@@ -150,7 +150,7 @@ func TestRunRecordingCheckRuns(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: tt.rules, Checks: tt.checks, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, tree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.settings), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(runs, tt.wantRuns) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, runs %+v, stderr %q, stdout %q, want %d, %s, runs %+v, stderr %q, stdout %q", got, err, runs, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantRuns, tt.wantStderr, tt.wantStdout)
@@ -350,7 +350,7 @@ func TestRunRecordingStates(t *testing.T) {
 			readProcess := func(string) change.ProcessFiles {
 				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
 			}
-			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, nil, changedLines, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, func(time.Duration) (context.Context, context.CancelFunc) { return context.WithCancel(t.Context()) }, func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error) { return nil, nil }, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, nil, changedLines, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, func(time.Duration) (context.Context, context.CancelFunc) { return context.WithCancel(t.Context()) }, func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error) { return nil, nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, drop, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(sightings, tt.wantSighting) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, sightings %+v, stderr %q, stdout %q, want %d, %s, sightings %+v, stderr %q, stdout %q", got, err, sightings, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSighting, tt.wantStderr, tt.wantStdout)
@@ -516,7 +516,7 @@ func TestRunRecordingVersions(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, head, commonDir, creation, topLevel, nil, tree, approvedOnTrunk, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, nil, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.tree), &stdout, &stderr)
+			got, err := Run(tt.args, head, commonDir, creation, topLevel, nil, tree, approvedOnTrunk, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, nil, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now, func(time.Duration) {}, random, lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.tree), &stdout, &stderr)
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(steps, tt.wantSteps) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, steps %+v, stderr %q, stdout %q, want %d, %s, steps %+v, stderr %q, stdout %q", got, err, steps, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantSteps, tt.wantStderr, tt.wantStdout)
@@ -602,7 +602,7 @@ func TestRunTelemetry(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, openUnnamed, readReceived, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), cmp.Or[io.Writer](tt.stderr, &stderr))
+			got, err := Run(tt.args, nil, commonDir, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, readTelemetry, openUnnamed, readReceived, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), cmp.Or[io.Writer](tt.stdout, &stdout), cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %v, %q, stderr %q, want %d, %s, %q, stderr %q", got, err, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr)
@@ -834,7 +834,7 @@ func TestRunRecordingReviewActs(t *testing.T) {
 				}
 				return files
 			}
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, changed, nil, nil, writtenByChange, writtenSince, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, changed, nil, nil, writtenByChange, writtenSince, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, keep, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
@@ -1044,7 +1044,7 @@ func TestRunRecordingThreadEntries(t *testing.T) {
 				}
 				return files
 			}
-			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, head, commonDir, creation, commonDir, nil, tree, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantNoted) || stderr.String() != tt.wantStderr || stdout.String() != tt.wantStdout {
 				t.Errorf("got %d, %v, noted %+v, stderr %q, stdout %q, want %d, %s, noted %+v, stderr %q, stdout %q", code, err, got, stderr.String(), stdout.String(), tt.want, tt.wantErr, tt.wantNoted, tt.wantStderr, tt.wantStdout)
@@ -1074,6 +1074,7 @@ func TestRunTelemetrySync(t *testing.T) {
 		failures    map[string]error
 		untaken     map[string][]string
 		unreceived  map[string]error
+		clearing    change.Clearing
 		stderr      io.Writer
 		at          time.Time
 		limit       time.Duration
@@ -1082,13 +1083,17 @@ func TestRunTelemetrySync(t *testing.T) {
 		wantTold    string
 		wantSent    []sent
 		wantTaken   []string
+		wantCleared []string
 	}{
-		{name: "when Run with telemetry sync then returns 0 having sent the log to each remote that shares from its day on", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}, {Remote: "fork", Branch: "main"}, {Remote: "upstream", Branch: "main"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1), {Remote: "fork", Branch: "main"}: change.Unshared{}, {Remote: "upstream", Branch: "main"}: change.SharedSince(2)}, recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1"}}}, at: time.UnixMilli(5), limit: 10 * time.Minute, want: 0, wantErr: "<nil>", wantSent: []sent{{Dir: "/repo/.git", Remote: "origin", Since: 1, At: time.UnixMilli(5), Read: "A1"}, {Dir: "/repo/.git", Remote: "upstream", Since: 2, At: time.UnixMilli(5), Read: "A1"}}, wantTaken: []string{"/repo/.git origin", "/repo/.git upstream"}},
+		{name: "when Run with telemetry sync then returns 0 having sent the log to each remote that shares from its day on", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}, {Remote: "fork", Branch: "main"}, {Remote: "upstream", Branch: "main"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1), {Remote: "fork", Branch: "main"}: change.Unshared{}, {Remote: "upstream", Branch: "main"}: change.SharedSince(2)}, recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1"}}}, at: time.UnixMilli(5), clearing: change.Cleared{}, limit: 10 * time.Minute, want: 0, wantErr: "<nil>", wantSent: []sent{{Dir: "/repo/.git", Remote: "origin", Since: 1, At: time.UnixMilli(5), Read: "A1"}, {Dir: "/repo/.git", Remote: "upstream", Since: 2, At: time.UnixMilli(5), Read: "A1"}}, wantTaken: []string{"/repo/.git origin", "/repo/.git upstream"}, wantCleared: []string{"/repo/.git [origin upstream]"}},
 		{name: "when Run with telemetry sync and no remote that shares then returns 1 telling the setting that turns it on", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "fork", Branch: "main"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "fork", Branch: "main"}: change.Unshared{}}, limit: 10 * time.Minute, want: 1, wantErr: "no remote shares the telemetry: none has share-since under [telemetry] in .shampoo/settings.toml on its default branch, as this clone last fetched it"},
 		{name: "when Run with telemetry sync and a remote that fails then returns 2 naming it after the others got theirs", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}, {Remote: "upstream", Branch: "main"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1), {Remote: "upstream", Branch: "main"}: change.SharedSince(2)}, recorded: map[string][]change.Event{"/repo/.git": {{ID: "A1"}}}, failures: map[string]error{"origin": errors.New("no route")}, at: time.UnixMilli(5), limit: 10 * time.Minute, want: 2, wantErr: `cannot share the telemetry: the remote "origin": no route`, wantSent: []sent{{Dir: "/repo/.git", Remote: "origin", Since: 1, At: time.UnixMilli(5), Read: "A1"}, {Dir: "/repo/.git", Remote: "upstream", Since: 2, At: time.UnixMilli(5), Read: "A1"}}, wantTaken: []string{"/repo/.git origin", "/repo/.git upstream"}},
-		{name: "when Run with telemetry sync and refs that cannot be taken then returns 0 naming them on stderr", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, untaken: map[string][]string{"origin": {"refs/a", "refs/b"}}, limit: 10 * time.Minute, want: 0, wantErr: "<nil>", wantTold: "not received from the remote \"origin\", as this clone holds something else there: refs/a\nnot received from the remote \"origin\", as this clone holds something else there: refs/b\n", wantTaken: []string{"/repo/.git origin"}},
+		{name: "when Run with telemetry sync and refs that cannot be taken then returns 0 naming them on stderr", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, untaken: map[string][]string{"origin": {"refs/a", "refs/b"}}, clearing: change.Cleared{}, limit: 10 * time.Minute, want: 0, wantErr: "<nil>", wantTold: "not received from the remote \"origin\", as this clone holds something else there: refs/a\nnot received from the remote \"origin\", as this clone holds something else there: refs/b\n", wantTaken: []string{"/repo/.git origin"}, wantCleared: []string{"/repo/.git [origin]"}},
 		{name: "when Run with telemetry sync and a remote that can neither be sent to nor received from then returns 2 telling both", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, failures: map[string]error{"origin": errors.New("push refused")}, unreceived: map[string]error{"origin": errors.New("fetch refused")}, limit: 10 * time.Minute, want: 2, wantErr: "cannot share the telemetry: the remote \"origin\": push refused\nfetch refused", wantTaken: []string{"/repo/.git origin"}},
 		{name: "when Run with telemetry sync and a ref that cannot be taken with an invalid stderr then returns 2 with the write error", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, untaken: map[string][]string{"origin": {"refs/a"}}, stderr: (*os.File)(nil), limit: 10 * time.Minute, want: 2, wantErr: "cannot share the telemetry: the remote \"origin\": invalid argument", wantTaken: []string{"/repo/.git origin"}},
+		{name: "when Run with telemetry sync and refs whose archive lacks a line then returns 0 naming them on stderr", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, clearing: change.Cleared{Lacking: []string{"refs/a", "refs/b"}}, limit: 10 * time.Minute, want: 0, wantErr: "<nil>", wantTold: "kept refs/a, which is gone from the remotes: the archive of its month lacks a line of it\nkept refs/b, which is gone from the remotes: the archive of its month lacks a line of it\n", wantTaken: []string{"/repo/.git origin"}, wantCleared: []string{"/repo/.git [origin]"}},
+		{name: "when Run with telemetry sync and refs whose archive lacks a line with an invalid stderr then returns 2 with the write error", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, clearing: change.Cleared{Lacking: []string{"refs/a"}}, stderr: (*os.File)(nil), limit: 10 * time.Minute, want: 2, wantErr: "cannot report what is kept: invalid argument", wantTaken: []string{"/repo/.git origin"}, wantCleared: []string{"/repo/.git [origin]"}},
+		{name: "when Run with telemetry sync and refs that cannot be deleted from the clone then returns 2 with the error", args: []string{"telemetry", "sync"}, dir: "/repo/.git", branches: change.Branches{RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}, sharings: map[change.RemoteHead]change.Sharing{{Remote: "origin", Branch: "trunk"}: change.SharedSince(1)}, clearing: change.ClearingFailed{Err: errors.New("exit status 128")}, limit: 10 * time.Minute, want: 2, wantErr: "cannot delete from this clone what the archives hold: exit status 128", wantTaken: []string{"/repo/.git origin"}, wantCleared: []string{"/repo/.git [origin]"}},
 		{name: "when Run with telemetry sync and settings that cannot be read then returns 2 with the error", args: []string{"telemetry", "sync"}, dir: "/repo/.git", sharingsErr: errors.New("exit status 128"), limit: 10 * time.Minute, want: 2, wantErr: "cannot share the telemetry: cannot read share-since of the remotes: exit status 128"},
 		{name: "when Run with telemetry sync outside a repository then returns 2 with the error of git", args: []string{"telemetry", "sync"}, dirErr: errors.New("exit status 128"), limit: 10 * time.Minute, want: 2, wantErr: "cannot share the telemetry: cannot find the git directory: exit status 128"},
 		{name: "when Run with telemetry sync and remotes that cannot be told then returns 2 with the error of git", args: []string{"telemetry", "sync"}, dir: "/repo/.git", headErr: errors.New("exit status 128"), limit: 10 * time.Minute, want: 2, wantErr: "cannot share the telemetry: cannot read the default branches of the remotes from git: exit status 128"},
@@ -1132,12 +1137,20 @@ func TestRunTelemetrySync(t *testing.T) {
 				}
 				return change.AllTaken{}
 			}
+			var cleared []string
+			clearing := func(ctx context.Context, dir string, remotes []string) change.Clearing {
+				if ctx.Err() != nil {
+					t.Error(ctx.Err())
+				}
+				cleared = append(cleared, strings.TrimSpace(fmt.Sprintln(dir, remotes)))
+				return tt.clearing
+			}
 			var stdout, stderr bytes.Buffer
 
-			code, err := Run(tt.args, func() (change.Branches, error) { return tt.branches, tt.headErr }, func() (string, error) { return tt.dir, tt.dirErr }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(dir string, _ change.Whose) ([]change.Event, error) { return tt.recorded[dir], nil }, nil, nil, network, readSharings, send, receive, nil, nil, nil, nil, nil, nil, nil, func() time.Time { return tt.at }, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, func() (change.Branches, error) { return tt.branches, tt.headErr }, func() (string, error) { return tt.dir, tt.dirErr }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(dir string, _ change.Whose) ([]change.Event, error) { return tt.recorded[dir], nil }, nil, nil, network, readSharings, send, receive, clearing, nil, nil, nil, nil, nil, nil, nil, func() time.Time { return tt.at }, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
-			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantSent) || !slices.Equal(taken, tt.wantTaken) || stdout.String()+stderr.String() != tt.wantTold {
-				t.Errorf("got %d, %v, sending %+v, taking %q, stdout %q, stderr %q, want %d, %s, sending %+v, taking %q", code, err, got, taken, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantSent, tt.wantTaken)
+			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(got, tt.wantSent) || !slices.Equal(taken, tt.wantTaken) || !slices.Equal(cleared, tt.wantCleared) || stdout.String()+stderr.String() != tt.wantTold {
+				t.Errorf("got %d, %v, sending %+v, taking %q, clearing %q, stdout %q, stderr %q, want %d, %s, sending %+v, taking %q, clearing %q", code, err, got, taken, cleared, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantSent, tt.wantTaken, tt.wantCleared)
 			}
 		})
 	}
@@ -1202,7 +1215,7 @@ func TestRunTelemetryArchive(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 
-			code, err := Run(tt.args, func() (change.Branches, error) { return tt.branches, nil }, func() (string, error) { return tt.name, nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, network, readSharings, nil, nil, archive, nil, nil, nil, nil, nil, nil, func() time.Time { return tt.at }, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+			code, err := Run(tt.args, func() (change.Branches, error) { return tt.branches, nil }, func() (string, error) { return tt.name, nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, network, readSharings, nil, nil, nil, archive, nil, nil, nil, nil, nil, nil, func() time.Time { return tt.at }, nil, nil, nil, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
 
 			if code != tt.want || fmt.Sprint(err) != tt.wantErr || !slices.Equal(got, tt.wantArchived) || stdout.String()+stderr.String() != tt.wantTold {
 				t.Errorf("got %d, %v, archiving %+v, stdout %q, stderr %q, want %d, %s, archiving %+v, telling %q", code, err, got, stdout.String(), stderr.String(), tt.want, tt.wantErr, tt.wantArchived, tt.wantTold)
