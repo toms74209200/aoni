@@ -100,6 +100,7 @@ Feature: Printing what the commands do
     And stdout contains "aoni telemetry sync"
 
   @skip
+  @sha:fc2e35481aa9
   Scenario: The help names the command that archives the telemetry
     Given a git repository on the branch "add-greeting"
     When the agent runs "aoni help"

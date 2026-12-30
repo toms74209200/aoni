@@ -168,6 +168,7 @@ Feature: Archiving the shared telemetry of past months
   - That the archive holds what was gone from the remote before it was made.
 
   @skip
+  @sha:49af0ab16f01
   Scenario: The refs of each month that is over become one, and those of the other months stay as they are
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -207,6 +208,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:2e29a91fd0fb
   Scenario: aoni telemetry prints the same once the records are archived, in a clone that had them and in one that had not
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -239,6 +241,7 @@ Feature: Archiving the shared telemetry of past months
     And the clone holds the month "2026-10" in an archive alone
 
   @skip
+  @sha:50ceea5b271c
   Scenario: Archiving changes nothing in the clone that runs it and sends none of its records
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -257,6 +260,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:22d66043a4b6
   Scenario: An archive holds every line as it was, also one that is no record and one whose "id" another has
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -286,6 +290,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:764ed1d1c72d
   Scenario: What was shared to an archived month later is with the rest in a new archive, which takes the place of the old one
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -307,6 +312,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:a3f53e3f2860
   Scenario: With nothing to archive the remote stays as it is
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -327,6 +333,7 @@ Feature: Archiving the shared telemetry of past months
     And the telemetry on the remote "origin" is what was noted
 
   @skip
+  @sha:ad8cc7439a2e
   Scenario: Several clones that archive at the same time leave every record once
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -343,6 +350,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:9ecae9f1cbbe
   Scenario Outline: What changes on the remote between the reading and the deleting is not lost
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -374,6 +382,7 @@ Feature: Archiving the shared telemetry of past months
       | somebody adds a record to the archive of "2026-10" on the remote "origin"  | while the first push of the agent is under way     |
 
   @skip
+  @sha:68481639b99f
   Scenario: What an archive holds is read from the remote, also in a clone that holds another under its name
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -395,6 +404,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:71ca3d5ac621
   Scenario: Several archives of a month become one, with the files that are whole in it as they were
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -428,6 +438,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" held every line noted after each change to a ref
 
   @skip
+  @sha:e45b31bf8008
   Scenario: Several clones that archive a month with two archives at the same time leave one
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -448,6 +459,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:499bbc402dd6
   Scenario: A month of very many refs is archived whole
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -459,6 +471,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:1b4b617eeb97
   Scenario: An archive that git did not keep whole takes the place of no ref
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -481,6 +494,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:87875fe567ba
   Scenario: The remote holds every record at any time while aoni archives
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -493,6 +507,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" held every line noted after each change to a ref
 
   @skip
+  @sha:5feffba95b9a
   Scenario Outline: A remote that does not take the archive keeps its refs, and the others are archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -532,6 +547,7 @@ Feature: Archiving the shared telemetry of past months
       | the clone has a hook that refuses every push to the remote "origin" |
 
   @skip
+  @sha:dc5dd44078ea
   Scenario: A month the remote refuses keeps no other from being archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -548,6 +564,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:5e74204a2712
   Scenario: aoni says what it will put together and delete before it does
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -567,6 +584,7 @@ Feature: Archiving the shared telemetry of past months
     And stderr held "refs/aoni/telemetry/2026-10/archive-" by the time of the push
 
   @skip
+  @sha:53b7c7cd4aff
   Scenario: A month of more than 1 MB is archived in several files
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -579,6 +597,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:6543e4e5918f
   Scenario: A ref that points at no commit stays, and the others of its month are archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -595,6 +614,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds every line noted, once, in the month it was in
 
   @skip
+  @sha:8533993fbc97
   Scenario Outline: A ref with the name of an archive that points at no commit stays, and its month is archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -621,6 +641,7 @@ Feature: Archiving the shared telemetry of past months
       | refs/aoni/telemetry/2026-10/archive-zz |
 
   @skip
+  @sha:2cf368d18fea
   Scenario Outline: An archive alone beside a ref that points at no commit is not made again
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -642,6 +663,7 @@ Feature: Archiving the shared telemetry of past months
       | refs/aoni/telemetry/2026-10/archive-0 |
 
   @skip
+  @sha:18df49f39e9d
   Scenario: No archive is made of a month whose only ref points at no commit
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -653,6 +675,7 @@ Feature: Archiving the shared telemetry of past months
     And the telemetry on the remote "origin" is what was noted
 
   @skip
+  @sha:dc567903a8b5
   Scenario Outline: An argument is a usage error, and nothing is archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -676,6 +699,7 @@ Feature: Archiving the shared telemetry of past months
       | --help    |
 
   @skip
+  @sha:1561a8fe6e07
   Scenario Outline: A remote whose default branch does not share is not archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" has <settings>
@@ -696,6 +720,7 @@ Feature: Archiving the shared telemetry of past months
       | settings that say nothing of telemetry |
 
   @skip
+  @sha:a62379687bb2
   Scenario Outline: A remote that does not share is left as it is beside one that is archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -726,6 +751,7 @@ Feature: Archiving the shared telemetry of past months
       | shares the telemetry since true            | 2    |
 
   @skip
+  @sha:b80e3d1d8ba2
   Scenario: No other command archives
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -744,6 +770,7 @@ Feature: Archiving the shared telemetry of past months
     And the refs of the telemetry noted on the remote "origin" are as they were
 
   @skip
+  @sha:6b4f6f199818
   Scenario: The clone that made archived records does not send them again
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -769,6 +796,7 @@ Feature: Archiving the shared telemetry of past months
     And "aoni telemetry" prints the states "Scoping", "Editing" and "AgentReview" of the branch "add-greeting"
 
   @skip
+  @sha:ea84b78a1b32
   Scenario: Records in the archive of one remote are still sent to another
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -785,6 +813,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
+  @sha:192cac85295e
   Scenario: A clone whose running month was archived goes on sharing
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -799,6 +828,7 @@ Feature: Archiving the shared telemetry of past months
     And "aoni telemetry" prints the states "Scoping", "Editing" and "AgentReview" of the branch "add-greeting"
 
   @skip
+  @sha:09948b106544
   Scenario: A clone whose running month was archived sends nothing into the archive
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -816,6 +846,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
+  @sha:2395ee2c91cd
   Scenario: The records a machine made stay in its own store once they are archived
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -831,6 +862,7 @@ Feature: Archiving the shared telemetry of past months
     And the states recorded of the branch "add-greeting" are "Scoping", "Editing" and "AgentReview"
 
   @skip
+  @sha:b781ba142a13
   Scenario: A clone that holds an archive gets the new one in its place
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -855,6 +887,7 @@ Feature: Archiving the shared telemetry of past months
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
+  @sha:645227814287
   Scenario: A clone keeps the archive it holds when that is gone from the remote
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -874,6 +907,7 @@ Feature: Archiving the shared telemetry of past months
     And the clone holds the month "2026-10" in an archive alone
 
   @skip
+  @sha:2a5f644b6cfe
   Scenario Outline: A clone keeps a ref that is gone from one remote and that another has or may have
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -901,6 +935,7 @@ Feature: Archiving the shared telemetry of past months
       | cannot be reached             | 2    |
 
   @skip
+  @sha:8f54ec300265
   Scenario: A clone keeps the refs of a month whose archive is gone from the remotes as well
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -925,6 +960,7 @@ Feature: Archiving the shared telemetry of past months
     And "aoni telemetry" prints what was noted
 
   @skip
+  @sha:e6ccd9f1e5bd
   Scenario: A clone keeps a ref whose records the archive lacks, and tells so
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -951,6 +987,7 @@ Feature: Archiving the shared telemetry of past months
     And "aoni telemetry" prints what was noted
 
   @skip
+  @sha:abe5d9ab2de2
   Scenario: A clone keeps an archive whose records the one in its place lacks, and tells so
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -972,6 +1009,7 @@ Feature: Archiving the shared telemetry of past months
     And "aoni telemetry" prints what was noted
 
   @skip
+  @sha:bee31bdff198
   Scenario Outline: A clone keeps the archive it holds whatever the remote has under its name, and tells so
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -997,6 +1035,7 @@ Feature: Archiving the shared telemetry of past months
       | pointed the archive of the month "2026-10" at a file                                    |
 
   @skip
+  @sha:d7b09f973260
   Scenario Outline: A clone of any kind archives
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -1022,6 +1061,7 @@ Feature: Archiving the shared telemetry of past months
       | --filter=blob:none |
 
   @skip
+  @sha:f6251626136e
   Scenario: The archives of one month on two remotes are received beside each other
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -1048,6 +1088,7 @@ Feature: Archiving the shared telemetry of past months
       """
 
   @skip
+  @sha:87a24624296c
   Scenario: Of an archive that was copied to a second remote, what came to each later is received from both
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
@@ -1081,6 +1122,7 @@ Feature: Archiving the shared telemetry of past months
       """
 
   @skip
+  @sha:3ac53f25bddb
   Scenario: An archive names nobody
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-10-01
