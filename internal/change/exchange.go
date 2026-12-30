@@ -12,7 +12,9 @@ type Exchange interface {
 
 type NobodyShares struct{}
 
-type Exchanged struct{}
+type Exchanged struct {
+	Remotes []string
+}
 
 type ExchangeFailed struct {
 	Err error
@@ -23,7 +25,7 @@ func (Exchanged) exchange()      {}
 func (ExchangeFailed) exchange() {}
 
 func ParseExchange(remotes []RemoteSharing, with func(remote string, since Instant) error) Exchange {
-	var exchange Exchange = NobodyShares{}
+	exchanged := Exchanged{}
 	var failed error
 	for _, remote := range remotes {
 		switch sharing := remote.Sharing.(type) {
@@ -31,7 +33,7 @@ func ParseExchange(remotes []RemoteSharing, with func(remote string, since Insta
 		case SharingUnread:
 			failed = errors.Join(failed, fmt.Errorf("the remote %q: %w", remote.Remote, sharing.Err))
 		case SharedSince:
-			exchange = Exchanged{}
+			exchanged.Remotes = append(exchanged.Remotes, remote.Remote)
 			if err := with(remote.Remote, Instant(sharing)); err != nil {
 				failed = errors.Join(failed, fmt.Errorf("the remote %q: %w", remote.Remote, err))
 			}
@@ -40,5 +42,8 @@ func ParseExchange(remotes []RemoteSharing, with func(remote string, since Insta
 	if failed != nil {
 		return ExchangeFailed{Err: failed}
 	}
-	return exchange
+	if len(exchanged.Remotes) == 0 {
+		return NobodyShares{}
+	}
+	return exchanged
 }

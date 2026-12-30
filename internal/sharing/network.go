@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -25,7 +25,7 @@ func Within(limit time.Duration) (context.Context, context.CancelFunc) {
 	}
 }
 
-func overNetwork(ctx context.Context, input string, args ...string) change.GitRun {
+func overNetwork(ctx context.Context, input io.Reader, args ...string) change.GitRun {
 	command := exec.CommandContext(ctx, "git", args...)
 	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -42,6 +42,6 @@ func overNetwork(ctx context.Context, input string, args ...string) change.GitRu
 		return errors.Join(err, killErr)
 	}
 	command.WaitDelay = farewell / 2
-	command.Stdin = strings.NewReader(input)
+	command.Stdin = input
 	return run(ctx, command)
 }

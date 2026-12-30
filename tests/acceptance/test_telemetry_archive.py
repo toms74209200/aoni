@@ -2,8 +2,8 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -20,7 +20,6 @@ from conftest import (
     refuse,
     share_as_next_clone,
     share_by_hand,
-    telemetry_files,
     write_anew,
 )
 
@@ -111,7 +110,7 @@ def still_as_noted(workspace, environment, remote, noted_refs):
 
 @given("git loses the last line of what it is given to keep in the clone")
 def git_loses_line(workspace, environment):
-    """Puts a git before the others on the PATH that keeps the content it reads from stdin without its last line.
+    """Puts a git before the others on the PATH that keeps each file git fast-import is given without its last line.
 
     It stands for a store that is damaged. The scenario fails when aoni gives git the content another way, as the
     archive is then whole and made. The step has to follow aoni there.
@@ -121,11 +120,18 @@ def git_loses_line(workspace, environment):
     program = programs / "git"
     real = shutil.which("git")
     program.write_text(
-        f"""#!/bin/sh
-case " $* " in
-*" hash-object "*" --stdin "*) sed '$d' | exec '{real}' "$@" ;;
-*) exec '{real}' "$@" ;;
-esac
+        f"""#!{sys.executable}
+import os, re, subprocess, sys
+
+if "fast-import" not in sys.argv:
+    os.execv({real!r}, sys.argv)
+left, given = sys.stdin.buffer.read(), b""
+while file := re.search(rb"(?m)^(M 100644 inline .*\\ndata )(\\d+)\\n", left):
+    content = left[file.end() : file.end() + int(file[2])]
+    kept = b"".join(content.splitlines(keepends=True)[:-1])
+    given += left[: file.start()] + file[1] + b"%d\\n" % len(kept) + kept
+    left = left[file.end() + len(content) :]
+sys.exit(subprocess.run([{real!r}, *sys.argv[1:]], input=given + left).returncode)
 """
     )
     program.chmod(0o755)
@@ -529,29 +535,20 @@ def no_large_file(workspace, environment, remote):
 def shared_in_month(workspace, environment, remote, month):
     """Moves the refs of this clone to the month, there and here, as a scenario cannot wait for the next one.
 
-    A month the store of the telemetry keeps is known by its value, alone or in the name of a ref, not by the names
-    of the tables and their columns.
+    The clone also keeps, in a ref of its own for each remote, what it sent last and in which month.
     """
     sent = running_month()
     names = [ref.rpartition("/")[2] for ref in refs(bare(workspace, remote), environment)]
     assert names
-    for repository in (bare(workspace, remote), workspace):
+    for repository, prefix in (
+        (bare(workspace, remote), SHARED),
+        (workspace, SHARED),
+        (workspace, f"refs/aoni/sent/{remote}/"),
+    ):
         for name in names:
-            tip = git(repository, environment, "rev-parse", f"{SHARED}{sent}/{name}").strip()
-            git(repository, environment, "update-ref", f"{SHARED}{month}/{name}", tip)
-            git(repository, environment, "update-ref", "-d", f"{SHARED}{sent}/{name}")
-    database, _ = telemetry_files(workspace, environment)
-    store = sqlite3.connect(database)
-    with store:
-        for (table,) in store.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
-            for column in [described[1] for described in store.execute(f'PRAGMA table_info("{table}")')]:
-                for old, new in [(sent, month)] + [(f"{sent}/{name}", f"{month}/{name}") for name in names]:
-                    store.execute(
-                        f'UPDATE "{table}" SET "{column}" = replace("{column}", ?, ?) '
-                        f'WHERE typeof("{column}") = \'text\' AND ("{column}" = ? OR instr("{column}", ?) > 0 AND instr(?, \'/\') > 0)',
-                        (old, new, old, old, old),
-                    )
-    store.close()
+            tip = git(repository, environment, "rev-parse", f"{prefix}{sent}/{name}").strip()
+            git(repository, environment, "update-ref", f"{prefix}{month}/{name}", tip)
+            git(repository, environment, "update-ref", "-d", f"{prefix}{sent}/{name}")
 
 
 @given(parsers.parse('somebody whose clock is ahead has archived the running month on the remote "{remote}"'))

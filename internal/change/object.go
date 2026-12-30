@@ -31,6 +31,22 @@ func (CommitObject) object() {}
 func (OtherObject) object()  {}
 func (NoObject) object()     {}
 
+func (b Blob) Lines() iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		reading := bufio.NewReader(b.Content)
+		for {
+			line, err := reading.ReadBytes('\n')
+			if err != nil && !errors.Is(err, io.EOF) {
+				yield(nil, err)
+				return
+			}
+			if len(line) == 0 || !yield(line, nil) {
+				return
+			}
+		}
+	}
+}
+
 func ParseObjects(printed io.Reader) iter.Seq2[Object, error] {
 	return func(yield func(Object, error) bool) {
 		reading := bufio.NewReader(printed)
