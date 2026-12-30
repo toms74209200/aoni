@@ -18,6 +18,8 @@ from conftest import (
     in_order,
     other_clone,
     own_records,
+    printed,
+    ref_pointed_at_file,
     refs,
     remote_holds_records_once,
     remote_lines,
@@ -110,23 +112,52 @@ def entry_shared_by_somebody(aoni_binary, workspace, environment, remote, branch
     share_by_hand(workspace, environment, remote, "somebody", [json.dumps(line) + "\n"])
 
 
-@given(parsers.parse('somebody has put a ref with no record in the place of each ref of telemetry on the remote "{remote}"'))
-def refs_written_anew(workspace, environment, remote):
-    shared = refs(bare(workspace, remote), environment)
-    assert shared
-    for ref in shared:
+def point_at(workspace, environment, remote, ref, what):
+    if what == "a new commit with no parent and no file":
         write_anew(workspace, environment, remote, ref)
+    elif what == "a file":
+        ref_pointed_at_file(workspace, environment, ref, remote)
+    elif what == "a tag of a file":
+        ref_pointed_at_file(workspace, environment, ref, remote)
+        repository = bare(workspace, remote)
+        file = git(repository, environment, "rev-parse", ref).strip()
+        tag = f"object {file}\ntype blob\ntag x\ntagger x <x> 1 +0000\n\nx\n"
+        git(repository, environment, "update-ref", ref, git(repository, environment, "mktag", given=tag).strip())
+    else:
+        raise ValueError(what)
 
 
 @given(
     parsers.parse(
-        'the ref of the first of these clones is gone from the remote "{remote}", '
-        "and that of the second was written anew with no record"
+        'the ref "{ref}" on the remote "{remote}" points at its commits again, with one more that adds the lines'
     )
 )
-def refs_gone_and_written_anew(workspace, environment, remote):
+def ref_goes_on(workspace, environment, ref, remote, pointed_before, docstring):
+    repository = bare(workspace, remote)
+    (first,) = git(repository, environment, "ls-tree", f"{pointed_before}:29").splitlines()
+    blob = git(repository, environment, "hash-object", "-w", "--stdin", given=f"{docstring}\n").strip()
+    day = git(repository, environment, "mktree", given=f"{first}\n100644 blob {blob}\t0002.jsonl\n").strip()
+    root = git(repository, environment, "mktree", given=f"040000 tree {day}\t29\n").strip()
+    made = git(repository, environment, "commit-tree", "-m", "Add telemetry", "-p", pointed_before, root).strip()
+    git(repository, environment, "update-ref", ref, made)
+
+
+@given(parsers.parse('somebody has pointed each ref of telemetry on the remote "{remote}" at {what}'))
+def refs_pointed(workspace, environment, remote, what):
+    shared = refs(bare(workspace, remote), environment)
+    assert shared
+    for ref in shared:
+        point_at(workspace, environment, remote, ref, what)
+
+
+@given(
+    parsers.parse(
+        'the ref of the first of these clones is gone from the remote "{remote}", and that of the second points at {what}'
+    )
+)
+def refs_gone_and_pointed(workspace, environment, remote, what):
     git(bare(workspace, remote), environment, "update-ref", "-d", f"{SHARED}2026-12/clone-1")
-    write_anew(workspace, environment, remote, f"{SHARED}2026-12/clone-2")
+    point_at(workspace, environment, remote, f"{SHARED}2026-12/clone-2", what)
 
 
 @given(parsers.parse('the remote "{remote}" does not answer for {seconds:d} seconds'))
@@ -346,6 +377,11 @@ def telemetry_does_not_name_change_as_refs(workspace, environment, remote, branc
     kept = git(workspace, environment, "for-each-ref", "--format=%(refname)", prefix).split()
     (change,) = {ref.removeprefix(prefix).split("/")[0] for ref in kept}
     telemetry_does_not_contain(workspace, environment, remote, change)
+
+
+@then('"aoni telemetry" prints')
+def telemetry_prints(aoni_binary, workspace, environment, docstring):
+    assert printed(aoni_binary, workspace, environment).stdout == f"{docstring}\n"
 
 
 @then(parsers.parse('"aoni telemetry" prints no record of the branch "{branch}"'))

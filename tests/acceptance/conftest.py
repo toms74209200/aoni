@@ -2235,11 +2235,16 @@ def share_as_next_clone(workspace, environment, remote, contents, month="2026-12
     share_by_hand(workspace, environment, remote, f"clone-{last + 1}", contents, month)
 
 
-@given(parsers.parse('somebody has pointed the ref "{ref}" on the remote "{remote}" at a file'))
+@given(
+    parsers.parse('somebody has pointed the ref "{ref}" on the remote "{remote}" at a file'), target_fixture="pointed_before"
+)
 def ref_pointed_at_file(workspace, environment, ref, remote):
+    """Gives what the ref pointed at before, if there was one."""
     repository = bare(workspace, remote)
+    before = refs(repository, environment).get(ref)
     blob = git(repository, environment, "hash-object", "-w", "--stdin", given="no commit\n").strip()
     git(repository, environment, "update-ref", ref, blob)
+    return before
 
 
 def write_anew(workspace, environment, remote, ref):
@@ -2274,8 +2279,8 @@ def refuse(hook, unless=""):
 def lines_held(repository, environment):
     """Gives the lines of every file in the tree of the last commit of each ref of the remote, by ref.
 
-    A file that an earlier ref holds too is left out, as a clone that goes on under a new name takes its files along.
-    One a ref holds twice is given twice.
+    A ref that points at no commit holds none. A file that an earlier ref holds too is left out, as a clone that goes on
+    under a new name takes its files along. One a ref holds twice is given twice.
     """
     seen = set()
     held = {}
@@ -2283,6 +2288,8 @@ def lines_held(repository, environment):
         assert re.fullmatch(rf"{SHARED}\d{{4}}-\d{{2}}/[^/]+", ref), ref
         earlier = frozenset(seen)
         held[ref] = []
+        if git(repository, environment, "cat-file", "-t", ref).strip() != "commit":
+            continue
         numbers = {}
         for entry in git(repository, environment, "ls-tree", "-r", ref).splitlines():
             meta, path = entry.split("\t")
