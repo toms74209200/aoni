@@ -125,10 +125,10 @@ Feature: Handing out the telemetry of the repository
   record of that change names the same state, and then each state it moves
   the change to. So a command that finds the state as it was leaves no
   record, and a change sent back to a state it was in before enters it
-  again, with a record of its own. The first record of a change is of the
-  state the first command found it in: Scoping, or a later state when the
-  change was under way before its states were recorded. aoni does not
-  make up the states before that one.
+  again, with a record of its own. The first of these records of a change
+  is of the state the first command found it in: Scoping, or a later state
+  when the change was under way before its states were recorded. aoni does
+  not make up the states before that one.
 
   The commands that record are those that act on the state of the change:
   aoni next, at each check of a wait too, agree, ask, answer, guard edit,
@@ -750,8 +750,9 @@ Feature: Handing out the telemetry of the repository
   aoni. A version the change was under before is a record again, and so is
   one that another change has a record of, as each record is of one change.
   A command that finds the version as it was leaves none. Where commands
-  cannot wait for each other, as above, each may record it, and two records
-  in a row of a change that tell the same version are one.
+  cannot wait for each other, as above, each may record it, and aoni
+  telemetry prints the versions in a row of a change that are the same
+  once, as the one recorded first.
 
   A file that aoni cannot read, such as one it has no right to, has null in
   the place of its digest, and a directory that it cannot list has null in
