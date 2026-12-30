@@ -593,7 +593,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
-  @sha:d3f3c4b1419c
   Scenario: Each record goes with the time it comes by and its place in the order the clone recorded them
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
@@ -612,7 +611,7 @@ Feature: Sharing the telemetry of a project through git
     When the agent runs "aoni telemetry sync"
     Then the exit code is 0
     And each record on the remote "origin" has the time it comes by and its place in the order "aoni telemetry" prints
-    And the records on the remote "origin" are of the kinds "check-run", "state-entry", "token-usage", "agent-review", "finding-settlement", "finding-dispute" and "thread-entry"
+    And the records on the remote "origin" are of the kinds "process-version", "check-run", "state-entry", "token-usage", "agent-review", "finding-settlement", "finding-dispute" and "thread-entry"
 
   @skip
   @sha:f91ff399388f
