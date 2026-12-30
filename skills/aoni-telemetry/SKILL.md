@@ -13,7 +13,7 @@ description: >-
 
 # Reading the telemetry
 
-`aoni telemetry` prints what aoni measured in this clone, one JSON object per line. Do not judge the numbers; aoni does not either. Report the numbers and what they leave open. End with a proposal for the human to decide on.
+`aoni telemetry` prints what aoni measured in this clone, and in other clones where the project shares it, one JSON object per line. Do not judge the numbers; aoni does not either. Report the numbers and what they leave open. End with a proposal for the human to decide on.
 
 | The human asks | Section |
 |---|---|
@@ -37,6 +37,8 @@ For a broader question, such as what to improve, work through sections 1 to 4.
 
 ## What there is
 
+Where `share-since` is set under `[telemetry]` in `.shampoo/settings.toml` on the default branch, run `aoni telemetry sync` first, and tell the human that it also sends the records of this clone to the remote. The output then holds the records of the other clones too.
+
 ```sh
 aoni telemetry | jq -sc '
   def at: ."seen-at" // ."recorded-at" // ."started-at";
@@ -45,8 +47,9 @@ aoni telemetry | jq -sc '
      first: (.[0] | at), last: (.[-1] | at)}'
 ```
 
-- No output: nothing is recorded in this clone. Say so and stop.
+- No output: this clone holds no records. Say so and stop.
 - `changes` for `change-merge` is the number of merged changes. Any other change is in progress, abandoned, or merged without a record.
+- Two clones that recorded the same change give it two ids, so `changes` counts it twice, here and in the other queries. Only the second query of section 2 counts an attempt or a merge that both recorded once. In the rows per change (section 3), two rows with one `pull_request` are one change: count it once, also in `merged_changes` (section 5).
 - A missing type answers nothing. Each query names the types it reads. If any is missing, state which part of the question remains open.
 - `first` is when records of that type begin. Nothing before then is counted, so a change that was in progress at that time shows only its later part.
 
