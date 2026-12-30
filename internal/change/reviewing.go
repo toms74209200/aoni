@@ -21,12 +21,8 @@ type Severity struct {
 	meaning  string
 }
 
-func ParseReviewing(review AgentReview, branch string, created Known, root func() (string, error), readPolicies func(string) ([]PolicyFile, error), settled func() (SettingsFile, error), treeOf func(Hash) (string, error), headTree func() (string, error)) (Reviewing, error) {
-	dir, err := root()
-	if err != nil {
-		return Reviewing{}, fmt.Errorf("cannot find the root of the repository: %w", err)
-	}
-	files, err := readPolicies(dir)
+func ParseReviewing(review AgentReview, branch string, created Known, readPolicies func() ([]PolicyFile, error), settled func() (SettingsFile, error), treeOf func(Hash) (string, error), headTree func() (string, error)) (Reviewing, error) {
+	files, err := readPolicies()
 	if err != nil {
 		return Reviewing{}, fmt.Errorf("cannot read the policies: %w", err)
 	}
