@@ -15,3 +15,9 @@ jobs:
     uses: ./.github/workflows/job-check-scenarios.yml
     permissions:
       contents: write
+  newly-enforced:
+    uses: ./.github/workflows/job-newly-enforced-scenarios.yml
+  acceptance-test:
+    needs: [newly-enforced]
+    if: needs.newly-enforced.outputs.scenarios != ''
+    uses: ./.github/workflows/job-test-acceptance.yml
