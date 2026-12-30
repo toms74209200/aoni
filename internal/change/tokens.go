@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"time"
 )
 
 type Tokens struct {
@@ -70,7 +69,7 @@ func (o Offsets) Read(session NamedTranscript, transcripts Transcripts) (Tokens,
 		messages := []Use{}
 		for _, line := range bytes.Split(transcript[from:end], []byte("\n")) {
 			var entry struct {
-				Timestamp Lenient[*time.Time] `json:"timestamp"`
+				Timestamp Lenient[*Instant] `json:"timestamp"`
 				Message   struct {
 					ID    string          `json:"id"`
 					Model Lenient[string] `json:"model"`
@@ -94,13 +93,11 @@ func (o Offsets) Read(session NamedTranscript, transcripts Transcripts) (Tokens,
 			}
 			usage := entry.Message.Usage
 			use := Use{
+				At:     entry.Timestamp.Value,
 				Model:  UnnamedModel{},
 				UsedBy: usedBy,
 				Tokens: Tokens{Input: usage.Input, CacheCreation: usage.CacheCreation, CacheRead: usage.CacheRead, Output: usage.Output},
 				Parts:  Parts{CacheCreation5m: usage.CacheCreationDetails.Value.Kept5m.Value, CacheCreation1h: usage.CacheCreationDetails.Value.Kept1h.Value, Thinking: usage.OutputDetails.Value.Thinking.Value},
-			}
-			if entry.Timestamp.Value != nil {
-				use.At = new(Instant(entry.Timestamp.Value.UnixMilli()))
 			}
 			if entry.Message.Model.Value != "" {
 				use.Model = NamedModel{Name: entry.Message.Model.Value}

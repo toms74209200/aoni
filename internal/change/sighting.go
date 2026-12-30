@@ -2,81 +2,86 @@ package change
 
 import "time"
 
-//sumtype:decl
-type Sighting interface {
-	sighting()
-	Entries(last *string) ([]StateEntry, error)
-}
-
-type Found struct {
-	State   State
-	Seen    Instant
-	Entered *Instant
-}
-
-type Moved struct {
-	State State
-	At    Instant
-}
+type StateName string
 
 type StateEntry struct {
-	State   string
+	State   StateName
 	Seen    Instant
-	Entered *Instant
+	Entered EntryTime
 }
 
-func (Found) sighting() {}
-func (Moved) sighting() {}
+//sumtype:decl
+type EntryTime interface {
+	entryTime()
+}
 
-func (f Found) Entries(last *string) ([]StateEntry, error) {
-	name, err := f.State.MarshalText()
+type EnteredAt Instant
+
+type OnlySeen struct{}
+
+type Found StateEntry
+
+//sumtype:decl
+type Seen interface {
+	Happenings(in Course) []Happening
+	seen()
+}
+
+func (EnteredAt) entryTime() {}
+func (OnlySeen) entryTime()  {}
+
+func (Found) seen()        {}
+func (TokenReading) seen() {}
+
+func (f Found) Happenings(Course) []Happening {
+	return []Happening{StateEntry(f)}
+}
+
+func ParseStateName(state State) (StateName, error) {
+	name, err := state.MarshalText()
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	if last != nil && *last == string(name) {
-		return nil, nil
-	}
-	return []StateEntry{{State: string(name), Seen: f.Seen, Entered: f.Entered}}, nil
+	return StateName(name), nil
 }
 
-func (m Moved) Entries(*string) ([]StateEntry, error) {
-	name, err := m.State.MarshalText()
-	if err != nil {
-		return nil, err
-	}
-	return []StateEntry{{State: string(name), Seen: m.At, Entered: &m.At}}, nil
-}
-
-func ParseFound(decision Decision, created Known, seen time.Time) []Sighting {
-	found := Found{State: PR{}, Seen: Instant(seen.UnixMilli())}
+func ParseFound(decision Decision, created Known, seen time.Time) ([]Found, error) {
+	state := State(PR{})
 	switch d := decision.(type) {
 	case Settled:
-		found.State = d.State
+		state = d.State
 	case MergeNow, Waiting:
 	case Untold:
-		return nil
+		return nil, nil
 	}
-	if scoping, in := found.State.(Scoping); in && scoping.Next == 0 && scoping.Agreeing == (FirstScope{}) {
-		found.Entered = new(Instant(time.Unix(created.At, 0).UnixMilli()))
+	name, err := ParseStateName(state)
+	if err != nil {
+		return nil, err
 	}
-	return []Sighting{found}
+	found := Found{State: name, Seen: Instant(seen.UnixMilli()), Entered: OnlySeen{}}
+	if scoping, in := state.(Scoping); in && scoping.Next == 0 && scoping.Agreeing == (FirstScope{}) {
+		begun, err := ParseInstant(time.Unix(created.At, 0))
+		if err != nil {
+			return nil, err
+		}
+		found.Entered = EnteredAt(begun)
+	}
+	return []Found{found}, nil
 }
 
-func ParseMoves(before State, reread func() (State, error), at time.Time) ([]Sighting, error) {
+func ParseMoves(before State, reread func() (State, error), at time.Time) ([]StateEntry, error) {
 	after, err := reread()
 	if err != nil {
 		return nil, err
 	}
-	names := [2]string{}
-	for index, state := range [2]State{before, after} {
-		name, err := state.MarshalText()
-		if err != nil {
-			return nil, err
-		}
-		names[index] = string(name)
+	left, err := ParseStateName(before)
+	if err != nil {
+		return nil, err
 	}
-	if names[0] == names[1] {
-		return nil, nil
+	entered, err := ParseStateName(after)
+	if err != nil || entered == left {
+		return nil, err
 	}
-	return []Sighting{Moved{State: after, At: Instant(at.UnixMilli())}}, nil
+	moved := Instant(at.UnixMilli())
+	return []StateEntry{{State: entered, Seen: moved, Entered: EnteredAt(moved)}}, nil
 }

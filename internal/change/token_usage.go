@@ -8,7 +8,7 @@ type StateOfUse interface {
 }
 
 type InState struct {
-	Name string
+	Name StateName
 }
 
 type InUntoldState struct{}
@@ -20,44 +20,39 @@ type Attribution struct {
 }
 
 type TokenUsage struct {
+	Seen Instant
 	Attribution
 	Tokens Tokens
 	Parts  Parts
 }
 
 type TokenReading struct {
-	Seen      Instant
-	Uses      []Use
-	Sightings []Sighting
+	Seen  Instant
+	Uses  []Use
+	Found []Found
 }
 
 func (InState) stateOfUse()       {}
 func (InUntoldState) stateOfUse() {}
 
-func (r TokenReading) Usages(entries []StateEntry) ([]TokenUsage, error) {
-	followed := slices.Clip(entries)
-	for _, sighting := range r.Sightings {
-		switch s := sighting.(type) {
-		case Found:
-			name, err := s.State.MarshalText()
-			if err != nil {
-				return nil, err
-			}
-			followed = append(followed, StateEntry{State: string(name)})
-		case Moved:
-		}
+func (r TokenReading) Happenings(in Course) []Happening {
+	followed := slices.Clip(in.states)
+	for _, found := range r.Found {
+		followed = append(followed, StateEntry(found))
 	}
 	type stay struct {
 		from  Instant
 		state StateOfUse
 	}
-	stays := make([]stay, 0, len(entries))
-	for index, entry := range entries {
+	stays := make([]stay, 0, len(in.states))
+	for index, entry := range in.states {
 		started := stay{from: entry.Seen, state: InUntoldState{}}
-		if entry.Entered != nil {
-			started.from = *entry.Entered
+		switch entered := entry.Entered.(type) {
+		case EnteredAt:
+			started.from = Instant(entered)
+		case OnlySeen:
 		}
-		if index+1 < len(followed) && (followed[index+1].State == entry.State || followed[index+1].Entered != nil) {
+		if index+1 < len(followed) && (followed[index+1].State == entry.State || followed[index+1].Entered != EntryTime(OnlySeen{})) {
 			started.state = InState{Name: entry.State}
 		}
 		stays = append(stays, started)
@@ -74,7 +69,7 @@ func (r TokenReading) Usages(entries []StateEntry) ([]TokenUsage, error) {
 		place, again := places[of]
 		if !again {
 			places[of] = len(usages)
-			usages = append(usages, TokenUsage{Attribution: of, Tokens: use.Tokens, Parts: use.Parts})
+			usages = append(usages, TokenUsage{Seen: r.Seen, Attribution: of, Tokens: use.Tokens, Parts: use.Parts})
 			continue
 		}
 		usage := &usages[place]
@@ -93,5 +88,9 @@ func (r TokenReading) Usages(entries []StateEntry) ([]TokenUsage, error) {
 			*part.sum = new(**part.sum + *part.more)
 		}
 	}
-	return usages, nil
+	used := make([]Happening, 0, len(usages))
+	for _, usage := range usages {
+		used = append(used, usage)
+	}
+	return used
 }

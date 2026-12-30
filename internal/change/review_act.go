@@ -1,9 +1,6 @@
 package change
 
-//sumtype:decl
-type ReviewAct interface {
-	reviewAct()
-}
+import "fmt"
 
 //sumtype:decl
 type PoliciesOfReview interface {
@@ -19,24 +16,28 @@ type ReviewOutline struct {
 	Findings []FindingOutline
 }
 
-type DisputedFinding struct {
-	ID FindingID
+type RecordedReview struct {
+	At      Instant
+	Review  ReviewIndex
+	Outline ReviewOutline
 }
 
-type ReviewTrace struct {
+type SettledFinding struct {
+	At         Instant
+	Review     ReviewIndex
+	Resolution Resolution
+}
+
+type DisputedFinding struct {
 	At     Instant
 	Review ReviewIndex
-	Act    ReviewAct
+	ID     FindingID
 }
 
 func (MarkedPolicies) policiesOfReview() {}
 func (UntoldPolicies) policiesOfReview() {}
 
-func (ReviewOutline) reviewAct()   {}
-func (Resolution) reviewAct()      {}
-func (DisputedFinding) reviewAct() {}
-
-func ParseReviewOutline(review Review, reading PolicyReading) ReviewOutline {
+func ParseReviewOutline(review Review, reading PolicyReading) (ReviewOutline, error) {
 	outline := ReviewOutline{Policies: UntoldPolicies{}, Findings: make([]FindingOutline, 0, len(review.Findings))}
 	switch r := reading.(type) {
 	case PoliciesRead:
@@ -53,7 +54,11 @@ func ParseReviewOutline(review Review, reading PolicyReading) ReviewOutline {
 		id := FindingID(index + 1)
 		switch f := finding.(type) {
 		case Must:
-			outline.Findings = append(outline.Findings, MustOutline{ID: id, Policy: PolicyID(f.Policy), Repeats: f.Repeats})
+			policy, err := parsePolicyID(string(f.Policy))
+			if err != nil {
+				return ReviewOutline{}, fmt.Errorf("the finding %d is of the policy %q, which is none: %w", id, f.Policy, err)
+			}
+			outline.Findings = append(outline.Findings, MustOutline{ID: id, Policy: policy, Repeats: f.Repeats})
 		case Task:
 			outline.Findings = append(outline.Findings, LesserOutline{ID: id, Severity: LesserTask})
 		case Imo:
@@ -62,5 +67,5 @@ func ParseReviewOutline(review Review, reading PolicyReading) ReviewOutline {
 			outline.Findings = append(outline.Findings, LesserOutline{ID: id, Severity: LesserNit})
 		}
 	}
-	return outline
+	return outline, nil
 }

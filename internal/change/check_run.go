@@ -1,28 +1,26 @@
 package change
 
-import "time"
-
-type ChangeName struct {
-	Branch string `json:"branch"`
-	ID     string `json:"id"`
-}
-
-type EndedBy string
-
-const (
-	EndedByExit   EndedBy = "exit"
-	EndedBySignal EndedBy = "signal"
+import (
+	"errors"
+	"unicode/utf8"
 )
 
+type ChangeName struct {
+	Branch string
+	ID     string
+}
+
 type CheckRun struct {
-	Change     ChangeName
-	Started    time.Time
+	Started    Instant
 	Check      string
 	Transition Transition
 	End        ShellEnd
-	Took       time.Duration
+	DurationMS int64
 }
 
-func ParseCheckRun(of ChangeName, check string, transition Transition, exited Exited) CheckRun {
-	return CheckRun{Change: of, Started: exited.Started, Check: check, Transition: transition, End: exited.end, Took: exited.Took}
+func ParseCheckRun(check string, transition Transition, exited Exited) (CheckRun, error) {
+	if !utf8.ValidString(check) {
+		return CheckRun{}, errors.New("the name of the check is no UTF-8, which a record is written in")
+	}
+	return CheckRun{Started: Instant(exited.Started.UnixMilli()), Check: check, Transition: transition, End: exited.end, DurationMS: exited.Took.Milliseconds()}, nil
 }
