@@ -5,11 +5,13 @@ package cli
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -3676,7 +3678,7 @@ func TestRun(t *testing.T) {
 				topLevel = tt.topLevel
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, recordHappening, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, changed, changedLines, subjects, writtenByChange, nil, nil, tt.runCostCheck, recordHappening, recordOnce, nil, nil, nil, func(time.Duration) (context.Context, context.CancelFunc) { return context.WithCancel(t.Context()) }, func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error) { return nil, nil }, nil, nil, nil, nil, nil, tt.treeOf, keep, drop, now, sleep, random, tt.lookupEnv, nil, nil, nil, nil, strings.NewReader(tt.stdin), &stdout, stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(maps.Collect(maps.All(recorded)), maps.Collect(maps.All(tt.wantLedger))) || !reflect.DeepEqual(kept, tt.wantKept) || !reflect.DeepEqual(dropped, tt.wantDropped) || buffer.String() != tt.wantStderr || !reflect.DeepEqual(slept, tt.wantSlept) || !reflect.DeepEqual(merged, tt.wantMerged) || held || unheld {
 				t.Errorf("got %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, held after the run %v, touched while not held %v, want %d, %q, %v, %v, kept %v, dropped %v, merged %v, stderr %q, released, touched only while held", got, stdout.String(), err, recorded, kept, dropped, merged, buffer.String(), held, unheld, tt.want, tt.wantStdout, tt.wantErr, tt.wantLedger, tt.wantKept, tt.wantDropped, tt.wantMerged, tt.wantStderr)
@@ -3686,7 +3688,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestRunHelp(t *testing.T) {
-	commands := []string{"aoni next", "aoni agree", "aoni ask", "aoni answer", "aoni guard task", "aoni guard edit", "aoni hook task", "aoni hook edit", "aoni review", "aoni approve", "aoni policies", "aoni telemetry", "aoni init", "aoni version", "aoni help"}
+	commands := []string{"aoni next", "aoni agree", "aoni ask", "aoni answer", "aoni guard task", "aoni guard edit", "aoni hook task", "aoni hook edit", "aoni review", "aoni approve", "aoni policies", "aoni telemetry", "aoni telemetry sync", "aoni init", "aoni version", "aoni help"}
 	tests := []struct {
 		name        string
 		args        []string
@@ -4161,7 +4163,7 @@ func TestRunWithFailingStdio(t *testing.T) {
 				return change.ProcessFiles{Settings: change.NoFile{}, Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
 			}
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, func(time.Duration) (context.Context, context.CancelFunc) { return context.WithCancel(t.Context()) }, func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error) { return nil, nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, rand.Float64, lookupEnv, nil, nil, nil, nil, tt.stdin, tt.stdout, io.Discard)
 
 			if got != tt.want || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) {
 				t.Errorf("got %d, %v, want %d, %v", got, err, tt.want, tt.wantErr)
@@ -4319,6 +4321,121 @@ func TestRunGuardTaskLeavingNoDeclaration(t *testing.T) {
 
 			if got != tt.want || fmt.Sprint(err) != tt.wantErr || !reflect.DeepEqual(recorded, tt.wantRecorded) {
 				t.Errorf("got %d, %q, recorded %v, want %d, %q, recorded %v", got, fmt.Sprint(err), recorded, tt.want, tt.wantErr, tt.wantRecorded)
+			}
+		})
+	}
+}
+
+func TestRunNextSharing(t *testing.T) {
+	type sent struct {
+		Remote  string
+		Since   change.Instant
+		Limit   time.Duration
+		Printed string
+		Held    bool
+	}
+	tests := []struct {
+		name       string
+		args       []string
+		branches   []change.Branches
+		entry      string
+		decisions  string
+		review     string
+		approval   string
+		tree       string
+		numstat    string
+		states     []change.State
+		sharings   []change.RemoteSharing
+		listErr    error
+		failures   map[string]error
+		stderr     io.Writer
+		want       int
+		wantErr    string
+		wantStdout string
+		wantStderr string
+		wantSent   []sent
+	}{
+		{name: "when Run with next in PR and remotes that share then returns 0 sending to each once the state is printed with the ledger released", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.PR{Approval: change.Approval{Tree: "4b82"}, Action: change.Wait{For: change.ChecksPending{First: "build"}}}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}, {Remote: "fork", Sharing: change.Unshared{}}, {Remote: "upstream", Sharing: change.SharedSince(2)}}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"PR\",\"approval\":\"4b82\",\"action\":\"wait\"}\n", wantSent: []sent{
+			{Remote: "origin", Since: 1, Limit: 10 * time.Second, Printed: "{\"state\":\"PR\",\"approval\":\"4b82\",\"action\":\"wait\"}\n"}, {Remote: "upstream", Since: 2, Limit: 10 * time.Second, Printed: "{\"state\":\"PR\",\"approval\":\"4b82\",\"action\":\"wait\"}\n"},
+		}},
+		{name: "when Run with next in Abandoned and a remote that fails then returns 0 as without the failure telling it on stderr", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Abandoned{}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, failures: map[string]error{"origin": errors.New("no route")}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Abandoned\"}\n", wantStderr: "cannot share the telemetry, which changes nothing else: the remote \"origin\": no route\n", wantSent: []sent{{Remote: "origin", Since: 1, Limit: 10 * time.Second, Printed: "{\"state\":\"Abandoned\"}\n"}}},
+		{name: "when Run with next in Merged and a remote that shares then returns 0 sending to it", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Merged{By: change.ApprovedByHuman{}}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Merged\",\"action\":\"merged\"}\n", wantSent: []sent{{Remote: "origin", Since: 1, Limit: 10 * time.Second, Printed: "{\"state\":\"Merged\",\"action\":\"merged\"}\n"}}},
+		{name: "when Run with next in Abandoned and settings that cannot be read then returns 0 as without the failure telling it on stderr", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Abandoned{}}, listErr: errors.New("exit status 128"), want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Abandoned\"}\n", wantStderr: "cannot share the telemetry, which changes nothing else: cannot read share-since of the remotes: exit status 128\n"},
+		{name: "when Run with next in Abandoned and settings that cannot be read with an invalid stderr then returns 2 with the write error", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Abandoned{}}, listErr: errors.New("exit status 128"), stderr: (*os.File)(nil), want: 2, wantErr: "cannot report that the telemetry was not shared: invalid argument", wantStdout: "{\"state\":\"Abandoned\"}\n"},
+		{name: "when Run with next back in Editing and a remote that shares then returns 0 sending nothing", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "u"}}}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Editing\",\"action\":\"fix-pr\",\"failures\":[{\"workflow\":\"build\",\"url\":\"u\"}],\"reviews\":[],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next in Editing after the first review and a remote that shares then returns 0 sending nothing", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[{"severity":"must","policy":"p","at":[{"commit":"abcdef0"}],"evidence":"e","fix":"f"}]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.Failing{Fault: change.ChecksFailed{First: change.Failure{Workflow: "build", URL: "u"}}}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Editing\",\"findings\":[{\"at\":[{\"commit\":\"abcdef0\"}],\"evidence\":\"e\",\"fix\":\"f\",\"id\":1,\"policy\":\"p\",\"severity\":\"must\"}],\"decisions\":{\"scope\":\"s\",\"done_when\":[\"d\"],\"approach\":\"a\",\"commit_plan\":[\"c\"],\"skip_human_review\":false,\"answers\":[],\"directions\":[]}}\n"},
+		{name: "when Run with next --wait in PR and a remote that shares then returns 0 sending once when the wait ends", args: []string{"next", "--wait"}, branches: []change.Branches{{Current: "add-greeting"}, {Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.PR{Approval: change.Approval{Tree: "4b82"}, Action: change.Wait{For: change.ChecksPending{First: "build"}}}, change.Abandoned{}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 0, wantErr: "<nil>", wantStdout: "{\"state\":\"Abandoned\"}\n", wantStderr: "waiting for the expected workflows that have not completed: build; checking again in 15s\n", wantSent: []sent{{Remote: "origin", Since: 1, Limit: 10 * time.Second, Printed: "{\"state\":\"Abandoned\"}\n"}}},
+		{name: "when Run with next --wait in PR on a branch left during the wait then returns 1 sending nothing", args: []string{"next", "--wait"}, branches: []change.Branches{{Current: "add-greeting"}, {Current: "trunk", RemoteHeads: change.RemoteHeads{{Remote: "origin", Branch: "trunk"}}}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", states: []change.State{change.PR{Approval: change.Approval{Tree: "4b82"}, Action: change.Wait{For: change.ChecksPending{First: "build"}}}, change.Abandoned{}}, sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 1, wantErr: "the default branch \"trunk\" holds no change; switch to the branch of a change", wantStderr: "waiting for the expected workflows that have not completed: build; checking again in 15s\n"},
+		{name: "when Run with next in PR with a broken approval then returns 2 sending nothing", args: []string{"next"}, branches: []change.Branches{{Current: "add-greeting"}}, entry: "0000 aoni <> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", decisions: `{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`, review: `{"findings":[]}`, approval: `{`, tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", sharings: []change.RemoteSharing{{Remote: "origin", Sharing: change.SharedSince(1)}}, want: 2, wantErr: "the ledger is broken: the approval is not one JSON object: unexpected end of JSON input"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			held := false
+			open := func(string, string, change.Known) ledger.Ledger {
+				return ledger.Ledger{
+					Hold: func() change.Holding {
+						held = true
+						return change.Held{Release: func() error {
+							held = false
+							return nil
+						}}
+					},
+					Read:       func() change.LedgerRead { return change.Present{Content: []byte(tt.decisions)} },
+					LegacyDone: func() change.Declaration { return change.Undeclared{} },
+					Asked:      func() change.Count { return change.Counted{} },
+					Answered:   func() change.Count { return change.Counted{} },
+					Stopped:    func() change.Count { return change.Counted{} },
+					Directed:   func() change.Count { return change.Counted{} },
+					Rounds:     func() change.Count { return change.Counted{Entries: len([]string{tt.review})} },
+					Reviewed:   func() change.Count { return change.Counted{Entries: len([]string{tt.review})} },
+					Findings:   func(change.ReviewIndex) change.LedgerRead { return change.Present{Content: []byte(tt.review)} },
+					Resolved:   func(change.ReviewIndex) change.Count { return change.Counted{} },
+					Disputed:   func(change.ReviewIndex, change.FindingID) change.LedgerRead { return change.Absent{} },
+					Threads:    func(change.ReviewIndex) change.Count { return change.Counted{} },
+					Failures:   func(change.Round, change.NextDirection) change.Count { return change.Counted{} },
+					Statistics: func() change.Count { return change.Counted{} },
+					Measure:    func(change.StatisticIndex, change.Records) change.Recording { return change.Recorded{} },
+					Spent:      func() ([][]byte, error) { return nil, nil },
+					Approval:   func(change.ReviewIndex) change.LedgerRead { return change.Present{Content: []byte(tt.approval)} },
+				}
+			}
+			next, stop := iter.Pull(slices.Values(tt.states))
+			defer stop()
+			branches, leave := iter.Pull(slices.Values(tt.branches))
+			defer leave()
+			head := func() (change.Branches, error) {
+				read, _ := branches()
+				return read, nil
+			}
+			approvedOnTrunk := func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error) {
+				state, _ := next()
+				return change.Settled{State: state}, change.AttemptsRead{}, nil
+			}
+			readProcess := func(string) change.ProcessFiles {
+				return change.ProcessFiles{Settings: change.NoFile{}, Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
+			}
+			var stdout, stderr bytes.Buffer
+			var got []sent
+			type limited struct{}
+			network := func(limit time.Duration) (context.Context, context.CancelFunc) {
+				return context.WithCancel(context.WithValue(t.Context(), limited{}, limit))
+			}
+			readSharings := func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error) {
+				return tt.sharings, tt.listErr
+			}
+			send := func(ctx context.Context, _ string, remote string, since change.Instant, _ time.Time, _ func(change.Whose) ([]change.Event, error)) change.Delivering {
+				limit, _ := ctx.Value(limited{}).(time.Duration)
+				got = append(got, sent{Remote: remote, Since: since, Limit: limit, Printed: stdout.String(), Held: held})
+				if err := errors.Join(ctx.Err(), tt.failures[remote]); err != nil {
+					return change.DeliveryFailed{Err: err}
+				}
+				return change.Delivered{}
+			}
+
+			code, err := Run(tt.args, head, func() (string, error) { return tt.name, nil }, func(string) (change.Creation, error) { return change.Known{Entry: tt.entry}, nil }, func() (string, error) { return tt.name, nil }, nil, func() (string, error) { return tt.tree, nil }, approvedOnTrunk, nil, nil, readProcess, open, nil, func(change.Known) (string, error) { return tt.numstat, nil }, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, network, readSharings, send, nil, nil, nil, nil, nil, nil, func(string, string) change.Dropping { return change.Dropped{} }, time.Now, func(time.Duration) {}, func() float64 { return float64(len(tt.failures)) }, func(string) (value string, set bool) { return }, nil, nil, nil, nil, bytes.NewReader(nil), &stdout, cmp.Or[io.Writer](tt.stderr, &stderr))
+
+			if code != tt.want || fmt.Sprint(err) != tt.wantErr || stdout.String() != tt.wantStdout || stderr.String() != tt.wantStderr || !slices.Equal(got, tt.wantSent) {
+				t.Errorf("got %d, %v, %q, stderr %q, sending %+v, want %d, %s, %q, stderr %q, sending %+v", code, err, stdout.String(), stderr.String(), got, tt.want, tt.wantErr, tt.wantStdout, tt.wantStderr, tt.wantSent)
 			}
 		})
 	}
