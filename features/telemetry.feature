@@ -3164,7 +3164,6 @@ Feature: Handing out the telemetry of the repository
       | build    | 1   | failure    |
     And the workflow-run record 1 was seen while the agent ran the command
 
-  @skip
   @sha:91309a4b96a1
   Scenario: A merge is a record of the size of the change, its approval and its pull request
     Given a git repository on the branch "add-greeting"
@@ -3188,7 +3187,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 has the approval {"by": "human"}
     And the change-merge record 1 has 0 reviewers
 
-  @skip
   @sha:90613dfe17d5
   Scenario: A pull request merged on GitHub is a record that tells of no reviewer
     Given a git repository on the branch "add-greeting"
@@ -3210,7 +3208,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
     And the change-merge record 1 has 2 lines added and 1 deleted
 
-  @skip
   @sha:01dd0128fc57
   Scenario: The lines are those between the start and the head of the branch, as the measures count them
     Given a git repository on the branch "add-greeting"
@@ -3229,7 +3226,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 has 2 lines added and 1 deleted
     And the measures recorded for the change "add-greeting" hold "changed-lines" at 3
 
-  @skip
   @sha:b884eb079d4a
   Scenario: The merge of a change that skipped HumanReview names the rules that approved it
     Given a git repository with "go.sum" committed on the branch "master"
@@ -3246,7 +3242,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And the change-merge record 1 has the approval {"by": "rule", "rules": ["dependency-updates", "lock-files"]}
 
-  @skip
   @sha:aa4656503e61
   Scenario: An approval by the rules recorded without "rules" is told with no rule named
     Given a git repository with "go.sum" committed on the branch "master"
@@ -3264,7 +3259,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And the change-merge record 1 has the approval {"by": "rule"}
 
-  @skip
   @sha:1e96fd6dd179
   Scenario: An approval recorded without "by" is not told
     Given a git repository with "go.sum" committed on the branch "master"
@@ -3283,7 +3277,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 change-merge record
     And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "opened-at" and "reviewers" alone
 
-  @skip
   @sha:3d3d6674af6d
   Scenario: The reviewers who approved on GitHub are counted once each, with the time of the last approval
     Given a git repository on the branch "add-greeting"
@@ -3305,7 +3298,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 has the keys "id", "type", "change", "seen-at", "pull-request", "changed-lines", "approval", "opened-at", "reviewers" and "reviewed-at" alone
     And the change-merge record 1 has 2 reviewers, the last of whom approved at "2026-12-29T03:04:05.000Z"
 
-  @skip
   @sha:6d01e2c0bccc
   Scenario: The merge comes after the state it moved the change to
     Given a git repository on the branch "add-greeting"
@@ -3321,7 +3313,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "state-entry", "state-entry" and "change-merge" in this order
     And the states recorded are "Scoping", "Editing", "AgentReview", "HumanReview", "PR" and "Merged"
 
-  @skip
   @sha:10f58aeec6e2
   Scenario: A merge found again leaves no further record
     Given a git repository on the branch "add-greeting"
@@ -3339,7 +3330,6 @@ Feature: Handing out the telemetry of the repository
     And stdout is what was noted
     And stdout holds 1 change-merge record
 
-  @skip
   @sha:fe7e8d1af0d9
   Scenario: A merge that several aoni next find at the same time is one record
     Given a git repository on the branch "add-greeting"
@@ -3354,7 +3344,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds 1 change-merge record
 
-  @skip
   @sha:d94a4cf3637c
   Scenario: The merge of each change is a record
     Given a git repository on the branch "add-greeting"
@@ -3382,7 +3371,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 2 is of the pull request 4712, opened when GitHub tells
     And the change-merge record 2 has 1 lines added and 0 deleted
 
-  @skip
   @sha:9daa333ccdc1
   Scenario Outline: A change that aoni next does not find Merged leaves no record of a merge
     Given a git repository on the branch "add-greeting"
@@ -3410,7 +3398,6 @@ Feature: Handing out the telemetry of the repository
       | the human's choice to abandon has been recorded               |
       | the pull request of the branch "add-farewell" has been merged |
 
-  @skip
   @sha:750155385435
   Scenario: A merge that a wait comes to is a record
     Given a git repository on the branch "add-greeting"
@@ -3433,7 +3420,6 @@ Feature: Handing out the telemetry of the repository
     And the change-merge record 1 is of the pull request 4711, opened when GitHub tells
     And the change-merge record 1 has 1 reviewers
 
-  @skip
   @sha:3a3284d6866d
   Scenario: A merge that GitHub refused is recorded once the pull request is merged
     Given a git repository on the branch "add-greeting"
@@ -3452,7 +3438,6 @@ Feature: Handing out the telemetry of the repository
     And stdout holds 1 change-merge record
     And the change-merge record 1 was seen while the agent ran the command
 
-  @skip
   @sha:20b0bcb11c1f
   Scenario: A merge that another command finds is recorded by the next aoni next
     Given a git repository on the branch "add-greeting"
@@ -3470,7 +3455,6 @@ Feature: Handing out the telemetry of the repository
     And stdout starts with what was noted
     And stdout holds the records "state-entry", "state-entry", "state-entry", "agent-review", "state-entry", "state-entry", "state-entry" and "change-merge" in this order
 
-  @skip
   @sha:9aabfab68eed
   Scenario: A merge is recorded though aoni next fails after it
     Given a git repository on the branch "add-greeting"
@@ -3486,7 +3470,6 @@ Feature: Handing out the telemetry of the repository
     Then the exit code is 0
     And stdout holds 1 change-merge record
 
-  @skip
   @sha:d579b2039987
   Scenario Outline: Recording a merge asks GitHub for nothing more than the state does
     Given a git repository on the branch "add-greeting"
@@ -3507,7 +3490,6 @@ Feature: Handing out the telemetry of the repository
       | is open         | "gh pr list", "gh run list", "gh api" and "gh pr merge" |
       | has been merged | "gh pr list"                                             |
 
-  @skip
   @sha:54834f3f7acb
   Scenario: A failure to record a merge changes neither the merge nor the measures in the ledger
     Given a git repository on the branch "add-greeting"
@@ -3527,7 +3509,6 @@ Feature: Handing out the telemetry of the repository
     And the measures recorded for the change "add-greeting" hold "changed-lines" at 3
     And "aoni next" reports the state "Merged"
 
-  @skip
   @sha:8042c8ae159b
   Scenario: A merge that could not be recorded is recorded by a later aoni next, which reads no reviews
     Given a git repository on the branch "add-greeting"
