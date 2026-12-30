@@ -84,15 +84,19 @@ Feature: Sharing the telemetry of a project through git
   before. No branch and no tag points at them, so an ordinary clone or fetch
   does not take them and no file of them is in a working tree.
 
-  aoni only adds. It never forces a push, and never deletes a ref or takes a
-  file out of one, its own or another's. When the remote refuses a push
-  because the ref is no longer as the clone left it, the clone goes on under
-  a new <writer> with all that its ref held. So it is when a clone was
-  copied and both copies send, when a machine and a container that share the
-  repository send at once, when a send arrived and the answer did not, and
-  when somebody wrote the ref by hand. A record may so be in two refs, and
-  counts once by its "id". The ref of the running month comes back whole
-  with the next records of its clone when it was deleted on the remote, as
+  aoni only adds, but for the one command that archives, aoni telemetry
+  archive (telemetry-archive.feature): it deletes the ref of a month that is
+  over by its clock, in the same change that leaves every line of that ref
+  in the archive of the month. Nothing else in aoni deletes a ref of
+  telemetry on a remote, and nothing at all overwrites one or takes a file
+  out of one, its own or another's. When the remote refuses a push because
+  the ref is no longer as the clone left it, the clone goes on under a new
+  <writer> with all that its ref held. So it is when a clone was copied and
+  both copies send, when a machine and a container that share the repository
+  send at once, when a send arrived and the answer did not, and when
+  somebody wrote the ref by hand. A record may so be in two refs, and counts
+  once by its "id". The ref of the running month comes back whole with the
+  next records of its clone when it was deleted on the remote, as
   "git push --mirror" from another clone deletes it. That of a month that is
   over does not, and only the clones that received it still have its
   records.
@@ -178,21 +182,23 @@ Feature: Sharing the telemetry of a project through git
   aoni cannot tell.
 
   A clone keeps what it received when the ref is gone from the remote,
-  whatever git is set to prune. Of a ref written anew, whose last commit no
-  longer comes after the one the clone holds, it keeps what it holds, takes
-  nothing and tells so on stderr, and the rest is received. Every kind of
-  clone receives all, a shallow one and one that leaves out blobs too.
+  whatever git is set to prune, unless an archive that is still on a remote
+  holds every line of it in the clone (telemetry-archive.feature). Of a ref
+  written anew, whose last commit no longer comes after the one the clone
+  holds, it keeps what it holds, takes nothing and tells so on stderr, and
+  the rest is received. Every kind of clone receives all, a shallow one and
+  one that leaves out blobs too.
 
   Turning sharing off stops the sending and the receiving once the clone has
   fetched it. What was shared stays, on the remote and in the clones, and is
   printed as before. Records made while it was off are shared only when it
   is turned on again with a day before them.
 
-  Old records can be archived later without a change to any of this: no
-  clone writes to the ref of a month that is over by its clock, and a reader
-  takes records from any ref and any file. The files of such refs can be put
-  together in one new ref, and the refs deleted once it is there. A clone
-  that still holds them counts the records once.
+  The refs of a month that is over can be put together in one, its archive
+  (telemetry-archive.feature). A reader takes it as any other ref, and one
+  that still holds the refs it took the place of counts the records once.
+  An archive is of no clone. Once it is there nobody adds to it, neither who
+  archives again nor a clone that sends.
 
   Sharing does not promise:
   - That anyone holds the latest records, or all there are. What a clone did
@@ -201,7 +207,8 @@ Feature: Sharing the telemetry of a project through git
   - That a record is true, or was made by the clone it seems to be of.
   - That who made a record is hidden, as above.
   - That the refs stay few. Each clone that sends adds one a month, and one
-    made for a single change adds one for that change.
+    made for a single change adds one for that change, until somebody
+    archives the month.
   - That the order of records of two machines is the order they happened in,
     as each has a clock of its own.
 

@@ -1,7 +1,6 @@
 import json
 import re
 import shutil
-import socket
 import sqlite3
 import subprocess
 import time
@@ -13,87 +12,30 @@ from conftest import (
     AGREED_DECISIONS,
     NAMES,
     REPO_ROOT,
-    printed_records,
+    SHARED,
+    bare,
+    git,
+    in_order,
+    other_clone,
+    own_records,
+    refs,
+    remote_holds_records_once,
+    remote_lines,
     run_with_input,
     scope_agreed,
+    share_as_next_clone,
+    share_by_hand,
+    states_of,
+    sync,
+    synced,
+    telemetry_does_not_contain,
     telemetry_files,
+    write_anew,
 )
 
 scenarios(str(REPO_ROOT / "features" / "telemetry-share.feature"))
 
-SHARED = "refs/aoni/telemetry/"
-
 RECORDED = ("agent-review", "finding-settlement", "finding-dispute", "thread-entry")
-
-
-def git(directory, environment, *arguments, given=None):
-    return subprocess.run(
-        ["git", *arguments], cwd=directory, env=environment, input=given, check=True, capture_output=True, text=True
-    ).stdout
-
-
-def bare(workspace, remote):
-    """Gives the directory of the bare repository on the disk that stands for the remote.
-
-    It does not hold the name of the remote, so an error of git that gives the URL alone does not name the remote.
-    """
-    return workspace.parent / f"{remote.encode().hex()}.git"
-
-
-def other_clone(workspace):
-    return workspace.parent / "other"
-
-
-@given(parsers.parse('the default branch of the remote "{remote}" has the settings'))
-def default_branch_has_settings(workspace, environment, remote, docstring):
-    maintainer = maintainer_of(workspace, environment, remote)
-    settings = maintainer / ".shampoo" / "settings.toml"
-    settings.parent.mkdir(exist_ok=True)
-    settings.write_text(f"{docstring}\n")
-    git(maintainer, environment, "add", "--", ".shampoo/settings.toml")
-    git(maintainer, environment, "commit", "-q", "-m", "Change the settings")
-    git(maintainer, environment, "push", "-q", "origin", "trunk")
-    git(workspace, environment, "fetch", "-q", remote)
-
-
-@given(parsers.parse('the default branch of the remote "{remote}" has settings that say nothing of telemetry'))
-def default_branch_has_other_settings(workspace, environment, remote):
-    default_branch_has_settings(workspace, environment, remote, '[orchestrator]\nmerge = "merge"')
-
-
-@given(parsers.parse('the default branch of the remote "{remote}" has no settings file'))
-def default_branch_has_no_settings(workspace, environment, remote):
-    maintainer_of(workspace, environment, remote)
-
-
-def maintainer_of(workspace, environment, remote):
-    """Gives a clone of the remote on its default branch, both made here from the first commit of master when they are not there yet."""
-    repository = bare(workspace, remote)
-    maintainer = workspace.parent / f"maintainer-{remote}"
-    if not repository.exists():
-        git(workspace.parent, environment, "init", "-q", "--bare", "-b", "trunk", str(repository))
-        git(repository, environment, "config", "uploadpack.allowFilter", "true")
-        git(workspace, environment, "remote", "add", remote, repository.as_uri())
-        git(workspace, environment, "push", "-q", remote, "master:trunk")
-        git(workspace.parent, environment, "clone", "-q", repository.as_uri(), str(maintainer))
-        git(workspace, environment, "fetch", "-q", remote)
-        git(workspace, environment, "remote", "set-head", remote, "trunk")
-    return maintainer
-
-
-@given(parsers.parse('the default branch of the remote "{remote}" shares the telemetry since {day}'))
-def default_branch_shares(workspace, environment, remote, day):
-    default_branch_has_settings(workspace, environment, remote, f"[telemetry]\nshare-since = {day}")
-
-
-@given(parsers.parse('another clone of the remote "{remote}"'))
-def another_clone(workspace, environment, remote):
-    git(workspace.parent, environment, "clone", "-q", bare(workspace, remote).as_uri(), str(other_clone(workspace)))
-
-
-@given(parsers.parse('another clone of the remote "{remote}", made with "{option}"'))
-def another_clone_made_with(workspace, environment, remote, option):
-    git(workspace.parent, environment, "clone", "-q", option, bare(workspace, remote).as_uri(), str(other_clone(workspace)))
 
 
 def agree_scope(aoni_binary, clone, environment, branch):
@@ -105,33 +47,6 @@ def agree_scope(aoni_binary, clone, environment, branch):
 @given(parsers.parse('the other clone has agreed the scope of a change on the branch "{branch}"'))
 def other_clone_agreed(aoni_binary, workspace, environment, branch):
     agree_scope(aoni_binary, other_clone(workspace), environment, branch)
-
-
-def sync(aoni_binary, clone, environment):
-    return subprocess.run(
-        [str(aoni_binary), "telemetry", "sync"],
-        cwd=clone,
-        env=environment,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-    )
-
-
-@given('the agent has run "aoni telemetry sync", which passed')
-def synced(aoni_binary, workspace, environment):
-    result = sync(aoni_binary, workspace, environment)
-    assert (result.returncode, result.stdout) == (0, ""), result.stderr
-
-
-@given('the other clone has run "aoni telemetry sync", which passed')
-def other_clone_synced(aoni_binary, workspace, environment):
-    synced(aoni_binary, other_clone(workspace), environment)
-
-
-@given(parsers.parse('the other clone has run "git {arguments}"'))
-def other_clone_ran_git(workspace, environment, arguments):
-    git(other_clone(workspace), environment, *arguments.split())
 
 
 @given(
@@ -177,46 +92,9 @@ def clones_synced_at_once(aoni_binary, workspace, environment, count, remote):
     return recorded
 
 
-@given(parsers.parse('the agent commits as "{name}" of "{address}" in the time zone "{zone}"'))
-def agent_commits_as(environment, name, address, zone):
-    environment.update(
-        {
-            "GIT_AUTHOR_NAME": name,
-            "GIT_AUTHOR_EMAIL": address,
-            "GIT_COMMITTER_NAME": name,
-            "GIT_COMMITTER_EMAIL": address,
-            "TZ": zone,
-        }
-    )
-
-
-def share_by_hand(workspace, environment, remote, name, content):
-    """Points a ref of telemetry on the remote at a commit whose one file has the content, written with git alone."""
-    repository = bare(workspace, remote)
-    blob = git(repository, environment, "hash-object", "-w", "--stdin", given=content).strip()
-    day = git(repository, environment, "mktree", given=f"100644 blob {blob}\tby-hand.jsonl\n").strip()
-    root = git(repository, environment, "mktree", given=f"040000 tree {day}\t29\n").strip()
-    made = git(repository, environment, "commit-tree", "-m", "Add telemetry", root).strip()
-    git(repository, environment, "update-ref", f"{SHARED}2026-12/{name}", made)
-
-
-def refs(repository, environment):
-    """Gives the object each ref of the remote points at, by the name of the ref, but for those no telemetry is in.
-
-    These are the default branch and refs/remotes/, which a mirror push of a clone leaves. Any other ref is taken for
-    one of telemetry, as telemetry under another name is telemetry too.
-    """
-    listed = git(repository, environment, "for-each-ref", "--format=%(refname) %(objectname)")
-    held = dict(line.split() for line in listed.splitlines())
-    return {ref: tip for ref, tip in held.items() if ref != "refs/heads/trunk" and not ref.startswith("refs/remotes/")}
-
-
 @given(parsers.parse('a clone has shared on the remote "{remote}" the lines'))
 def lines_shared(workspace, environment, remote, docstring):
-    """Writes them to the ref of a clone of its own, clone-1 for the first and one number more for each after it."""
-    names = [ref.rpartition("/")[2] for ref in refs(bare(workspace, remote), environment)]
-    last = max((int(name.removeprefix("clone-")) for name in names if name.startswith("clone-")), default=0)
-    share_by_hand(workspace, environment, remote, f"clone-{last + 1}", f"{docstring}\n")
+    share_as_next_clone(workspace, environment, remote, [f"{docstring}\n"])
 
 
 @given(
@@ -229,14 +107,7 @@ def entry_shared_by_somebody(aoni_binary, workspace, environment, remote, branch
     last = own_records(aoni_binary, workspace, environment)[-1]
     assert last["change"]["branch"] == branch, last
     line = {"at": last["seen-at"], "seq": 1000, "record": {**last, "id": "written-by-hand", "state": state}}
-    share_by_hand(workspace, environment, remote, "somebody", json.dumps(line) + "\n")
-
-
-@given(parsers.parse('somebody has pointed the ref "{ref}" on the remote "{remote}" at a file'))
-def ref_pointed_at_file(workspace, environment, ref, remote):
-    repository = bare(workspace, remote)
-    blob = git(repository, environment, "hash-object", "-w", "--stdin", given="no commit\n").strip()
-    git(repository, environment, "update-ref", ref, blob)
+    share_by_hand(workspace, environment, remote, "somebody", [json.dumps(line) + "\n"])
 
 
 @given(parsers.parse('somebody has put a ref with no record in the place of each ref of telemetry on the remote "{remote}"'))
@@ -245,13 +116,6 @@ def refs_written_anew(workspace, environment, remote):
     assert shared
     for ref in shared:
         write_anew(workspace, environment, remote, ref)
-
-
-def write_anew(workspace, environment, remote, ref):
-    """Points the ref at a commit with no parent and no file."""
-    repository = bare(workspace, remote)
-    empty = git(repository, environment, "mktree", given="").strip()
-    git(repository, environment, "update-ref", ref, git(repository, environment, "commit-tree", "-m", "x", empty).strip())
 
 
 @given(
@@ -263,28 +127,6 @@ def write_anew(workspace, environment, remote, ref):
 def refs_gone_and_written_anew(workspace, environment, remote):
     git(bare(workspace, remote), environment, "update-ref", "-d", f"{SHARED}2026-12/clone-1")
     write_anew(workspace, environment, remote, f"{SHARED}2026-12/clone-2")
-
-
-@given(parsers.parse('the remote "{remote}" cannot be reached'))
-def remote_unreachable(workspace, remote):
-    bare(workspace, remote).rename(workspace.parent / f"{remote}-away")
-
-
-@given(parsers.parse('the remote "{remote}" refuses every push'))
-def remote_refuses(workspace, remote):
-    refuse(bare(workspace, remote) / "hooks" / "pre-receive")
-
-
-@given(parsers.parse('the clone has a hook that refuses every push to the remote "{remote}"'))
-def clone_refuses(workspace, remote):
-    """git gives the hook the name of the remote as its first argument."""
-    refuse(workspace / ".git" / "hooks" / "pre-push", f'[ "$1" = "{remote}" ] || exit 0\n')
-
-
-def refuse(hook, unless=""):
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text(f"#!/bin/sh\n{unless}exit 1\n")
-    hook.chmod(0o755)
 
 
 @given(parsers.parse('the remote "{remote}" does not answer for {seconds:d} seconds'))
@@ -361,77 +203,6 @@ def run_that_ends_within(aoni_binary, workspace, environment, arguments, seconds
     )
 
 
-def lines_held(repository, environment):
-    """Gives the lines of every file in the tree of the last commit of each ref of the remote, by ref.
-
-    A file that an earlier ref holds too is left out, as a clone that goes on under a new name takes its files along.
-    One a ref holds twice is given twice.
-    """
-    seen = set()
-    held = {}
-    for ref in refs(repository, environment):
-        assert re.fullmatch(rf"{SHARED}\d{{4}}-\d{{2}}/[^/]+", ref), ref
-        earlier = frozenset(seen)
-        held[ref] = []
-        numbers = {}
-        for entry in git(repository, environment, "ls-tree", "-r", ref).splitlines():
-            meta, path = entry.split("\t")
-            blob = meta.split()[2]
-            day, file = path.split("/")
-            numbers[day] = numbers.get(day, 0) + 1
-            assert re.fullmatch(r"\d{2}", day) and file == f"{numbers[day]:04d}.jsonl", path
-            seen.add(blob)
-            if blob not in earlier:
-                content = git(repository, environment, "cat-file", "blob", blob)
-                assert content.endswith("\n"), content
-                held[ref] += [json.loads(line) for line in content.splitlines()]
-    return held
-
-
-def remote_lines(workspace, environment, remote):
-    held = lines_held(bare(workspace, remote), environment)
-    for ref, lines in held.items():
-        assert all(sorted(line) == ["at", "record", "seq"] for line in lines), lines
-        ids = [line["record"]["id"] for line in lines]
-        assert len(set(ids)) == len(ids), f"{ref} holds a record twice: {lines}"
-    return [line for lines in held.values() for line in lines]
-
-
-def own_records(aoni_binary, clone, environment):
-    """Gives the records aoni telemetry prints in the clone."""
-    return printed_records(printed(aoni_binary, clone, environment))
-
-
-def printed(aoni_binary, clone, environment):
-    result = subprocess.run(
-        [str(aoni_binary), "telemetry"], cwd=clone, env=environment, capture_output=True, text=True
-    )
-    assert result.returncode == 0, result.stderr
-    return result
-
-
-def in_order(records):
-    return sorted(json.dumps(record) for record in records)
-
-
-@given(parsers.parse('the remote "{remote}" holds the records "aoni telemetry" prints, once each'))
-@then(parsers.parse('the remote "{remote}" holds the records "aoni telemetry" prints, once each'))
-def remote_holds_records_once(aoni_binary, workspace, environment, remote):
-    """Compares the records whole, with their keys in the order they are written."""
-    shared = [line["record"] for line in remote_lines(workspace, environment, remote)]
-    records = own_records(aoni_binary, workspace, environment)
-    assert records
-    assert in_order(shared) == in_order(records)
-
-
-@then(parsers.parse('the remote "{remote}" holds the records "aoni telemetry" prints'))
-def remote_holds_records(aoni_binary, workspace, environment, remote):
-    shared = {json.dumps(line["record"]) for line in remote_lines(workspace, environment, remote)}
-    records = own_records(aoni_binary, workspace, environment)
-    assert records
-    assert shared == {json.dumps(record) for record in records}
-
-
 @then(parsers.parse('"aoni telemetry sync" exits 2 and tells of the remote "{remote}"'))
 def sync_fails(aoni_binary, workspace, environment, remote):
     result = sync(aoni_binary, workspace, environment)
@@ -455,19 +226,6 @@ def remote_holds_records_later(aoni_binary, workspace, environment, remote):
     remote_holds_records_once(aoni_binary, workspace, environment, remote)
 
 
-@given(parsers.parse('the remote "{remote}" holds no telemetry'))
-@then(parsers.parse('the remote "{remote}" holds no telemetry'))
-def remote_holds_none(workspace, environment, remote):
-    assert refs(bare(workspace, remote), environment) == {}
-
-
-@then("the clone holds no ref of telemetry")
-def clone_holds_none(workspace, environment):
-    """Looks for any ref but those of branches, of remotes and of the changes aoni keeps."""
-    held = git(workspace, environment, "for-each-ref", "--format=%(refname)").split()
-    assert [ref for ref in held if not ref.startswith(("refs/heads/", "refs/remotes/", "refs/aoni/changes/"))] == [], held
-
-
 @then(parsers.parse('a new clone of the remote "{remote}" holds no telemetry in its refs or its files'))
 def new_clone_holds_none(workspace, environment, remote):
     clone = workspace.parent / "new"
@@ -477,24 +235,6 @@ def new_clone_holds_none(workspace, environment, remote):
     assert held == ["refs/heads/trunk", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"], held
     files = {str(path.relative_to(clone)) for path in clone.rglob("*") if path.is_file() and ".git" not in path.parts}
     assert files == {"greeting", ".shampoo/settings.toml"}, files
-
-
-@given(parsers.parse('the telemetry on the remote "{remote}" has been noted'), target_fixture="noted_refs")
-def telemetry_noted(workspace, environment, remote):
-    noted = refs(bare(workspace, remote), environment)
-    assert noted
-    return noted
-
-
-@then(parsers.parse('the telemetry on the remote "{remote}" is what was noted'))
-def telemetry_is_noted(workspace, environment, remote, noted_refs):
-    assert refs(bare(workspace, remote), environment) == noted_refs
-
-
-@then(parsers.parse('the refs of the telemetry noted on the remote "{remote}" are as they were'))
-def noted_refs_unchanged(workspace, environment, remote, noted_refs):
-    held = refs(bare(workspace, remote), environment)
-    assert {ref: held.get(ref) for ref in noted_refs} == noted_refs
 
 
 @then(parsers.parse('the telemetry on the remote "{remote}" is what was noted and one file more'))
@@ -594,24 +334,6 @@ def remote_holds_records_from(aoni_binary, workspace, environment, remote, momen
     assert sorted(remote_lines(workspace, environment, remote), key=lambda line: line["seq"]) == later
 
 
-@then(parsers.parse('nothing in the telemetry on the remote "{remote}" contains "{text}"'))
-def telemetry_does_not_contain(workspace, environment, remote, text):
-    """Reads the names of the refs and all they reach: the commits, the trees with their paths and the files."""
-    repository = bare(workspace, remote)
-    held = refs(repository, environment)
-    assert held
-    reached = git(repository, environment, "rev-list", "--objects", *held.values())
-    commits = git(repository, environment, "log", "--format=raw", *held.values())
-    lines = "".join(json.dumps(line) for line in remote_lines(workspace, environment, remote))
-    for content in (" ".join(held), reached, commits, lines):
-        assert text not in content, content
-
-
-@then(parsers.parse('nothing in the telemetry on the remote "{remote}" contains the name of the machine'))
-def telemetry_does_not_name_machine(workspace, environment, remote):
-    telemetry_does_not_contain(workspace, environment, remote, socket.gethostname())
-
-
 @then(
     parsers.parse(
         'nothing in the telemetry on the remote "{remote}" contains the name of the change in the refs of aoni '
@@ -624,22 +346,6 @@ def telemetry_does_not_name_change_as_refs(workspace, environment, remote, branc
     kept = git(workspace, environment, "for-each-ref", "--format=%(refname)", prefix).split()
     (change,) = {ref.removeprefix(prefix).split("/")[0] for ref in kept}
     telemetry_does_not_contain(workspace, environment, remote, change)
-
-
-def states_of(records, branch):
-    """Gives the states recorded of the changes of the branch, in the order of the records."""
-    return [record["state"] for record in records if record["type"] == "state-entry" and record["change"]["branch"] == branch]
-
-
-@then(parsers.re(rf'the states recorded of the branch "(?P<branch>[^"]+)" are {NAMES}'))
-def states_recorded_of(result, branch, names):
-    assert states_of(printed_records(result), branch) == re.findall(r'"([^"]+)"', names), result.stdout
-
-
-@then(parsers.re(rf'"aoni telemetry" prints the states {NAMES} of the branch "(?P<branch>[^"]+)"'))
-def states_printed_of(aoni_binary, workspace, environment, names, branch):
-    records = own_records(aoni_binary, workspace, environment)
-    assert states_of(records, branch) == re.findall(r'"([^"]+)"', names), records
 
 
 @then(parsers.parse('"aoni telemetry" prints no record of the branch "{branch}"'))
@@ -656,13 +362,3 @@ def no_record_printed_of(aoni_binary, workspace, environment, branch):
 def states_shared_of(workspace, environment, remote, branch, names):
     lines = sorted(remote_lines(workspace, environment, remote), key=lambda line: (line["at"], line["seq"]))
     assert states_of([line["record"] for line in lines], branch) == re.findall(r'"([^"]+)"', names), lines
-
-
-@then('stdout is what "aoni telemetry" prints in the other clone')
-def stdout_is_that_of_other_clone(aoni_binary, workspace, environment, result):
-    assert result.stdout == printed(aoni_binary, other_clone(workspace), environment).stdout
-
-
-@then("stdout is")
-def stdout_is(result, docstring):
-    assert result.stdout == f"{docstring}\n", result.stdout
