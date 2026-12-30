@@ -30,7 +30,7 @@ func ParseHead(branches Branches) Head {
 	switch {
 	case branches.Current == "":
 		return Detached{}
-	case slices.Contains(branches.RemoteHeads, branches.Current):
+	case slices.ContainsFunc(branches.RemoteHeads, func(head RemoteHead) bool { return head.Branch == branches.Current }):
 		return DefaultBranch{Name: branches.Current}
 	}
 	return ChangeBranch{Name: branches.Current}

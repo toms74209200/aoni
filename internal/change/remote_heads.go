@@ -2,7 +2,12 @@ package change
 
 import "strings"
 
-type RemoteHeads []string
+type RemoteHead struct {
+	Remote string
+	Branch string
+}
+
+type RemoteHeads []RemoteHead
 
 func ParseRemoteHeads(remotes string, refs string) RemoteHeads {
 	symrefs := map[string]string{}
@@ -14,7 +19,7 @@ func ParseRemoteHeads(remotes string, refs string) RemoteHeads {
 	for _, remote := range strings.Fields(remotes) {
 		prefix := "refs/remotes/" + remote + "/"
 		if branch, ok := strings.CutPrefix(symrefs[prefix+"HEAD"], prefix); ok {
-			heads = append(heads, branch)
+			heads = append(heads, RemoteHead{Remote: remote, Branch: branch})
 		}
 	}
 	return heads
