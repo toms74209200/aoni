@@ -538,9 +538,10 @@ Feature: Handing out the telemetry of the repository
     of the same branch name leaves: aoni cannot tell whose it is.
 
   An attempt aoni has recorded leaves no further record, however often aoni
-  next reads it. Another clone makes a record of its own of the same
-  attempt, and so may a machine and a container that share the repository,
-  as above. "run" and "started-at" name one attempt wherever the records
+  next reads it, and aoni telemetry prints it once, as it was recorded
+  first, also where a machine and a container that share the repository
+  both recorded it, as above. Another clone makes a record of its own of the
+  same attempt. "run" and "started-at" name one attempt wherever the records
   are put together, so those with the same two count once, as the one with
   the earliest "seen-at".
 
