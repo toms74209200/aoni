@@ -21,7 +21,7 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.Decision, error), mergePullRequest func(change.PullRequestNumber, change.MergeMethod) error, readProcess func(string) change.ProcessFiles, open func(string, string, change.Known) ledger.Ledger, changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordHappening func(string, change.ChangeName, change.Happening, ...change.Happening) error, recordOnce func(string, change.ChangeName, change.Seen) (change.Telling, error), readTelemetry func(string, change.Whose) ([]change.Event, error), openUnnamed func() (io.ReadWriteCloser, error), readReceived func() iter.Seq2[change.Received, error], overNetwork func(time.Duration) (context.Context, context.CancelFunc), readSharings func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error), sendTelemetry func(context.Context, string, string, change.Instant, time.Time, func(change.Whose) ([]change.Event, error)) change.Delivering, clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.Decision, error), mergePullRequest func(change.PullRequestNumber, change.MergeMethod) error, readProcess func(string) change.ProcessFiles, open func(string, string, change.Known) ledger.Ledger, changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordHappening func(string, change.ChangeName, change.Happening, ...change.Happening) error, recordOnce func(string, change.ChangeName, change.Seen) (change.Telling, error), readTelemetry func(string, change.Whose) ([]change.Event, error), openUnnamed func() (io.ReadWriteCloser, error), readReceived func() iter.Seq2[change.Received, error], overNetwork func(time.Duration) (context.Context, context.CancelFunc), readSharings func(context.Context, change.RemoteHeads) ([]change.RemoteSharing, error), sendTelemetry func(context.Context, string, string, change.Instant, time.Time, func(change.Whose) ([]change.Event, error)) change.Delivering, receiveTelemetry func(context.Context, string, string) change.Taking, clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
 	commonDir, topLevel = sync.OnceValues(commonDir), sync.OnceValues(topLevel)
 	snapshot := func() func() (change.ProcessFiles, error) {
 		return sync.OnceValues(func() (change.ProcessFiles, error) {
@@ -206,7 +206,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				case change.AttemptsSeen, change.ChangeMerge, change.ProcessVersion, change.TokenReading:
 				}
 				return recordOnce(dir, of, seen)
-			}, readTelemetry, openUnnamed, readReceived, overNetwork, readSharings, sendTelemetry, clearExceptions, readExceptions, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			}, readTelemetry, openUnnamed, readReceived, overNetwork, readSharings, sendTelemetry, receiveTelemetry, clearExceptions, readExceptions, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 			if unrecorded := trace(found); unrecorded != nil {
 				fmt.Fprintf(&written, "cannot record the tokens of the stop in the telemetry, which changes nothing else: %s\n", unrecorded)
 			}
@@ -310,7 +310,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		return nil
 	}
 	if strings.Join(asked, " ") == "telemetry sync" {
-		switch e := exchange(10*time.Minute, send).(type) {
+		switch e := exchange(10*time.Minute, func(ctx context.Context, dir string, remote string, since change.Instant) error {
+			err := send(ctx, dir, remote, since)
+			switch t := receiveTelemetry(ctx, dir, remote).(type) {
+			case change.TakingFailed:
+				return errors.Join(err, t.Err)
+			case change.SomeUntaken:
+				for _, ref := range t.Refs {
+					_, reportErr := fmt.Fprintf(stderr, "not received from the remote %q, as this clone holds something else there: %s\n", remote, ref)
+					err = errors.Join(err, reportErr)
+				}
+			case change.AllTaken:
+			}
+			return err
+		}).(type) {
 		case change.NobodyShares:
 			return 1, errors.New("no remote shares the telemetry: none has share-since under [telemetry] in .shampoo/settings.toml on its default branch, as this clone last fetched it")
 		case change.ExchangeFailed:
