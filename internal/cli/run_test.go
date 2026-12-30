@@ -1853,7 +1853,7 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, change.AttemptsRead, error) {
-			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By}}, change.AttemptsRead{}, nil
+			return change.MergeNow{Number: 7, Approvals: change.NoReviewers{}, By: approval.By}, change.AttemptsRead{}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1935,7 +1935,7 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, stdin: ``, wantMerged: []any{change.PullRequestNumber(7), change.SquashMerge{}}, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, change.AttemptsRead, error) {
-			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}, change.AttemptsRead{}, nil
+			return change.MergeNow{Number: 7, Approvals: change.NoReviewers{}, By: approval.By, CI: new(change.Waited(10 * time.Minute))}, change.AttemptsRead{}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {
@@ -1954,7 +1954,7 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, stdin: ``, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, change.AttemptsRead, error) {
-			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By}}, change.AttemptsRead{}, nil
+			return change.MergeNow{Number: 7, Approvals: change.NoReviewers{}, By: approval.By}, change.AttemptsRead{}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(string) ([]byte, error) {
@@ -3063,7 +3063,7 @@ func TestRun(t *testing.T) {
 		}, legacyDone: change.Undeclared{}, asked: change.Counted{}, answered: change.Counted{}, rounds: change.Counted{Entries: 1}, reviewed: change.Counted{Entries: 1}, findings: []change.LedgerRead{change.Present{Content: []byte(`{"findings":[]}`)}}, resolved: []change.Count{change.Counted{}}, approval: change.Present{Content: []byte(`{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904"}`)}, headTree: func() (string, error) {
 			return "4b825dc642cb6eb9a060e54bf8d69288fbee4904", nil
 		}, stdin: ``, wantMerged: []any{change.PullRequestNumber(7), change.SquashMerge{}}, approvedOnTrunk: func(_ string, _ change.Known, approval change.Approval) (change.Decision, change.AttemptsRead, error) {
-			return change.MergeNow{Number: 7, Merged: change.Merged{By: approval.By, Waits: change.Waits{CI: new(change.Waited(10 * time.Minute))}}}, change.AttemptsRead{}, nil
+			return change.MergeNow{Number: 7, Approvals: change.NoReviewers{}, By: approval.By, CI: new(change.Waited(10 * time.Minute))}, change.AttemptsRead{}, nil
 		}, topLevel: func() (string, error) {
 			return "/repo", nil
 		}, readSettings: func(root string) ([]byte, error) {

@@ -290,6 +290,8 @@ func TestReadCourseLaws(t *testing.T) {
 			change.RecordedReview{Outline: change.ReviewOutline{Policies: change.UntoldPolicies{}}},
 			change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
 			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
+			change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeFound{}}},
+			change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
 			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 		}},
 	}
@@ -369,7 +371,7 @@ func TestAppendFromProcesses(t *testing.T) {
 					runs = append(runs, record)
 				case change.WorkflowRun:
 					attempts = append(attempts, record)
-				case change.StateEntry, change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace:
+				case change.StateEntry, change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace, change.ChangeMerge:
 				}
 			}
 			if got := fmt.Sprintf(tt.counted, len(runs), len(attempts)); err != nil || got != tt.want {

@@ -160,7 +160,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				switch s := seen.(type) {
 				case change.Found:
 					found[of] = append(found[of], s)
-				case change.AttemptsSeen, change.TokenReading:
+				case change.AttemptsSeen, change.ChangeMerge, change.TokenReading:
 				}
 				return recordOnce(dir, of, seen)
 			}, readTelemetry, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
@@ -1879,7 +1879,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						for _, found := range sightings {
 							unrecorded = errors.Join(unrecorded, recordOnce(dir, of, found))
 						}
-						state, merges, err := decision.Settle(h.Name, func() (change.Settings, error) {
+						state, entries, merges, err := decision.Settle(h.Name, func() (change.Settings, error) {
 							file, err := settled()
 							if err != nil {
 								return change.Settings{}, err
@@ -1889,8 +1889,19 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return nil, 2, err
 						}
+						for _, entry := range entries {
+							unrecorded = errors.Join(unrecorded, recordHappening(dir, of, entry))
+						}
 						for _, merge := range merges {
-							unrecorded = errors.Join(unrecorded, recordHappening(dir, of, merge))
+							numstat, err := changedLines(c)
+							lines, untold := change.ParseChangedLines(numstat)
+							err = errors.Join(err, untold)
+							if err == nil {
+								err = recordOnce(dir, of, change.ChangeMerge{PullRequestMerge: merge, Lines: lines})
+							}
+							if err != nil {
+								untraced = errors.Join(untraced, fmt.Errorf("cannot record the merge of the pull request %d in the telemetry, which changes nothing else: %w", merge.Number, err))
+							}
 						}
 						traced := changeLedger
 						traced.Comment = func(review change.ReviewIndex, thread change.ThreadID, comment change.Comment) change.Recording {

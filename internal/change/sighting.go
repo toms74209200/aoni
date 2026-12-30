@@ -32,6 +32,7 @@ func (OnlySeen) entryTime()  {}
 
 func (Found) seen()        {}
 func (AttemptsSeen) seen() {}
+func (ChangeMerge) seen()  {}
 func (TokenReading) seen() {}
 
 func (f Found) Happenings(Course) []Happening {
@@ -51,6 +52,8 @@ func ParseFound(decision Decision, created Known, seen time.Time) ([]Found, erro
 	switch d := decision.(type) {
 	case Settled:
 		state = d.State
+	case FoundMerged:
+		state = Merged{By: d.By}
 	case MergeNow, Waiting:
 	case Untold:
 		return nil, nil

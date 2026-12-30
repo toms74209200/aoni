@@ -134,7 +134,7 @@ func ParseMeasures(facts Facts, changedLines func() (string, error), tokens *Tok
 		FailedRuns:        Tally(failed),
 		Stuck:             Tally(stops + len(divergences(read))),
 		Questions:         Tally(questions),
-		ChangedLines:      lines,
+		ChangedLines:      lines.Added + lines.Deleted,
 		LeadTime:          LeadTime(max(now.Sub(time.Unix(created.At, 0)), 0)),
 		MustThreads:       Tally(len(listed)),
 		ShiftRightThreads: Tally(shiftedRight),

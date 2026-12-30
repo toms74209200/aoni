@@ -5,6 +5,7 @@ package change_test
 import (
 	"encoding/json"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -40,6 +41,10 @@ func TestParseHappening(t *testing.T) {
 		{name: "when ParseHappening with a reply that gives a policy then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":2,"kind":"reply","severity":"must","shift-right":true,"policy":"tests"}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 2, Kind: change.TurnReply, Severity: change.MustGiven{Policy: change.PolicyID("tests")}, ShiftRight: change.ShiftedRight{}}}},
 		{name: "when ParseHappening with a resolution of a lesser severity then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":4,"kind":"resolution","severity":"nit","shift-right":false}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 4, Kind: change.TurnResolution, Severity: change.LesserSeverity("nit"), ShiftRight: change.NotShiftedRight{}}}},
 		{name: "when ParseHappening with a run of a workflow whose names JSON would escape then returns what Tell told", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","started-at":"2026-12-29T01:00:00.001Z","workflow":"b\"u'i\\ld","event":"push","run":50000000001,"conclusion":"timed_out","created-at":"2026-12-29T00:59:59.000Z","updated-at":"2026-12-29T01:01:00.000Z"}`)}, want: change.WorkflowRun{Seen: 1798506123456, CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 50000000001, Started: 1798506000001}, Workflow: `b"u'i\ld`, Event: "push", Conclusion: "timed_out", Created: 1798505999000, Updated: 1798506060000}}},
+		{name: "when ParseHappening with a merge found then returns what Tell told without reviewers", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"human"},"opened-at":"2026-12-29T01:00:00.000Z"}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByHuman{}, Merging: change.MergeFound{}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
+		{name: "when ParseHappening with a merge made with no reviewer then returns what Tell told with 0 of them", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"rule","rules":["a","b"]},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":0}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByRule{Rules: []string{"a", "b"}}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
+		{name: "when ParseHappening with a merge made with reviewers then returns what Tell told with the last approval", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"rule"},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":2,"reviewed-at":"2026-12-29T01:01:00.000Z"}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByRule{}, Merging: change.MergeMade{Approvals: change.AllApproved{Reviewers: 2, Last: 1798506060000}}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
+		{name: "when ParseHappening with a merge whose approver is not known then returns what Tell told without the approval", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z"}`)}, want: change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Seen: 1798506123456, Number: 4711, Opened: 1798506000000, Approval: change.ApprovedByUnknown{}, Merging: change.MergeFound{}}, Lines: change.ChangedLines{Added: 2, Deleted: 1}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,6 +102,16 @@ func TestParseHappeningOfNone(t *testing.T) {
 		{name: "when ParseHappening with an entry that tells nothing of it then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1}`)}},
 		{name: "when ParseHappening with a run of a workflow that was not seen then returns an error", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"started-at":"2026-12-29T01:00:00.000Z","workflow":"build","event":"push","run":1,"conclusion":"success","created-at":"2026-12-29T01:00:00.000Z","updated-at":"2026-12-29T01:00:00.000Z"}`)}},
 		{name: "when ParseHappening with a run of a workflow without its number then returns an error", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:00:00.000Z","started-at":"2026-12-29T01:00:00.000Z","workflow":"build","event":"push","conclusion":"success","created-at":"2026-12-29T01:00:00.000Z","updated-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge that is no JSON then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a merge of no pull request then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge that was not seen then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"pull-request":1,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge of no known size then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":1,"opened-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge of a pull request that was not opened then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":1,"changed-lines":{"added":2,"deleted":1}}`)}},
+		{name: "when ParseHappening with a merge of a negative number of lines then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":-2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge approved by an unknown word then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"approval":{"by":"nobody"},"opened-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge with reviewers and no time of the last approval then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":1}`)}},
+		{name: "when ParseHappening with a merge with no reviewer and a time of the last approval then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewers":0,"reviewed-at":"2026-12-29T01:01:00.000Z"}`)}},
+		{name: "when ParseHappening with a merge with a time of the last approval and no number of reviewers then returns an error", told: change.Told{Kind: "change-merge", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","pull-request":4711,"changed-lines":{"added":2,"deleted":1},"opened-at":"2026-12-29T01:00:00.000Z","reviewed-at":"2026-12-29T01:01:00.000Z"}`)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -149,6 +164,25 @@ func TestTellLaws(t *testing.T) {
 			}
 			runs, runsErr := json.Marshal([]map[string]any{{"workflowName": pick(1), "headSha": "c", "status": "completed", "conclusion": []string{"success", "timed_out"}[picks[2]%2], "event": pick(4), "databaseId": id, "createdAt": instant, "startedAt": instant, "updatedAt": instant}})
 			made = append(made, change.AttemptsSeen{At: instant, Attempts: change.ParseAttempts([]change.WorkflowName{change.WorkflowName(pick(1))}, []change.CommitID{"c"}, runs).Complete}.Happenings(change.Course{})...)
+			approval, approvalErr := json.Marshal(map[string]any{"by": "rule", "rules": []string{"r" + pick(4)}})
+			var approved change.RecordedApproval
+			approvedErr := json.Unmarshal([][]byte{approval, []byte(`{"by":"human"}`), []byte(`{}`)}[picks[2]%3], &approved)
+			reviews := []map[string]any{}
+			for reviewer := range picks[3] % 3 {
+				reviews = append(reviews, map[string]any{"user": map[string]any{"login": strconv.Itoa(int(reviewer))}, "state": "APPROVED", "commit_id": "0123456789abcdef0123456789abcdef01234567", "submitted_at": instant})
+			}
+			list, listErr := json.Marshal(reviews)
+			reviewers, reviewersErr := change.ParseReviewers("", nil, change.HeadOnward{Head: "0123456789abcdef0123456789abcdef01234567"}, list)
+			lines, linesErr := change.ParseChangedLines(fmt.Sprintf("%d\t%d\tgreeting", picks[4], picks[5]))
+			for _, decision := range []change.Decision{change.FoundMerged{Number: change.PullRequestNumber(id), Opened: instant, By: approved.By}, change.MergeNow{Number: change.PullRequestNumber(id), Opened: instant, Approvals: reviewers.(change.ReviewersApproved).Approvals, By: approved.By}} {
+				_, _, merges, err := decision.Settle("", func() (change.Settings, error) { return change.Settings{}, nil }, func() time.Time { return clock }, func(change.PullRequestNumber, change.MergeMethod) error { return nil })
+				if err != nil {
+					return false
+				}
+				for _, merge := range merges {
+					made = append(made, change.ChangeMerge{PullRequestMerge: merge, Lines: lines})
+				}
+			}
 			for _, what := range made {
 				told, err := change.Tell(what)
 				got, readErr := change.ParseHappening(told.Kind, told.Body)
@@ -156,7 +190,7 @@ func TestTellLaws(t *testing.T) {
 					return false
 				}
 			}
-			return lineErr == nil && runsErr == nil && moveErr == nil && (foundErr == nil || picks[3]%2 == 0)
+			return errors.Join(lineErr, runsErr, moveErr, approvalErr, approvedErr, listErr, reviewersErr, linesErr) == nil && (foundErr == nil || picks[3]%2 == 0)
 		}},
 		{name: "when Tell with the kinds of a course alone then returns the course that all of them give", scale: 1, law: func(picks []uint8) bool {
 			var all, ofCourse []change.Event
@@ -172,14 +206,16 @@ func TestTellLaws(t *testing.T) {
 					change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
 					change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 					change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
-				}[int(pick)%10]
+					change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeFound{}}},
+					change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
+				}[int(pick)%12]
 				event := change.Event{ID: change.EventID(strconv.Itoa(index)), What: what}
 				told, err := change.Tell(what)
 				if err != nil {
 					return false
 				}
 				all = append(all, event)
-				if told.Kind == change.KindStateEntry || told.Kind == change.KindWorkflowRun {
+				if told.Kind == change.KindStateEntry || told.Kind == change.KindWorkflowRun || told.Kind == change.KindChangeMerge {
 					ofCourse = append(ofCourse, event)
 				}
 			}

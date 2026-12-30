@@ -14,6 +14,7 @@ func (SettledFinding) happening()  {}
 func (DisputedFinding) happening() {}
 func (ThreadTrace) happening()     {}
 func (WorkflowRun) happening()     {}
+func (ChangeMerge) happening()     {}
 
 func (c CheckRun) Happened() Instant        { return c.Started }
 func (s StateEntry) Happened() Instant      { return s.Seen }
@@ -23,3 +24,4 @@ func (s SettledFinding) Happened() Instant  { return s.At }
 func (d DisputedFinding) Happened() Instant { return d.At }
 func (t ThreadTrace) Happened() Instant     { return t.At }
 func (w WorkflowRun) Happened() Instant     { return w.Seen }
+func (m ChangeMerge) Happened() Instant     { return m.Seen }

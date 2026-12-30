@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"time"
 )
 
 //sumtype:decl
@@ -27,7 +26,19 @@ type AwaitingReviewers struct {
 }
 
 type ReviewersApproved struct {
-	Review *Waited
+	Approvals Approvals
+}
+
+//sumtype:decl
+type Approvals interface {
+	approvals()
+}
+
+type NoReviewers struct{}
+
+type AllApproved struct {
+	Reviewers Tally
+	Last      Instant
 }
 
 type RequestedChange struct {
@@ -41,7 +52,7 @@ type reviewVerdict interface {
 }
 
 type approvingVerdict struct {
-	Submitted time.Time
+	Submitted Instant
 }
 
 type requestingVerdict struct {
@@ -53,10 +64,13 @@ func (ChangesRequested) reviewers()  {}
 func (AwaitingReviewers) reviewers() {}
 func (ReviewersApproved) reviewers() {}
 
+func (NoReviewers) approvals() {}
+func (AllApproved) approvals() {}
+
 func (approvingVerdict) reviewVerdict()  {}
 func (requestingVerdict) reviewVerdict() {}
 
-func ParseReviewers(author string, requested []string, onward HeadOnward, opened time.Time, list []byte) (Reviewers, error) {
+func ParseReviewers(author string, requested []string, onward HeadOnward, list []byte) (Reviewers, error) {
 	names := slices.Clone(requested)
 	verdicts := map[string]reviewVerdict{}
 	decoder := json.NewDecoder(bytes.NewReader(list))
@@ -66,10 +80,10 @@ func ParseReviewers(author string, requested []string, onward HeadOnward, opened
 				Login string `json:"login"`
 				Type  string `json:"type"`
 			} `json:"user"`
-			Body        string    `json:"body"`
-			State       string    `json:"state"`
-			CommitID    *string   `json:"commit_id"`
-			SubmittedAt time.Time `json:"submitted_at"`
+			Body        string  `json:"body"`
+			State       string  `json:"state"`
+			CommitID    *string `json:"commit_id"`
+			SubmittedAt Instant `json:"submitted_at"`
 		}
 		err := decoder.Decode(&page)
 		if errors.Is(err, io.EOF) {
@@ -115,7 +129,7 @@ func ParseReviewers(author string, requested []string, onward HeadOnward, opened
 	}
 	var changes []requestingVerdict
 	var waiting []string
-	var approved []time.Time
+	var approved []Instant
 	for _, name := range names {
 		switch v := verdicts[name].(type) {
 		case approvingVerdict:
@@ -138,8 +152,7 @@ func ParseReviewers(author string, requested []string, onward HeadOnward, opened
 		return AwaitingReviewers{First: waiting[0], Rest: waiting[1:]}, nil
 	}
 	if len(approved) == 0 {
-		return ReviewersApproved{}, nil
+		return ReviewersApproved{Approvals: NoReviewers{}}, nil
 	}
-	waited := Waited(max(slices.MaxFunc(approved, time.Time.Compare).Sub(opened), 0))
-	return ReviewersApproved{Review: &waited}, nil
+	return ReviewersApproved{Approvals: AllApproved{Reviewers: Tally(len(approved)), Last: slices.Max(approved)}}, nil
 }
