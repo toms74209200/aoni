@@ -48,7 +48,8 @@ func (m Mirror) Refspecs() string {
 	var refspecs strings.Builder
 	fmt.Fprintf(&refspecs, "refs/aoni/remotes/%s/*:refs/aoni/telemetry/*\n", m.remote)
 	for _, ref := range m.refs {
-		if ref.There == Tip(AtNoCommit{}) && ref.Held != Tip(AtNoCommit{}) {
+		_, archive := ParseTelemetryName(ref.Name).(ArchiveName)
+		if ref.Held != Tip(AtNoCommit{}) && ref.There != ref.Held && (archive || ref.There == Tip(AtNoCommit{})) {
 			fmt.Fprintf(&refspecs, "^refs/aoni/remotes/%s/%s\n", m.remote, strings.TrimPrefix(ref.Name, "refs/aoni/telemetry/"))
 		}
 	}
