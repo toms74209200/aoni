@@ -67,11 +67,14 @@ type EveryChange struct{}
 
 type CourseOf ChangeName
 
+type LatestEvent struct{}
+
 func (AlreadyTold) telling() {}
 func (News) telling()        {}
 
 func (EveryChange) whose() {}
 func (CourseOf) whose()    {}
+func (LatestEvent) whose() {}
 
 func (r Record) MarshalJSON() ([]byte, error) {
 	told, err := Tell(r.What)
@@ -145,9 +148,6 @@ func ParseHistory(recorded []Event) History {
 			history.Records = append(history.Records, Record{ID: event.ID, Change: name, What: event.What})
 		}
 	}
-	slices.SortStableFunc(history.Records, func(a, b Record) int {
-		return int(a.What.Happened() - b.What.Happened())
-	})
 	return history
 }
 

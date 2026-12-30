@@ -73,16 +73,19 @@ Feature: Sharing the telemetry of a project through git
   file for each sending, <day>/<number>.jsonl, numbered from 0001 each day,
   such as 29/0001.jsonl. Each sending adds one commit with one file more, on
   the commit before it. The commits are by "aoni", with no address, in UTC,
-  whoever runs aoni. Each line of a file is one record, as a JSON object:
+  whoever runs aoni. The message of a commit names the file it adds and says,
+  for the clone that sent it, from which day on and through which of its
+  records the remote has them. Each line of a file is one record, as a JSON
+  object:
   - "at": the time the record comes by in aoni telemetry, written as there
   - "seq": the place of the record in the order this clone recorded its own,
     counted from 1 over every kind
   - "record": the record, as aoni telemetry prints it
 
   A reader takes every line of every file in the tree of the last commit of
-  every ref there, and needs neither the names of the files nor the commits
-  before. No branch and no tag points at them, so an ordinary clone or fetch
-  does not take them and no file of them is in a working tree.
+  every ref there, and needs neither the names of the files nor the messages
+  nor the commits before. No branch and no tag points at them, so an ordinary
+  clone or fetch does not take them and no file of them is in a working tree.
 
   aoni only adds, but for the one command that archives, aoni telemetry
   archive (telemetry-archive.feature): it deletes the ref of a month that is
@@ -214,7 +217,6 @@ Feature: Sharing the telemetry of a project through git
   - That the order of records of two machines is the order they happened in,
     as each has a clock of its own.
 
-  @skip
   @sha:adb0621efcbc
   Scenario Outline: An aoni next that finds the change approved or ended shares every record of the repository
     Given a git repository on the branch "add-greeting"
@@ -240,7 +242,6 @@ Feature: Sharing the telemetry of a project through git
       | the change has been approved                    | PR        |
       | the human's choice to abandon has been recorded | Abandoned |
 
-  @skip
   @sha:292ebf60e847
   Scenario: The merge an aoni next comes to after a wait is shared with the records before it
     Given a git repository on the branch "add-greeting"
@@ -259,7 +260,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the remote "origin" was sent telemetry once
 
-  @skip
   @sha:e69b0c19a3ba
   Scenario Outline: Only a command that asks for it reaches the network before the approval
     Given a git repository on the branch "add-greeting"
@@ -285,7 +285,6 @@ Feature: Sharing the telemetry of a project through git
       | hook task  |
       | telemetry  |
 
-  @skip
   @sha:6a2ad1472dbd
   Scenario Outline: A project that has not turned sharing on sends nothing and receives nothing
     Given a git repository on the branch "add-greeting"
@@ -313,7 +312,6 @@ Feature: Sharing the telemetry of a project through git
       | no settings file                       |
       | settings that say nothing of telemetry |
 
-  @skip
   @sha:dde3632a82c0
   Scenario: Settings that are not on the default branch turn nothing on
     Given a git repository on the branch "add-greeting"
@@ -339,7 +337,6 @@ Feature: Sharing the telemetry of a project through git
     And the telemetry on the remote "origin" is what was noted
     And "aoni telemetry" prints no record of the branch "add-farewell"
 
-  @skip
   @sha:172cda1d13c1
   Scenario: A clone that knows no default branch of the remote shares nothing with it
     Given a git repository on the branch "add-greeting"
@@ -358,7 +355,6 @@ Feature: Sharing the telemetry of a project through git
     And the telemetry on the remote "origin" is what was noted
     And "aoni telemetry" prints no record of the branch "add-farewell"
 
-  @skip
   @sha:7536160e79a5
   Scenario: Records are shared with each remote whose default branch turns it on, and with no other
     Given a git repository on the branch "add-greeting"
@@ -380,7 +376,6 @@ Feature: Sharing the telemetry of a project through git
     And the telemetry on the remote "origin" is what was noted
     And "aoni telemetry" prints no record of the branch "add-thanks"
 
-  @skip
   @sha:bde83bbe5956
   Scenario: Records are received from each remote that shares
     Given a git repository on the branch "add-greeting"
@@ -399,7 +394,6 @@ Feature: Sharing the telemetry of a project through git
     And "aoni telemetry" prints the states "Scoping" of the branch "add-thanks"
     And "aoni telemetry" prints the states "Scoping" and "Editing" of the branch "add-farewell"
 
-  @skip
   @sha:f27aa8574322
   Scenario Outline: A remote that fails keeps nothing from being sent to another or received from it
     Given a git repository on the branch "add-greeting"
@@ -423,7 +417,6 @@ Feature: Sharing the telemetry of a project through git
       | the remote "origin" cannot be reached                                     |
       | the default branch of the remote "origin" shares the telemetry since true |
 
-  @skip
   @sha:b1cb97f1a904
   Scenario Outline: A day that is no date shares nothing and changes nothing else
     Given a git repository on the branch "add-greeting"
@@ -455,7 +448,6 @@ Feature: Sharing the telemetry of a project through git
       | "2026-12-01"         |
       | 2026-12-01T00:00:00Z |
 
-  @skip
   @sha:3238f7fcf990
   Scenario: Records from the day sharing starts on are shared, and those from before it stay on the machine
     Given a git repository on the branch "add-greeting"
@@ -472,7 +464,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints from "2026-12-01T00:00:00.000Z" on, once each, with their places among all it prints
     And the states recorded in the telemetry on the remote "origin" for the branch "add-greeting" are "AgentReview" and "HumanReview"
 
-  @skip
   @sha:6a6647da99ae
   Scenario: Each remote gets the records from its own day on, and those from before it once it gives an earlier one
     Given a git repository on the branch "add-greeting"
@@ -489,7 +480,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the remote "upstream" holds the records "aoni telemetry" prints, once each
 
-  @skip
   @sha:de08c2078489
   Scenario: Turning sharing off stops the sending and the receiving and leaves what was shared
     Given a git repository on the branch "add-greeting"
@@ -516,7 +506,6 @@ Feature: Sharing the telemetry of a project through git
     And "aoni telemetry" prints the states "Scoping", "Editing", "AgentReview", "HumanReview" and "PR" of the branch "add-greeting"
     And "aoni telemetry" prints no record of the branch "add-thanks"
 
-  @skip
   @sha:26285db77ce3
   Scenario: What is shared names nobody and holds nothing anyone wrote
     Given a git repository on the branch "add-greeting"
@@ -536,7 +525,6 @@ Feature: Sharing the telemetry of a project through git
     And nothing in the telemetry on the remote "origin" contains the name of the machine
     And nothing in the telemetry on the remote "origin" contains the name of the change in the refs of aoni on the branch "add-greeting"
 
-  @skip
   @sha:e2da032c6e42
   Scenario: Shared telemetry reaches neither an ordinary clone nor a working tree
     Given a git repository on the branch "add-greeting"
@@ -547,7 +535,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And a new clone of the remote "origin" holds no telemetry in its refs or its files
 
-  @skip
   @sha:71a054e51961
   Scenario: A later sending adds one file with the new records and leaves the others as they were
     Given a git repository on the branch "add-greeting"
@@ -561,7 +548,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the telemetry on the remote "origin" is what was noted and one file more
 
-  @skip
   @sha:8e7417f54389
   Scenario: A clone with no new record sends nothing
     Given a git repository on the branch "add-greeting"
@@ -574,7 +560,6 @@ Feature: Sharing the telemetry of a project through git
     And stderr is empty
     And the telemetry on the remote "origin" is what was noted
 
-  @skip
   @sha:75b951e5ac1b
   Scenario: An aoni next run again with no new record asks the remote for nothing
     Given a git repository on the branch "add-greeting"
@@ -593,7 +578,7 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
-  @sha:d3f3c4b1419c
+  @sha:f191f91556cb
   Scenario: Each record goes with the time it comes by and its place in the order the clone recorded them
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
@@ -612,9 +597,8 @@ Feature: Sharing the telemetry of a project through git
     When the agent runs "aoni telemetry sync"
     Then the exit code is 0
     And each record on the remote "origin" has the time it comes by and its place in the order "aoni telemetry" prints
-    And the records on the remote "origin" are of the kinds "check-run", "state-entry", "token-usage", "agent-review", "finding-settlement", "finding-dispute" and "thread-entry"
+    And the records on the remote "origin" are of the kinds "process-version", "check-run", "state-entry", "token-usage", "agent-review", "finding-settlement", "finding-dispute" and "thread-entry"
 
-  @skip
   @sha:f91ff399388f
   Scenario: Several clones that share at the same time each leave all their records
     Given a git repository on the branch "add-greeting"
@@ -626,7 +610,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the remote "origin" holds the records these clones had, once each
 
-  @skip
   @sha:fa7678c50d6e
   Scenario: Commands that share at the same time in two worktrees write one ref
     Given a git repository on the branch "add-greeting"
@@ -641,7 +624,6 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
     And the remote "origin" holds the telemetry in 1 ref
 
-  @skip
   @sha:faece9b6b533
   Scenario: A clone and its copy both go on sharing
     Given a git repository on the branch "add-greeting"
@@ -657,7 +639,6 @@ Feature: Sharing the telemetry of a project through git
     And the states recorded in the telemetry on the remote "origin" for the branch "add-greeting" are "Scoping", "Editing" and "AgentReview"
     And the states recorded in the telemetry on the remote "origin" for the branch "add-farewell" are "Scoping" and "Editing"
 
-  @skip
   @sha:092561c214f1
   Scenario Outline: A failure to share changes neither the exit code nor what aoni next prints, and the records are shared later
     Given a git repository on the branch "add-greeting"
@@ -682,7 +663,6 @@ Feature: Sharing the telemetry of a project through git
       | the remote "origin" refuses every push                              |
       | the clone has a hook that refuses every push to the remote "origin" |
 
-  @skip
   @sha:da50e9109f43
   Scenario: Remotes that do not answer hold aoni next no longer than the limit in all
     Given a git repository on the branch "add-greeting"
@@ -700,7 +680,6 @@ Feature: Sharing the telemetry of a project through git
     And stderr contains "origin"
     And stderr contains "upstream"
 
-  @skip
   @sha:d9bb5492c68b
   Scenario: Work on another change goes on, and is recorded, while aoni next waits for the remote
     Given a git repository on the branch "add-greeting"
@@ -717,7 +696,6 @@ Feature: Sharing the telemetry of a project through git
     And "aoni next" still waits for the remote
     And "aoni telemetry" prints the states "Scoping" and "Editing" of the branch "add-farewell"
 
-  @skip
   @sha:789aae961353
   Scenario: The records of a clone deleted from the remote come back with its next ones
     Given a git repository on the branch "add-greeting"
@@ -732,7 +710,6 @@ Feature: Sharing the telemetry of a project through git
     Then the exit code is 0
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
-  @skip
   @sha:6dcc618865b4
   Scenario Outline: A ref somebody else changed is left as it is, and its clone shares all its records again beside it
     Given a git repository on the branch "add-greeting"
@@ -754,7 +731,6 @@ Feature: Sharing the telemetry of a project through git
       | a file                                  |
       | a tag of a file                         |
 
-  @skip
   @sha:042b8d736035
   Scenario: Clones that hold the same records print the same, in whatever order they received them
     Given a git repository on the branch "add-greeting"
@@ -775,7 +751,6 @@ Feature: Sharing the telemetry of a project through git
     And the states recorded of the branch "add-farewell" are "Scoping" and "Editing"
     And the states recorded of the branch "add-greeting" are "Scoping", "Editing" and "AgentReview"
 
-  @skip
   @sha:194190726b99
   Scenario: aoni telemetry prints what the clone holds and reaches no network
     Given a git repository on the branch "add-greeting"
@@ -791,7 +766,6 @@ Feature: Sharing the telemetry of a project through git
     And the states recorded of the branch "add-farewell" are "Scoping" and "Editing"
     And stdout does not contain "add-thanks"
 
-  @skip
   @sha:eb85d6ee52c5
   Scenario: Records of the same time come by their number in their clone, then by their id
     Given a git repository on the branch "add-greeting"
@@ -821,7 +795,6 @@ Feature: Sharing the telemetry of a project through git
       {"id":"D","type":"state-entry"}
       """
 
-  @skip
   @sha:fae4b789bdd3
   Scenario: A record received several times is printed once, the first in the order when its lines differ
     Given a git repository on the branch "add-greeting"
@@ -849,7 +822,6 @@ Feature: Sharing the telemetry of a project through git
       {"id":"B","type":"state-entry","state":"PR"}
       """
 
-  @skip
   @sha:373d96270620
   Scenario: A record of a kind or with a field aoni does not know is printed as it came
     Given a git repository on the branch "add-greeting"
@@ -871,7 +843,6 @@ Feature: Sharing the telemetry of a project through git
       {"id":"C","type":"state-entry","state":"Resting","weather":"rain"}
       """
 
-  @skip
   @sha:1425ba03eedc
   Scenario: A record received keeps the id of its change, though the record that id names was never received
     Given a git repository on the branch "add-greeting"
@@ -891,7 +862,6 @@ Feature: Sharing the telemetry of a project through git
       {"id":"C","type":"state-entry","change":{"branch":"add-farewell","id":"A"}}
       """
 
-  @skip
   @sha:e614e4bae40d
   Scenario Outline: A line that is no record is left out, and the others are printed
     Given a git repository on the branch "add-greeting"
@@ -927,7 +897,6 @@ Feature: Sharing the telemetry of a project through git
       | {"at":"2026-12-29T01:02:03.005Z","seq":2,"record":{"id":7,"type":"state-entry"}}     |
       | {"at":"2026-12-29T01:02:03.005Z","seq":2,"record":{"id":"B"}}                        |
 
-  @skip
   @sha:d817a7b4070d
   Scenario: A ref of telemetry that points at no commit is left out, and the others are printed
     Given a git repository on the branch "add-greeting"
@@ -946,7 +915,6 @@ Feature: Sharing the telemetry of a project through git
       {"id":"A","type":"state-entry"}
       """
 
-  @skip
   @sha:b94c3f3b9d6b
   Scenario: A record received is never taken for one of this machine
     Given a git repository on the branch "add-greeting"
@@ -959,7 +927,6 @@ Feature: Sharing the telemetry of a project through git
     Then the exit code is 0
     And the states recorded of the branch "add-greeting" are "Scoping", "Editing", "AgentReview" and "AgentReview"
 
-  @skip
   @sha:dd6f5cad56ee
   Scenario Outline: A clone keeps what it received when the remote no longer has it, and receives the rest
     Given a git repository on the branch "add-greeting"
@@ -995,7 +962,6 @@ Feature: Sharing the telemetry of a project through git
       | a file                                  |
       | a tag of a file                         |
 
-  @skip
   @sha:6efd1172956c
   Scenario: A ref that pointed at no commit for a while is received once it points at one again
     Given a git repository on the branch "add-greeting"
@@ -1024,7 +990,6 @@ Feature: Sharing the telemetry of a project through git
       """
     And stdout is what "aoni telemetry" prints in the other clone
 
-  @skip
   @sha:3966d76d2dfc
   Scenario Outline: A clone of any kind shares its records and holds all it received with no network
     Given a git repository on the branch "add-greeting"
@@ -1048,7 +1013,6 @@ Feature: Sharing the telemetry of a project through git
       | --depth=1          |
       | --filter=blob:none |
 
-  @skip
   @sha:f2d75b166e29
   Scenario: Records that cannot be read are aoni telemetry sync's own failure
     Given a git repository on the branch "add-greeting"

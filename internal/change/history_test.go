@@ -90,16 +90,14 @@ func TestParseHistory(t *testing.T) {
 		want     []Record
 	}{
 		{name: "when ParseHistory with nothing recorded then returns no record", want: []Record{}},
-		{name: "when ParseHistory with events recorded out of order then returns them oldest first with those of the same time as recorded", recorded: []Event{
+		{name: "when ParseHistory with events whose times go back then returns the records in the order recorded", recorded: []Event{
 			{ID: "D4", Change: ChangeName{Branch: "b", ID: "c0"}, What: CheckRun{Started: 2000}},
 			{ID: "C3", Change: ChangeName{Branch: "b", ID: "c0"}, What: StateEntry{State: "Editing", Seen: 1000, Entered: OnlySeen{}}},
-			{ID: "B2", Change: ChangeName{Branch: "b", ID: "c0"}, What: CheckRun{Started: 1000}},
 			{ID: "A1", Change: ChangeName{Branch: "b", ID: "c0"}, What: ThreadTrace{At: 0}},
 		}, want: []Record{
-			{ID: "A1", Change: ToldChange{Branch: "b", ID: "D4"}, What: ThreadTrace{At: 0}},
-			{ID: "C3", Change: ToldChange{Branch: "b", ID: "D4"}, What: StateEntry{State: "Editing", Seen: 1000, Entered: OnlySeen{}}},
-			{ID: "B2", Change: ToldChange{Branch: "b", ID: "D4"}, What: CheckRun{Started: 1000}},
 			{ID: "D4", Change: ToldChange{Branch: "b", ID: "D4"}, What: CheckRun{Started: 2000}},
+			{ID: "C3", Change: ToldChange{Branch: "b", ID: "D4"}, What: StateEntry{State: "Editing", Seen: 1000, Entered: OnlySeen{}}},
+			{ID: "A1", Change: ToldChange{Branch: "b", ID: "D4"}, What: ThreadTrace{At: 0}},
 		}},
 		{name: "when ParseHistory with changes of one branch and of one id then returns each named by its own first event", recorded: []Event{
 			{ID: "A1", Change: ChangeName{Branch: "a", ID: "c0"}, What: CheckRun{}},
@@ -231,12 +229,10 @@ func TestParseHistoryLaws(t *testing.T) {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			return reflect.DeepEqual(ParseHistory(slices.Concat(a, b, a, c, b, b, a)), ParseHistory(slices.Concat(a, b, c)))
 		}},
-		{name: "when ParseHistory with more events than before then returns every record it did before unchanged", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with more events than before then returns the records it did before as the first of all", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
-			later := ParseHistory(slices.Concat(a, b, c)).Records
-			return !slices.ContainsFunc(ParseHistory(a).Records, func(before Record) bool {
-				return !slices.ContainsFunc(later, func(record Record) bool { return reflect.DeepEqual(record, before) })
-			})
+			before, later := ParseHistory(a).Records, ParseHistory(slices.Concat(a, b, c)).Records
+			return len(before) <= len(later) && reflect.DeepEqual(before, later[:len(before)])
 		}},
 		{name: "when ParseHistory with the events of one change alone then returns the course it has among all", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}, {Branch: "b", ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]

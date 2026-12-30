@@ -27,7 +27,10 @@ const helpText = `Usage: aoni <command> [args]
                               the entries of the threads of HumanReview,
                               the runs of the workflows of CI, the merges
                               of the changes and the versions of the process
-                              they were worked under as JSON Lines
+                              they were worked under as JSON Lines, with
+                              those received from other clones
+  aoni telemetry sync         Send the telemetry of this clone to the remotes
+                              that share it and receive that of the others
   aoni init                   Write the recommended settings into .shampoo/ (JSON stdin)
   aoni version                Print the version (also -v, --version)
   aoni help                   Print what commands do (also -h, --help)
