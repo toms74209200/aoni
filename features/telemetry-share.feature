@@ -578,6 +578,7 @@ Feature: Sharing the telemetry of a project through git
     And the remote "origin" holds the records "aoni telemetry" prints, once each
 
   @skip
+  @sha:f191f91556cb
   Scenario: Each record goes with the time it comes by and its place in the order the clone recorded them
     Given a git repository on the branch "add-greeting"
     And the default branch of the remote "origin" shares the telemetry since 2026-12-01
