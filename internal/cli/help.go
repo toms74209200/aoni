@@ -31,6 +31,9 @@ const helpText = `Usage: aoni <command> [args]
                               those received from other clones
   aoni telemetry sync         Send the telemetry of this clone to the remotes
                               that share it and receive that of the others
+  aoni telemetry archive      Put the telemetry the remotes hold of each past
+                              month together in one ref, which deletes the
+                              refs it was in there
   aoni init                   Write the recommended settings into .shampoo/ (JSON stdin)
   aoni version                Print the version (also -v, --version)
   aoni help                   Print what commands do (also -h, --help)
