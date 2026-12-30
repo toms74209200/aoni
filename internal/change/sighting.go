@@ -31,6 +31,7 @@ func (EnteredAt) entryTime() {}
 func (OnlySeen) entryTime()  {}
 
 func (Found) seen()        {}
+func (AttemptsSeen) seen() {}
 func (TokenReading) seen() {}
 
 func (f Found) Happenings(Course) []Happening {

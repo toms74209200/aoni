@@ -39,6 +39,7 @@ func TestParseHappening(t *testing.T) {
 		{name: "when ParseHappening with a comment then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"2026-12-29T01:02:03.456Z","review":2,"thread":3,"entry":1,"kind":"comment"}`)}, want: change.ThreadTrace{At: 1798506123456, Review: 2, Thread: 3, Entry: change.CommentOutline{}}},
 		{name: "when ParseHappening with a reply that gives a policy then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":2,"kind":"reply","severity":"must","shift-right":true,"policy":"tests"}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 2, Kind: change.TurnReply, Severity: change.MustGiven{Policy: change.PolicyID("tests")}, ShiftRight: change.ShiftedRight{}}}},
 		{name: "when ParseHappening with a resolution of a lesser severity then returns what Tell told", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":4,"kind":"resolution","severity":"nit","shift-right":false}`)}, want: change.ThreadTrace{Thread: 1, Entry: change.TurnOutline{Position: 4, Kind: change.TurnResolution, Severity: change.LesserSeverity("nit"), ShiftRight: change.NotShiftedRight{}}}},
+		{name: "when ParseHappening with a run of a workflow whose names JSON would escape then returns what Tell told", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:02:03.456Z","started-at":"2026-12-29T01:00:00.001Z","workflow":"b\"u'i\\ld","event":"push","run":50000000001,"conclusion":"timed_out","created-at":"2026-12-29T00:59:59.000Z","updated-at":"2026-12-29T01:01:00.000Z"}`)}, want: change.WorkflowRun{Seen: 1798506123456, CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 50000000001, Started: 1798506000001}, Workflow: `b"u'i\ld`, Event: "push", Conclusion: "timed_out", Created: 1798505999000, Updated: 1798506060000}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -64,6 +65,7 @@ func TestParseHappeningOfNone(t *testing.T) {
 		{name: "when ParseHappening with a settlement that is no JSON then returns an error", told: change.Told{Kind: "finding-settlement", Body: jsontext.Value(`not JSON`)}},
 		{name: "when ParseHappening with a dispute that is no JSON then returns an error", told: change.Told{Kind: "finding-dispute", Body: jsontext.Value(`not JSON`)}},
 		{name: "when ParseHappening with an entry of a thread that is no JSON then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`not JSON`)}},
+		{name: "when ParseHappening with a run of a workflow that is no JSON then returns an error", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`not JSON`)}},
 		{name: "when ParseHappening with no known type then returns an error", told: change.Told{Kind: "tokens", Body: jsontext.Value(`{}`)}},
 		{name: "when ParseHappening with no type then returns an error", told: change.Told{Body: jsontext.Value(`{}`)}},
 		{name: "when ParseHappening with a time that is none then returns an error", told: change.Told{Kind: "state-entry", Body: jsontext.Value(`{"seen-at":"yesterday","state":"Editing"}`)}},
@@ -93,6 +95,8 @@ func TestParseHappeningOfNone(t *testing.T) {
 		{name: "when ParseHappening with an entry of the thread 0 then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":0,"entry":1,"kind":"comment"}`)}},
 		{name: "when ParseHappening with an entry of an unknown kind then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1,"entry":2,"kind":"filing"}`)}},
 		{name: "when ParseHappening with an entry that tells nothing of it then returns an error", told: change.Told{Kind: "thread-entry", Body: jsontext.Value(`{"recorded-at":"1970-01-01T00:00:00.000Z","review":0,"thread":1}`)}},
+		{name: "when ParseHappening with a run of a workflow that was not seen then returns an error", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"started-at":"2026-12-29T01:00:00.000Z","workflow":"build","event":"push","run":1,"conclusion":"success","created-at":"2026-12-29T01:00:00.000Z","updated-at":"2026-12-29T01:00:00.000Z"}`)}},
+		{name: "when ParseHappening with a run of a workflow without its number then returns an error", told: change.Told{Kind: "workflow-run", Body: jsontext.Value(`{"seen-at":"2026-12-29T01:00:00.000Z","started-at":"2026-12-29T01:00:00.000Z","workflow":"build","event":"push","conclusion":"success","created-at":"2026-12-29T01:00:00.000Z","updated-at":"2026-12-29T01:00:00.000Z"}`)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,6 +147,8 @@ func TestTellLaws(t *testing.T) {
 			if resolutionErr == nil {
 				made = append(made, change.SettledFinding{At: instant, Resolution: resolution}, change.DisputedFinding{At: instant, ID: resolution.ID})
 			}
+			runs, runsErr := json.Marshal([]map[string]any{{"workflowName": pick(1), "headSha": "c", "status": "completed", "conclusion": []string{"success", "timed_out"}[picks[2]%2], "event": pick(4), "databaseId": id, "createdAt": instant, "startedAt": instant, "updatedAt": instant}})
+			made = append(made, change.AttemptsSeen{At: instant, Attempts: change.ParseAttempts([]change.WorkflowName{change.WorkflowName(pick(1))}, []change.CommitID{"c"}, runs).Complete}.Happenings(change.Course{})...)
 			for _, what := range made {
 				told, err := change.Tell(what)
 				got, readErr := change.ParseHappening(told.Kind, told.Body)
@@ -150,7 +156,7 @@ func TestTellLaws(t *testing.T) {
 					return false
 				}
 			}
-			return lineErr == nil && moveErr == nil && (foundErr == nil || picks[3]%2 == 0)
+			return lineErr == nil && runsErr == nil && moveErr == nil && (foundErr == nil || picks[3]%2 == 0)
 		}},
 		{name: "when Tell with the kinds of a course alone then returns the course that all of them give", scale: 1, law: func(picks []uint8) bool {
 			var all, ofCourse []change.Event
@@ -164,14 +170,16 @@ func TestTellLaws(t *testing.T) {
 					change.SettledFinding{Resolution: change.Resolution{ID: 1, Settlement: change.Accepted{}}},
 					change.RecordedReview{Outline: change.ReviewOutline{Policies: change.UntoldPolicies{}}},
 					change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
-				}[int(pick)%8]
+					change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
+					change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
+				}[int(pick)%10]
 				event := change.Event{ID: change.EventID(strconv.Itoa(index)), What: what}
 				told, err := change.Tell(what)
 				if err != nil {
 					return false
 				}
 				all = append(all, event)
-				if told.Kind == change.KindStateEntry {
+				if told.Kind == change.KindStateEntry || told.Kind == change.KindWorkflowRun {
 					ofCourse = append(ofCourse, event)
 				}
 			}

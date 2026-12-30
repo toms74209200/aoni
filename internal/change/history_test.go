@@ -25,7 +25,10 @@ func TestCourseThen(t *testing.T) {
 		{name: "when Then with the last state entered at another time then returns News as the change had left it", course: Course{states: []StateEntry{{State: "Editing", Seen: 2, Entered: OnlySeen{}}}}, what: StateEntry{State: "Editing", Seen: 3, Entered: EnteredAt(3)}, want: News{Course: Course{states: []StateEntry{{State: "Editing", Seen: 2, Entered: OnlySeen{}}, {State: "Editing", Seen: 3, Entered: EnteredAt(3)}}}}},
 		{name: "when Then with a move into the last state by a clock behind that of its sighting then returns News as the two are not compared", course: Course{states: []StateEntry{{State: "Editing", Seen: 11, Entered: OnlySeen{}}}}, what: StateEntry{State: "Editing", Seen: 10, Entered: EnteredAt(10)}, want: News{Course: Course{states: []StateEntry{{State: "Editing", Seen: 11, Entered: OnlySeen{}}, {State: "Editing", Seen: 10, Entered: EnteredAt(10)}}}}},
 		{name: "when Then with a last state that is a word for none then returns News", course: Course{states: []StateEntry{{State: "editing", Entered: OnlySeen{}}}}, what: StateEntry{State: "Editing", Seen: 2, Entered: OnlySeen{}}, want: News{Course: Course{states: []StateEntry{{State: "editing", Entered: OnlySeen{}}, {State: "Editing", Seen: 2, Entered: OnlySeen{}}}}}},
-		{name: "when Then with a run of a check then returns News with the course as it was", course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}}, what: CheckRun{}, want: News{Course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}}}},
+		{name: "when Then with an attempt not seen before then returns News with it in the course", course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}, attempts: []AttemptID{{Run: 1, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 1}}}, want: News{Course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}, attempts: []AttemptID{{Run: 1, Started: 1}, {Run: 2, Started: 1}}}}},
+		{name: "when Then with a run started again then returns News with the attempt in the course", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 3}}}, want: News{Course: Course{attempts: []AttemptID{{Run: 2, Started: 1}, {Run: 2, Started: 3}}}}},
+		{name: "when Then with an attempt seen before then returns AlreadyTold", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}, {Run: 1, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 1}}}, want: AlreadyTold{}},
+		{name: "when Then with a run of a check then returns News with the course as it was", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}, what: CheckRun{}, want: News{Course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -39,18 +42,21 @@ func TestCourseThen(t *testing.T) {
 func TestCourseThenLaws(t *testing.T) {
 	tests := []struct {
 		name  string
-		one   StateEntry
-		other StateEntry
+		one   Happening
+		other Happening
 	}{
 		{name: "when Then with two courses told on from the same one then returns neither changed by the other", one: StateEntry{State: "Editing", Entered: EnteredAt(0)}, other: StateEntry{State: "PR", Entered: EnteredAt(0)}},
+		{name: "when Then with two attempts told on from the same course then returns neither changed by the other", one: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: -1}}}, other: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: -2}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			property := func(states []uint8) bool {
 				course := Course{}
 				for index := range states {
-					if news, is := course.Then(StateEntry{Seen: Instant(index), Entered: EnteredAt(index)}).(News); is {
-						course = news.Course
+					for _, what := range []Happening{StateEntry{Seen: Instant(index), Entered: EnteredAt(index)}, WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: RunID(index)}}}} {
+						if news, is := course.Then(what).(News); is {
+							course = news.Course
+						}
 					}
 				}
 				told := course.Then(tt.one).(News).Course
@@ -111,6 +117,19 @@ func TestParseHistory(t *testing.T) {
 		}, want: []Record{
 			{ID: "A1", Change: ToldChange{ID: "A1"}, What: StateEntry{State: "AgentReview", Seen: 1, Entered: EnteredAt(1)}}, {ID: "B2", Change: ToldChange{ID: "A1"}, What: StateEntry{State: "AgentReview", Seen: 5, Entered: EnteredAt(5)}},
 		}},
+		{name: "when ParseHistory with an attempt seen by two processes at once then returns the one recorded first", recorded: []Event{
+			{ID: "A1", What: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", What: WorkflowRun{Seen: 6, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}},
+		}, want: []Record{{ID: "A1", Change: ToldChange{ID: "A1"}, What: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}}},
+		{name: "when ParseHistory with a run started again and another run then returns every attempt", recorded: []Event{
+			{ID: "A1", What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 2}}}}, {ID: "C3", What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 8, Started: 1}}}},
+		}, want: []Record{
+			{ID: "A1", Change: ToldChange{ID: "A1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", Change: ToldChange{ID: "A1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 2}}}}, {ID: "C3", Change: ToldChange{ID: "A1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 8, Started: 1}}}},
+		}},
+		{name: "when ParseHistory with an attempt known to two changes then returns that of each", recorded: []Event{
+			{ID: "A1", Change: ChangeName{ID: "c0"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", Change: ChangeName{ID: "c1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}},
+		}, want: []Record{
+			{ID: "A1", Change: ToldChange{ID: "A1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", Change: ToldChange{ID: "B2"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}},
+		}},
 		{name: "when ParseHistory with two equal runs of a check and equal tokens of two stops then returns all of them", recorded: []Event{
 			{ID: "A1", What: CheckRun{Check: "lint", End: ShellExited{Code: 1}}}, {ID: "B2", What: CheckRun{Check: "lint", End: ShellExited{Code: 1}}}, {ID: "C3", What: TokenUsage{Tokens: Tokens{Input: 1}}}, {ID: "D4", What: TokenUsage{Tokens: Tokens{Input: 1}}},
 		}, want: []Record{
@@ -147,8 +166,8 @@ func TestParseEvent(t *testing.T) {
 
 func TestParseHistoryLaws(t *testing.T) {
 	type seed struct {
-		Kind, Change, State, Used, At uint8
-		Moved                         bool
+		Kind, Change, State, Run, Started, At uint8
+		Moved                                 bool
 	}
 	kept := func(events []Event) []Event {
 		told := map[EventID]bool{}
@@ -162,31 +181,33 @@ func TestParseHistoryLaws(t *testing.T) {
 		changes []ChangeName
 		states  []StateName
 		times   []Instant
+		runs    []RunID
+		starts  []Instant
 		law     func(pieces [][]Event) bool
 	}{
-		{name: "when ParseHistory with pieces told on one by one from what was kept then returns what it does with all of them at once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with pieces told on one by one from what was kept then returns what it does with all of them at once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			return reflect.DeepEqual(ParseHistory(slices.Concat(kept(slices.Concat(kept(a), b)), c)), ParseHistory(slices.Concat(a, b, c)))
 		}},
-		{name: "when ParseHistory with pieces composed one by one then returns what it does with all of them at once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with pieces composed one by one then returns what it does with all of them at once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			whole := ParseHistory(slices.Concat(a, b, c))
 			left := ParseHistory(slices.Concat(kept(slices.Concat(kept(a), kept(b))), kept(c)))
 			right := ParseHistory(slices.Concat(kept(a), kept(slices.Concat(kept(b), kept(c)))))
 			return reflect.DeepEqual(left, whole) && reflect.DeepEqual(right, whole)
 		}},
-		{name: "when ParseHistory with pieces received again and again then returns what it does with each once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with pieces received again and again then returns what it does with each once", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			return reflect.DeepEqual(ParseHistory(slices.Concat(a, b, a, c, b, b, a)), ParseHistory(slices.Concat(a, b, c)))
 		}},
-		{name: "when ParseHistory with more events than before then returns every record it did before unchanged", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with more events than before then returns every record it did before unchanged", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			later := ParseHistory(slices.Concat(a, b, c)).Records
 			return !slices.ContainsFunc(ParseHistory(a).Records, func(before Record) bool {
 				return !slices.ContainsFunc(later, func(record Record) bool { return reflect.DeepEqual(record, before) })
 			})
 		}},
-		{name: "when ParseHistory with the events of one change alone then returns the course it has among all", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}, {Branch: "b", ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, law: func(pieces [][]Event) bool {
+		{name: "when ParseHistory with the events of one change alone then returns the course it has among all", changes: []ChangeName{{ID: "c0"}, {ID: "c1"}, {Branch: "b", ID: "c1"}}, states: []StateName{"Editing", "PR"}, times: []Instant{1, 2, 3}, runs: []RunID{1, 2}, starts: []Instant{1, 2}, law: func(pieces [][]Event) bool {
 			a, b, c := pieces[0], pieces[1], pieces[2]
 			all := slices.Concat(a, b, c)
 			for of, course := range ParseHistory(all).Courses {
@@ -213,7 +234,8 @@ func TestParseHistoryLaws(t *testing.T) {
 						}
 						happened := []Happening{
 							entry, StateEntry{State: entry.State, Seen: at, Entered: OnlySeen{}},
-							CheckRun{Started: at}, TokenUsage{Seen: at, Tokens: Tokens{Input: Tally(s.Used)}},
+							WorkflowRun{Seen: at, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: tt.runs[int(s.Run)%len(tt.runs)], Started: tt.starts[int(s.Started)%len(tt.starts)]}}},
+							CheckRun{Started: at}, TokenUsage{Seen: at, Tokens: Tokens{Input: Tally(s.Run)}},
 						}
 						made++
 						piece = append(piece, Event{ID: EventID(strconv.Itoa(made)), Change: tt.changes[int(s.Change)%len(tt.changes)], What: happened[int(s.Kind)%len(happened)]})

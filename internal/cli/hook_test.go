@@ -602,7 +602,7 @@ func TestRunHookTokens(t *testing.T) {
 					steps = append(steps, traceStep)
 					told = append(told, traced{dir: dir, of: of, reading: s})
 					return tt.traceErr
-				case change.Found:
+				case change.Found, change.AttemptsSeen:
 				}
 				return nil
 			}

@@ -19,6 +19,29 @@ func TestRecordingOnceLaws(t *testing.T) {
 		name string
 		law  any
 	}{
+		{name: "when RecordingOnce with attempts seen in any pieces and again then returns having recorded each once", law: func(pieces [][]uint8) bool {
+			var store []change.Event
+			read := func(string, change.Whose) ([]change.Event, error) { return store, nil }
+			record := func(_ string, of change.ChangeName, first change.Happening, rest ...change.Happening) error {
+				for _, what := range append([]change.Happening{first}, rest...) {
+					store = append(store, change.Event{ID: change.EventID(strconv.Itoa(len(store))), Change: of, What: what})
+				}
+				return nil
+			}
+			recordOnce := change.RecordingOnce(read, record)
+			want := map[change.AttemptID]bool{}
+			for _, runs := range slices.Concat(pieces, pieces) {
+				seen := change.AttemptsSeen{}
+				for _, run := range runs {
+					seen.Attempts = append(seen.Attempts, change.CompleteAttempt{AttemptID: change.AttemptID{Run: change.RunID(run)}})
+					want[change.AttemptID{Run: change.RunID(run)}] = true
+				}
+				if recordOnce("", change.ChangeName{}, seen) != nil {
+					return false
+				}
+			}
+			return len(store) == len(want) && len(change.ParseHistory(store).Records) == len(want)
+		}},
 		{name: "when RecordingOnce with a state found again and again then returns having recorded its first sighting", law: func(before []uint8, state uint8, times uint8) bool {
 			var store []change.Event
 			read := func(string, change.Whose) ([]change.Event, error) { return store, nil }
@@ -41,6 +64,33 @@ func TestRecordingOnceLaws(t *testing.T) {
 				err = errors.Join(err, recordOnce("", change.ChangeName{}, change.Found{State: change.StateName(strconv.Itoa(int(state % 3))), Seen: change.Instant(at), Entered: change.OnlySeen{}}))
 			}
 			return err == nil && len(store) == sightings
+		}},
+		{name: "when RecordingOnce with two processes that read before either recorded then returns having recorded what composes to that of one", law: func(before, found []uint8) bool {
+			var store []change.Event
+			for _, run := range before {
+				store = append(store, change.Event{ID: change.EventID(strconv.Itoa(len(store))), What: change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: change.RunID(run)}}}}, change.Event{ID: change.EventID("s" + strconv.Itoa(len(store))), What: change.StateEntry{State: change.StateName(strconv.Itoa(int(run))), Entered: change.OnlySeen{}}})
+			}
+			course := change.ParseHistory(store).Courses[change.ChangeName{}]
+			alone, both := slices.Clone(store), slices.Clone(store)
+			for _, process := range []string{"p", "q"} {
+				for index, run := range found {
+					for _, what := range (change.AttemptsSeen{Attempts: []change.CompleteAttempt{{AttemptID: change.AttemptID{Run: change.RunID(run)}}}}).Happenings(course) {
+						event := change.Event{ID: change.EventID(process + strconv.Itoa(index)), What: what}
+						both = append(both, event)
+						if process == "p" {
+							alone = append(alone, event)
+						}
+					}
+				}
+				for _, what := range (change.Found{State: "Merged", Entered: change.OnlySeen{}}).Happenings(course) {
+					event := change.Event{ID: change.EventID(process), What: what}
+					both = append(both, event)
+					if process == "p" {
+						alone = append(alone, event)
+					}
+				}
+			}
+			return reflect.DeepEqual(change.ParseHistory(both).Records, change.ParseHistory(alone).Records)
 		}},
 		{name: "when RecordingOnce with uses cut into stops at any place then returns having recorded tokens that add up to the same", law: func(uses []change.Tokens, cut uint8) bool {
 			total := func(stops ...[]change.Tokens) change.Tokens {

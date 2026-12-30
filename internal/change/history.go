@@ -34,7 +34,8 @@ type Record struct {
 }
 
 type Course struct {
-	states []StateEntry
+	states   []StateEntry
+	attempts []AttemptID
 }
 
 //sumtype:decl
@@ -90,7 +91,12 @@ func (c Course) Then(what Happening) Telling {
 				return AlreadyTold{}
 			}
 		}
-		return News{Course: Course{states: append(slices.Clip(c.states), h)}}
+		return News{Course: Course{states: append(slices.Clip(c.states), h), attempts: c.attempts}}
+	case WorkflowRun:
+		if slices.Contains(c.attempts, h.AttemptID) {
+			return AlreadyTold{}
+		}
+		return News{Course: Course{states: c.states, attempts: append(slices.Clip(c.attempts), h.AttemptID)}}
 	case CheckRun, TokenUsage, RecordedReview, SettledFinding, DisputedFinding, ThreadTrace:
 	}
 	return News{Course: c}

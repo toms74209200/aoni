@@ -39,14 +39,14 @@ func (MergeNow) decision() {}
 func (Waiting) decision()  {}
 func (Untold) decision()   {}
 
-func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), topLevel func() ([]byte, error), readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, error) {
+func ParseMerge(branch string, created Known, approval Approval, pushRemote func() ([]byte, error), pushURL func(string) ([]byte, error), pullRequestList func() ([]byte, error), headCommit func() ([]byte, error), topLevel func() ([]byte, error), readDir func(string) ([]fs.DirEntry, error), readFile func(string) ([]byte, error), runs func() ([]byte, error), reviews func(PullRequestNumber) ([]byte, error)) (Decision, AttemptsRead, error) {
 	push, err := ParsePush(branch, pushRemote, pushURL)
 	if err != nil {
-		return nil, err
+		return nil, AttemptsRead{}, err
 	}
 	list, err := pullRequestList()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", branch, err)
+		return nil, AttemptsRead{}, fmt.Errorf("cannot read the pull request of the branch %q from gh: %w", branch, err)
 	}
 	var pullRequests []struct {
 		State               string `json:"state"`
@@ -78,7 +78,7 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 		} `json:"author"`
 	}
 	if err := json.Unmarshal(list, &pullRequests); err != nil {
-		return nil, fmt.Errorf("gh gave no list of pull requests: %w", err)
+		return nil, AttemptsRead{}, fmt.Errorf("gh gave no list of pull requests: %w", err)
 	}
 	var counted CountedPullRequest = NoPullRequest{}
 	for _, pullRequest := range pullRequests {
@@ -96,7 +96,7 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 		for _, commit := range pullRequest.Commits {
 			oid, err := ParseCommitID(commit.OID)
 			if err != nil {
-				return nil, fmt.Errorf("gh gave no commit of a pull request: %w", err)
+				return nil, AttemptsRead{}, fmt.Errorf("gh gave no commit of a pull request: %w", err)
 			}
 			commits = append(commits, oid)
 			latest = commit.CommittedDate
@@ -116,7 +116,7 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 		}
 		mergeability, err := ParseMergeable(pullRequest.Mergeable)
 		if err != nil {
-			return nil, fmt.Errorf("gh gave no pull request: %w", err)
+			return nil, AttemptsRead{}, fmt.Errorf("gh gave no pull request: %w", err)
 		}
 		switch pullRequest.State {
 		case "OPEN":
@@ -128,9 +128,9 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 				counted = ClosedPullRequest{Number: pullRequest.Number, Commits: commits, Latest: latest, Changed: changed, Requested: reviewers, Author: pullRequest.Author.Login, Opened: pullRequest.CreatedAt}
 			}
 		case "MERGED":
-			return Settled{State: Merged{By: approval.By}}, nil
+			return Settled{State: Merged{By: approval.By}}, AttemptsRead{}, nil
 		default:
-			return nil, fmt.Errorf("gh gave no pull request: %q is not the state of a pull request", pullRequest.State)
+			return nil, AttemptsRead{}, fmt.Errorf("gh gave no pull request: %q is not the state of a pull request", pullRequest.State)
 		}
 	}
 	var commits []CommitID
@@ -146,7 +146,7 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 	var awaitReviewers func(AwaitingReviewers) Decision
 	switch c := counted.(type) {
 	case NoPullRequest:
-		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
+		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, AttemptsRead{}, nil
 	case OpenPullRequest:
 		commits, changed, number, reviewers, author, opened = c.Commits, c.Changed, c.Number, c.Requested, c.Author, c.Opened
 		pending = func(p ChecksPending) Decision { return Waiting{Approval: approval, Since: c.Latest, For: p} }
@@ -181,67 +181,68 @@ func ParseMerge(branch string, created Known, approval Approval, pushRemote func
 	}
 	id, err := headCommit()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the commit of the branch head: %w", err)
+		return nil, AttemptsRead{}, fmt.Errorf("cannot read the commit of the branch head: %w", err)
 	}
 	head, err := ParseCommitID(strings.TrimSuffix(string(id), "\n"))
 	if err != nil {
-		return nil, fmt.Errorf("git gave no commit of the branch head: %w", err)
+		return nil, AttemptsRead{}, fmt.Errorf("git gave no commit of the branch head: %w", err)
 	}
 	at := slices.Index(commits, head)
 	if at == -1 {
-		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, nil
+		return Settled{State: PR{Approval: approval, Action: OpenPR{}}}, AttemptsRead{}, nil
 	}
 	onward := HeadOnward{Head: head, After: commits[at+1:]}
 	root, err := topLevel()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the workflows: cannot find the root of the repository: %w", err)
+		return nil, AttemptsRead{}, fmt.Errorf("cannot read the workflows: cannot find the root of the repository: %w", err)
 	}
 	expected, err := ParseWorkflows(strings.TrimSuffix(string(root), "\n"), readDir, readFile, changed)
 	if err != nil {
-		return nil, err
+		return nil, AttemptsRead{}, err
 	}
 	runList, err := runs()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the runs of the branch: %w", err)
+		return nil, AttemptsRead{}, fmt.Errorf("cannot read the runs of the branch: %w", err)
 	}
+	attempts := ParseAttempts(expected, commits, runList)
 	checks, err := ParseWorkflowRuns(expected, commits[:at], onward, runList)
 	if err != nil {
-		return nil, err
+		return nil, attempts, err
 	}
 	reviewList, err := reviews(number)
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the reviews of the pull request %d: %w", number, err)
+		return nil, attempts, fmt.Errorf("cannot read the reviews of the pull request %d: %w", number, err)
 	}
 	verdicts, err := ParseReviewers(author, reviewers, onward, opened, reviewList)
 	if err != nil {
-		return nil, err
+		return nil, attempts, err
 	}
 	switch c := checks.(type) {
 	case ChecksFailed:
 		switch r := verdicts.(type) {
 		case ChangesRequested:
-			return Settled{State: Failing{Fault: requested(append([]Failure{c.First}, c.Rest...), r)}}, nil
+			return Settled{State: Failing{Fault: requested(append([]Failure{c.First}, c.Rest...), r)}}, attempts, nil
 		case AwaitingReviewers, ReviewersApproved:
-			return Settled{State: Failing{Fault: failed(c)}}, nil
+			return Settled{State: Failing{Fault: failed(c)}}, attempts, nil
 		}
 	case ChecksPending:
 		switch r := verdicts.(type) {
 		case ChangesRequested:
-			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, nil
+			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, attempts, nil
 		case AwaitingReviewers, ReviewersApproved:
-			return pending(c), nil
+			return pending(c), attempts, nil
 		}
 	case ChecksPassed:
 		switch r := verdicts.(type) {
 		case ChangesRequested:
-			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, nil
+			return Settled{State: Failing{Fault: requested([]Failure{}, r)}}, attempts, nil
 		case AwaitingReviewers:
-			return awaitReviewers(r), nil
+			return awaitReviewers(r), attempts, nil
 		case ReviewersApproved:
-			return passed(c, r), nil
+			return passed(c, r), attempts, nil
 		}
 	}
-	return nil, fmt.Errorf("the checks or the reviewers of the pull request %d are in no state: %v, %v", number, checks, verdicts)
+	return nil, attempts, fmt.Errorf("the checks or the reviewers of the pull request %d are in no state: %v, %v", number, checks, verdicts)
 }
 
 func (s Settled) Settle(string, func() (Settings, error), func() time.Time, func(PullRequestNumber, MergeMethod) error) (State, []StateEntry, error) {

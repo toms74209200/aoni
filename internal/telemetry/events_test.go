@@ -42,11 +42,11 @@ func TestAppend(t *testing.T) {
 		want   []kept
 	}{
 		{name: "when Append with every kind in a repository without the directory of aoni then returns no error with each kept in the order given", driver: "sqlite3", scheme: "file", dir: ".git", path: "aoni/telemetry.db", pieces: []piece{
-			{of: change.ChangeName{Branch: "a", ID: "c0"}, first: change.CheckRun{Started: 9, Check: `b"u'i\ld`, Transition: "task", End: change.ShellExited{Code: 1}}, rest: []change.Happening{change.StateEntry{State: "Editing", Seen: 5, Entered: change.OnlySeen{}}}},
+			{of: change.ChangeName{Branch: "a", ID: "c0"}, first: change.WorkflowRun{Seen: 9, CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 2}, Workflow: `b"u'i\ld`, Event: "push", Conclusion: "success", Created: 1, Updated: 3}}, rest: []change.Happening{change.StateEntry{State: "Editing", Seen: 5, Entered: change.OnlySeen{}}}},
 			{of: change.ChangeName{Branch: "b", ID: "c1"}, first: change.CheckRun{Started: 1, Check: "lint", Transition: "edit", End: change.ShellKilled{Signal: 9}}},
 			{of: change.ChangeName{Branch: "a", ID: "c0"}, first: change.TokenUsage{Seen: 1, Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: "agent"}}, rest: []change.Happening{change.DisputedFinding{ID: 1}, change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}}}},
 		}, whose: change.EveryChange{}, want: []kept{
-			{Change: change.ChangeName{Branch: "a", ID: "c0"}, What: change.CheckRun{Started: 9, Check: `b"u'i\ld`, Transition: "task", End: change.ShellExited{Code: 1}}},
+			{Change: change.ChangeName{Branch: "a", ID: "c0"}, What: change.WorkflowRun{Seen: 9, CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 2}, Workflow: `b"u'i\ld`, Event: "push", Conclusion: "success", Created: 1, Updated: 3}}},
 			{Change: change.ChangeName{Branch: "a", ID: "c0"}, What: change.StateEntry{State: "Editing", Seen: 5, Entered: change.OnlySeen{}}},
 			{Change: change.ChangeName{Branch: "b", ID: "c1"}, What: change.CheckRun{Started: 1, Check: "lint", Transition: "edit", End: change.ShellKilled{Signal: 9}}},
 			{Change: change.ChangeName{Branch: "a", ID: "c0"}, What: change.TokenUsage{Seen: 1, Attribution: change.Attribution{State: change.InUntoldState{}, Model: change.UnnamedModel{}, UsedBy: "agent"}}},
@@ -289,6 +289,8 @@ func TestReadCourseLaws(t *testing.T) {
 			change.SettledFinding{Resolution: change.Resolution{ID: 1, Settlement: change.Accepted{}}},
 			change.RecordedReview{Outline: change.ReviewOutline{Policies: change.UntoldPolicies{}}},
 			change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
+			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
+			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 		}},
 	}
 	for _, tt := range tests {
@@ -323,15 +325,15 @@ func TestAppendFromProcesses(t *testing.T) {
 		counted   string
 		want      string
 	}{
-		{name: "when Append with processes seeing the same at the same time from the first event on then returns no error with every event kept and each thing seen told once", variable: "AONI_TEST_APPEND_INTO", setting: "AONI_TEST_APPEND_INTO=%s", arguments: []string{"-test.run=^TestAppendFromProcesses$"}, processes: 8, each: 50, counted: "%d runs, %d entries", want: "400 runs, 1 entries"},
+		{name: "when Append with processes seeing the same at the same time from the first event on then returns no error with every event kept and each thing seen told once", variable: "AONI_TEST_APPEND_INTO", setting: "AONI_TEST_APPEND_INTO=%s", arguments: []string{"-test.run=^TestAppendFromProcesses$"}, processes: 8, each: 50, counted: "%d runs, %d attempts", want: "400 runs, 50 attempts"},
 	}
 	for _, tt := range tests {
 		if common, recording := os.LookupEnv(tt.variable); recording {
 			recordOnce := change.RecordingOnce(telemetry.Read, telemetry.Append)
 			for i := range tt.each {
 				run := change.CheckRun{Started: change.Instant(i), Check: tt.name, Transition: change.OnEdit, End: change.ShellExited{}}
-				found := change.Found{State: change.StateName(tt.name), Seen: change.Instant(i), Entered: change.OnlySeen{}}
-				if err := errors.Join(telemetry.Append(common, change.ChangeName{}, run), recordOnce(common, change.ChangeName{}, found)); err != nil {
+				attempt := change.CompleteAttempt{AttemptID: change.AttemptID{Run: change.RunID(tt.each - i), Started: change.Instant(tt.each)}, Workflow: change.WorkflowName(tt.name), Event: tt.name, Conclusion: tt.name, Created: change.Instant(tt.each), Updated: change.Instant(tt.each)}
+				if err := errors.Join(telemetry.Append(common, change.ChangeName{}, run), recordOnce(common, change.ChangeName{}, change.AttemptsSeen{Attempts: []change.CompleteAttempt{attempt}})); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -360,17 +362,17 @@ func TestAppendFromProcesses(t *testing.T) {
 			}
 
 			events, err := telemetry.Read(common, change.EveryChange{})
-			runs, entries := []change.Record{}, []change.Record{}
+			runs, attempts := []change.Record{}, []change.Record{}
 			for _, record := range change.ParseHistory(events).Records {
 				switch record.What.(type) {
 				case change.CheckRun:
 					runs = append(runs, record)
-				case change.StateEntry:
-					entries = append(entries, record)
-				case change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace:
+				case change.WorkflowRun:
+					attempts = append(attempts, record)
+				case change.StateEntry, change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace:
 				}
 			}
-			if got := fmt.Sprintf(tt.counted, len(runs), len(entries)); err != nil || got != tt.want {
+			if got := fmt.Sprintf(tt.counted, len(runs), len(attempts)); err != nil || got != tt.want {
 				t.Errorf("got %v, %s, want <nil>, %s", err, got, tt.want)
 			}
 		})
