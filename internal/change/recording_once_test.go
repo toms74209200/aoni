@@ -74,11 +74,17 @@ func TestRecordingOnceLaws(t *testing.T) {
 			alone, both := slices.Clone(store), slices.Clone(store)
 			for _, process := range []string{"p", "q"} {
 				for index, run := range found {
-					for _, what := range (change.AttemptsSeen{Attempts: []change.CompleteAttempt{{AttemptID: change.AttemptID{Run: change.RunID(run)}}}}).Happenings(course) {
-						event := change.Event{ID: change.EventID(process + strconv.Itoa(index)), What: what}
-						both = append(both, event)
-						if process == "p" {
-							alone = append(alone, event)
+					for kind, seen := range []change.Seen{
+						change.AttemptsSeen{Attempts: []change.CompleteAttempt{{AttemptID: change.AttemptID{Run: change.RunID(run)}}}},
+						change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: change.PullRequestNumber(run), Merging: change.MergeFound{}}},
+						change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: change.PullRequestNumber(run), Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
+					} {
+						for _, what := range seen.Happenings(course) {
+							event := change.Event{ID: change.EventID(fmt.Sprint(process, index, kind)), What: what}
+							both = append(both, event)
+							if process == "p" {
+								alone = append(alone, event)
+							}
 						}
 					}
 				}

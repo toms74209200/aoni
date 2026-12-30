@@ -24,8 +24,9 @@ const helpText = `Usage: aoni <command> [args]
   aoni telemetry              Print the runs of the checks, the states the
                               changes entered, the tokens they used, their
                               reviews with what became of the findings,
-                              the entries of the threads of HumanReview and
-                              the runs of the workflows of CI as JSON Lines
+                              the entries of the threads of HumanReview,
+                              the runs of the workflows of CI and the
+                              merges of the changes as JSON Lines
   aoni init                   Write the recommended settings into .shampoo/ (JSON stdin)
   aoni version                Print the version (also -v, --version)
   aoni help                   Print what commands do (also -h, --help)

@@ -36,6 +36,8 @@ type Record struct {
 type Course struct {
 	states   []StateEntry
 	attempts []AttemptID
+	found    []PullRequestNumber
+	made     []PullRequestNumber
 }
 
 //sumtype:decl
@@ -91,12 +93,25 @@ func (c Course) Then(what Happening) Telling {
 				return AlreadyTold{}
 			}
 		}
-		return News{Course: Course{states: append(slices.Clip(c.states), h), attempts: c.attempts}}
+		c.states = append(slices.Clip(c.states), h)
 	case WorkflowRun:
 		if slices.Contains(c.attempts, h.AttemptID) {
 			return AlreadyTold{}
 		}
-		return News{Course: Course{states: c.states, attempts: append(slices.Clip(c.attempts), h.AttemptID)}}
+		c.attempts = append(slices.Clip(c.attempts), h.AttemptID)
+	case ChangeMerge:
+		switch h.Merging.(type) {
+		case MergeFound:
+			if slices.Contains(c.found, h.Number) || slices.Contains(c.made, h.Number) {
+				return AlreadyTold{}
+			}
+			c.found = append(slices.Clip(c.found), h.Number)
+		case MergeMade:
+			if slices.Contains(c.made, h.Number) {
+				return AlreadyTold{}
+			}
+			c.made = append(slices.Clip(c.made), h.Number)
+		}
 	case CheckRun, TokenUsage, RecordedReview, SettledFinding, DisputedFinding, ThreadTrace:
 	}
 	return News{Course: c}

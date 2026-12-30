@@ -149,7 +149,7 @@ func (v Views) Showing(changed func() (string, error), numstat func() (string, e
 			if err != nil {
 				return "", fmt.Errorf("git gave no lines changed since the branch was created: %w", err)
 			}
-			if changedLines >= o.Lines {
+			if changedLines.Added+changedLines.Deleted >= o.Lines {
 				shown = append(shown, "- "+label)
 			}
 		case Conditioned:

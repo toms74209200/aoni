@@ -36,6 +36,9 @@ func TestParseFound(t *testing.T) {
 		{name: "when ParseFound with a pull request found merged then returns Merged with no time of entry", decision: Settled{State: Merged{}}, want: func(seen Instant) []Found {
 			return []Found{{State: "Merged", Seen: seen, Entered: OnlySeen{}}}
 		}},
+		{name: "when ParseFound with a pull request aoni next found merged then returns Merged with no time of entry", decision: FoundMerged{Number: 7}, want: func(seen Instant) []Found {
+			return []Found{{State: "Merged", Seen: seen, Entered: OnlySeen{}}}
+		}},
 		{name: "when ParseFound with a pull request to merge now then returns the PR it is still in", decision: MergeNow{Number: 7}, want: func(seen Instant) []Found {
 			return []Found{{State: "PR", Seen: seen, Entered: OnlySeen{}}}
 		}},

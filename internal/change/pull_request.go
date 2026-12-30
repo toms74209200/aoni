@@ -15,7 +15,7 @@ type OpenPullRequest struct {
 	Mergeability Mergeability
 	Requested    []string
 	Author       string
-	Opened       time.Time
+	Opened       Instant
 }
 
 type ClosedPullRequest struct {
@@ -25,7 +25,6 @@ type ClosedPullRequest struct {
 	Changed   Changed
 	Requested []string
 	Author    string
-	Opened    time.Time
 }
 
 type Changed struct {

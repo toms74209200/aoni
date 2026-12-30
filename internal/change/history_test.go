@@ -28,6 +28,11 @@ func TestCourseThen(t *testing.T) {
 		{name: "when Then with an attempt not seen before then returns News with it in the course", course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}, attempts: []AttemptID{{Run: 1, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 1}}}, want: News{Course: Course{states: []StateEntry{{State: "PR", Entered: OnlySeen{}}}, attempts: []AttemptID{{Run: 1, Started: 1}, {Run: 2, Started: 1}}}}},
 		{name: "when Then with a run started again then returns News with the attempt in the course", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 3}}}, want: News{Course: Course{attempts: []AttemptID{{Run: 2, Started: 1}, {Run: 2, Started: 3}}}}},
 		{name: "when Then with an attempt seen before then returns AlreadyTold", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}, {Run: 1, Started: 1}}}, what: WorkflowRun{Seen: 5, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 2, Started: 1}}}, want: AlreadyTold{}},
+		{name: "when Then with a merge found and none before it then returns News with it in the course", course: Course{states: []StateEntry{{State: "Merged", Entered: OnlySeen{}}}, found: []PullRequestNumber{6}, made: []PullRequestNumber{5}}, what: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}, want: News{Course: Course{states: []StateEntry{{State: "Merged", Entered: OnlySeen{}}}, found: []PullRequestNumber{6, 7}, made: []PullRequestNumber{5}}}},
+		{name: "when Then with a merge found that was found before then returns AlreadyTold", course: Course{found: []PullRequestNumber{7, 6}}, what: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}, want: AlreadyTold{}},
+		{name: "when Then with a merge found that aoni made then returns AlreadyTold", course: Course{made: []PullRequestNumber{7, 6}}, what: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}, want: AlreadyTold{}},
+		{name: "when Then with a merge made that was only found before then returns News as it alone knows the reviewers", course: Course{found: []PullRequestNumber{7}, made: []PullRequestNumber{6}}, what: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}, want: News{Course: Course{found: []PullRequestNumber{7}, made: []PullRequestNumber{6, 7}}}},
+		{name: "when Then with a merge made that another process told as made then returns AlreadyTold", course: Course{made: []PullRequestNumber{7, 6}}, what: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}, want: AlreadyTold{}},
 		{name: "when Then with a run of a check then returns News with the course as it was", course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}, what: CheckRun{}, want: News{Course: Course{attempts: []AttemptID{{Run: 2, Started: 1}}}}},
 	}
 	for _, tt := range tests {
@@ -47,13 +52,15 @@ func TestCourseThenLaws(t *testing.T) {
 	}{
 		{name: "when Then with two courses told on from the same one then returns neither changed by the other", one: StateEntry{State: "Editing", Entered: EnteredAt(0)}, other: StateEntry{State: "PR", Entered: EnteredAt(0)}},
 		{name: "when Then with two attempts told on from the same course then returns neither changed by the other", one: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: -1}}}, other: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: -2}}}},
+		{name: "when Then with two merges found told on from the same course then returns neither changed by the other", one: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: -1, Merging: MergeFound{}}}, other: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: -2, Merging: MergeFound{}}}},
+		{name: "when Then with two merges made told on from the same course then returns neither changed by the other", one: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: -1, Merging: MergeMade{Approvals: NoReviewers{}}}}, other: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: -2, Merging: MergeMade{Approvals: NoReviewers{}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			property := func(states []uint8) bool {
 				course := Course{}
 				for index := range states {
-					for _, what := range []Happening{StateEntry{Seen: Instant(index), Entered: EnteredAt(index)}, WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: RunID(index)}}}} {
+					for _, what := range []Happening{StateEntry{Seen: Instant(index), Entered: EnteredAt(index)}, WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: RunID(index)}}}, ChangeMerge{PullRequestMerge: PullRequestMerge{Number: PullRequestNumber(index), Merging: MergeFound{}}}, ChangeMerge{PullRequestMerge: PullRequestMerge{Number: PullRequestNumber(index), Merging: MergeMade{Approvals: NoReviewers{}}}}} {
 						if news, is := course.Then(what).(News); is {
 							course = news.Course
 						}
@@ -129,6 +136,19 @@ func TestParseHistory(t *testing.T) {
 			{ID: "A1", Change: ChangeName{ID: "c0"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", Change: ChangeName{ID: "c1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}},
 		}, want: []Record{
 			{ID: "A1", Change: ToldChange{ID: "A1"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}}, {ID: "B2", Change: ToldChange{ID: "B2"}, What: WorkflowRun{CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: 7, Started: 1}}}},
+		}},
+		{name: "when ParseHistory with a merge found by two processes after a third made it then returns the one made", recorded: []Event{
+			{ID: "A1", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 9, Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}}, {ID: "B2", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 8, Number: 7, Merging: MergeFound{}}}}, {ID: "C3", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 7, Number: 7, Merging: MergeFound{}}}},
+		}, want: []Record{{ID: "A1", Change: ToldChange{ID: "A1"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 9, Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}}}},
+		{name: "when ParseHistory with a merge found twice before the process that made it told so then returns the one found first and the one made", recorded: []Event{
+			{ID: "A1", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 1, Number: 7, Merging: MergeFound{}}}}, {ID: "B2", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 2, Number: 7, Merging: MergeFound{}}}}, {ID: "C3", What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 3, Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}},
+		}, want: []Record{
+			{ID: "A1", Change: ToldChange{ID: "A1"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 1, Number: 7, Merging: MergeFound{}}}}, {ID: "C3", Change: ToldChange{ID: "A1"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: 3, Number: 7, Merging: MergeMade{Approvals: NoReviewers{}}}}},
+		}},
+		{name: "when ParseHistory with a merge known to two changes then returns that of each", recorded: []Event{
+			{ID: "A1", Change: ChangeName{ID: "c0"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}}, {ID: "B2", Change: ChangeName{ID: "c1"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}},
+		}, want: []Record{
+			{ID: "A1", Change: ToldChange{ID: "A1"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}}, {ID: "B2", Change: ToldChange{ID: "B2"}, What: ChangeMerge{PullRequestMerge: PullRequestMerge{Number: 7, Merging: MergeFound{}}}},
 		}},
 		{name: "when ParseHistory with two equal runs of a check and equal tokens of two stops then returns all of them", recorded: []Event{
 			{ID: "A1", What: CheckRun{Check: "lint", End: ShellExited{Code: 1}}}, {ID: "B2", What: CheckRun{Check: "lint", End: ShellExited{Code: 1}}}, {ID: "C3", What: TokenUsage{Tokens: Tokens{Input: 1}}}, {ID: "D4", What: TokenUsage{Tokens: Tokens{Input: 1}}},
@@ -235,6 +255,8 @@ func TestParseHistoryLaws(t *testing.T) {
 						happened := []Happening{
 							entry, StateEntry{State: entry.State, Seen: at, Entered: OnlySeen{}},
 							WorkflowRun{Seen: at, CompleteAttempt: CompleteAttempt{AttemptID: AttemptID{Run: tt.runs[int(s.Run)%len(tt.runs)], Started: tt.starts[int(s.Started)%len(tt.starts)]}}},
+							ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: at, Number: PullRequestNumber(tt.runs[int(s.Run)%len(tt.runs)]), Merging: MergeFound{}}},
+							ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: at, Number: PullRequestNumber(tt.runs[int(s.Run)%len(tt.runs)]), Merging: MergeMade{Approvals: NoReviewers{}}}},
 							CheckRun{Started: at}, TokenUsage{Seen: at, Tokens: Tokens{Input: Tally(s.Run)}},
 						}
 						made++

@@ -14,6 +14,7 @@ type Kind string
 const (
 	KindStateEntry        Kind = "state-entry"
 	KindWorkflowRun       Kind = "workflow-run"
+	KindChangeMerge       Kind = "change-merge"
 	kindCheckRun          Kind = "check-run"
 	kindTokenUsage        Kind = "token-usage"
 	kindAgentReview       Kind = "agent-review"
@@ -88,6 +89,16 @@ type workflowRunBody struct {
 	UpdatedAt  Instant      `json:"updated-at"`
 }
 
+type changeMergeBody struct {
+	SeenAt       Instant           `json:"seen-at"`
+	PullRequest  PullRequestNumber `json:"pull-request"`
+	ChangedLines ChangedLines      `json:"changed-lines"`
+	Approval     *RecordedApproval `json:"approval,omitempty"`
+	OpenedAt     Instant           `json:"opened-at"`
+	Reviewers    *Tally            `json:"reviewers,omitempty"`
+	ReviewedAt   *Instant          `json:"reviewed-at,omitempty"`
+}
+
 func Tell(what Happening) (Told, error) {
 	var kind Kind
 	var body any
@@ -131,6 +142,24 @@ func Tell(what Happening) (Told, error) {
 		kind, body = kindThreadEntry, threadEntryBody{RecordedAt: h.At, Review: h.Review, Thread: h.Thread, EntryFields: h.Entry.Fields()}
 	case WorkflowRun:
 		kind, body = KindWorkflowRun, workflowRunBody{SeenAt: h.Seen, StartedAt: h.Started, Workflow: h.Workflow, Event: h.Event, Run: h.Run, Conclusion: h.Conclusion, CreatedAt: h.Created, UpdatedAt: h.Updated}
+	case ChangeMerge:
+		merge := changeMergeBody{SeenAt: h.Seen, PullRequest: h.Number, ChangedLines: h.Lines, OpenedAt: h.Opened}
+		switch by := h.Approval.(type) {
+		case ApprovedByHuman, ApprovedByRule:
+			merge.Approval = &RecordedApproval{By: by}
+		case ApprovedByUnknown:
+		}
+		switch m := h.Merging.(type) {
+		case MergeFound:
+		case MergeMade:
+			switch a := m.Approvals.(type) {
+			case NoReviewers:
+				merge.Reviewers = new(Tally(0))
+			case AllApproved:
+				merge.Reviewers, merge.ReviewedAt = &a.Reviewers, &a.Last
+			}
+		}
+		kind, body = KindChangeMerge, merge
 	}
 	content, err := json.Marshal(body)
 	if err != nil {
@@ -157,6 +186,8 @@ func ParseHappening(kind Kind, body []byte) (Happening, error) {
 		return parseThreadEntryBody(body)
 	case KindWorkflowRun:
 		return parseWorkflowRunBody(body)
+	case KindChangeMerge:
+		return parseChangeMergeBody(body)
 	}
 	return nil, fmt.Errorf("%q is no kind of what aoni records", kind)
 }
@@ -351,4 +382,35 @@ func parseWorkflowRunBody(body []byte) (Happening, error) {
 		return nil, err
 	}
 	return WorkflowRun{Seen: *fields.SeenAt, CompleteAttempt: attempt}, nil
+}
+
+func parseChangeMergeBody(body []byte) (Happening, error) {
+	var fields struct {
+		SeenAt       *Instant           `json:"seen-at"`
+		PullRequest  *PullRequestNumber `json:"pull-request"`
+		ChangedLines *ChangedLines      `json:"changed-lines"`
+		Approval     RecordedApproval   `json:"approval"`
+		OpenedAt     *Instant           `json:"opened-at"`
+		Reviewers    *Tally             `json:"reviewers"`
+		ReviewedAt   *Instant           `json:"reviewed-at"`
+	}
+	fields.Approval.By = ApprovedByUnknown{}
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, err
+	}
+	if fields.SeenAt == nil || fields.PullRequest == nil || fields.ChangedLines == nil || fields.OpenedAt == nil {
+		return nil, errors.New("the merge does not tell its pull request, its lines and when it was opened and seen")
+	}
+	merge := ChangeMerge{PullRequestMerge: PullRequestMerge{Seen: *fields.SeenAt, Number: *fields.PullRequest, Opened: *fields.OpenedAt, Approval: fields.Approval.By}, Lines: *fields.ChangedLines}
+	switch reviewers, last := fields.Reviewers, fields.ReviewedAt; {
+	case reviewers == nil && last == nil:
+		merge.Merging = MergeFound{}
+	case reviewers != nil && *reviewers == 0 && last == nil:
+		merge.Merging = MergeMade{Approvals: NoReviewers{}}
+	case reviewers != nil && *reviewers > 0 && last != nil:
+		merge.Merging = MergeMade{Approvals: AllApproved{Reviewers: *reviewers, Last: *last}}
+	default:
+		return nil, fmt.Errorf("the merge of the pull request %d does not tell both how many reviewers approved it and when the last did", merge.Number)
+	}
+	return merge, nil
 }
