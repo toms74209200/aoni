@@ -18,12 +18,8 @@ type PoliciesUnread struct {
 func (PoliciesRead) policyReading()   {}
 func (PoliciesUnread) policyReading() {}
 
-func ParsePolicyReading(root func() (string, error), read func(string) ([]PolicyFile, error)) PolicyReading {
-	dir, err := root()
-	if err != nil {
-		return PoliciesUnread{Err: fmt.Errorf("cannot find the root of the repository: %w", err)}
-	}
-	files, err := read(dir)
+func ParsePolicyReading(read func() ([]PolicyFile, error)) PolicyReading {
+	files, err := read()
 	if err != nil {
 		return PoliciesUnread{Err: fmt.Errorf("cannot read the policies: %w", err)}
 	}

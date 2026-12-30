@@ -18,8 +18,47 @@ import (
 	"github.com/toms74209200/aoni/internal/ledger"
 )
 
-func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.Decision, error), mergePullRequest func(change.PullRequestNumber, change.MergeMethod) error, readSettings func(string) ([]byte, error), open func(string, string, change.Known) ledger.Ledger, readChecks func(string) ([]change.CheckFile, error), readRules func(string) ([]change.RuleFile, error), changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordHappening func(string, change.ChangeName, change.Happening, ...change.Happening) error, recordOnce func(string, change.ChangeName, change.Seen) error, readTelemetry func(string, change.Whose) ([]change.Event, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, readPolicies func(string) ([]change.PolicyFile, error), writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
-	commonDir = sync.OnceValues(commonDir)
+func Run(args []string, head func() (change.Branches, error), commonDir func() (string, error), creation func(string) (change.Creation, error), topLevel func() (string, error), workingTree func() (string, error), headTree func() (string, error), approvedOnTrunk func(string, change.Known, change.Approval) (change.Decision, change.AttemptsRead, error), alreadyOnTrunk func(string, change.Known, change.PR) (change.Decision, error), mergePullRequest func(change.PullRequestNumber, change.MergeMethod) error, readProcess func(string) change.ProcessFiles, open func(string, string, change.Known) ledger.Ledger, changed func(change.Known, change.Tree) (string, error), changedLines func(change.Known) (string, error), subjects func(change.Known) (string, error), writtenByChange func(change.Known, change.Placement) (change.Locating, error), writtenSince func(change.Known, change.Kept, change.Locating) (change.Lateness, error), runCheck func(string, change.Command) (change.Exited, error), runCostCheck func(string, change.Command, change.Records) (change.Exited, error), recordHappening func(string, change.ChangeName, change.Happening, ...change.Happening) error, recordOnce func(string, change.ChangeName, change.Seen) (change.Telling, error), readTelemetry func(string, change.Whose) ([]change.Event, error), clearExceptions func(string, change.ExceptionsFile) error, readExceptions func(string, change.ExceptionsFile) change.LedgerRead, writeSetting func(string, change.Setting) change.SettingWriting, treeOf func(change.Hash) (string, error), keep func(string, string, change.Keeping) error, drop func(string, string) change.Dropping, now func() time.Time, sleep func(time.Duration), random func() float64, lookupEnv func(string) (string, bool), gitDir func() (string, error), readTranscript func(string) (change.Transcripts, error), openOffsets func(string) ledger.Offsets, statStdin func() (fs.FileInfo, error), stdin io.Reader, stdout io.Writer, stderr io.Writer) (int, error) {
+	commonDir, topLevel = sync.OnceValues(commonDir), sync.OnceValues(topLevel)
+	snapshot := func() func() (change.ProcessFiles, error) {
+		return sync.OnceValues(func() (change.ProcessFiles, error) {
+			root, err := topLevel()
+			if err != nil {
+				return change.ProcessFiles{}, fmt.Errorf("cannot find the root of the repository: %w", err)
+			}
+			return readProcess(root), nil
+		})
+	}
+	process := snapshot()
+	readPolicies := func() ([]change.PolicyFile, error) {
+		files, err := process()
+		if err != nil {
+			return nil, err
+		}
+		return change.ParseReadable[change.PolicyFile](files.Policies)
+	}
+	readChecks := func() ([]change.Check, error) {
+		read, err := process()
+		if err != nil {
+			return nil, err
+		}
+		files, err := change.ParseReadable[change.CheckFile](read.Checks)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the configuration of the checks: %w", err)
+		}
+		return change.ParseChecks(files)
+	}
+	readRules := func() ([]change.Rule, error) {
+		read, err := process()
+		if err != nil {
+			return nil, err
+		}
+		files, err := change.ParseReadable[change.RuleFile](read.Rules)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the configuration of the rules: %w", err)
+		}
+		return change.ParseRules(files)
+	}
 	flags := flag.NewFlagSet("aoni", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	spelled := []string{}
@@ -96,7 +135,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						}
 						of := change.ChangeName{Branch: h.Name, ID: changeLedger.Name}
 						return func(found map[change.ChangeName][]change.Found) error {
-							return recordOnce(common, of, change.TokenReading{Seen: seen, Uses: uses, Found: found[of]})
+							_, err := recordOnce(common, of, change.TokenReading{Seen: seen, Uses: uses, Found: found[of]})
+							return err
 						}
 					}
 				case change.Lost:
@@ -156,14 +196,14 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		trace, code, err := hook.spend()
 		if err == nil {
 			found := map[change.ChangeName][]change.Found{}
-			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readSettings, open, readChecks, readRules, changed, changedLines, subjects, writtenByChange, writtenSince, runCheck, runCostCheck, recordHappening, func(dir string, of change.ChangeName, seen change.Seen) error {
+			code, err = Run(hook.guard, head, commonDir, creation, topLevel, workingTree, headTree, approvedOnTrunk, alreadyOnTrunk, mergePullRequest, readProcess, open, changed, changedLines, subjects, writtenByChange, writtenSince, runCheck, runCostCheck, recordHappening, func(dir string, of change.ChangeName, seen change.Seen) (change.Telling, error) {
 				switch s := seen.(type) {
 				case change.Found:
 					found[of] = append(found[of], s)
-				case change.AttemptsSeen, change.ChangeMerge, change.TokenReading:
+				case change.AttemptsSeen, change.ChangeMerge, change.ProcessVersion, change.TokenReading:
 				}
 				return recordOnce(dir, of, seen)
-			}, readTelemetry, clearExceptions, readExceptions, readPolicies, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
+			}, readTelemetry, clearExceptions, readExceptions, writeSetting, treeOf, keep, drop, now, sleep, random, lookupEnv, gitDir, readTranscript, openOffsets, statStdin, strings.NewReader(""), io.Discard, &written)
 			if unrecorded := trace(found); unrecorded != nil {
 				fmt.Fprintf(&written, "cannot record the tokens of the stop in the telemetry, which changes nothing else: %s\n", unrecorded)
 			}
@@ -224,11 +264,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if options.NArg() > 0 {
 			return 2, fmt.Errorf("usage: aoni policies [--json]: aoni policies takes no argument %q", options.Arg(0))
 		}
-		root, err := topLevel()
-		if err != nil {
-			return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
-		}
-		files, err := readPolicies(root)
+		files, err := readPolicies()
 		if err != nil {
 			return 2, fmt.Errorf("cannot read the policies: %w", err)
 		}
@@ -271,7 +307,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		if err != nil {
 			return 2, err
 		}
-		read, err := readPolicies(root)
+		read, err := readPolicies()
 		if err != nil {
 			return 2, fmt.Errorf("cannot read the policies: %w", err)
 		}
@@ -330,35 +366,20 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 		}
 		return code, err
 	}
-	settled := sync.OnceValues(func() (change.SettingsFile, error) {
-		root, err := topLevel()
+	settled := func() (change.SettingsFile, error) {
+		files, err := process()
 		if err != nil {
-			return nil, fmt.Errorf("cannot find the root of the repository: %w", err)
+			return nil, err
 		}
-		content, err := readSettings(root)
-		if err != nil {
-			return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", err)
+		switch f := files.Settings.(type) {
+		case change.NoFile:
+			return change.ParseSettingsFile(nil), nil
+		case change.FileUnread:
+			return nil, fmt.Errorf("cannot read .shampoo/settings.toml: %w", f.Err)
+		case change.FileContent:
+			return change.ParseSettingsFile(f), nil
 		}
-		return change.ParseSettingsFile(content), nil
-	})
-	configured := func(root string) ([]change.Check, []change.Rule, error) {
-		files, err := readChecks(root)
-		if err != nil {
-			return nil, nil, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-		}
-		checks, err := change.ParseChecks(files)
-		if err != nil {
-			return nil, nil, err
-		}
-		ruleFiles, err := readRules(root)
-		if err != nil {
-			return nil, nil, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-		}
-		rules, err := change.ParseRules(ruleFiles)
-		if err != nil {
-			return nil, nil, err
-		}
-		return checks, rules, nil
+		return nil, fmt.Errorf(".shampoo/settings.toml was not read: %v", files.Settings)
 	}
 	costed := func(checks func() ([]change.Check, error)) func() (change.CostCheck, error) {
 		return func() (change.CostCheck, error) {
@@ -613,7 +634,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						Findings []change.Listed `json:"findings"`
 					}{state, a.Findings()}
 				case change.Unreviewed:
-					reviewing, err := change.ParseReviewing(s, branch, created, topLevel, readPolicies, settled, treeOf, headTree)
+					reviewing, err := change.ParseReviewing(s, branch, created, readPolicies, settled, treeOf, headTree)
 					if err != nil {
 						return 2, err
 					}
@@ -753,13 +774,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return nil, 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 					}
-					cost, err := costed(func() ([]change.Check, error) {
-						files, err := readChecks(root)
-						if err != nil {
-							return nil, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-						}
-						return change.ParseChecks(files)
-					})()
+					cost, err := costed(readChecks)()
 					if err != nil {
 						return nil, 2, err
 					}
@@ -1147,7 +1162,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				if err != nil {
 					return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 				}
-				checks, rules, err := configured(root)
+				checks, err := readChecks()
+				if err != nil {
+					return 2, err
+				}
+				rules, err := readRules()
 				if err != nil {
 					return 2, err
 				}
@@ -1282,7 +1301,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 					if err != nil {
 						return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 					}
-					checks, rules, err := configured(root)
+					checks, err := readChecks()
+					if err != nil {
+						return 2, err
+					}
+					rules, err := readRules()
 					if err != nil {
 						return 2, err
 					}
@@ -1355,11 +1378,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot find the root of the repository: %w", err)
 						}
-						ruleFiles, err := readRules(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read the configuration of the rules: %w", err)
-						}
-						rules, err := change.ParseRules(ruleFiles)
+						rules, err := readRules()
 						if err != nil {
 							return 2, err
 						}
@@ -1375,11 +1394,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						if err != nil {
 							return 2, fmt.Errorf("cannot read what changed since the branch was created: %w", err)
 						}
-						files, err := readChecks(root)
-						if err != nil {
-							return 2, fmt.Errorf("cannot read the configuration of the checks: %w", err)
-						}
-						checks, err := change.ParseChecks(files)
+						checks, err := readChecks()
 						if err != nil {
 							return 2, err
 						}
@@ -1645,7 +1660,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						violations = append(violations, inUse.Judge(g)...)
 					}
 					reading := sync.OnceValue(func() change.PolicyReading {
-						return change.ParsePolicyReading(topLevel, readPolicies)
+						return change.ParsePolicyReading(readPolicies)
 					})
 					switch n := gathering.Policies().(type) {
 					case change.Unnamed:
@@ -1810,6 +1825,32 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 	}
 	settlesItsPullRequest := map[string]bool{"next": true}
 	actsInEditingOnly := map[string]bool{"guard edit": true}
+	recordVersion := func(dir string, of change.ChangeName) error {
+		unrecorded := func(err error) error {
+			return fmt.Errorf("cannot record the version of the process in the telemetry, which changes nothing else: %w", err)
+		}
+		seen := change.Instant(now().UnixMilli())
+		files, err := process()
+		if err != nil {
+			return unrecorded(err)
+		}
+		version, err := change.ParseProcessVersion(Version, files, seen)
+		if err != nil {
+			return unrecorded(err)
+		}
+		telling, err := recordOnce(dir, of, version)
+		if err != nil {
+			return unrecorded(err)
+		}
+		switch telling.(type) {
+		case change.AlreadyTold:
+		case change.News:
+			if unread := files.Unread(); unread != nil {
+				return fmt.Errorf("the version of the process in the telemetry tells no digest of what aoni cannot read: %w", unread)
+			}
+		}
+		return nil
+	}
 	settle := func(name string, command func(change.State, ledger.Ledger, change.Facts, change.Known, string) (int, error)) (change.State, int, error) {
 		branches, err := head()
 		if err != nil {
@@ -1832,7 +1873,9 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 				holding := changeLedger.Hold()
 				switch held := holding.(type) {
 				case change.Held:
-					var unrecorded, untraced error
+					of := change.ChangeName{Branch: h.Name, ID: changeLedger.Name}
+					var unrecorded error
+					untraced := recordVersion(dir, of)
 					state, code, err := func() (change.State, int, error) {
 						facts := change.Facts{Decisions: changeLedger.Read, LegacyDone: changeLedger.LegacyDone, Declarations: changeLedger.Rounds, Questions: changeLedger.Asked, Answers: changeLedger.Answered, Stops: changeLedger.Stopped, Stop: changeLedger.Stops, Directions: changeLedger.Directed, Direction: changeLedger.Direction, Rescope: changeLedger.Rescoped, Failures: changeLedger.Failures, Reviews: changeLedger.Reviewed, Review: changeLedger.Findings, Resolutions: changeLedger.Resolved, Resolution: changeLedger.Settled, Dispute: changeLedger.Disputed, Threads: changeLedger.Threads, Thread: changeLedger.Thread, Entries: changeLedger.Entries, Entry: changeLedger.Entry, Filed: changeLedger.Filed, Approval: changeLedger.Approval, LegacyApproval: changeLedger.LegacyApproval}
 						headAtFirst := sync.OnceValues(headTree)
@@ -1853,13 +1896,12 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							}
 						case change.Scoping, change.Editing, change.Asking, change.AgentReview, change.HumanReview, change.Failing, change.Merged, change.Stuck, change.Abandoned:
 						}
-						of := change.ChangeName{Branch: h.Name, ID: changeLedger.Name}
 						seen := now()
 						for _, untold := range runs.Untold {
 							untraced = errors.Join(untraced, fmt.Errorf("cannot record a run of CI in the telemetry, which changes nothing else: %w", untold))
 						}
 						if len(runs.Complete) > 0 {
-							if err := recordOnce(dir, of, change.AttemptsSeen{At: change.Instant(seen.UnixMilli()), Attempts: runs.Complete}); err != nil {
+							if _, err := recordOnce(dir, of, change.AttemptsSeen{At: change.Instant(seen.UnixMilli()), Attempts: runs.Complete}); err != nil {
 								workflows := map[change.WorkflowName]struct{}{}
 								for _, attempt := range runs.Complete {
 									workflows[attempt.Workflow] = struct{}{}
@@ -1877,7 +1919,8 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						sightings, foundErr := change.ParseFound(decision, c, seen)
 						unrecorded = errors.Join(unrecorded, foundErr)
 						for _, found := range sightings {
-							unrecorded = errors.Join(unrecorded, recordOnce(dir, of, found))
+							_, err := recordOnce(dir, of, found)
+							unrecorded = errors.Join(unrecorded, err)
 						}
 						state, entries, merges, err := decision.Settle(h.Name, func() (change.Settings, error) {
 							file, err := settled()
@@ -1897,7 +1940,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							lines, untold := change.ParseChangedLines(numstat)
 							err = errors.Join(err, untold)
 							if err == nil {
-								err = recordOnce(dir, of, change.ChangeMerge{PullRequestMerge: merge, Lines: lines})
+								_, err = recordOnce(dir, of, change.ChangeMerge{PullRequestMerge: merge, Lines: lines})
 							}
 							if err != nil {
 								untraced = errors.Join(untraced, fmt.Errorf("cannot record the merge of the pull request %d in the telemetry, which changes nothing else: %w", merge.Number, err))
@@ -1909,7 +1952,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							switch recording.(type) {
 							case change.Recorded:
 								if err := recordHappening(dir, of, change.ThreadTrace{At: change.Instant(now().UnixMilli()), Review: review, Thread: thread, Entry: change.CommentOutline{}}); err != nil {
-									untraced = fmt.Errorf("cannot record the comment that opens the thread %d in the telemetry, which changes nothing else: %w", thread, err)
+									untraced = errors.Join(untraced, fmt.Errorf("cannot record the comment that opens the thread %d in the telemetry, which changes nothing else: %w", thread, err))
 								}
 							case change.Preempted, change.RecordFailed:
 							}
@@ -1921,11 +1964,11 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 							case change.Recorded:
 								at := change.Instant(now().UnixMilli())
 								outline := change.ParseTurnOutline(entry, turn, func() change.PolicyReading {
-									reading := change.ParsePolicyReading(topLevel, readPolicies)
+									reading := change.ParsePolicyReading(readPolicies)
 									switch r := reading.(type) {
 									case change.PoliciesRead:
 									case change.PoliciesUnread:
-										untraced = fmt.Errorf("cannot record which of the policies an entry of the thread %d names in the telemetry, which changes nothing else: %w", thread, r.Err)
+										untraced = errors.Join(untraced, fmt.Errorf("cannot record which of the policies an entry of the thread %d names in the telemetry, which changes nothing else: %w", thread, r.Err))
 									}
 									return reading
 								})
@@ -2023,6 +2066,7 @@ func Run(args []string, head func() (change.Branches, error), commonDir func() (
 						return 2, fmt.Errorf("cannot write what aoni waits for: %w", err)
 					}
 					sleep(s.For)
+					process = snapshot()
 				}
 			}
 		}

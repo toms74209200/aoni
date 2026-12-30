@@ -28,7 +28,7 @@ func TestRunHook(t *testing.T) {
 		head       func() (change.Branches, error)
 		read       change.LedgerRead
 		unchecked  change.Edit
-		rules      []change.RuleFile
+		rules      change.DirectoryListed
 		recording  change.Recording
 		failures   int
 		settings   string
@@ -49,10 +49,10 @@ func TestRunHook(t *testing.T) {
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Refailed{Report: "found TODO"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: found TODO\\n\",\"decision\":\"block\",\"reason\":\"Error: found TODO\\n\",\"followup_message\":\"Error: found TODO\\n\",\"additional_context\":\"Error: found TODO\\n\"}\n"},
 		{name: "when Run with hook edit in Editing with a newly run check of edit failing then returns 0 blocking with its report as JSON", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"decision\":\"block\",\"reason\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"followup_message\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"additional_context\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: change.DirectoryListed{{Name: "no-todo", Reading: change.FileContent("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 1, Output: []byte("found TODO\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":1,\"report\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"decision\":\"block\",\"reason\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"followup_message\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\",\"additional_context\":\"Error: the check \\\"lint\\\" exited 1, which the judge of the rule \\\"no-todo\\\" maps to task-failure, so it failed:\\nfound TODO\\n\\n\"}\n"},
 		{name: "when Run with hook edit in Editing with a newly run check of edit misbehaving then returns 0 showing its report as JSON without blocking", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
-		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: []change.RuleFile{{Name: "no-todo", Content: []byte("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\"}\n"},
+		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Edited{Tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", Changed: "main.go\x00"}, rules: change.DirectoryListed{{Name: "no-todo", Reading: change.FileContent("check = \"lint\"\ntransitions = [\"edit\"]\njudge = { exit = { 1 = \"task-failure\", other = \"workflow-failure\" } }\n")}}, exited: change.Exited{Code: 127, Output: []byte("sh: 1: scripts/lint.sh: not found\n")}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\",\"systemMessage\":\"Error: the check \\\"lint\\\" exited 127, which the judge of the rule \\\"no-todo\\\" maps to workflow-failure, so it misbehaved:\\nsh: 1: scripts/lint.sh: not found\\n\\n\"}\n"},
 		{name: "when Run with hook edit in Editing on the tree of a misbehaving edit check then returns 0 showing its report as JSON without blocking", args: []string{"hook", "edit"}, head: func() (change.Branches, error) {
 			return change.Branches{Current: "add-greeting", RemoteHeads: []string{"trunk"}}, nil
 		}, read: change.Present{Content: []byte(`{"scope":"s","done_when":["d"],"approach":"a","commit_plan":["c"]}`)}, unchecked: change.Remisbehaved{Report: "sh: 1: scripts/lint.sh: not found"}, dir: "/repo/.git", entry: "0000 aoni <aoni@example.com> refs/heads/add-greeting@{1700000000 +0000} branch: Created from HEAD", root: "/repo", want: 0, wantStdout: "{\"code\":2,\"report\":\"Error: sh: 1: scripts/lint.sh: not found\\n\",\"systemMessage\":\"Error: sh: 1: scripts/lint.sh: not found\\n\"}\n"},
@@ -176,27 +176,21 @@ func TestRunHook(t *testing.T) {
 			workingTree := func() (string, error) {
 				return tt.tree, nil
 			}
-			readChecks := func(string) ([]change.CheckFile, error) {
-				return []change.CheckFile{{Name: "lint", Content: []byte("command = \"scripts/lint.sh\"\n")}}, nil
-			}
-			readRules := func(string) ([]change.RuleFile, error) {
-				return tt.rules, nil
-			}
 			changed := func(change.Known, change.Tree) (string, error) {
 				return tt.diff, nil
 			}
 			runCheck := func(string, change.Command) (change.Exited, error) {
 				return tt.exited, nil
 			}
-			readSettings := func(string) ([]byte, error) {
-				return []byte(tt.settings), nil
-			}
 			statStdin := func() (fs.FileInfo, error) {
 				return fstest.MapFS{tt.name: {}}.Stat(tt.name)
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, readSettings, open, readChecks, readRules, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) error { return nil }, nil, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
+			readProcess := func(string) change.ProcessFiles {
+				return change.ProcessFiles{Settings: change.FileContent(tt.settings), Rules: tt.rules, Checks: change.DirectoryListed([]change.ProcessFile{{Name: "lint", Reading: change.FileContent("command = \"scripts/lint.sh\"\n")}}), Policies: change.DirectoryListed{}}
+			}
+			got, err := Run(tt.args, tt.head, commonDir, creation, topLevel, workingTree, nil, nil, nil, nil, readProcess, open, changed, nil, nil, nil, nil, runCheck, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, func(string, change.ChangeName, change.Seen) (change.Telling, error) { return change.AlreadyTold{}, nil }, nil, nil, nil, nil, nil, nil, nil, time.Now, nil, nil, nil, nil, nil, nil, statStdin, &bytes.Buffer{}, cmp.Or[io.Writer](tt.stdout, &stdout), &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || stderr.String() != tt.wantStderr {
 				t.Errorf("got %d, %q, %v, stderr %q, want %d, %q, %v, stderr %q", got, stdout.String(), err, stderr.String(), tt.want, tt.wantStdout, tt.wantErr, tt.wantStderr)
@@ -596,22 +590,29 @@ func TestRunHookTokens(t *testing.T) {
 					},
 				}
 			}
-			recordOnce := func(dir string, of change.ChangeName, seen change.Seen) error {
+			recordOnce := func(dir string, of change.ChangeName, seen change.Seen) (change.Telling, error) {
 				switch s := seen.(type) {
 				case change.TokenReading:
 					steps = append(steps, traceStep)
 					told = append(told, traced{dir: dir, of: of, reading: s})
-					return tt.traceErr
-				case change.Found, change.AttemptsSeen, change.ChangeMerge:
+					return change.News{}, tt.traceErr
+				case change.Found, change.AttemptsSeen, change.ChangeMerge, change.ProcessVersion:
 				}
-				return nil
+				return change.AlreadyTold{}, nil
 			}
 			now := func() time.Time {
 				return tt.now
 			}
 			var stdout, stderr bytes.Buffer
 
-			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, nil, nil, nil, nil, nil, nil, nil, open, nil, nil, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, recordOnce, nil, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
+			topLevel := func() (string, error) {
+				return tt.name, nil
+			}
+			readProcess := func(string) change.ProcessFiles {
+				return change.ProcessFiles{Settings: change.NoFile{}, Rules: change.DirectoryListed{}, Checks: change.DirectoryListed{}, Policies: change.DirectoryListed{}}
+			}
+
+			got, err := Run(tt.args, tt.head, tt.commonDir, tt.creation, topLevel, nil, nil, nil, nil, nil, readProcess, open, nil, nil, nil, nil, nil, nil, nil, func(string, change.ChangeName, change.Happening, ...change.Happening) error { return nil }, recordOnce, nil, nil, nil, nil, nil, nil, nil, now, nil, nil, nil, tt.gitDir, readTranscript, openOffsets, tt.stat, tt.stdin, &stdout, &stderr)
 
 			if got != tt.want || stdout.String() != tt.wantStdout || fmt.Sprint(err) != fmt.Sprint(tt.wantErr) || !reflect.DeepEqual(read, tt.wantRead) || !reflect.DeepEqual(spent, tt.wantSpent) || !reflect.DeepEqual(moved, tt.wantMoved) || !reflect.DeepEqual(offsetsAt, tt.wantOffsetsAt) || !reflect.DeepEqual(ledgerAt, tt.wantLedgerAt) || !reflect.DeepEqual(steps, tt.wantSteps) || !reflect.DeepEqual(told, tt.wantTraced) {
 				t.Errorf("got %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, traced %+v, want %d, %q, %v, read %v, spent %v, moved %v, offsets at %v, ledger at %v, steps %v, traced %+v", got, stdout.String(), err, read, spent, moved, offsetsAt, ledgerAt, steps, told, tt.want, tt.wantStdout, tt.wantErr, tt.wantRead, tt.wantSpent, tt.wantMoved, tt.wantOffsetsAt, tt.wantLedgerAt, tt.wantSteps, tt.wantTraced)

@@ -18,7 +18,8 @@ import (
 )
 
 func main() {
-	code, err := cli.Run(os.Args[1:], git.Head, git.CommonDir, git.Creation, git.TopLevel, git.WorkingTree, git.HeadTree, trunk.Approved, trunk.AlreadyMerged, trunk.Merge, settings.Read, ledger.Open, check.Read, check.ReadRules, git.Changed, git.ChangedLines, git.Subjects, git.Written, git.WrittenSince, check.Run, check.RunOnRecords, telemetry.Append, change.RecordingOnce(telemetry.Read, telemetry.Append), telemetry.Read, check.ClearExceptions, check.ReadExceptions, settings.ReadPolicies, settings.WriteSetting, git.Tree, git.Keep, git.Drop, time.Now, time.Sleep, rand.Float64, os.LookupEnv, git.GitDir, transcript.Read, ledger.OpenOffsets, os.Stdin.Stat, os.Stdin, os.Stdout, os.Stderr)
+	commonDir, topLevel := git.Places()
+	code, err := cli.Run(os.Args[1:], git.Head, commonDir, git.Creation, topLevel, git.WorkingTree, git.HeadTree, trunk.Approved, trunk.AlreadyMerged, trunk.Merge, settings.ReadProcess, ledger.Open, git.Changed, git.ChangedLines, git.Subjects, git.Written, git.WrittenSince, check.Run, check.RunOnRecords, telemetry.Append, change.RecordingOnce(telemetry.Read, telemetry.Append), telemetry.Read, check.ClearExceptions, check.ReadExceptions, settings.WriteSetting, git.Tree, git.Keep, git.Drop, time.Now, time.Sleep, rand.Float64, os.LookupEnv, git.GitDir, transcript.Read, ledger.OpenOffsets, os.Stdin.Stat, os.Stdin, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 	}

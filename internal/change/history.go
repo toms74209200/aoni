@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
+	"reflect"
 	"slices"
 )
 
@@ -38,6 +39,7 @@ type Course struct {
 	attempts []AttemptID
 	found    []PullRequestNumber
 	made     []PullRequestNumber
+	version  Version
 }
 
 //sumtype:decl
@@ -112,6 +114,11 @@ func (c Course) Then(what Happening) Telling {
 			}
 			c.made = append(slices.Clip(c.made), h.Number)
 		}
+	case ProcessVersion:
+		if reflect.DeepEqual(h.Version, c.version) {
+			return AlreadyTold{}
+		}
+		c.version = h.Version
 	case CheckRun, TokenUsage, RecordedReview, SettledFinding, DisputedFinding, ThreadTrace:
 	}
 	return News{Course: c}

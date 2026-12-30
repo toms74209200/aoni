@@ -291,6 +291,7 @@ func TestReadCourseLaws(t *testing.T) {
 			change.ThreadTrace{Thread: 1, Entry: change.CommentOutline{}},
 			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 1, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 			change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeFound{}}},
+			change.ProcessVersion{Version: change.Version{Aoni: "dev", Settings: change.NoSettings{}, Rules: change.FileDigests{}, Checks: change.Unlistable{}, Policies: change.FileDigests{"naming": change.Digest("3218acf57e578d8a")}}},
 			change.ChangeMerge{PullRequestMerge: change.PullRequestMerge{Number: 1, Approval: change.ApprovedByHuman{}, Merging: change.MergeMade{Approvals: change.NoReviewers{}}}},
 			change.WorkflowRun{CompleteAttempt: change.CompleteAttempt{AttemptID: change.AttemptID{Run: 2, Started: 1}, Workflow: "build", Event: "push", Conclusion: "success", Created: 1, Updated: 1}},
 		}},
@@ -335,7 +336,8 @@ func TestAppendFromProcesses(t *testing.T) {
 			for i := range tt.each {
 				run := change.CheckRun{Started: change.Instant(i), Check: tt.name, Transition: change.OnEdit, End: change.ShellExited{}}
 				attempt := change.CompleteAttempt{AttemptID: change.AttemptID{Run: change.RunID(tt.each - i), Started: change.Instant(tt.each)}, Workflow: change.WorkflowName(tt.name), Event: tt.name, Conclusion: tt.name, Created: change.Instant(tt.each), Updated: change.Instant(tt.each)}
-				if err := errors.Join(telemetry.Append(common, change.ChangeName{}, run), recordOnce(common, change.ChangeName{}, change.AttemptsSeen{Attempts: []change.CompleteAttempt{attempt}})); err != nil {
+				_, err := recordOnce(common, change.ChangeName{}, change.AttemptsSeen{Attempts: []change.CompleteAttempt{attempt}})
+				if err := errors.Join(telemetry.Append(common, change.ChangeName{}, run), err); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -371,7 +373,7 @@ func TestAppendFromProcesses(t *testing.T) {
 					runs = append(runs, record)
 				case change.WorkflowRun:
 					attempts = append(attempts, record)
-				case change.StateEntry, change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace, change.ChangeMerge:
+				case change.StateEntry, change.TokenUsage, change.RecordedReview, change.SettledFinding, change.DisputedFinding, change.ThreadTrace, change.ChangeMerge, change.ProcessVersion:
 				}
 			}
 			if got := fmt.Sprintf(tt.counted, len(runs), len(attempts)); err != nil || got != tt.want {
