@@ -1,7 +1,6 @@
 package change
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -66,15 +65,10 @@ func ParseReceived(list func() ([]byte, error), show func(commits string) (io.Re
 				yield(nil, errors.New("git does not have an object of what was received"))
 				return
 			case Blob:
-				lines := bufio.NewReader(o.Content)
-				for {
-					line, err := lines.ReadBytes('\n')
-					if err != nil && !errors.Is(err, io.EOF) {
+				for line, err := range o.Lines() {
+					if err != nil {
 						yield(nil, err)
 						return
-					}
-					if len(line) == 0 {
-						break
 					}
 					record, err := ParsePlacedRecord(line)
 					if err == nil && !yield(record, nil) {
