@@ -996,6 +996,7 @@ Feature: Handing out the telemetry of the repository
     And stdout does not contain the name of the change in the refs of aoni on the branch "add-greeting"
 
   @skip
+  @sha:94dff444930d
   Scenario: Each change is named by the id of its own first record, as it was before the next change
     Given a git repository on the branch "add-greeting"
     And the scope of the change has been agreed
