@@ -125,8 +125,8 @@ Each workflow is triggered by the changes it checks, as in earlier repositories:
 |---|---|---|
 | `on-pullrequest-commit.yml` | Every PR, since every PR has commits | That the branch holds no merge commit, that each commit follows the message format, and that no commit mixes scenario changes with production code |
 | `on-pullrequest-go.yml` | Go-related or workflow files change (its `paths`) | Build; apply formatters and commit the result, then lint and rule checks; small, medium and acceptance tests; coverage and pure-code baseline |
-| `on-pullrequest-python.yml` | Acceptance tests or workflow files change | Acceptance tests |
-| `on-pullrequest-features.yml` | Feature specs change | Scenario annotations statically, then records and commits missing `@sha` tags and verifies the result (§6) |
+| `on-pullrequest-python.yml` | Acceptance tests, the `aoni-telemetry` skill (whose queries they run) or workflow files change | Acceptance tests |
+| `on-pullrequest-features.yml` | Feature specs change | Scenario annotations statically, then records and commits missing `@sha` tags and verifies the result; acceptance tests only when the PR enforces a scenario that `master` does not (§6) |
 | `on-pullrequest-release.yml` | The modules, the telemetry store or the release workflows change | That the binary of each platform builds, runs and passes the tests of the store |
 
 The `job-*.yml` workflows hold the steps, and the `on-*.yml` workflows decide when they run.
@@ -153,7 +153,7 @@ Tests come in two kinds, and only one of them belongs to the implementation:
 - **A behavior change starts with a spec-change task.** It updates the feature specs and acceptance tests, and asks a human where the policies say so. Implementation tasks follow it
 - **A scenario's content is its name and steps.** Its tags are not content
 - **A scenario carries `@sha:<hash>`**, a hash of its content, which identifies the scenario as defined. A scenario without `@sha`, or whose `@sha` does not match its content, is new or changed, and carries `@skip`, written by whoever changes the spec: it is not run, so a spec change can land before its implementation. The implementation removes `@skip`, changing tags only. `@sha` is recorded by CI, never by hand: when feature files change, CI writes it to every scenario whose `@sha` is missing or does not match, after the check below, and commits
-- **A change to feature files is checked on its own, statically**: every scenario whose `@sha` is missing or does not match carries `@skip`. No test runs for it
+- **A change to feature files is checked on its own, statically**: every scenario whose `@sha` is missing or does not match carries `@skip`. Acceptance tests run for it only when the PR enforces a scenario that `master` does not, as when a change removes `@skip` alone. An enforced scenario has a matching `@sha` and no `@skip`
 - **A commit that changes scenario content changes no production code**
 - **A failing scenario with a matching `@sha` and no `@skip` is a regression**: a task failure, sent back
 - **Acceptance coverage shows what skipped scenarios leave untested.** Acceptance tests run against a binary built with `-cover`

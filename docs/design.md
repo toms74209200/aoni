@@ -114,7 +114,7 @@ Send-backs from AgentReview, HumanReview and PR all return to Editing. In Editin
 
 | State | Who acts | What happens | Exit condition |
 | --- | --- | --- | --- |
-| Scoping | Agent → human | The agent investigates and proposes scope, done-when, approach and commit plan, then discusses them with a human until agreed. A small on-the-spot request takes one round trip | Human approval (G1). What was agreed is recorded as decisions |
+| Scoping | Agent → human | The agent investigates and proposes scope, done-when, approach and commit plan, giving the reasons for the scope and approach, and which alternatives it considered and why it rejected them, then discusses them with a human until agreed. A small on-the-spot request takes one round trip | Human approval (G1). What was agreed is recorded as decisions |
 | Asking | Human | Answer a design question that was not agreed in Scoping. Work stops until it is answered | An answer, recorded as a decision; return to the previous state |
 | Editing | Agent | Implement, committing as in the commit plan; a fix made during review is a `fixup!` commit, squashed with `git rebase --autosquash` before approval, so the history reads as if the change had been made that way from the start. Hooks run checks on every edit, and again together when the agent declares the work done | The agent declares the work done and the checks pass |
 | AgentReview | Subagent | A subagent that did not write the code reviews it against the policies. must findings send it back to Editing | No must findings, and imo and nit findings settled. HumanReview if the change requires human review (4.7), otherwise PR with the approval recorded as in HumanReview |
